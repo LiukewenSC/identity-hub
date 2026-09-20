@@ -1,0 +1,33 @@
+*.class
+*.idea
+*.app
+*.log
+logs
+#*.gitignore
+
+# Package Files #
+#*.jar
+*.war
+*.ear
+*.iml
+
+target/
+target.bak/
+target.back/
+cov-int/
+.scans/
+.DS_Store/
+.DS_Store
+
+
+/package.json
+/package-lock.json
+/.agents/
+/node_modules/
+
+# Generated artifacts
+.maven_project_root
+diff-stats.txt
+test-report.md
+.commit_msg.txt
+.qoder
