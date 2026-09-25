@@ -1,0 +1,155 @@
+package com.example.logindemo.repository;
+
+import com.example.logindemo.model.LoginStage;
+import com.example.logindemo.model.LoginState;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public class LoginStateRepository {
+
+    private final JdbcClient jdbcClient;
+    private final ObjectMapper objectMapper;
+
+    public LoginStateRepository(JdbcClient jdbcClient, ObjectMapper objectMapper) {
+        this.jdbcClient = jdbcClient;
+        this.objectMapper = objectMapper;
+    }
+
+    public void save(LoginState state) {
+        jdbcClient.sql("""
+                INSERT INTO login_state (login_state_id, stage, login_flow, application_id, application_name,
+                    bind_session_id, ud_account_uuid, require_step1_authns, step1_authn_source_uuid,
+                    require_2fa, require_step2_authns, step2_authn_source_uuid,
+                    require_set_password, require_set_password_reason, sp_code_payload,
+                    check_application_permission, created_at, expires_at)
+                VALUES (:loginStateId, :stage, :loginFlow, :applicationId, :applicationName,
+                    :bindSessionId, :udAccountUuid, :requireStep1Authns, :step1AuthnSourceUuid,
+                    :require2Fa, :requireStep2Authns, :step2AuthnSourceUuid,
+                    :requireSetPassword, :requireSetPasswordReason, :spCodePayload,
+                    :checkApplicationPermission, :createdAt, :expiresAt)
+                """)
+                .param("loginStateId", state.getLoginStateId())
+                .param("stage", state.getStage().name())
+                .param("loginFlow", state.getLoginFlow())
+                .param("applicationId", state.getApplicationId())
+                .param("applicationName", state.getApplicationName())
+                .param("bindSessionId", state.getBindSessionId())
+                .param("udAccountUuid", state.getUdAccountUuid())
+                .param("requireStep1Authns", toJson(state.getRequireStep1Authns()))
+                .param("step1AuthnSourceUuid", state.getStep1AuthnSourceUuid())
+                .param("require2Fa", state.isRequire2Fa() ? 1 : 0)
+                .param("requireStep2Authns", toJson(state.getRequireStep2Authns()))
+                .param("step2AuthnSourceUuid", state.getStep2AuthnSourceUuid())
+                .param("requireSetPassword", state.isRequireSetPassword() ? 1 : 0)
+                .param("requireSetPasswordReason", state.getRequireSetPasswordReason())
+                .param("spCodePayload", state.getSpCodePayload())
+                .param("checkApplicationPermission", state.isCheckApplicationPermission() ? 1 : 0)
+                .param("createdAt", state.getCreatedAt())
+                .param("expiresAt", state.getExpiresAt())
+                .update();
+    }
+
+    public Optional<LoginState> findById(String loginStateId) {
+        long now = Instant.now().getEpochSecond();
+        return jdbcClient.sql("SELECT * FROM login_state WHERE login_state_id = :id AND expires_at > :now")
+                .param("id", loginStateId)
+                .param("now", now)
+                .query((rs, rowNum) -> mapRow(rs))
+                .optional();
+    }
+
+    public void update(LoginState state) {
+        jdbcClient.sql("""
+                UPDATE login_state SET stage = :stage, login_flow = :loginFlow,
+                    application_id = :applicationId, application_name = :applicationName,
+                    bind_session_id = :bindSessionId, ud_account_uuid = :udAccountUuid,
+                    require_step1_authns = :requireStep1Authns, step1_authn_source_uuid = :step1AuthnSourceUuid,
+                    require_2fa = :require2Fa, require_step2_authns = :requireStep2Authns,
+                    step2_authn_source_uuid = :step2AuthnSourceUuid,
+                    require_set_password = :requireSetPassword, require_set_password_reason = :requireSetPasswordReason,
+                    sp_code_payload = :spCodePayload, check_application_permission = :checkApplicationPermission,
+                    expires_at = :expiresAt
+                WHERE login_state_id = :loginStateId
+                """)
+                .param("stage", state.getStage().name())
+                .param("loginFlow", state.getLoginFlow())
+                .param("applicationId", state.getApplicationId())
+                .param("applicationName", state.getApplicationName())
+                .param("bindSessionId", state.getBindSessionId())
+                .param("udAccountUuid", state.getUdAccountUuid())
+                .param("requireStep1Authns", toJson(state.getRequireStep1Authns()))
+                .param("step1AuthnSourceUuid", state.getStep1AuthnSourceUuid())
+                .param("require2Fa", state.isRequire2Fa() ? 1 : 0)
+                .param("requireStep2Authns", toJson(state.getRequireStep2Authns()))
+                .param("step2AuthnSourceUuid", state.getStep2AuthnSourceUuid())
+                .param("requireSetPassword", state.isRequireSetPassword() ? 1 : 0)
+                .param("requireSetPasswordReason", state.getRequireSetPasswordReason())
+                .param("spCodePayload", state.getSpCodePayload())
+                .param("checkApplicationPermission", state.isCheckApplicationPermission() ? 1 : 0)
+                .param("expiresAt", state.getExpiresAt())
+                .param("loginStateId", state.getLoginStateId())
+                .update();
+    }
+
+    public void deleteById(String loginStateId) {
+        jdbcClient.sql("DELETE FROM login_state WHERE login_state_id = :id")
+                .param("id", loginStateId)
+                .update();
+    }
+
+    private LoginState mapRow(ResultSet rs) throws SQLException {
+        LoginState state = new LoginState();
+        state.setLoginStateId(rs.getString("login_state_id"));
+        state.setStage(LoginStage.valueOf(rs.getString("stage")));
+        state.setLoginFlow(rs.getString("login_flow"));
+        state.setApplicationId(rs.getString("application_id"));
+        state.setApplicationName(rs.getString("application_name"));
+        state.setBindSessionId(rs.getString("bind_session_id"));
+        state.setUdAccountUuid(rs.getString("ud_account_uuid"));
+        state.setRequireStep1Authns(fromJson(rs.getString("require_step1_authns")));
+        state.setStep1AuthnSourceUuid(rs.getString("step1_authn_source_uuid"));
+        state.setRequire2Fa(rs.getInt("require_2fa") == 1);
+        state.setRequireStep2Authns(fromJson(rs.getString("require_step2_authns")));
+        state.setStep2AuthnSourceUuid(rs.getString("step2_authn_source_uuid"));
+        state.setRequireSetPassword(rs.getInt("require_set_password") == 1);
+        state.setRequireSetPasswordReason(rs.getString("require_set_password_reason"));
+        state.setSpCodePayload(rs.getString("sp_code_payload"));
+        state.setCheckApplicationPermission(rs.getInt("check_application_permission") == 1);
+        state.setCreatedAt(rs.getLong("created_at"));
+        state.setExpiresAt(rs.getLong("expires_at"));
+        return state;
+    }
+
+    private String toJson(List<String> list) {
+        if (list == null) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(list);
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException("Failed to serialize list to JSON", e);
+        }
+    }
+
+    private List<String> fromJson(String json) {
+        if (json == null || json.isBlank()) {
+            return Collections.emptyList();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<String>>() {});
+        } catch (JsonProcessingException e) {
+            throw new RuntimeException("Failed to deserialize JSON to list", e);
+        }
+    }
+}

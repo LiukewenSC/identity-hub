@@ -1,0 +1,115 @@
+package com.example.logindemo.repository;
+
+import com.example.logindemo.model.AuthTrace;
+import com.example.logindemo.model.TraceStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.Optional;
+
+@Repository
+public class AuthTraceRepository {
+
+    private final JdbcClient jdbcClient;
+
+    public AuthTraceRepository(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
+    }
+
+    public void save(AuthTrace trace) {
+        jdbcClient.sql("""
+                INSERT INTO auth_trace (trace_id, auth_id, enterprise_auth_uuid, enterprise_auth_id,
+                    login_state_id, redirect_uri, status, username, display_name, open_id,
+                    user_uuid, auth_success, created_at, expires_at)
+                VALUES (:traceId, :authId, :enterpriseAuthUuid, :enterpriseAuthId,
+                    :loginStateId, :redirectUri, :status, :username, :displayName, :openId,
+                    :userUuid, :authSuccess, :createdAt, :expiresAt)
+                """)
+                .param("traceId", trace.getTraceId())
+                .param("authId", trace.getAuthId())
+                .param("enterpriseAuthUuid", trace.getEnterpriseAuthUuid())
+                .param("enterpriseAuthId", trace.getEnterpriseAuthId())
+                .param("loginStateId", trace.getLoginStateId())
+                .param("redirectUri", trace.getRedirectUri())
+                .param("status", trace.getStatus().name())
+                .param("username", trace.getUsername())
+                .param("displayName", trace.getDisplayName())
+                .param("openId", trace.getOpenId())
+                .param("userUuid", trace.getUserUuid())
+                .param("authSuccess", trace.isAuthSuccess() ? 1 : 0)
+                .param("createdAt", trace.getCreatedAt())
+                .param("expiresAt", trace.getExpiresAt())
+                .update();
+    }
+
+    public Optional<AuthTrace> findById(String traceId) {
+        long now = Instant.now().getEpochSecond();
+        return jdbcClient.sql("SELECT * FROM auth_trace WHERE trace_id = :id AND expires_at > :now")
+                .param("id", traceId)
+                .param("now", now)
+                .query((rs, rowNum) -> mapRow(rs))
+                .optional();
+    }
+
+    public int updateAuthResult(String traceId, String username, String userUuid,
+                                String displayName, boolean authSuccess) {
+        long now = Instant.now().getEpochSecond();
+        String newStatus = authSuccess ? TraceStatus.AUTHENTICATED.name() : TraceStatus.PENDING.name();
+        return jdbcClient.sql("""
+                UPDATE auth_trace SET username = :username, user_uuid = :userUuid,
+                    display_name = :displayName, auth_success = :authSuccess, status = :newStatus
+                WHERE trace_id = :traceId AND status = 'PENDING' AND expires_at > :now
+                """)
+                .param("username", username)
+                .param("userUuid", userUuid)
+                .param("displayName", displayName)
+                .param("authSuccess", authSuccess ? 1 : 0)
+                .param("newStatus", newStatus)
+                .param("traceId", traceId)
+                .param("now", now)
+                .update();
+    }
+
+    /**
+     * Atomically consume an authenticated trace. Returns affected row count.
+     * Only succeeds if status=AUTHENTICATED and not expired.
+     */
+    public int consumeTrace(String traceId) {
+        long now = Instant.now().getEpochSecond();
+        return jdbcClient.sql("""
+                UPDATE auth_trace SET status = 'CONSUMED'
+                WHERE trace_id = :traceId AND status = 'AUTHENTICATED' AND expires_at > :now
+                """)
+                .param("traceId", traceId)
+                .param("now", now)
+                .update();
+    }
+
+    public void deleteById(String traceId) {
+        jdbcClient.sql("DELETE FROM auth_trace WHERE trace_id = :id")
+                .param("id", traceId)
+                .update();
+    }
+
+    private AuthTrace mapRow(ResultSet rs) throws SQLException {
+        AuthTrace trace = new AuthTrace();
+        trace.setTraceId(rs.getString("trace_id"));
+        trace.setAuthId(rs.getString("auth_id"));
+        trace.setEnterpriseAuthUuid(rs.getString("enterprise_auth_uuid"));
+        trace.setEnterpriseAuthId(rs.getString("enterprise_auth_id"));
+        trace.setLoginStateId(rs.getString("login_state_id"));
+        trace.setRedirectUri(rs.getString("redirect_uri"));
+        trace.setStatus(TraceStatus.valueOf(rs.getString("status")));
+        trace.setUsername(rs.getString("username"));
+        trace.setDisplayName(rs.getString("display_name"));
+        trace.setOpenId(rs.getString("open_id"));
+        trace.setUserUuid(rs.getString("user_uuid"));
+        trace.setAuthSuccess(rs.getInt("auth_success") == 1);
+        trace.setCreatedAt(rs.getLong("created_at"));
+        trace.setExpiresAt(rs.getLong("expires_at"));
+        return trace;
+    }
+}

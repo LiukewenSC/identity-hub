@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SP Callback</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f0f2f5; --surface: #fff; --primary: #6366f1; --primary-hover: #4f46e5;
+      --text: #1d2129; --text2: #6b7785; --border: #e2e6eb;
+      --danger: #e5484d; --danger-bg: #fff0f0; --success: #30a46c; --success-bg: #e9f9ee;
+      --info-bg: rgba(26,109,255,.08); --info: #1a6dff;
+      --radius: 16px; --shadow: 0 2px 16px rgba(0,0,0,.06), 0 0 1px rgba(0,0,0,.1);
+    }
+    body { font-family: 'DM Sans', -apple-system, sans-serif; background: var(--bg); color: var(--text);
+           display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 24px;
+           -webkit-font-smoothing: antialiased; }
+    .card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
+            width: 100%; max-width: 420px; padding: 40px 36px; }
+    h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 8px; letter-spacing: -.02em; }
+    .sub { font-size: .875rem; color: var(--text2); margin-bottom: 28px; }
+    .btn { display: block; width: 100%; padding: 12px 20px; font-size: .9375rem; font-weight: 600;
+           font-family: inherit; border: none; border-radius: 6px; cursor: pointer;
+           transition: background .2s, transform .1s; outline: none; margin-bottom: 10px; }
+    .btn:active { transform: scale(.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-outline { background: transparent; color: var(--primary); border: 1.5px solid var(--border); }
+    .btn-outline:hover { background: rgba(99,102,241,.06); border-color: var(--primary); }
+    .msg { padding: 10px 14px; border-radius: 6px; font-size: .8125rem; font-weight: 500; margin-bottom: 16px; }
+    .msg-error { background: var(--danger-bg); color: var(--danger); }
+    .msg-success { background: var(--success-bg); color: var(--success); }
+    .msg-info { background: var(--info-bg); color: var(--info); }
+    .user-table { width: 100%; font-size: .875rem; text-align: left; margin-bottom: 24px; }
+    .user-table td { padding: 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .user-table tr:last-child td { border-bottom: none; }
+    .user-table td:first-child { font-weight: 600; color: var(--text2); width: 120px; padding-right: 12px; }
+    .user-table td:last-child { word-break: break-all; }
+    .divider { height: 1px; background: var(--border); margin: 24px 0; }
+    .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--primary);
+               border-radius: 50%; animation: spin .7s linear infinite; margin: 0 auto 16px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading { text-align: center; padding: 40px 0; }
+    .loading-text { font-size: .875rem; color: var(--text2); }
+    #result { display: none; }
+    #error-section { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>SP Callback</h1>
+
+    <!-- Loading -->
+    <div id="loading-section" class="loading">
+      <div class="spinner"></div>
+      <div class="loading-text" id="loading-text">Exchanging authorization code…</div>
+    </div>
+
+    <!-- Error -->
+    <div id="error-section">
+      <div class="msg msg-error" id="error-msg"></div>
+      <button class="btn btn-primary" id="error-back-btn">Back to SP Home</button>
+    </div>
+
+    <!-- Result -->
+    <div id="result">
+      <div class="msg msg-success">Authentication successful!</div>
+      <table class="user-table" id="user-table"><tbody></tbody></table>
+      <div class="divider"></div>
+      <button class="btn btn-primary" id="result-back-btn">Back to SP Home</button>
+      <button class="btn btn-outline" onclick="doLogout()">Logout</button>
+    </div>
+  </div>
+
+  <script>
+    const SP_KEY = 'sp_userinfo'
+
+    // Detect which app based on the actual URL path (reliable even during SSO reuse)
+    const isAppB = window.location.pathname.startsWith('/sp-b/')
+    const clientId = isAppB ? 'demo_app_b' : 'demo_app'
+    const clientSecret = isAppB ? 'demo_secret_b' : 'demo_secret'
+    const redirectUri = isAppB ? '/sp-b/callback' : '/sp/callback'
+    const spHome = isAppB ? '/sp/index.html' : '/sp/index.html'
+
+    ;(async function main() {
+      const params = new URLSearchParams(window.location.search)
+      const code = params.get('code')
+      const state = params.get('state')
+
+      if (!code) {
+        showError('No authorization code found in URL. Please start from the SP home.')
+        return
+      }
+
+      // Verify state
+      const savedState = sessionStorage.getItem('oauth_state')
+      if (savedState && state && savedState !== state) {
+        showError('State mismatch — possible CSRF attack.')
+        return
+      }
+
+      try {
+        // 1. Exchange code for token
+        setLoadingText('Exchanging authorization code…')
+        const tokenBody = new URLSearchParams({
+          grant_type: 'authorization_code',
+          code: code,
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri
+        })
+
+        const tokenRes = await fetch('/oauth/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: tokenBody,
+          credentials: 'include'
+        })
+
+        if (!tokenRes.ok) {
+          const errData = await tokenRes.json().catch(() => ({}))
+          throw new Error(errData.error_description || errData.message || 'Token exchange failed (HTTP ' + tokenRes.status + ')')
+        }
+
+        const tokenData = await tokenRes.json()
+        const accessToken = tokenData.access_token
+
+        if (!accessToken) throw new Error('No access_token in response')
+
+        // 2. Fetch user info
+        setLoadingText('Fetching user info…')
+        const userRes = await fetch('/oidc/userinfo', {
+          headers: { Authorization: 'Bearer ' + accessToken }
+        })
+
+        if (!userRes.ok) throw new Error('UserInfo request failed (HTTP ' + userRes.status + ')')
+
+        const userInfo = await userRes.json()
+
+        // Save & display
+        sessionStorage.setItem(SP_KEY, JSON.stringify(userInfo))
+        sessionStorage.removeItem('oauth_state')
+        sessionStorage.removeItem('oauth_client_id')
+        showResult(userInfo)
+
+      } catch (err) {
+        console.error('[SP Callback]', err)
+        showError(err.message || 'Unknown error')
+      }
+    })()
+
+    function setLoadingText(t) {
+      document.getElementById('loading-text').textContent = t
+    }
+
+    function showError(msg) {
+      document.getElementById('loading-section').style.display = 'none'
+      document.getElementById('error-section').style.display = 'block'
+      document.getElementById('error-msg').textContent = msg
+    }
+
+    function showResult(info) {
+      document.getElementById('loading-section').style.display = 'none'
+      document.getElementById('result').style.display = 'block'
+
+      const tbody = document.querySelector('#user-table tbody')
+      tbody.innerHTML = ''
+      for (const [key, val] of Object.entries(info)) {
+        const tr = document.createElement('tr')
+        tr.innerHTML = '<td>' + esc(key) + '</td><td>' + esc(String(val)) + '</td>'
+        tbody.appendChild(tr)
+      }
+    }
+
+    function esc(s) {
+      const d = document.createElement('div'); d.textContent = s; return d.innerHTML
+    }
+
+    // Wire up dynamic back buttons
+    document.getElementById('error-back-btn').onclick = function() { location.href = spHome }
+    document.getElementById('result-back-btn').onclick = function() { location.href = spHome }
+
+    async function doLogout() {
+      try { await fetch('/api/bff/v2.0/public/portal/user/logout', { credentials: 'include' }) } catch {}
+      sessionStorage.removeItem(SP_KEY)
+      location.href = spHome
+    }
+  </script>
+</body>
+</html>

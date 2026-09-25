@@ -31,3 +31,12 @@ diff-stats.txt
 test-report.md
 .commit_msg.txt
 .qoder
+
+# SQLite database files
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Frontend
+frontend/dist/
+node_modules/
