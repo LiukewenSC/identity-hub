@@ -1,6 +1,7 @@
 package com.example.logindemo.controller;
 
 import com.example.logindemo.exception.BusinessException;
+import com.example.logindemo.exception.ErrorCode;
 import com.example.logindemo.exception.LoginStateException;
 import com.example.logindemo.model.ApiResult;
 import org.slf4j.Logger;
@@ -40,6 +41,6 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ApiResult<Void> handleGenericException(Exception e) {
         log.error("Unexpected error", e);
-        return ApiResult.error("INTERNAL_ERROR", "An unexpected error occurred");
+        return ApiResult.error(ErrorCode.INTERNAL_ERROR.getCode(), ErrorCode.INTERNAL_ERROR.getMessage());
     }
 }

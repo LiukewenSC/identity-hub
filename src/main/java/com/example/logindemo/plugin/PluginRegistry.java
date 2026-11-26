@@ -1,40 +1,21 @@
 package com.example.logindemo.plugin;
 
-import org.springframework.stereotype.Component;
-
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Central registry for all authentication plugins.
  * Automatically discovers Spring-managed AuthenticationPlugin beans at startup,
  * and supports dynamic registration for future external JAR loading.
  */
-@Component
-public class PluginRegistry {
+public interface PluginRegistry {
 
-    private final Map<String, AuthenticationPlugin> pluginsByAuthId = new ConcurrentHashMap<>();
+    Optional<AuthenticationPlugin> findByAuthId(String authId);
 
-    public PluginRegistry(List<AuthenticationPlugin> plugins) {
-        for (AuthenticationPlugin plugin : plugins) {
-            pluginsByAuthId.put(plugin.authId(), plugin);
-        }
-    }
-
-    public Optional<AuthenticationPlugin> findByAuthId(String authId) {
-        return Optional.ofNullable(pluginsByAuthId.get(authId));
-    }
-
-    public List<AuthenticationPlugin> getAllPlugins() {
-        return List.copyOf(pluginsByAuthId.values());
-    }
+    List<AuthenticationPlugin> getAllPlugins();
 
     /**
      * Register a plugin dynamically (for future external JAR loading).
      */
-    public void register(AuthenticationPlugin plugin) {
-        pluginsByAuthId.put(plugin.authId(), plugin);
-    }
+    void register(AuthenticationPlugin plugin);
 }

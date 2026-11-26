@@ -1,12 +1,13 @@
 package com.example.logindemo.filter;
 
-import com.example.logindemo.controller.dto.FetchResultResponse;
+import com.example.logindemo.application.ApplicationPlugin;
+import com.example.logindemo.application.ApplicationPluginRegistry;
 import com.example.logindemo.model.*;
 import com.example.logindemo.repository.LoginStateRepository;
 import com.example.logindemo.repository.OAuthApplicationRepository;
 import com.example.logindemo.service.LoginInitResult;
 import com.example.logindemo.service.LoginService;
-import com.example.logindemo.service.SpCodeCipher;
+import com.example.logindemo.service.impl.SpCodeCipher;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,15 +33,18 @@ public class SecuritySSOFilter extends OncePerRequestFilter {
     private final OAuthApplicationRepository oAuthApplicationRepository;
     private final LoginStateRepository loginStateRepository;
     private final LoginService loginService;
+    private final ApplicationPluginRegistry applicationPluginRegistry;
     private final SpCodeCipher spCodeCipher;
 
     public SecuritySSOFilter(OAuthApplicationRepository oAuthApplicationRepository,
                              LoginStateRepository loginStateRepository,
                              LoginService loginService,
+                             ApplicationPluginRegistry applicationPluginRegistry,
                              SpCodeCipher spCodeCipher) {
         this.oAuthApplicationRepository = oAuthApplicationRepository;
         this.loginStateRepository = loginStateRepository;
         this.loginService = loginService;
+        this.applicationPluginRegistry = applicationPluginRegistry;
         this.spCodeCipher = spCodeCipher;
     }
 
@@ -99,13 +103,20 @@ public class SecuritySSOFilter extends OncePerRequestFilter {
         // 6. Init login state (handles SSO reuse internally)
         LoginInitResult result = loginService.initLoginState(spCode, request, response);
 
-        // 7. Check if already LOGIN_COMPLETE (SSO reuse)
+        // 7. Check if already LOGIN_COMPLETE (SSO reuse) — generate CSRD via application plugin
         if (LoginStage.isComplete(result.getCurrentSteps().getStage())) {
             try {
                 LoginState loginState = loginStateRepository.findById(result.getLoginStateId()).orElse(null);
                 if (loginState != null) {
-                    FetchResultResponse fetchResult = loginService.fetchResult(loginState, request, response);
-                    CrossSiteRedirectDirective csrd = fetchResult.getCrossSiteRedirectDirective();
+                    ApplicationPlugin plugin = applicationPluginRegistry.getDefaultPlugin();
+                    CrossSiteRedirectDirective csrd = plugin.generateCsrd(
+                            loginState, loginState.getUdAccountUuid(), redirectUri, state);
+
+                    // Mark login state as finished
+                    loginState.setStage(LoginStage.FINISHED);
+                    loginStateRepository.update(loginState);
+
+                    // Build redirect URL from CSRD
                     StringBuilder url = new StringBuilder(csrd.getAction());
                     if (csrd.getParameters() != null && !csrd.getParameters().isEmpty()) {
                         url.append("?");

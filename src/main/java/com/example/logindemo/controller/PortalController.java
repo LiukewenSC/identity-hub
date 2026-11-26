@@ -3,7 +3,7 @@ package com.example.logindemo.controller;
 import com.example.logindemo.controller.dto.LogoutResponse;
 import com.example.logindemo.model.ApiResult;
 import com.example.logindemo.service.LoginService;
-import com.example.logindemo.service.SessionCookieManager;
+import com.example.logindemo.service.impl.SessionCookieManager;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.GetMapping;

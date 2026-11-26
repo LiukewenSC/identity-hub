@@ -2,6 +2,7 @@ package com.example.logindemo.controller;
 
 import com.example.logindemo.controller.dto.ValidatePasswordRequest;
 import com.example.logindemo.exception.BusinessException;
+import com.example.logindemo.exception.ErrorCode;
 import com.example.logindemo.model.ApiResult;
 import com.example.logindemo.model.EnterpriseAuth;
 import com.example.logindemo.plugin.AuthRequest;
@@ -42,15 +43,15 @@ public class AuthenticateController {
             @PathVariable String enterpriseAuthId,
             @RequestBody ValidatePasswordRequest request) {
         EnterpriseAuth auth = enterpriseAuthRepository.findByEnterpriseAuthId(enterpriseAuthId)
-                .orElseThrow(() -> new BusinessException("AUTH_SOURCE_NOT_FOUND",
+                .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_SOURCE_NOT_FOUND,
                         "Enterprise auth not found: " + enterpriseAuthId));
 
         AuthenticationPlugin plugin = pluginRegistry.findByAuthId(auth.getAuthId())
-                .orElseThrow(() -> new BusinessException("PLUGIN_NOT_FOUND",
+                .orElseThrow(() -> new BusinessException(ErrorCode.PLUGIN_NOT_FOUND,
                         "Plugin not found: " + auth.getAuthId()));
 
         if (!(plugin instanceof InlineAuthenticationPlugin inlinePlugin)) {
-            throw new BusinessException("PLUGIN_TYPE_MISMATCH", "Plugin does not support inline authentication");
+            throw new BusinessException(ErrorCode.PLUGIN_TYPE_MISMATCH);
         }
 
         AuthRequest authRequest = new AuthRequest(
@@ -76,12 +77,12 @@ public class AuthenticateController {
         String traceId = request.get("traceId");
 
         if (username == null || traceId == null) {
-            throw new BusinessException("MISSING_PARAMS", "username and traceId are required");
+            throw new BusinessException(ErrorCode.MISSING_PARAMS, "username and traceId are required");
         }
 
         Optional<UdAccount> accountOpt = udAccountRepository.findByUsername(username);
         if (accountOpt.isEmpty()) {
-            return ApiResult.ok(AuthResult.failure("USER_NOT_FOUND", "User not found: " + username));
+            return ApiResult.ok(AuthResult.failure(ErrorCode.USER_NOT_FOUND.getCode(), "User not found: " + username));
         }
 
         UdAccount account = accountOpt.get();

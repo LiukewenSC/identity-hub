@@ -1,4 +1,4 @@
-package com.example.logindemo.service;
+package com.example.logindemo.service.impl;
 
 import com.example.logindemo.config.AppProperties;
 import com.example.logindemo.model.SpCodePayload;

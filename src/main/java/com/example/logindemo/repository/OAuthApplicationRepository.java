@@ -1,44 +1,12 @@
 package com.example.logindemo.repository;
 
 import com.example.logindemo.model.OAuthApplication;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.util.Optional;
 
-@Repository
-public class OAuthApplicationRepository {
+public interface OAuthApplicationRepository {
 
-    private final JdbcClient jdbcClient;
+    Optional<OAuthApplication> findByClientId(String clientId);
 
-    public OAuthApplicationRepository(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
-    }
-
-    public Optional<OAuthApplication> findByClientId(String clientId) {
-        return jdbcClient.sql("SELECT * FROM oauth_application WHERE client_id = :clientId")
-                .param("clientId", clientId)
-                .query((rs, rowNum) -> mapRow(rs))
-                .optional();
-    }
-
-    public Optional<OAuthApplication> findByApplicationId(String applicationId) {
-        return jdbcClient.sql("SELECT * FROM oauth_application WHERE application_id = :applicationId")
-                .param("applicationId", applicationId)
-                .query((rs, rowNum) -> mapRow(rs))
-                .optional();
-    }
-
-    private OAuthApplication mapRow(ResultSet rs) throws SQLException {
-        OAuthApplication app = new OAuthApplication();
-        app.setApplicationId(rs.getString("application_id"));
-        app.setApplicationName(rs.getString("application_name"));
-        app.setClientId(rs.getString("client_id"));
-        app.setClientSecret(rs.getString("client_secret"));
-        app.setRedirectUri(rs.getString("redirect_uri"));
-        app.setCreatedAt(rs.getLong("created_at"));
-        return app;
-    }
+    Optional<OAuthApplication> findByApplicationId(String applicationId);
 }

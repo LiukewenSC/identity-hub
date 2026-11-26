@@ -1,6 +1,7 @@
 package com.example.logindemo.filter;
 
-import com.example.logindemo.service.SessionCookieManager;
+import com.example.logindemo.exception.ErrorCode;
+import com.example.logindemo.service.impl.SessionCookieManager;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -54,7 +55,8 @@ public class CsrfFilter extends OncePerRequestFilter {
         if (cookieToken == null || paramToken == null || !cookieToken.equals(paramToken)) {
             response.setStatus(403);
             response.setContentType("application/json;charset=UTF-8");
-            response.getWriter().write("{\"success\":false,\"code\":\"CSRF_FAILED\",\"message\":\"CSRF token mismatch\"}");
+            response.getWriter().write("{\"success\":false,\"code\":\"" + ErrorCode.INVALID_CSRF_TOKEN.getCode()
+                    + "\",\"message\":\"" + ErrorCode.INVALID_CSRF_TOKEN.getMessage() + "\"}");
             return;
         }
 

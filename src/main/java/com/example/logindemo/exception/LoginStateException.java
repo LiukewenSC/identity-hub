@@ -2,19 +2,31 @@ package com.example.logindemo.exception;
 
 public class LoginStateException extends RuntimeException {
 
-    private final String code;
+    private final ErrorCode errorCode;
+    private final String customMessage;
 
-    public LoginStateException(String message) {
-        super(message);
-        this.code = "LOGIN_STATE_ERROR";
+    public LoginStateException(ErrorCode errorCode) {
+        super(errorCode.getMessage());
+        this.errorCode = errorCode;
+        this.customMessage = null;
     }
 
-    public LoginStateException(String code, String message) {
-        super(message);
-        this.code = code;
+    public LoginStateException(ErrorCode errorCode, String customMessage) {
+        super(customMessage);
+        this.errorCode = errorCode;
+        this.customMessage = customMessage;
     }
 
     public String getCode() {
-        return code;
+        return errorCode.getCode();
+    }
+
+    @Override
+    public String getMessage() {
+        return customMessage != null ? customMessage : errorCode.getMessage();
+    }
+
+    public ErrorCode getErrorCode() {
+        return errorCode;
     }
 }

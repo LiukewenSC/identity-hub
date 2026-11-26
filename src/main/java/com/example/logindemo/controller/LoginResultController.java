@@ -2,6 +2,7 @@ package com.example.logindemo.controller;
 
 import com.example.logindemo.controller.dto.FetchResultResponse;
 import com.example.logindemo.exception.BusinessException;
+import com.example.logindemo.exception.ErrorCode;
 import com.example.logindemo.model.ApiResult;
 import com.example.logindemo.model.LoginStage;
 import com.example.logindemo.model.LoginState;
@@ -28,7 +29,7 @@ public class LoginResultController {
             @LoginStateParam LoginState loginState,
             HttpServletRequest request, HttpServletResponse response) {
         if (loginState.getStage() != LoginStage.LOGIN_COMPLETE) {
-            throw new BusinessException("INVALID_STAGE", "fetch_result requires LOGIN_COMPLETE");
+            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "fetch_result requires LOGIN_COMPLETE");
         }
         return ApiResult.ok(loginService.fetchResult(loginState, request, response));
     }

@@ -1,12 +1,13 @@
 package com.example.logindemo.resolver;
 
+import com.example.logindemo.exception.ErrorCode;
 import com.example.logindemo.exception.LoginStateException;
 import com.example.logindemo.filter.CachedBodyRequestWrapper;
 import com.example.logindemo.model.LoginStage;
 import com.example.logindemo.model.LoginState;
 import com.example.logindemo.repository.LoginSessionRepository;
 import com.example.logindemo.repository.LoginStateRepository;
-import com.example.logindemo.service.SessionCookieManager;
+import com.example.logindemo.service.impl.SessionCookieManager;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,7 +46,7 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
                                   NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
         HttpServletRequest request = webRequest.getNativeRequest(HttpServletRequest.class);
         if (request == null) {
-            throw new LoginStateException("Unable to obtain HttpServletRequest");
+            throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE, "Unable to obtain HttpServletRequest");
         }
 
         // 1. Extract loginStateId
@@ -58,26 +59,26 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
 
         // 2. Validate format
         if (loginStateId == null || !loginStateId.startsWith("LS_")) {
-            throw new LoginStateException("INVALID_FORMAT", "Invalid login state ID format");
+            throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE_FORMAT);
         }
 
         // 3. Load from repository (includes expiry check)
         LoginState loginState = loginStateRepository.findById(loginStateId)
-                .orElseThrow(() -> new LoginStateException("NOT_FOUND", "Login state not found or expired"));
+                .orElseThrow(() -> new LoginStateException(ErrorCode.INVALID_LOGIN_STATE));
 
         // 4. Reject if FINISHED
         if (LoginStage.isFinal(loginState.getStage())) {
-            throw new LoginStateException("ALREADY_FINISHED", "Login flow has already ended");
+            throw new LoginStateException(ErrorCode.LOGIN_STATE_ALREADY_FINISHED);
         }
 
         // 5. Session binding check (P5 security requirement)
         if (loginState.getBindSessionId() != null) {
             String cookieSessionId = sessionCookieManager.readSessionId(request);
             if (cookieSessionId == null || !cookieSessionId.equals(loginState.getBindSessionId())) {
-                throw new LoginStateException("SESSION_MISMATCH", "Session binding mismatch");
+                throw new LoginStateException(ErrorCode.SESSION_BINDING_MISMATCH);
             }
             if (loginSessionRepository.findById(cookieSessionId).isEmpty()) {
-                throw new LoginStateException("SESSION_NOT_FOUND", "Bound session not found");
+                throw new LoginStateException(ErrorCode.SESSION_NOT_FOUND);
             }
         }
 
