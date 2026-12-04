@@ -10,9 +10,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Default implementation of PluginRegistry.
- * Automatically discovers Spring-managed AuthenticationPlugin beans at startup,
- * and supports dynamic registration for future external JAR loading.
+ * PluginRegistry 的默认实现：启动时自动发现 Spring 管理的 AuthenticationPlugin Bean，
+ * 并支持未来加载外部 JAR 时的动态注册。
  *
  * @author kewen
  * @since 2026-09-25

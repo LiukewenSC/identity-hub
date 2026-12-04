@@ -141,7 +141,7 @@ public class LoginServiceImpl implements LoginService {
         loginState.setCreatedAt(now);
         loginState.setExpiresAt(now + appProperties.getLoginStateTtlSeconds());
 
-        // Check for existing session (SSO reuse)
+        // 检查已有会话（SSO 复用）
         String existingSessionId = sessionCookieManager.readSessionId(request);
         if (existingSessionId != null) {
             Optional<LoginSession> sessionOpt = loginSessionRepository.findById(existingSessionId);
@@ -292,13 +292,13 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(ErrorCode.AUTH_SOURCE_NOT_IN_WHITELIST);
         }
 
-        // ATOMIC CONSUME: prevent replay attacks
+        // 原子消费，防止重放攻击
         int consumed = authTraceRepository.consumeTrace(traceId);
         if (consumed == 0) {
             throw new BusinessException(ErrorCode.TRACE_ALREADY_CONSUMED);
         }
 
-        // Validate user
+        // 校验用户状态
         UdAccount account = udAccountRepository.findByUuid(trace.getUserUuid())
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         if (!account.isEnabled()) {
@@ -311,11 +311,11 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(ErrorCode.USER_IS_ARCHIVED);
         }
 
-        // Write auth result to loginState
+        // 把认证结果写入登录态
         loginState.setStep1AuthnSourceUuid(trace.getEnterpriseAuthUuid());
         loginState.setUdAccountUuid(account.getUuid());
 
-        // Advance state machine
+        // 推进状态机
         LoginFlowEngine engine = new LoginFlowEngine(loginState, loginSessionRepository,
                 udAccountRepository, sessionCookieManager, request, response,
                 appProperties.getSessionTtlSeconds());
@@ -334,7 +334,7 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "fetch_result requires LOGIN_COMPLETE");
         }
 
-        // Parse spCodePayload to get the original SP request
+        // 反序列化 spCodePayload，还原 SP 原始请求
         SpCodePayload spPayload = null;
         if (loginState.getSpCodePayload() != null && !loginState.getSpCodePayload().isBlank()) {
             try {
@@ -344,7 +344,7 @@ public class LoginServiceImpl implements LoginService {
             }
         }
 
-        // Extract redirectUri and state from spCodePayload
+        // 从 spCodePayload 提取回跳地址与 state
         String redirectUri = null;
         String state = null;
 
@@ -360,11 +360,11 @@ public class LoginServiceImpl implements LoginService {
             }
         }
 
-        // Generate CSRD via application plugin
+        // 通过应用插件生成 CSRD
         CrossSiteRedirectDirective csrd = applicationPluginRegistry.getDefaultPlugin()
                 .generateCsrd(loginState, loginState.getUdAccountUuid(), redirectUri, state);
 
-        // Mark login state as finished (one-time consumption)
+        // 标记登录态为已结束（一次性消费）
         loginState.setStage(LoginStage.FINISHED);
         loginStateRepository.update(loginState);
 

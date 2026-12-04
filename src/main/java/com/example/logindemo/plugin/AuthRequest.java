@@ -1,7 +1,7 @@
 package com.example.logindemo.plugin;
 
 /**
- * Request object passed to InlineAuthenticationPlugin.authenticate()
+ * 传给 InlineAuthenticationPlugin.authenticate() 的认证请求对象。
  *
  * @author kewen
  * @since 2026-09-25

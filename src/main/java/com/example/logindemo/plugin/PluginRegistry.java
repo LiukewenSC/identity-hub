@@ -4,9 +4,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Central registry for all authentication plugins.
- * Automatically discovers Spring-managed AuthenticationPlugin beans at startup,
- * and supports dynamic registration for future external JAR loading.
+ * 认证插件中央注册表：启动时自动发现 Spring 管理的 AuthenticationPlugin Bean，
+ * 并支持未来加载外部 JAR 时的动态注册。
  *
  * @author kewen
  * @since 2026-09-25
@@ -19,8 +18,6 @@ public interface PluginRegistry {
     /** 返回当前已注册的全部插件。 */
     List<AuthenticationPlugin> getAllPlugins();
 
-    /**
-     * Register a plugin dynamically (for future external JAR loading).
-     */
+    /** 动态注册插件（用于未来加载外部 JAR 的场景）。 */
     void register(AuthenticationPlugin plugin);
 }

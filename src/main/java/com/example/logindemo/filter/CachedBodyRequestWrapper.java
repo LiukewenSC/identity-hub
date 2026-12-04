@@ -45,7 +45,7 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
 
             @Override
             public void setReadListener(ReadListener readListener) {
-                // no-op for cached body
+                // 缓存请求体无需实现读监听器
             }
 
             @Override

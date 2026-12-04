@@ -9,7 +9,7 @@ package com.example.logindemo.controller.dto;
  */
 public class TokenResponse {
 
-    /** Access Token。 */
+    /** 访问令牌（Access Token）。 */
     private String access_token;
 
     /** token 类型；当前实现为 Bearer。 */

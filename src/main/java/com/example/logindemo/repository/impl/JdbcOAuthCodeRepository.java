@@ -48,8 +48,7 @@ public class JdbcOAuthCodeRepository implements OAuthCodeRepository {
     }
 
     /**
-     * Atomically consume an authorization code: SELECT then DELETE within a transaction.
-     * Returns the code data if valid and not expired, empty otherwise.
+     * 原子消费授权码：事务内先 SELECT 再 DELETE；有效且未过期时返回授权码数据，否则返回空。
      */
     @Override
     @Transactional

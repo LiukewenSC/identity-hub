@@ -1,10 +1,8 @@
 package com.example.logindemo.plugin;
 
 /**
- * Host-side SPI callback for password validation.
- * The password plugin delegates actual credential verification to this service,
- * which is implemented by the host application (not the plugin).
- * This mirrors EO's PasswordAuthLoginService pattern.
+ * 宿主侧密码校验 SPI 回调：密码插件把实际凭据校验委托给宿主应用实现，
+ * 而不是由插件自身完成；对应 EO 的 PasswordAuthLoginService 模式。
  *
  * @author kewen
  * @since 2026-09-25

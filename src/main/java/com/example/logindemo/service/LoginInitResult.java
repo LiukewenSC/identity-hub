@@ -3,7 +3,7 @@ package com.example.logindemo.service;
 import com.example.logindemo.model.LoginSteps;
 
 /**
- * Internal result object for initLoginState.
+ * initLoginState 的内部结果对象。
  *
  * @author kewen
  * @since 2026-09-25

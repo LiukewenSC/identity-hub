@@ -106,7 +106,7 @@ public class AuthenticateController {
 
         UdAccount account = accountOpt.get();
 
-        // Update trace as authenticated
+        // 把认证轨迹标记为认证成功
         int updated = authTraceRepository.updateAuthResult(
                 traceId, account.getUsername(), account.getUuid(), account.getDisplayName(), true);
 

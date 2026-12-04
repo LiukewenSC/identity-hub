@@ -85,27 +85,27 @@ public class SecuritySSOFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 1. Parse OAuth2 authorize params
+        // 1. 解析 OAuth2 authorize 参数
         String clientId = request.getParameter("client_id");
         String redirectUri = request.getParameter("redirect_uri");
         String responseType = request.getParameter("response_type");
         String state = request.getParameter("state");
         String scope = request.getParameter("scope");
 
-        // 2. Validate
+        // 2. 校验必填参数
         if (clientId == null || redirectUri == null || !"code".equals(responseType)) {
             response.sendError(400, "Missing required OAuth2 parameters (client_id, redirect_uri, response_type=code)");
             return;
         }
 
-        // 3. Look up application
+        // 3. 查找应用
         OAuthApplication app = oAuthApplicationRepository.findByClientId(clientId).orElse(null);
         if (app == null) {
             response.sendError(400, "Unknown client_id: " + clientId);
             return;
         }
 
-        // 4. Build SpCodePayload
+        // 4. 构造 SpCodePayload
         SpCodePayload payload = new SpCodePayload();
         payload.setSpRedirectUrl(redirectUri);
         payload.setApplicationId(app.getApplicationId());
@@ -120,13 +120,13 @@ public class SecuritySSOFilter extends OncePerRequestFilter {
         payload.setParameters(params);
         payload.setPostParameters(List.of());
 
-        // 5. Encrypt to spCode
+        // 5. 加密为 spCode
         String spCode = spCodeCipher.encrypt(payload);
 
-        // 6. Init login state (handles SSO reuse internally)
+        // 6. 初始化登录态（内部处理 SSO 复用）
         LoginInitResult result = loginService.initLoginState(spCode, request, response);
 
-        // 7. Check if already LOGIN_COMPLETE (SSO reuse) — generate CSRD via application plugin
+        // 7. 已 LOGIN_COMPLETE（SSO 复用）时，通过应用插件直接生成 CSRD
         if (LoginStage.isComplete(result.getCurrentSteps().getStage())) {
             try {
                 LoginState loginState = loginStateRepository.findById(result.getLoginStateId()).orElse(null);
@@ -135,11 +135,11 @@ public class SecuritySSOFilter extends OncePerRequestFilter {
                     CrossSiteRedirectDirective csrd = plugin.generateCsrd(
                             loginState, loginState.getUdAccountUuid(), redirectUri, state);
 
-                    // Mark login state as finished
+                    // 标记登录态为已结束
                     loginState.setStage(LoginStage.FINISHED);
                     loginStateRepository.update(loginState);
 
-                    // Build redirect URL from CSRD
+                    // 根据 CSRD 拼接跳转 URL
                     StringBuilder url = new StringBuilder(csrd.getAction());
                     if (csrd.getParameters() != null && !csrd.getParameters().isEmpty()) {
                         url.append("?");
@@ -160,7 +160,7 @@ public class SecuritySSOFilter extends OncePerRequestFilter {
             }
         }
 
-        // 8. Normal path: redirect to login page
+        // 8. 常规路径：跳转登录页
         String loginUrl = "/frontend/login/#/login?loginStateId=" + result.getLoginStateId();
         response.sendRedirect(loginUrl);
     }

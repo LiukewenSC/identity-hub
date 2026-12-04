@@ -1,7 +1,7 @@
 package com.example.logindemo.plugin;
 
 /**
- * Result returned by InlineAuthenticationPlugin.authenticate()
+ * InlineAuthenticationPlugin.authenticate() 返回的认证结果。
  *
  * @author kewen
  * @since 2026-09-25

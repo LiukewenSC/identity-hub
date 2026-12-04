@@ -65,14 +65,14 @@ public class OAuthServiceImpl implements OAuthService {
             throw new BusinessException(ErrorCode.INVALID_CLIENT, "client_id and client_secret are required");
         }
 
-        // IMPORTANT: Validate client_secret BEFORE consuming the code
+        // 重要：先校验 client_secret，再消费授权码
         OAuthApplication app = oAuthApplicationRepository.findByClientId(clientId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CLIENT, "Unknown client_id"));
         if (!app.getClientSecret().equals(clientSecret)) {
             throw new BusinessException(ErrorCode.INVALID_CLIENT, "Invalid client_secret");
         }
 
-        // Now consume the code (atomic one-time use)
+        // 原子消费授权码（一次性）
         Optional<OAuthCode> codeOpt = oAuthCodeRepository.consumeCode(code);
         if (codeOpt.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_GRANT, "Invalid, expired, or already used authorization code");
@@ -80,17 +80,17 @@ public class OAuthServiceImpl implements OAuthService {
 
         OAuthCode oAuthCode = codeOpt.get();
 
-        // Validate client_id matches
+        // 校验 client_id 一致
         if (!clientId.equals(oAuthCode.getClientId())) {
             throw new BusinessException(ErrorCode.INVALID_GRANT, "Code was issued to a different client");
         }
 
-        // Validate redirect_uri matches
+        // 校验 redirect_uri 一致
         if (redirectUri != null && !redirectUri.equals(oAuthCode.getRedirectUri())) {
             throw new BusinessException(ErrorCode.INVALID_GRANT, "redirect_uri mismatch");
         }
 
-        // Generate access token
+        // 生成 Access Token
         String accessToken = "AT_" + UUID.randomUUID().toString().replace("-", "");
         long now = Instant.now().getEpochSecond();
 

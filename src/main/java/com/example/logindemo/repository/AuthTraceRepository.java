@@ -24,8 +24,7 @@ public interface AuthTraceRepository {
                          String displayName, boolean authSuccess);
 
     /**
-     * Atomically consume an authenticated trace. Returns affected row count.
-     * Only succeeds if status=AUTHENTICATED and not expired.
+     * 原子消费已认证的轨迹：返回受影响行数，仅当状态为 AUTHENTICATED 且未过期时成功。
      */
     int consumeTrace(String traceId);
 

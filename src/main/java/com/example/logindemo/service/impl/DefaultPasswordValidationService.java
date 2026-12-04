@@ -11,8 +11,7 @@ import org.springframework.stereotype.Service;
 import java.util.Optional;
 
 /**
- * Default implementation of PasswordValidationService.
- * Validates user credentials against UdAccount repository using BCrypt.
+ * PasswordValidationService 的默认实现：基于 UdAccount 仓储与 BCrypt 校验用户凭据。
  *
  * @author kewen
  * @since 2026-09-25
@@ -33,7 +32,7 @@ public class DefaultPasswordValidationService implements PasswordValidationServi
     /** 依次检查账号存在性、锁定/启用/归档状态与 BCrypt 密码；任一失败返回对应错误码。 */
     @Override
     public PasswordValidateResult validatePassword(String username, String password) {
-        // 1. Find user by username
+        // 1. 按用户名查询用户
         Optional<UdAccount> accountOpt = udAccountRepository.findByUsername(username);
         if (accountOpt.isEmpty()) {
             return PasswordValidateResult.failure(ErrorCode.USER_NOT_FOUND.getCode());
@@ -41,7 +40,7 @@ public class DefaultPasswordValidationService implements PasswordValidationServi
 
         UdAccount account = accountOpt.get();
 
-        // 2. Check user status
+        // 2. 校验用户状态
         if (account.isLocked()) {
             return PasswordValidateResult.failure(ErrorCode.USER_IS_LOCKED.getCode());
         }
@@ -52,12 +51,12 @@ public class DefaultPasswordValidationService implements PasswordValidationServi
             return PasswordValidateResult.failure(ErrorCode.USER_IS_ARCHIVED.getCode());
         }
 
-        // 3. Validate password with BCrypt
+        // 3. 用 BCrypt 校验密码
         if (!passwordEncoder.matches(password, account.getPasswordHash())) {
             return PasswordValidateResult.failure(ErrorCode.USER_ERROR_PASSWORD.getCode());
         }
 
-        // 4. Success
+        // 4. 校验成功
         return PasswordValidateResult.success(
                 account.getUuid(),
                 account.getUsername(),

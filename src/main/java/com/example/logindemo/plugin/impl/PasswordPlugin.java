@@ -10,9 +10,8 @@ import com.example.logindemo.repository.AuthTraceRepository;
 import org.springframework.stereotype.Component;
 
 /**
- * Built-in password authentication plugin.
- * Delegates actual credential verification to PasswordValidationService (host SPI),
- * then updates the AuthTrace with the authentication result.
+ * 内置密码认证插件：把实际凭据校验委托给 PasswordValidationService（宿主 SPI），
+ * 然后把认证结果写回 AuthTrace。
  *
  * @author kewen
  * @since 2026-09-25
@@ -49,8 +48,8 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
 
     @Override
     public String buildAuthUrl(String traceId, String enterpriseAuthId, String redirectUri) {
-        // For inline plugins, return a URL to the frontend password form.
-        // The frontend will render a password form and POST to validate_password endpoint.
+        // 内联插件返回前端密码表单的地址；
+        // 前端渲染密码表单后 POST 到 validate_password 端点。
         return "/frontend/login/#/password?traceId=" + traceId
                 + "&enterpriseAuthId=" + enterpriseAuthId;
     }
@@ -58,7 +57,7 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
     /** 委托宿主 SPI 校验密码；成功时把用户身份写回 AuthTrace，失败返回错误码。 */
     @Override
     public AuthResult authenticate(AuthRequest request) {
-        // 1. Delegate to host SPI for actual password validation
+        // 1. 委托宿主 SPI 做实际密码校验
         PasswordValidateResult result = passwordValidationService.validatePassword(
                 request.getUsername(), request.getPassword());
 
@@ -66,7 +65,7 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
             return AuthResult.failure(result.getErrorCode(), "Authentication failed");
         }
 
-        // 2. On success, update the trace with user identity
+        // 2. 成功后把用户身份写回认证轨迹
         authTraceRepository.updateAuthResult(
                 request.getTraceId(),
                 result.getUsername(),

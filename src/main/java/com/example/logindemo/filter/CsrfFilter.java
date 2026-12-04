@@ -39,15 +39,15 @@ public class CsrfFilter extends OncePerRequestFilter {
             return true;
         }
         String path = request.getRequestURI();
-        // Skip token endpoint (external client calls)
+        // 跳过 token 端点（外部客户端调用）
         if ("/oauth/token".equals(path)) {
             return true;
         }
-        // Skip plugin authenticate endpoints
+        // 跳过插件认证端点
         if (path.startsWith("/api/bff/v2.0/public/authenticate/")) {
             return true;
         }
-        // Skip init_login_state (no CSRF cookie set yet at login start)
+        // 跳过 init_login_state（登录开始时尚未下发 CSRF cookie）
         if (path.endsWith("/init_login_state")) {
             return true;
         }
@@ -59,7 +59,7 @@ public class CsrfFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        // __csrf_token comes as a QUERY parameter even on POST requests (EO behavior)
+        // __csrf_token 即使 POST 也以查询参数传递（沿用 EO 行为）
         String paramToken = request.getParameter("__csrf_token");
         String cookieToken = sessionCookieManager.readCsrfToken(request);
 

@@ -32,14 +32,14 @@ public class OAuthController {
     /** authorization_code 换 token：失败按 OAuth2 约定返回 400 与 error/error_description。 */
     @PostMapping("/oauth/token")
     public ResponseEntity<?> token(HttpServletRequest request) {
-        // Support both query params and form body
+        // 同时支持查询参数与表单体
         String grantType = request.getParameter("grant_type");
         String code = request.getParameter("code");
         String clientId = request.getParameter("client_id");
         String clientSecret = request.getParameter("client_secret");
         String redirectUri = request.getParameter("redirect_uri");
 
-        // Also check Authorization header for Basic auth
+        // 同时检查 Authorization 头中的 Basic 认证
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Basic ")) {
             try {
@@ -55,7 +55,7 @@ public class OAuthController {
                     }
                 }
             } catch (Exception e) {
-                // ignore malformed Basic auth
+                // 忽略格式错误的 Basic 认证
             }
         }
 

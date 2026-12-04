@@ -1,7 +1,7 @@
 package com.example.logindemo.plugin;
 
 /**
- * Result of password validation from host-side SPI.
+ * 宿主侧密码校验 SPI 返回的校验结果。
  *
  * @author kewen
  * @since 2026-09-25

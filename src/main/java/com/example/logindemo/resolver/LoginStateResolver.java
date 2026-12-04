@@ -68,7 +68,7 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
             throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE, "Unable to obtain HttpServletRequest");
         }
 
-        // 1. Extract loginStateId
+        // 1. 提取 loginStateId
         String loginStateId = null;
         if ("GET".equalsIgnoreCase(request.getMethod())) {
             loginStateId = request.getParameter("loginStateId");
@@ -76,21 +76,21 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
             loginStateId = extractLoginStateIdFromBody(request);
         }
 
-        // 2. Validate format
+        // 2. 校验格式
         if (loginStateId == null || !loginStateId.startsWith("LS_")) {
             throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE_FORMAT);
         }
 
-        // 3. Load from repository (includes expiry check)
+        // 3. 从仓储加载（包含过期校验）
         LoginState loginState = loginStateRepository.findById(loginStateId)
                 .orElseThrow(() -> new LoginStateException(ErrorCode.INVALID_LOGIN_STATE));
 
-        // 4. Reject if FINISHED
+        // 4. 已结束则拒绝
         if (LoginStage.isFinal(loginState.getStage())) {
             throw new LoginStateException(ErrorCode.LOGIN_STATE_ALREADY_FINISHED);
         }
 
-        // 5. Session binding check (P5 security requirement)
+        // 5. 会话绑定校验（P5 安全要求）
         if (loginState.getBindSessionId() != null) {
             String cookieSessionId = sessionCookieManager.readSessionId(request);
             if (cookieSessionId == null || !cookieSessionId.equals(loginState.getBindSessionId())) {
@@ -119,7 +119,7 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
                 }
             }
         } catch (Exception e) {
-            // Failed to parse body - return null
+            // 解析失败返回 null
         }
         return null;
     }

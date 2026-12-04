@@ -16,11 +16,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * State machine core. NOT a Spring bean - instantiated per request.
- * Replicates EO's LoginFlowEngine.next() algorithm.
- *
  * 登录状态机核心：从当前阶段向后推进，按需进入 2FA 或改密、跳过不需要的阶段；
- * 到达 LOGIN_COMPLETE 时创建或复用登录会话。非 Spring Bean，由调用方按请求实例化。
+ * 到达 LOGIN_COMPLETE 时创建或复用登录会话。非 Spring Bean，由调用方按请求实例化，
+ * 算法复刻 EO 的 LoginFlowEngine.next()。
  *
  * @author kewen
  * @since 2026-09-25
@@ -65,10 +63,7 @@ public class LoginFlowEngine {
     }
 
     /**
-     * Core state machine progression. Loops through stages, asking each if it's needed.
-     * Skips stages that aren't required. On LOGIN_COMPLETE, creates/reuses session.
-     *
-     * 中文说明：按 LoginStage 的声明顺序逐级推进；WAIT_STEP2_AUTHN 与
+     * 核心状态机推进：按 LoginStage 的声明顺序逐级推进；WAIT_STEP2_AUTHN 与
      * WAIT_CHANGE_PASSWORD 仅在对应判定为真时停留，否则跳过；到达 LOGIN_COMPLETE 时建立会话。
      */
     public LoginStage next(LoginStage currentStage) {
@@ -113,21 +108,19 @@ public class LoginFlowEngine {
         }
     }
 
-    /** Demo: always returns false (skip 2FA). Override for real implementation. */
+    /** Demo 恒返回 false（跳过 2FA）；真实实现可覆盖该方法。 */
     protected boolean needStep2Authn() {
         return false;
     }
 
-    /** Demo: always returns false (skip change password). Override for real implementation. */
+    /** Demo 恒返回 false（跳过改密）；真实实现可覆盖该方法。 */
     protected boolean needChangePassword() {
         return false;
     }
 
     /**
-     * Create or reuse login session on LOGIN_COMPLETE.
-     *
-     * 中文说明：已有 bindSessionId 且会话存在时复用并追加本次认证源、刷新时间与过期时间；
-     * 否则创建 SS_ 前缀的新会话并写入会话 cookie。
+     * 在 LOGIN_COMPLETE 阶段创建或复用登录会话：已有 bindSessionId 且会话存在时复用，
+     * 追加本次认证源并刷新时间与过期时间；否则创建 SS_ 前缀的新会话并写入会话 cookie。
      */
     private void initLoginSession() {
         if (loginState.getBindSessionId() != null) {
@@ -148,14 +141,14 @@ public class LoginFlowEngine {
                 sessionCookieManager.writeSessionCookie(response, session.getSessionId());
                 return;
             }
-            // If session not found, fall through to create new
+            // 会话不存在时继续走新建流程
         }
 
-        // Create new session
+        // 创建新会话
         String sessionId = "SS_" + UUID.randomUUID().toString().replace("-", "");
         long now = Instant.now().getEpochSecond();
 
-        // Look up username from account
+        // 从账号补齐用户名
         String username = null;
         if (loginState.getUdAccountUuid() != null) {
             Optional<UdAccount> accountOpt = udAccountRepository.findByUuid(loginState.getUdAccountUuid());

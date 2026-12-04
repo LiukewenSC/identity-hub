@@ -79,7 +79,7 @@ public class LoginAuthController {
                 }
             }
         } catch (Exception e) {
-            // ignore
+            // 忽略解析异常
         }
         return null;
     }
