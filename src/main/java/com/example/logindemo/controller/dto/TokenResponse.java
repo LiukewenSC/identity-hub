@@ -1,9 +1,21 @@
 package com.example.logindemo.controller.dto;
 
+/**
+ * OAuth2 token 响应字段形状（遗留 DTO）：当前 /oauth/token 直接返回 Map，
+ * 未使用该 DTO。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 public class TokenResponse {
 
+    /** Access Token。 */
     private String access_token;
+
+    /** token 类型；当前实现为 Bearer。 */
     private String token_type;
+
+    /** 过期秒数；来自 AppProperties.accessTokenTtlSeconds。 */
     private int expires_in;
 
     public TokenResponse() {

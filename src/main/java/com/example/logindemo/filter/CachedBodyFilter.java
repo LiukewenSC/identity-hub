@@ -11,10 +11,18 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+/**
+ * 请求体缓存过滤器：对 JSON POST 请求包装为 CachedBodyRequestWrapper，
+ * 使后续参数解析器可以重复读取请求体。最高优先级执行。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class CachedBodyFilter extends OncePerRequestFilter {
 
+    /** 仅包装 JSON POST 请求，其余请求直接放行。 */
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,

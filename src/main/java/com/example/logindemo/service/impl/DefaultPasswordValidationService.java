@@ -13,17 +13,24 @@ import java.util.Optional;
 /**
  * Default implementation of PasswordValidationService.
  * Validates user credentials against UdAccount repository using BCrypt.
+ *
+ * @author kewen
+ * @since 2026-09-25
  */
 @Service
 public class DefaultPasswordValidationService implements PasswordValidationService {
 
+    /** 用户账号仓储，按用户名加载账号。 */
     private final UdAccountRepository udAccountRepository;
+
+    /** BCrypt 密码比对器。 */
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public DefaultPasswordValidationService(UdAccountRepository udAccountRepository) {
         this.udAccountRepository = udAccountRepository;
     }
 
+    /** 依次检查账号存在性、锁定/启用/归档状态与 BCrypt 密码；任一失败返回对应错误码。 */
     @Override
     public PasswordValidateResult validatePassword(String username, String password) {
         // 1. Find user by username

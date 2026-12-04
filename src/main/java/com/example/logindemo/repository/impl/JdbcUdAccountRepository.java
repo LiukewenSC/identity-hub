@@ -9,9 +9,16 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
 
+/**
+ * 用户账号仓储的 JdbcClient 实现：查询 ud_account 表并支持密码哈希更新。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Repository
 public class JdbcUdAccountRepository implements UdAccountRepository {
 
+    /** JDBC 客户端，直接执行 SQL。 */
     private final JdbcClient jdbcClient;
 
     public JdbcUdAccountRepository(JdbcClient jdbcClient) {
@@ -42,6 +49,7 @@ public class JdbcUdAccountRepository implements UdAccountRepository {
                 .update();
     }
 
+    /** 把 ud_account 行映射为实体。 */
     private UdAccount mapRow(ResultSet rs) throws SQLException {
         UdAccount account = new UdAccount();
         account.setUuid(rs.getString("uuid"));

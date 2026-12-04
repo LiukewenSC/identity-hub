@@ -2,11 +2,25 @@ package com.example.logindemo.model;
 
 import java.util.List;
 
+/**
+ * 跨站跳转指令（CSRD）：描述登录完成后如何把浏览器送回 SP，
+ * 由前端 handleCsrdRedirect 消费；method=GET 拼 query，method=POST 提交隐藏表单。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 public class CrossSiteRedirectDirective {
 
+    /** 跳转目标地址（SP 的回调地址）。 */
     private String action;
+
+    /** 跳转方法：GET 或 POST。 */
     private String method;
+
+    /** query 参数列表（GET 时使用）。 */
     private List<KeyValue> parameters;
+
+    /** 表单参数列表（POST 时使用）。 */
     private List<KeyValue> postParameters;
 
     public CrossSiteRedirectDirective() {

@@ -12,16 +12,26 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+/**
+ * CSRF 校验过滤器：非安全方法且未豁免的请求，必须携带与 cookie 一致的
+ * __csrf_token 查询参数，否则返回 403 JSON。过滤器顺序为 20
+ * （在 SecuritySSOFilter 之后执行）。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Component
 @Order(20)
 public class CsrfFilter extends OncePerRequestFilter {
 
+    /** 会话 cookie 管理器，用于读取 CSRF cookie。 */
     private final SessionCookieManager sessionCookieManager;
 
     public CsrfFilter(SessionCookieManager sessionCookieManager) {
         this.sessionCookieManager = sessionCookieManager;
     }
 
+    /** 豁免 GET/HEAD/OPTIONS、token 端点、插件认证端点与 init_login_state（此时尚无 CSRF cookie）。 */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String method = request.getMethod();
@@ -44,6 +54,7 @@ public class CsrfFilter extends OncePerRequestFilter {
         return false;
     }
 
+    /** 比对查询参数与 cookie 中的 CSRF 令牌，不一致时直接输出 403 JSON。 */
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,

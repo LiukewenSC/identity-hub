@@ -15,10 +15,20 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * 登录会话仓储的 JdbcClient 实现：直接操作 login_session 表；
+ * finish_auth_ids 列表以 JSON 文本存储。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Repository
 public class JdbcLoginSessionRepository implements LoginSessionRepository {
 
+    /** JDBC 客户端，直接执行 SQL。 */
     private final JdbcClient jdbcClient;
+
+    /** JSON 序列化器，用于列表字段与数据库文本的互转。 */
     private final ObjectMapper objectMapper;
 
     public JdbcLoginSessionRepository(JdbcClient jdbcClient, ObjectMapper objectMapper) {
@@ -51,6 +61,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
                 .update();
     }
 
+    /** 查询条件包含 expires_at > now，过期的会话视为不存在。 */
     @Override
     public Optional<LoginSession> findById(String sessionId) {
         long now = Instant.now().getEpochSecond();
@@ -92,6 +103,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
                 .update();
     }
 
+    /** 仅对未过期会话生效；touch_time 取当前时间，expires_at 顺延到 newExpiresAt。 */
     @Override
     public void touch(String sessionId, long newExpiresAt) {
         long now = Instant.now().getEpochSecond();
@@ -106,6 +118,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
                 .update();
     }
 
+    /** 把 login_session 行映射为实体；JSON 列表字段反序列化为 List。 */
     private LoginSession mapRow(ResultSet rs) throws SQLException {
         LoginSession session = new LoginSession();
         session.setSessionId(rs.getString("session_id"));
@@ -123,6 +136,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
         return session;
     }
 
+    /** 把字符串列表序列化为 JSON 文本；null 保持 null。 */
     private String toJson(List<String> list) {
         if (list == null) {
             return null;
@@ -134,6 +148,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
         }
     }
 
+    /** 把 JSON 文本反序列化为字符串列表；null 或空白返回空列表。 */
     private List<String> fromJson(String json) {
         if (json == null || json.isBlank()) {
             return Collections.emptyList();

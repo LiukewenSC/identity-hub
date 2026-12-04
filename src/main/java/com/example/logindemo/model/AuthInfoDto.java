@@ -1,14 +1,35 @@
 package com.example.logindemo.model;
 
+/**
+ * 认证源列表项：list_first_authns 返回给前端渲染认证方式选择。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 public class AuthInfoDto {
 
+    /** 认证源展示名称。 */
     private String name;
+
+    /** 认证源 UUID。 */
     private String enterpriseAuthUuid;
+
+    /** 认证源业务标识。 */
     private String enterpriseAuthId;
+
+    /** 认证插件 ID。 */
     private String authId;
+
+    /** 交互类型字符串：INLINE 或 REDIRECT。 */
     private String authType;
+
+    /** 认证源安全等级。 */
     private int securityLevel;
+
+    /** 是否启用。 */
     private boolean enabled;
+
+    /** 是否自动登录；当前列表接口固定返回 false。 */
     private boolean autoLogin;
 
     public AuthInfoDto() {

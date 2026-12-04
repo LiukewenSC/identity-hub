@@ -9,9 +9,16 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
 
+/**
+ * OAuth2 应用仓储的 JdbcClient 实现：查询 oauth_application 表。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Repository
 public class JdbcOAuthApplicationRepository implements OAuthApplicationRepository {
 
+    /** JDBC 客户端，直接执行 SQL。 */
     private final JdbcClient jdbcClient;
 
     public JdbcOAuthApplicationRepository(JdbcClient jdbcClient) {
@@ -34,6 +41,7 @@ public class JdbcOAuthApplicationRepository implements OAuthApplicationRepositor
                 .optional();
     }
 
+    /** 把 oauth_application 行映射为实体。 */
     private OAuthApplication mapRow(ResultSet rs) throws SQLException {
         OAuthApplication app = new OAuthApplication();
         app.setApplicationId(rs.getString("application_id"));

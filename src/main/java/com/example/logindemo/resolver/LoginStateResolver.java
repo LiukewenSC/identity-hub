@@ -18,12 +18,26 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
+/**
+ * 登录态参数解析器：从 GET 查询参数或 POST JSON body 中提取 loginStateId，
+ * 加载并校验登录态（LS_ 格式、未过期、未 FINISHED、会话绑定一致）。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Component
 public class LoginStateResolver implements HandlerMethodArgumentResolver {
 
+    /** 登录态仓储。 */
     private final LoginStateRepository loginStateRepository;
+
+    /** 登录会话仓储，用于校验绑定会话仍然存在。 */
     private final LoginSessionRepository loginSessionRepository;
+
+    /** 会话 cookie 读写器，用于比对绑定会话。 */
     private final SessionCookieManager sessionCookieManager;
+
+    /** JSON 解析器，用于从请求体提取 loginStateId。 */
     private final ObjectMapper objectMapper;
 
     public LoginStateResolver(LoginStateRepository loginStateRepository,
@@ -36,11 +50,16 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
         this.objectMapper = objectMapper;
     }
 
+    /** 仅解析标注了 {@link LoginStateParam} 的参数。 */
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
         return parameter.hasParameterAnnotation(LoginStateParam.class);
     }
 
+    /**
+     * 解析步骤：GET 取 loginStateId 查询参数、POST 取 JSON body；校验 LS_ 前缀；
+     * 加载未过期登录态；拒绝 FINISHED；当登录态绑定会话时要求 cookie 会话一致且仍存在。
+     */
     @Override
     public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
                                   NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
@@ -85,6 +104,7 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
         return loginState;
     }
 
+    /** 从缓存的 JSON 请求体中读取 loginStateId 字段；解析失败返回 null。 */
     private String extractLoginStateIdFromBody(HttpServletRequest request) {
         try {
             if (request instanceof CachedBodyRequestWrapper wrapper) {

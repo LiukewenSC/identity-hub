@@ -2,13 +2,25 @@ package com.example.logindemo.plugin;
 
 /**
  * Request object passed to InlineAuthenticationPlugin.authenticate()
+ *
+ * @author kewen
+ * @since 2026-09-25
  */
 public class AuthRequest {
 
+    /** 本次认证轨迹 ID，插件据此更新 AuthTrace。 */
     private String traceId;
+
+    /** 认证源业务标识。 */
     private String enterpriseAuthId;
+
+    /** 用户名。 */
     private String username;
+
+    /** 明文密码，仅在内存中传递。 */
     private String password;
+
+    /** 发起登录的 OAuth2 客户端 ID；当前无插件读取，属预留字段。 */
     private String clientId;
 
     public AuthRequest() {

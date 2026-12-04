@@ -11,9 +11,17 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
 
+/**
+ * 认证轨迹仓储的 JdbcClient 实现：直接操作 auth_trace 表；
+ * 认证结果更新与一次性消费都通过带状态条件的 UPDATE 完成。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Repository
 public class JdbcAuthTraceRepository implements AuthTraceRepository {
 
+    /** JDBC 客户端，直接执行 SQL。 */
     private final JdbcClient jdbcClient;
 
     public JdbcAuthTraceRepository(JdbcClient jdbcClient) {
@@ -57,6 +65,7 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
                 .optional();
     }
 
+    /** 仅更新 PENDING 且未过期的轨迹；成功置 AUTHENTICATED，失败回到 PENDING；返回受影响行数。 */
     @Override
     public int updateAuthResult(String traceId, String username, String userUuid,
                                 String displayName, boolean authSuccess) {
@@ -100,6 +109,7 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
                 .update();
     }
 
+    /** 把 auth_trace 行映射为实体。 */
     private AuthTrace mapRow(ResultSet rs) throws SQLException {
         AuthTrace trace = new AuthTrace();
         trace.setTraceId(rs.getString("trace_id"));

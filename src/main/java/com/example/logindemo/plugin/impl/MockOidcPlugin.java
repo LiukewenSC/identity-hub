@@ -8,6 +8,9 @@ import org.springframework.stereotype.Component;
  * Mock OIDC authentication plugin (proves extensibility).
  * In a real system, this would redirect to an external OIDC IdP.
  * The callback would then update the AuthTrace with user identity.
+ *
+ * @author kewen
+ * @since 2026-09-25
  */
 @Component
 public class MockOidcPlugin implements AuthenticationPlugin {

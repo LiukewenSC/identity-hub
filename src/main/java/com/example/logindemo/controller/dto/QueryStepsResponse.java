@@ -2,8 +2,15 @@ package com.example.logindemo.controller.dto;
 
 import com.example.logindemo.model.LoginSteps;
 
+/**
+ * 查询登录步骤的响应。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 public class QueryStepsResponse {
 
+    /** 当前步骤快照。 */
     private LoginSteps currentSteps;
 
     public QueryStepsResponse() {

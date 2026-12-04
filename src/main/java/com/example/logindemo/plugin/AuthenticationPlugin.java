@@ -6,6 +6,9 @@ import com.example.logindemo.model.AuthType;
  * Core SPI for authentication source plugins.
  * All authentication methods (password, OIDC, OTP, etc.) must implement this interface.
  * The main login flow only interacts with plugins through this SPI and traceId.
+ *
+ * @author kewen
+ * @since 2026-09-25
  */
 public interface AuthenticationPlugin {
 

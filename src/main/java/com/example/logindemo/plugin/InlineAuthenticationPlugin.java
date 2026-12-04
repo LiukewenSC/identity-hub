@@ -4,6 +4,9 @@ package com.example.logindemo.plugin;
  * Extended SPI for inline authentication plugins.
  * These plugins handle credential validation directly in the backend,
  * rather than redirecting to an external provider.
+ *
+ * @author kewen
+ * @since 2026-09-25
  */
 public interface InlineAuthenticationPlugin extends AuthenticationPlugin {
 

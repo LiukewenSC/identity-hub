@@ -11,9 +11,17 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Optional;
 
+/**
+ * OAuth 授权码仓储的 JdbcClient 实现：oauth_code 表的写入，
+ * 以及在事务内 SELECT + DELETE 完成的一次性消费。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Repository
 public class JdbcOAuthCodeRepository implements OAuthCodeRepository {
 
+    /** JDBC 客户端，直接执行 SQL。 */
     private final JdbcClient jdbcClient;
 
     public JdbcOAuthCodeRepository(JdbcClient jdbcClient) {
@@ -62,6 +70,7 @@ public class JdbcOAuthCodeRepository implements OAuthCodeRepository {
         return result;
     }
 
+    /** 把 oauth_code 行映射为实体。 */
     private OAuthCode mapRow(ResultSet rs) throws SQLException {
         OAuthCode code = new OAuthCode();
         code.setCode(rs.getString("code"));

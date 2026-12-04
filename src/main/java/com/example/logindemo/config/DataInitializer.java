@@ -12,23 +12,34 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
+/**
+ * 启动数据初始化：确保 ./data 目录存在，并把种子账号的明文初始密码
+ * 转换为 BCrypt 哈希（仅当当前值不是 $2a$ 哈希时）。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Component
 public class DataInitializer implements CommandLineRunner {
 
+    /** 日志。 */
     private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);
 
+    /** 用户账号仓储。 */
     private final UdAccountRepository udAccountRepository;
 
     public DataInitializer(UdAccountRepository udAccountRepository) {
         this.udAccountRepository = udAccountRepository;
     }
 
+    /** 应用启动后执行：创建数据目录并初始化种子账号密码。 */
     @Override
     public void run(String... args) {
         ensureDataDirectory();
         initializePasswords();
     }
 
+    /** 确保 ./data 目录存在；创建失败只记录警告，不阻断启动。 */
     private void ensureDataDirectory() {
         Path dataDir = Paths.get("./data");
         if (!Files.exists(dataDir)) {
@@ -41,6 +52,7 @@ public class DataInitializer implements CommandLineRunner {
         }
     }
 
+    /** 为 admin（admin123）与 user1（password1）写入 BCrypt 哈希；已是哈希则跳过。 */
     private void initializePasswords() {
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 

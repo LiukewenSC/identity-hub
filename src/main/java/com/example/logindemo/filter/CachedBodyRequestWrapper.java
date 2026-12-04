@@ -10,15 +10,25 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 
+/**
+ * 可重复读取请求体的 HttpServletRequest 包装：构造时一次性缓存 body，
+ * 每次 getInputStream/getReader 都返回基于缓存的新流。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
 
+    /** 构造时缓存的原始请求体字节。 */
     private final byte[] cachedBody;
 
+    /** 读取并缓存原始请求体。 */
     public CachedBodyRequestWrapper(HttpServletRequest request) throws IOException {
         super(request);
         this.cachedBody = request.getInputStream().readAllBytes();
     }
 
+    /** 每次调用返回一个基于缓存的新 ServletInputStream。 */
     @Override
     public ServletInputStream getInputStream() {
         ByteArrayInputStream bais = new ByteArrayInputStream(cachedBody);
@@ -50,6 +60,7 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
         return new BufferedReader(new InputStreamReader(getInputStream()));
     }
 
+    /** 返回缓存的原始请求体字节。 */
     public byte[] getCachedBody() {
         return cachedBody;
     }

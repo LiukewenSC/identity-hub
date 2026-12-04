@@ -12,15 +12,24 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * OAuth2 / OIDC 端点：token 交换与 userinfo 查询。
+ * 参数同时支持 query 与 form 形式，客户端凭据也支持 Basic 认证头。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @RestController
 public class OAuthController {
 
+    /** OAuth2 端点服务。 */
     private final OAuthService oAuthService;
 
     public OAuthController(OAuthService oAuthService) {
         this.oAuthService = oAuthService;
     }
 
+    /** authorization_code 换 token：失败按 OAuth2 约定返回 400 与 error/error_description。 */
     @PostMapping("/oauth/token")
     public ResponseEntity<?> token(HttpServletRequest request) {
         // Support both query params and form body
@@ -65,6 +74,7 @@ public class OAuthController {
         }
     }
 
+    /** 用 Bearer token 查询用户声明；缺失或无效时返回 401 与 OAuth2 错误体。 */
     @GetMapping("/oidc/userinfo")
     public ResponseEntity<?> userinfo(HttpServletRequest request) {
         String authHeader = request.getHeader("Authorization");

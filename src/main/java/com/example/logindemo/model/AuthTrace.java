@@ -1,20 +1,54 @@
 package com.example.logindemo.model;
 
+/**
+ * 认证轨迹：一次认证交互的一次性凭据。主流程只通过 traceId 与认证插件交互，
+ * 认证成功后可被登录流程原子消费一次。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 public class AuthTrace {
 
+    /** 认证轨迹 ID，begin_auth 时生成，作为一次认证交互的凭据。 */
     private String traceId;
+
+    /** 认证插件 ID，例如 system_plugin_password。 */
     private String authId;
+
+    /** 认证源 UUID（对应 enterprise_auth 表）。 */
     private String enterpriseAuthUuid;
+
+    /** 认证源业务标识，由前端发起认证时传入。 */
     private String enterpriseAuthId;
+
+    /** 所属登录态 ID。 */
     private String loginStateId;
+
+    /** 认证回调地址（跳转类认证使用）。 */
     private String redirectUri;
+
+    /** 轨迹状态：PENDING、AUTHENTICATED、CONSUMED。 */
     private TraceStatus status;
+
+    /** 认证返回的用户名。 */
     private String username;
+
+    /** 认证返回的显示名。 */
     private String displayName;
+
+    /** OIDC 的 openId；当前 Demo 无业务写入点，仅随实体持久化往返，属预留字段。 */
     private String openId;
+
+    /** 认证匹配到的用户 UUID。 */
     private String userUuid;
+
+    /** 认证是否成功。 */
     private boolean authSuccess;
+
+    /** 创建时间（epoch 秒）。 */
     private long createdAt;
+
+    /** 过期时间（epoch 秒），由 AppProperties.traceTtlSeconds 计算。 */
     private long expiresAt;
 
     public AuthTrace() {

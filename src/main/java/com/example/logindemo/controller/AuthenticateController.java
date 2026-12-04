@@ -19,13 +19,27 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * 插件认证端点：内联插件（密码）校验与 Mock OIDC 登录回调，
+ * 路径前缀 /api/bff/v2.0/public/authenticate。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @RestController
 @RequestMapping("/api/bff/v2.0/public/authenticate")
 public class AuthenticateController {
 
+    /** 认证插件注册表。 */
     private final PluginRegistry pluginRegistry;
+
+    /** 企业认证源仓储，按路径中的认证源标识加载配置。 */
     private final EnterpriseAuthRepository enterpriseAuthRepository;
+
+    /** 认证轨迹仓储，Mock OIDC 回调时回写认证结果。 */
     private final AuthTraceRepository authTraceRepository;
+
+    /** 用户账号仓储，Mock OIDC 回调时按用户名匹配账号。 */
     private final UdAccountRepository udAccountRepository;
 
     public AuthenticateController(PluginRegistry pluginRegistry,
@@ -38,6 +52,10 @@ public class AuthenticateController {
         this.udAccountRepository = udAccountRepository;
     }
 
+    /**
+     * 内联插件密码校验：按路径中的认证源找到插件，用请求体中的凭据认证。
+     * 认证源以路径变量为准，body 中的 enterpriseAuthId 未被读取。
+     */
     @PostMapping("/{enterpriseAuthId}/validate_password")
     public ApiResult<AuthResult> validatePassword(
             @PathVariable String enterpriseAuthId,
@@ -69,6 +87,7 @@ public class AuthenticateController {
         return ApiResult.ok(result);
     }
 
+    /** Mock OIDC 回调：按用户名匹配账号并把 trace 标记为认证成功；仅用于演示跳转型认证。 */
     @PostMapping("/{enterpriseAuthId}/mock_oidc_login")
     public ApiResult<AuthResult> mockOidcLogin(
             @PathVariable String enterpriseAuthId,

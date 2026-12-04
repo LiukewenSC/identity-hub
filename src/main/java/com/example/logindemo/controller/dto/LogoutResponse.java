@@ -2,9 +2,18 @@ package com.example.logindemo.controller.dto;
 
 import java.util.List;
 
+/**
+ * 登出响应。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 public class LogoutResponse {
 
+    /** 登出后的跳转地址；当前固定为 /sp/index.html。 */
     private String redirectUri;
+
+    /** 需要联动登出的 SP 地址列表；当前固定为空列表。 */
     private List<String> spLogoutUrls;
 
     public LogoutResponse() {

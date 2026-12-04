@@ -16,11 +16,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * OAuth2 应用插件：登录完成时签发一次性授权码，
+ * 并生成 GET 跳转指令把 code 与 state 送回 SP。
+ *
+ * @author kewen
+ * @since 2026-11-26
+ */
 @Component
 public class OAuth2ApplicationPlugin implements ApplicationPlugin {
 
+    /** 授权码仓储，用于持久化一次性授权码。 */
     private final OAuthCodeRepository oAuthCodeRepository;
+
+    /** 应用仓储，用于解析目标应用的 clientId。 */
     private final OAuthApplicationRepository oAuthApplicationRepository;
+
+    /** 应用配置，提供授权码 TTL。 */
     private final AppProperties appProperties;
 
     public OAuth2ApplicationPlugin(OAuthCodeRepository oAuthCodeRepository,
@@ -41,6 +53,10 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
         return true;
     }
 
+    /**
+     * 生成授权码并落库，然后构造 GET 跳转指令（code、state 作为 query 参数）；
+     * redirectUri 为空时回退到 /sp/callback。
+     */
     @Override
     public CrossSiteRedirectDirective generateCsrd(LoginState loginState,
                                                    String applicationUserUuid,

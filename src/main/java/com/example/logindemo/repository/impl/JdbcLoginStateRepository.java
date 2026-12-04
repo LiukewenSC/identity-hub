@@ -16,10 +16,20 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * 登录态仓储的 JdbcClient 实现：直接操作 login_state 表；
+ * require_step1_authns、require_step2_authns 两个列表字段以 JSON 文本存储。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Repository
 public class JdbcLoginStateRepository implements LoginStateRepository {
 
+    /** JDBC 客户端，直接执行 SQL。 */
     private final JdbcClient jdbcClient;
+
+    /** JSON 序列化器，用于列表字段与数据库文本的互转。 */
     private final ObjectMapper objectMapper;
 
     public JdbcLoginStateRepository(JdbcClient jdbcClient, ObjectMapper objectMapper) {
@@ -62,6 +72,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
                 .update();
     }
 
+    /** 查询条件包含 expires_at > now，过期的登录态视为不存在。 */
     @Override
     public Optional<LoginState> findById(String loginStateId) {
         long now = Instant.now().getEpochSecond();
@@ -72,6 +83,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
                 .optional();
     }
 
+    /** 更新除 created_at 外的全部可变字段。 */
     @Override
     public void update(LoginState state) {
         jdbcClient.sql("""
@@ -113,6 +125,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
                 .update();
     }
 
+    /** 把 login_state 行映射为实体；JSON 列表字段反序列化为 List。 */
     private LoginState mapRow(ResultSet rs) throws SQLException {
         LoginState state = new LoginState();
         state.setLoginStateId(rs.getString("login_state_id"));
@@ -136,6 +149,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
         return state;
     }
 
+    /** 把字符串列表序列化为 JSON 文本；null 保持 null。 */
     private String toJson(List<String> list) {
         if (list == null) {
             return null;
@@ -147,6 +161,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
         }
     }
 
+    /** 把 JSON 文本反序列化为字符串列表；null 或空白返回空列表。 */
     private List<String> fromJson(String json) {
         if (json == null || json.isBlank()) {
             return Collections.emptyList();

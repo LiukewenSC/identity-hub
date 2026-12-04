@@ -1,17 +1,37 @@
 package com.example.logindemo.model;
 
+/**
+ * 当前登录步骤快照：由 LoginState 投影而来，作为 init_login_state、
+ * query_steps 等接口的 currentSteps 返回给前端渲染。
+ * 仅暴露渲染所需字段；require2Fa 等内部标记不在此列。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 public class LoginSteps {
 
+    /** 当前登录阶段，前端据此决定渲染哪个步骤。 */
     private LoginStage stage;
+
+    /** 登录流程类型，当前固定为 sso。 */
     private String loginFlow;
+
+    /** 目标应用 ID。 */
     private String applicationId;
+
+    /** 目标应用名称，用于登录页展示。 */
     private String applicationName;
+
+    /** 命中的已有登录会话 ID；为 null 表示尚未建立或复用会话。 */
     private String bindSessionId;
+
+    /** 要求修改密码的原因，仅 WAIT_CHANGE_PASSWORD 阶段有值。 */
     private String requireSetPasswordReason;
 
     public LoginSteps() {
     }
 
+    /** 从登录态投影出步骤快照。 */
     public static LoginSteps fromLoginState(LoginState state) {
         LoginSteps steps = new LoginSteps();
         steps.setStage(state.getStage());

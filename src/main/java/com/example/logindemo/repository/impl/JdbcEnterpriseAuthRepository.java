@@ -11,15 +11,24 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * 认证源仓储的 JdbcClient 实现：查询 enterprise_auth 表；
+ * findAll 只返回 enabled=1 的记录，并按 display_order 升序。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Repository
 public class JdbcEnterpriseAuthRepository implements EnterpriseAuthRepository {
 
+    /** JDBC 客户端，直接执行 SQL。 */
     private final JdbcClient jdbcClient;
 
     public JdbcEnterpriseAuthRepository(JdbcClient jdbcClient) {
         this.jdbcClient = jdbcClient;
     }
 
+    /** 仅返回停用过滤后的认证源，按 display_order 升序。 */
     @Override
     public List<EnterpriseAuth> findAll() {
         return jdbcClient.sql("SELECT * FROM enterprise_auth WHERE enabled = 1 ORDER BY display_order")
@@ -43,6 +52,7 @@ public class JdbcEnterpriseAuthRepository implements EnterpriseAuthRepository {
                 .optional();
     }
 
+    /** 把 enterprise_auth 行映射为实体。 */
     private EnterpriseAuth mapRow(ResultSet rs) throws SQLException {
         EnterpriseAuth auth = new EnterpriseAuth();
         auth.setEnterpriseAuthUuid(rs.getString("enterprise_auth_uuid"));

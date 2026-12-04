@@ -19,14 +19,29 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * OAuth2 端点服务实现：授权码换取 Access Token、用 Access Token 获取用户声明。
+ * Access Token 保存在进程内内存中，应用重启即失效。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Service
 public class OAuthServiceImpl implements OAuthService {
 
+    /** OAuth2 应用仓储，用于校验 client_id/client_secret。 */
     private final OAuthApplicationRepository oAuthApplicationRepository;
+
+    /** 授权码仓储，用于原子消费授权码。 */
     private final OAuthCodeRepository oAuthCodeRepository;
+
+    /** 用户账号仓储，用于生成用户信息声明。 */
     private final UdAccountRepository udAccountRepository;
+
+    /** 应用配置，提供 Access Token TTL。 */
     private final AppProperties appProperties;
 
+    /** 内存 Access Token 存储：token -> token 信息。 */
     private final ConcurrentHashMap<String, AccessTokenInfo> tokenStore = new ConcurrentHashMap<>();
 
     public OAuthServiceImpl(OAuthApplicationRepository oAuthApplicationRepository,
@@ -39,6 +54,7 @@ public class OAuthServiceImpl implements OAuthService {
         this.appProperties = appProperties;
     }
 
+    /** 仅支持 authorization_code：先校验客户端密钥，再原子消费授权码并比对 client_id/redirect_uri。 */
     @Override
     public Map<String, Object> exchangeToken(String grantType, String code,
                                               String clientId, String clientSecret, String redirectUri) {
@@ -92,6 +108,7 @@ public class OAuthServiceImpl implements OAuthService {
         return result;
     }
 
+    /** 校验 token 存在且未过期，加载用户并返回 OIDC 风格声明；过期 token 会被移除。 */
     @Override
     public Map<String, Object> getUserInfo(String accessToken) {
         AccessTokenInfo tokenInfo = tokenStore.get(accessToken);
@@ -115,10 +132,19 @@ public class OAuthServiceImpl implements OAuthService {
         return claims;
     }
 
+    /** 内存中的 Access Token 元数据。 */
     static class AccessTokenInfo {
+
+        /** token 对应的用户 UUID。 */
         String udAccountUuid;
+
+        /** 签发 token 的 OAuth2 客户端 ID。 */
         String clientId;
+
+        /** 签发时间（epoch 秒）。 */
         long createdAt;
+
+        /** 过期时间（epoch 秒），由 AppProperties.accessTokenTtlSeconds 计算。 */
         long expiresAt;
     }
 }

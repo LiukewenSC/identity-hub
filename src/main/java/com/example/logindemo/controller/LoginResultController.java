@@ -14,16 +14,24 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 登录结果端点：登录完成后取出跨站跳转指令（CSRD）。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @RestController
 @RequestMapping("/api/open/v2.0/public/login")
 public class LoginResultController {
 
+    /** 登录流程服务。 */
     private final LoginService loginService;
 
     public LoginResultController(LoginService loginService) {
         this.loginService = loginService;
     }
 
+    /** 获取登录结果：仅 LOGIN_COMPLETE 阶段可用；返回 CSRD 并把登录态置为 FINISHED。 */
     @PostMapping("/fetch_result")
     public ApiResult<FetchResultResponse> fetchResult(
             @LoginStateParam LoginState loginState,

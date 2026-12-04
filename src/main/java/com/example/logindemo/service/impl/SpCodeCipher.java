@@ -13,17 +13,36 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
 
+/**
+ * sp_code 加解密器：把 SP 请求载荷加密为可分发给登录页的 sp_code。
+ * 算法为 AES/GCM/NoPadding，输出为 Base64URL（无填充），前 12 字节为随机 IV，
+ * 其后为密文与 GCM 认证标签。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Service
 public class SpCodeCipher {
 
+    /** 加解密算法：AES-GCM。 */
     private static final String ALGORITHM = "AES/GCM/NoPadding";
+
+    /** GCM 认证标签长度（位）。 */
     private static final int GCM_TAG_LENGTH = 128;
+
+    /** IV 长度（字节），拼接在密文前一起 Base64URL 编码。 */
     private static final int IV_LENGTH = 12;
 
+    /** AES-256 密钥，由 AppProperties.spCodeSecret 的 32 字节 UTF-8 值构造。 */
     private final SecretKeySpec secretKey;
+
+    /** JSON 序列化器，负责 SpCodePayload 与明文的互转。 */
     private final ObjectMapper objectMapper;
+
+    /** 安全随机数生成器，用于生成每次加密的 IV。 */
     private final SecureRandom secureRandom = new SecureRandom();
 
+    /** 校验 sp-code-secret 必须为 32 字节，然后构造 AES 密钥。 */
     public SpCodeCipher(AppProperties appProperties, ObjectMapper objectMapper) {
         byte[] keyBytes = appProperties.getSpCodeSecret().getBytes(StandardCharsets.UTF_8);
         if (keyBytes.length != 32) {
@@ -33,6 +52,7 @@ public class SpCodeCipher {
         this.objectMapper = objectMapper;
     }
 
+    /** 把载荷序列化为 JSON 后加密，返回 IV + 密文的 Base64URL 字符串。 */
     public String encrypt(SpCodePayload payload) {
         try {
             String json = objectMapper.writeValueAsString(payload);
@@ -59,6 +79,7 @@ public class SpCodeCipher {
         }
     }
 
+    /** 解密 sp_code 并反序列化为载荷；解密失败或内容被篡改时抛出 IllegalArgumentException。 */
     public SpCodePayload decrypt(String spCode) {
         try {
             byte[] combined = Base64.getUrlDecoder().decode(spCode);

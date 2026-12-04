@@ -24,16 +24,34 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * OAuth2 SSO 入口过滤器：拦截 /oauth/authorize 的 GET 请求，校验参数与应用，
+ * 构造并加密 sp_code 后创建登录态；已登录用户走 CSRD 快速回跳，
+ * 否则跳转到登录页。过滤器顺序为 10，低于请求体缓存、高于 CSRF 校验。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Component
 @Order(10)
 public class SecuritySSOFilter extends OncePerRequestFilter {
 
+    /** 日志。 */
     private static final Logger log = LoggerFactory.getLogger(SecuritySSOFilter.class);
 
+    /** OAuth2 应用仓储，按 client_id 定位应用。 */
     private final OAuthApplicationRepository oAuthApplicationRepository;
+
+    /** 登录态仓储，SSO 快速回跳时加载登录态。 */
     private final LoginStateRepository loginStateRepository;
+
+    /** 登录服务，负责创建登录态（含 SSO 复用）。 */
     private final LoginService loginService;
+
+    /** 应用插件注册表，用于生成回跳指令。 */
     private final ApplicationPluginRegistry applicationPluginRegistry;
+
+    /** sp_code 加密器。 */
     private final SpCodeCipher spCodeCipher;
 
     public SecuritySSOFilter(OAuthApplicationRepository oAuthApplicationRepository,
@@ -48,11 +66,16 @@ public class SecuritySSOFilter extends OncePerRequestFilter {
         this.spCodeCipher = spCodeCipher;
     }
 
+    /** 仅处理 /oauth/authorize，其余路径直接放行。 */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         return !"/oauth/authorize".equals(request.getRequestURI());
     }
 
+    /**
+     * 处理 SSO authorize：解析并校验 OAuth2 参数，构造 sp_code，创建登录态；
+     * 命中已登录会话时直接生成 CSRD 并 302 回跳，否则 302 到登录页。
+     */
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,

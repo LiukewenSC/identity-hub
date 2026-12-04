@@ -1,11 +1,26 @@
 package com.example.logindemo.controller.dto;
 
+/**
+ * 内联密码认证请求体。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 public class ValidatePasswordRequest {
 
+    /** 本次认证轨迹 ID。 */
     private String traceId;
+
+    /** 用户名。 */
     private String username;
+
+    /** 明文密码。 */
     private String password;
+
+    /** 发起登录的 OAuth2 客户端 ID；透传给插件，当前无插件读取。 */
     private String clientId;
+
+    /** 认证源业务标识；当前接口以路径变量为准，该字段未被读取。 */
     private String enterpriseAuthId;
 
     public ValidatePasswordRequest() {

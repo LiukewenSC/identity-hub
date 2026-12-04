@@ -29,22 +29,53 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * 登录流程服务实现：负责登录态创建与持久化、认证源校验、trace 原子消费、
+ * 状态机推进、会话绑定与登出。
+ *
+ * @author kewen
+ * @since 2026-09-25
+ */
 @Service
 public class LoginServiceImpl implements LoginService {
 
+    /** 日志。 */
     private static final Logger log = LoggerFactory.getLogger(LoginServiceImpl.class);
 
+    /** 登录态仓储。 */
     private final LoginStateRepository loginStateRepository;
+
+    /** 认证轨迹仓储。 */
     private final AuthTraceRepository authTraceRepository;
+
+    /** 登录会话仓储。 */
     private final LoginSessionRepository loginSessionRepository;
+
+    /** 应用插件注册表，fetch_result 时生成 CSRD。 */
     private final ApplicationPluginRegistry applicationPluginRegistry;
+
+    /** 用户账号仓储。 */
     private final UdAccountRepository udAccountRepository;
+
+    /** OAuth2 应用仓储。 */
     private final OAuthApplicationRepository oAuthApplicationRepository;
+
+    /** 企业认证源仓储。 */
     private final EnterpriseAuthRepository enterpriseAuthRepository;
+
+    /** 认证插件注册表。 */
     private final PluginRegistry pluginRegistry;
+
+    /** sp_code 解密器。 */
     private final SpCodeCipher spCodeCipher;
+
+    /** 会话 cookie 读写器。 */
     private final SessionCookieManager sessionCookieManager;
+
+    /** JSON 序列化器，用于把 spCodePayload 存成 JSON 文本。 */
     private final ObjectMapper objectMapper;
+
+    /** 应用配置，提供登录态、轨迹、会话等 TTL。 */
     private final AppProperties appProperties;
 
     public LoginServiceImpl(LoginStateRepository loginStateRepository,
@@ -73,6 +104,10 @@ public class LoginServiceImpl implements LoginService {
         this.appProperties = appProperties;
     }
 
+    /**
+     * 创建登录态：携带 sp_code 时解密并解析目标应用、缓存回跳载荷，否则使用默认应用 demo_app；
+     * 命中已有登录会话时绑定会话并直接推进状态机。
+     */
     @Override
     public LoginInitResult initLoginState(String spCode, HttpServletRequest request, HttpServletResponse response) {
         String applicationId;
@@ -127,11 +162,13 @@ public class LoginServiceImpl implements LoginService {
         return new LoginInitResult(loginState.getLoginStateId(), LoginSteps.fromLoginState(loginState));
     }
 
+    /** 只读返回当前登录步骤快照。 */
     @Override
     public LoginSteps querySteps(LoginState loginState) {
         return LoginSteps.fromLoginState(loginState);
     }
 
+    /** 仅 WAIT_STEP2_AUTHN 阶段可用：回到第一步并清空认证中间字段（含 require2Fa、改密标记）。 */
     @Override
     public LoginSteps undoStep1Authn(LoginState loginState) {
         if (loginState.getStage() != LoginStage.WAIT_STEP2_AUTHN) {
@@ -150,6 +187,7 @@ public class LoginServiceImpl implements LoginService {
         return LoginSteps.fromLoginState(loginState);
     }
 
+    /** 仅 WAIT_STEP1_AUTHN 阶段可用：返回启用且支持第一步认证的认证源，并把 UUID 列表写入登录态白名单。 */
     @Override
     public ListAuthResult listFirstAuthns(LoginState loginState) {
         if (loginState.getStage() != LoginStage.WAIT_STEP1_AUTHN) {
@@ -185,6 +223,7 @@ public class LoginServiceImpl implements LoginService {
         return new ListAuthResult(5, items);
     }
 
+    /** 仅 WAIT_STEP1_AUTHN 阶段可用：校验认证源启用与白名单，创建 PENDING 轨迹并返回插件生成的认证入口 URL。 */
     @Override
     public BeginAuthResult beginFirstAuth(LoginState loginState, String enterpriseAuthId, String redirectUri) {
         if (loginState.getStage() != LoginStage.WAIT_STEP1_AUTHN) {
@@ -228,6 +267,7 @@ public class LoginServiceImpl implements LoginService {
         return new BeginAuthResult(locationURL, traceId);
     }
 
+    /** 仅 WAIT_STEP1_AUTHN 阶段可用：校验 trace 归属与成功状态、原子消费 trace、校验账号可用性，然后推进状态机。 */
     @Override
     public FinishAuthResult finishFirstAuth(LoginState loginState, String traceId,
                                             HttpServletRequest request, HttpServletResponse response) {
@@ -286,6 +326,7 @@ public class LoginServiceImpl implements LoginService {
         return new FinishAuthResult(LoginSteps.fromLoginState(loginState), false, false, null);
     }
 
+    /** 仅 LOGIN_COMPLETE 阶段可用：解析 spCodePayload 还原回跳地址与 state，生成 CSRD，并把登录态置为 FINISHED。 */
     @Override
     public FetchResultResponse fetchResult(LoginState loginState,
                                            HttpServletRequest request, HttpServletResponse response) {
@@ -332,6 +373,7 @@ public class LoginServiceImpl implements LoginService {
         return fetchResponse;
     }
 
+    /** 删除当前会话 cookie 对应的登录会话，并清理会话与 CSRF cookie。 */
     @Override
     public LogoutResponse logout(HttpServletRequest request, HttpServletResponse response) {
         String sessionId = sessionCookieManager.readSessionId(request);
@@ -342,6 +384,7 @@ public class LoginServiceImpl implements LoginService {
         return new LogoutResponse("/sp/index.html", List.of());
     }
 
+    /** 序列化为 JSON；失败抛出 RuntimeException。 */
     private String toJson(Object obj) {
         try {
             return objectMapper.writeValueAsString(obj);
