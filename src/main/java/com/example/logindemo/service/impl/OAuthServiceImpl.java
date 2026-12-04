@@ -65,14 +65,14 @@ public class OAuthServiceImpl implements OAuthService {
             throw new BusinessException(ErrorCode.INVALID_CLIENT, "client_id and client_secret are required");
         }
 
-        // 重要：先校验 client_secret，再消费授权码
+        // 先认证客户端，避免未授权请求消耗掉合法用户尚未使用的授权码。
         OAuthApplication app = oAuthApplicationRepository.findByClientId(clientId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_CLIENT, "Unknown client_id"));
         if (!app.getClientSecret().equals(clientSecret)) {
             throw new BusinessException(ErrorCode.INVALID_CLIENT, "Invalid client_secret");
         }
 
-        // 原子消费授权码（一次性）
+        // 授权码一次性使用：消费成功后才继续绑定校验与 token 签发。
         Optional<OAuthCode> codeOpt = oAuthCodeRepository.consumeCode(code);
         if (codeOpt.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_GRANT, "Invalid, expired, or already used authorization code");
@@ -80,17 +80,17 @@ public class OAuthServiceImpl implements OAuthService {
 
         OAuthCode oAuthCode = codeOpt.get();
 
-        // 校验 client_id 一致
+        // 授权码必须由同一 client_id 使用，防止跨客户端兑换。
         if (!clientId.equals(oAuthCode.getClientId())) {
             throw new BusinessException(ErrorCode.INVALID_GRANT, "Code was issued to a different client");
         }
 
-        // 校验 redirect_uri 一致
+        // 请求携带 redirect_uri 时必须与授权时完全一致；不传时沿用授权码记录。
         if (redirectUri != null && !redirectUri.equals(oAuthCode.getRedirectUri())) {
             throw new BusinessException(ErrorCode.INVALID_GRANT, "redirect_uri mismatch");
         }
 
-        // 生成 Access Token
+        // token 只保存在当前进程内，并把授权码对应的用户与客户端关联起来。
         String accessToken = "AT_" + UUID.randomUUID().toString().replace("-", "");
         long now = Instant.now().getEpochSecond();
 
@@ -116,10 +116,12 @@ public class OAuthServiceImpl implements OAuthService {
             throw new BusinessException(ErrorCode.INVALID_TOKEN, "Access token not found or expired");
         }
         if (tokenInfo.expiresAt < Instant.now().getEpochSecond()) {
+            // 查询时顺手清除过期 token，后续相同 token 会直接命中不存在分支。
             tokenStore.remove(accessToken);
             throw new BusinessException(ErrorCode.INVALID_TOKEN, "Access token expired");
         }
 
+        // 用户可能在 token 有效期内被删除，因此每次查询都重新加载账号。
         UdAccount account = udAccountRepository.findByUuid(tokenInfo.udAccountUuid)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_TOKEN, "User not found"));
 

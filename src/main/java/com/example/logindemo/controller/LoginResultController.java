@@ -36,9 +36,11 @@ public class LoginResultController {
     public ApiResult<FetchResultResponse> fetchResult(
             @LoginStateParam LoginState loginState,
             HttpServletRequest request, HttpServletResponse response) {
+        // 控制器先做阶段防御，服务层仍会重复校验，保证其他调用入口也不能提前消费结果。
         if (loginState.getStage() != LoginStage.LOGIN_COMPLETE) {
             throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "fetch_result requires LOGIN_COMPLETE");
         }
+        // 生成 CSRD 会写入一次性授权码，服务内部会将登录态标记为 FINISHED。
         return ApiResult.ok(loginService.fetchResult(loginState, request, response));
     }
 }

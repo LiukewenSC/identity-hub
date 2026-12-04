@@ -35,6 +35,7 @@ public class CsrfFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String method = request.getMethod();
+        // 安全方法不改变服务端状态，因此不要求 CSRF 令牌。
         if ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method) || "OPTIONS".equalsIgnoreCase(method)) {
             return true;
         }
@@ -51,6 +52,7 @@ public class CsrfFilter extends OncePerRequestFilter {
         if (path.endsWith("/init_login_state")) {
             return true;
         }
+        // 其他非安全方法进入双提交校验：请求参数与 cookie 必须携带相同随机值。
         return false;
     }
 
@@ -64,6 +66,7 @@ public class CsrfFilter extends OncePerRequestFilter {
         String cookieToken = sessionCookieManager.readCsrfToken(request);
 
         if (cookieToken == null || paramToken == null || !cookieToken.equals(paramToken)) {
+            // 在进入控制器前阻断请求，避免任何登录状态因伪造跨站写操作而被修改。
             response.setStatus(403);
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter().write("{\"success\":false,\"code\":\"" + ErrorCode.INVALID_CSRF_TOKEN.getCode()
@@ -71,6 +74,7 @@ public class CsrfFilter extends OncePerRequestFilter {
             return;
         }
 
+        // 校验通过才继续执行后续过滤器与控制器。
         filterChain.doFilter(request, response);
     }
 }

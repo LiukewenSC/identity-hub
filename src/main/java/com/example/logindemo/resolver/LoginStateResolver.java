@@ -68,7 +68,7 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
             throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE, "Unable to obtain HttpServletRequest");
         }
 
-        // 1. 提取 loginStateId
+        // 1. 按请求方法提取登录态 ID；GET 只读查询参数，POST 只读 JSON body。
         String loginStateId = null;
         if ("GET".equalsIgnoreCase(request.getMethod())) {
             loginStateId = request.getParameter("loginStateId");
@@ -76,31 +76,33 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
             loginStateId = extractLoginStateIdFromBody(request);
         }
 
-        // 2. 校验格式
+        // 2. 只接受 LS_ 前缀，提前拒绝明显伪造或缺失的 ID。
         if (loginStateId == null || !loginStateId.startsWith("LS_")) {
             throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE_FORMAT);
         }
 
-        // 3. 从仓储加载（包含过期校验）
+        // 3. 仓储查询同时过滤 expires_at，已过期与不存在都会按无效登录态处理。
         LoginState loginState = loginStateRepository.findById(loginStateId)
                 .orElseThrow(() -> new LoginStateException(ErrorCode.INVALID_LOGIN_STATE));
 
-        // 4. 已结束则拒绝
+        // 4. FINISHED 表示结果已被消费，不能再次查询步骤或继续操作。
         if (LoginStage.isFinal(loginState.getStage())) {
             throw new LoginStateException(ErrorCode.LOGIN_STATE_ALREADY_FINISHED);
         }
 
-        // 5. 会话绑定校验（P5 安全要求）
+        // 5. 已绑定会话的登录态只能由同一 cookie 持有者继续使用。
         if (loginState.getBindSessionId() != null) {
             String cookieSessionId = sessionCookieManager.readSessionId(request);
             if (cookieSessionId == null || !cookieSessionId.equals(loginState.getBindSessionId())) {
                 throw new LoginStateException(ErrorCode.SESSION_BINDING_MISMATCH);
             }
+            // 再查一次会话，防止 cookie 虽匹配但数据库中的会话已过期或被删除。
             if (loginSessionRepository.findById(cookieSessionId).isEmpty()) {
                 throw new LoginStateException(ErrorCode.SESSION_NOT_FOUND);
             }
         }
 
+        // 解析器返回完整聚合，由各服务方法自行校验当前阶段是否允许对应操作。
         return loginState;
     }
 

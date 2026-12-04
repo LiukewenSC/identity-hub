@@ -24,6 +24,7 @@ public class DefaultPluginRegistry implements PluginRegistry {
 
     /** Spring 注入全部 AuthenticationPlugin Bean，并按 authId 建立索引。 */
     public DefaultPluginRegistry(List<AuthenticationPlugin> plugins) {
+        // authId 是认证源配置到插件实现的关联键，同一 ID 后注册的实例会覆盖前者。
         for (AuthenticationPlugin plugin : plugins) {
             pluginsByAuthId.put(plugin.authId(), plugin);
         }

@@ -40,7 +40,7 @@ public class DefaultPasswordValidationService implements PasswordValidationServi
 
         UdAccount account = accountOpt.get();
 
-        // 2. 校验用户状态
+        // 2. 先排除不可用账号，避免对锁定、禁用或归档账号继续比对密码。
         if (account.isLocked()) {
             return PasswordValidateResult.failure(ErrorCode.USER_IS_LOCKED.getCode());
         }
@@ -51,12 +51,12 @@ public class DefaultPasswordValidationService implements PasswordValidationServi
             return PasswordValidateResult.failure(ErrorCode.USER_IS_ARCHIVED.getCode());
         }
 
-        // 3. 用 BCrypt 校验密码
+        // 3. 数据库只保存 BCrypt 哈希，matches 会从哈希中取出盐并完成校验。
         if (!passwordEncoder.matches(password, account.getPasswordHash())) {
             return PasswordValidateResult.failure(ErrorCode.USER_ERROR_PASSWORD.getCode());
         }
 
-        // 4. 校验成功
+        // 4. 校验成功后只返回插件需要的身份字段，不把密码哈希传到上层。
         return PasswordValidateResult.success(
                 account.getUuid(),
                 account.getUsername(),

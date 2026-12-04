@@ -30,9 +30,11 @@ public class CachedBodyFilter extends OncePerRequestFilter {
         if ("POST".equalsIgnoreCase(request.getMethod())
                 && request.getContentType() != null
                 && request.getContentType().contains("application/json")) {
+            // 包装器构造时会读尽原始流，因此参数解析器与控制器都能反复读取同一份 JSON。
             CachedBodyRequestWrapper wrapper = new CachedBodyRequestWrapper(request);
             filterChain.doFilter(wrapper, response);
         } else {
+            // GET 或非 JSON 请求没有重复解析 body 的需求，保持原请求不变。
             filterChain.doFilter(request, response);
         }
     }

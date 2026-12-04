@@ -24,6 +24,7 @@ public enum LoginStage {
         if (current == FINISHED) {
             return FINISHED;
         }
+        // ordinal 与枚举声明顺序一致，因此下一步就是数组中的后一个元素。
         int nextOrd = current.ordinal() + 1;
         if (nextOrd >= values().length) {
             return LOGIN_COMPLETE;

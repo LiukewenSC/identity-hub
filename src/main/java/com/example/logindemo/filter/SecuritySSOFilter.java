@@ -85,27 +85,27 @@ public class SecuritySSOFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 1. 解析 OAuth2 authorize 参数
+        // 1. 解析 OAuth2 authorize 参数；当前 Demo 只支持授权码流程。
         String clientId = request.getParameter("client_id");
         String redirectUri = request.getParameter("redirect_uri");
         String responseType = request.getParameter("response_type");
         String state = request.getParameter("state");
         String scope = request.getParameter("scope");
 
-        // 2. 校验必填参数
+        // 2. 三个参数为 authorize 入口必需，response_type 只能是 code。
         if (clientId == null || redirectUri == null || !"code".equals(responseType)) {
             response.sendError(400, "Missing required OAuth2 parameters (client_id, redirect_uri, response_type=code)");
             return;
         }
 
-        // 3. 查找应用
+        // 3. 当前只校验 client_id 是否存在，未将 redirect_uri 与应用登记值比对。
         OAuthApplication app = oAuthApplicationRepository.findByClientId(clientId).orElse(null);
         if (app == null) {
             response.sendError(400, "Unknown client_id: " + clientId);
             return;
         }
 
-        // 4. 构造 SpCodePayload
+        // 4. 把 SP 的原始请求打包进载荷，登录完成后据此还原回跳地址与 state/scope。
         SpCodePayload payload = new SpCodePayload();
         payload.setSpRedirectUrl(redirectUri);
         payload.setApplicationId(app.getApplicationId());
@@ -120,26 +120,27 @@ public class SecuritySSOFilter extends OncePerRequestFilter {
         payload.setParameters(params);
         payload.setPostParameters(List.of());
 
-        // 5. 加密为 spCode
+        // 5. 加密后浏览器只能传递不透明的 spCode，登录态初始化时再解密还原。
         String spCode = spCodeCipher.encrypt(payload);
 
-        // 6. 初始化登录态（内部处理 SSO 复用）
+        // 6. 登录服务根据 cookie 判断能否直接复用已有会话。
         LoginInitResult result = loginService.initLoginState(spCode, request, response);
 
-        // 7. 已 LOGIN_COMPLETE（SSO 复用）时，通过应用插件直接生成 CSRD
+        // 7. 快速回跳只发生在已有会话直接推进到 LOGIN_COMPLETE 的情况。
         if (LoginStage.isComplete(result.getCurrentSteps().getStage())) {
             try {
+                // 重新加载的是 init 方法已持久化的最终登录态，而不是仅含步骤的结果对象。
                 LoginState loginState = loginStateRepository.findById(result.getLoginStateId()).orElse(null);
                 if (loginState != null) {
                     ApplicationPlugin plugin = applicationPluginRegistry.getDefaultPlugin();
                     CrossSiteRedirectDirective csrd = plugin.generateCsrd(
                             loginState, loginState.getUdAccountUuid(), redirectUri, state);
 
-                    // 标记登录态为已结束
+                    // 与 fetch_result 一致，签发结果后结束本次登录态，防止重复消费。
                     loginState.setStage(LoginStage.FINISHED);
                     loginStateRepository.update(loginState);
 
-                    // 根据 CSRD 拼接跳转 URL
+                    // 快速路径不经过前端 CSRD 执行器，因此在过滤器内直接拼 URL 并 302。
                     StringBuilder url = new StringBuilder(csrd.getAction());
                     if (csrd.getParameters() != null && !csrd.getParameters().isEmpty()) {
                         url.append("?");
@@ -156,11 +157,12 @@ public class SecuritySSOFilter extends OncePerRequestFilter {
                     return;
                 }
             } catch (Exception e) {
+                // 快速路径失败不阻断 SSO，退回登录页让用户按普通流程重新完成认证。
                 log.warn("SSO fast path failed, falling back to login page", e);
             }
         }
 
-        // 8. 常规路径：跳转登录页
+        // 8. 常规路径：把登录态 ID 交给登录页，后续所有接口都围绕该 ID 推进。
         String loginUrl = "/frontend/login/#/login?loginStateId=" + result.getLoginStateId();
         response.sendRedirect(loginUrl);
     }

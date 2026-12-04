@@ -74,6 +74,7 @@ public class SessionCookieManager {
         if (cookies == null) {
             return null;
         }
+        // 请求可能包含多个同名 cookie，按 Servlet 提供的顺序返回第一个有效值。
         for (Cookie cookie : cookies) {
             if (name.equals(cookie.getName())) {
                 String value = cookie.getValue();

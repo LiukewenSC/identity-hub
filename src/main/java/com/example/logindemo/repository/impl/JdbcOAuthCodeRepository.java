@@ -28,6 +28,7 @@ public class JdbcOAuthCodeRepository implements OAuthCodeRepository {
         this.jdbcClient = jdbcClient;
     }
 
+    /** 插入授权码，记录兑换时必须核验的客户端、回跳地址、用户与登录会话。 */
     @Override
     public void save(OAuthCode code) {
         jdbcClient.sql("""
@@ -62,6 +63,7 @@ public class JdbcOAuthCodeRepository implements OAuthCodeRepository {
                 .optional();
 
         if (result.isPresent()) {
+            // 查询与删除处于同一事务；是否严格防并发仍取决于数据库的隔离级别与锁行为。
             jdbcClient.sql("DELETE FROM oauth_code WHERE code = :code")
                     .param("code", code)
                     .update();

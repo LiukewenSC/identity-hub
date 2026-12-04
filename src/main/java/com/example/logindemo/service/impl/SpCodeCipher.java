@@ -58,6 +58,7 @@ public class SpCodeCipher {
             String json = objectMapper.writeValueAsString(payload);
             byte[] plaintext = json.getBytes(StandardCharsets.UTF_8);
 
+            // 每次加密使用新的随机 IV，相同明文也不会产生相同密文。
             byte[] iv = new byte[IV_LENGTH];
             secureRandom.nextBytes(iv);
 
@@ -65,8 +66,10 @@ public class SpCodeCipher {
             GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
             cipher.init(Cipher.ENCRYPT_MODE, secretKey, gcmSpec);
 
+            // GCM 的认证标签由 doFinal 一并产出，解密时可检测密文是否被篡改。
             byte[] ciphertext = cipher.doFinal(plaintext);
 
+            // 密文本身不携带 IV，因此把 IV 拼在前面，交给解密端拆分。
             byte[] combined = new byte[IV_LENGTH + ciphertext.length];
             System.arraycopy(iv, 0, combined, 0, IV_LENGTH);
             System.arraycopy(ciphertext, 0, combined, IV_LENGTH, ciphertext.length);
@@ -87,6 +90,7 @@ public class SpCodeCipher {
                 throw new IllegalArgumentException("Invalid spCode: too short");
             }
 
+            // 按加密时的布局先拆 IV，再把剩余字节全部视为密文与认证标签。
             byte[] iv = new byte[IV_LENGTH];
             System.arraycopy(combined, 0, iv, 0, IV_LENGTH);
 
@@ -97,6 +101,7 @@ public class SpCodeCipher {
             GCMParameterSpec gcmSpec = new GCMParameterSpec(GCM_TAG_LENGTH, iv);
             cipher.init(Cipher.DECRYPT_MODE, secretKey, gcmSpec);
 
+            // 认证失败会由 doFinal 抛异常，外层统一转换为非法 spCode。
             byte[] plaintext = cipher.doFinal(ciphertext);
             String json = new String(plaintext, StandardCharsets.UTF_8);
 

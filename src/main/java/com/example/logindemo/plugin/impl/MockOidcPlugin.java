@@ -31,7 +31,7 @@ public class MockOidcPlugin implements AuthenticationPlugin {
 
     @Override
     public String buildAuthUrl(String traceId, String enterpriseAuthId, String redirectUri) {
-        // 跳转到 Mock OIDC 授权端点；真实系统中这里是外部 IdP 的地址。
+        // 插件只负责把用户送到 Mock 授权页；实际身份回写由 mock_oidc_login 控制器完成。
         return "/frontend/login/#/mock-oidc-callback?traceId=" + traceId
                 + "&enterpriseAuthId=" + enterpriseAuthId;
     }

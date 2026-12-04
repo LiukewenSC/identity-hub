@@ -33,6 +33,7 @@ public class LoginSteps {
 
     /** 从登录态投影出步骤快照。 */
     public static LoginSteps fromLoginState(LoginState state) {
+        // 只投影前端渲染需要的字段，认证轨迹、白名单、过期时间等内部状态不外泄。
         LoginSteps steps = new LoginSteps();
         steps.setStage(state.getStage());
         steps.setLoginFlow(state.getLoginFlow());

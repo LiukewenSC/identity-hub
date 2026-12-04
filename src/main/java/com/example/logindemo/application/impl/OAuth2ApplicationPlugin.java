@@ -62,11 +62,11 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
                                                    String applicationUserUuid,
                                                    String redirectUri,
                                                    String state) {
-        // 1. 生成授权码
+        // 1. 授权码与登录态 ID 一样使用独立随机值，并设置短有效期。
         String code = "CO_" + UUID.randomUUID().toString().replace("-", "");
         long now = Instant.now().getEpochSecond();
 
-        // 根据应用解析 clientId
+        // 根据登录态中的目标应用找 clientId；配置缺失时回退到 demo_app。
         String clientId = null;
         if (loginState.getApplicationId() != null) {
             OAuthApplication app = oAuthApplicationRepository
@@ -77,7 +77,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
             }
         }
 
-        // 2. 持久化授权码
+        // 2. 授权码同时关联用户、客户端、回跳地址、state 与登录会话，供 token 端点核验。
         OAuthCode oAuthCode = new OAuthCode();
         oAuthCode.setCode(code);
         oAuthCode.setClientId(clientId != null ? clientId : "demo_app");
@@ -89,7 +89,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
         oAuthCode.setExpiresAt(now + appProperties.getOauthCodeTtlSeconds());
         oAuthCodeRepository.save(oAuthCode);
 
-        // 3. 构造 CSRD（GET 跳转，携带 code 与 state 参数）
+        // 3. CSRD 描述浏览器应如何回到 SP：GET 请求携带 code，state 存在时原样带回。
         CrossSiteRedirectDirective csrd = new CrossSiteRedirectDirective();
         csrd.setAction(redirectUri != null ? redirectUri : "/sp/callback");
         csrd.setMethod("GET");

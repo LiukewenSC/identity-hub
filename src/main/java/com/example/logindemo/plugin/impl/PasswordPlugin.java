@@ -62,10 +62,11 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
                 request.getUsername(), request.getPassword());
 
         if (!result.isSuccess()) {
+            // 密码错误只返回认证结果，不把失败身份写入轨迹，也不推进登录流程。
             return AuthResult.failure(result.getErrorCode(), "Authentication failed");
         }
 
-        // 2. 成功后把用户身份写回认证轨迹
+        // 2. 成功后把用户身份写回认证轨迹；finish_first_auth 随后核验并一次性消费它。
         authTraceRepository.updateAuthResult(
                 request.getTraceId(),
                 result.getUsername(),

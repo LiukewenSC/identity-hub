@@ -32,14 +32,14 @@ public class OAuthController {
     /** authorization_code 换 token：失败按 OAuth2 约定返回 400 与 error/error_description。 */
     @PostMapping("/oauth/token")
     public ResponseEntity<?> token(HttpServletRequest request) {
-        // 同时支持查询参数与表单体
+        // Servlet 参数 API 同时读取 query 与 application/x-www-form-urlencoded 表单。
         String grantType = request.getParameter("grant_type");
         String code = request.getParameter("code");
         String clientId = request.getParameter("client_id");
         String clientSecret = request.getParameter("client_secret");
         String redirectUri = request.getParameter("redirect_uri");
 
-        // 同时检查 Authorization 头中的 Basic 认证
+        // Basic 认证只补充缺失的 client_id/client_secret，不覆盖请求参数中已提供的值。
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Basic ")) {
             try {
@@ -55,6 +55,7 @@ public class OAuthController {
                     }
                 }
             } catch (Exception e) {
+                // Basic 头格式错误时忽略它，后续按缺失客户端凭据走统一错误响应。
                 // 忽略格式错误的 Basic 认证
             }
         }
@@ -65,6 +66,7 @@ public class OAuthController {
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(result);
         } catch (BusinessException e) {
+            // token 端点遵循 OAuth2 错误格式，不能套用登录接口的 ApiResult。
             Map<String, String> error = new LinkedHashMap<>();
             error.put("error", e.getCode());
             error.put("error_description", e.getMessage());
@@ -89,6 +91,7 @@ public class OAuthController {
 
         String accessToken = authHeader.substring(7).trim();
         try {
+            // 服务层同时校验 token 的存在性、过期时间与对应用户。
             Map<String, Object> claims = oAuthService.getUserInfo(accessToken);
             return ResponseEntity.ok()
                     .contentType(MediaType.APPLICATION_JSON)

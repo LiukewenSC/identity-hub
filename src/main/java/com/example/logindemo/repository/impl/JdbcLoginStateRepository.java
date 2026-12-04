@@ -37,6 +37,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
         this.objectMapper = objectMapper;
     }
 
+    /** 插入完整登录态；列表字段转 JSON，布尔字段转 SQLite 的 1/0。 */
     @Override
     public void save(LoginState state) {
         jdbcClient.sql("""
@@ -75,6 +76,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
     /** 查询条件包含 expires_at > now，过期的登录态视为不存在。 */
     @Override
     public Optional<LoginState> findById(String loginStateId) {
+        // 过期时间由初始化时确定，查询不会顺延有效期；等于 now 也视为已过期。
         long now = Instant.now().getEpochSecond();
         return jdbcClient.sql("SELECT * FROM login_state WHERE login_state_id = :id AND expires_at > :now")
                 .param("id", loginStateId)
@@ -86,6 +88,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
     /** 更新除 created_at 外的全部可变字段。 */
     @Override
     public void update(LoginState state) {
+        // 阶段、认证结果、会话绑定等字段会在各登录步骤中被修改，统一覆盖写入。
         jdbcClient.sql("""
                 UPDATE login_state SET stage = :stage, login_flow = :loginFlow,
                     application_id = :applicationId, application_name = :applicationName,
@@ -118,6 +121,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
                 .update();
     }
 
+    /** 按 ID 物理删除登录态，不检查阶段或过期时间。 */
     @Override
     public void deleteById(String loginStateId) {
         jdbcClient.sql("DELETE FROM login_state WHERE login_state_id = :id")
@@ -135,6 +139,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
         state.setApplicationName(rs.getString("application_name"));
         state.setBindSessionId(rs.getString("bind_session_id"));
         state.setUdAccountUuid(rs.getString("ud_account_uuid"));
+        // 数据库中的 JSON 文本还原为列表，空值按空列表处理，避免上层反复判空。
         state.setRequireStep1Authns(fromJson(rs.getString("require_step1_authns")));
         state.setStep1AuthnSourceUuid(rs.getString("step1_authn_source_uuid"));
         state.setRequire2Fa(rs.getInt("require_2fa") == 1);

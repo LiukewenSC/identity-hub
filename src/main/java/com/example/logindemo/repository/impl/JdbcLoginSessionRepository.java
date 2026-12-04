@@ -36,6 +36,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
         this.objectMapper = objectMapper;
     }
 
+    /** 插入新会话，首次登录与最近登录时间通常相同。 */
     @Override
     public void save(LoginSession session) {
         jdbcClient.sql("""
@@ -64,6 +65,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
     /** 查询条件包含 expires_at > now，过期的会话视为不存在。 */
     @Override
     public Optional<LoginSession> findById(String sessionId) {
+        // 过期会话即使记录仍留在表中，也会被当作不存在。
         long now = Instant.now().getEpochSecond();
         return jdbcClient.sql("SELECT * FROM login_session WHERE session_id = :id AND expires_at > :now")
                 .param("id", sessionId)
@@ -72,6 +74,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
                 .optional();
     }
 
+    /** 更新会话身份、认证来源、登录信息与过期时间，不修改首次登录时间和创建时间。 */
     @Override
     public void update(LoginSession session) {
         jdbcClient.sql("""
@@ -96,6 +99,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
                 .update();
     }
 
+    /** 按 ID 删除会话，过期会话登出时即使已查不到也会执行删除。 */
     @Override
     public void deleteById(String sessionId) {
         jdbcClient.sql("DELETE FROM login_session WHERE session_id = :id")
@@ -107,6 +111,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
     @Override
     public void touch(String sessionId, long newExpiresAt) {
         long now = Instant.now().getEpochSecond();
+        // WHERE 条件保证已过期会话不会被重新激活，但本方法不返回是否更新成功。
         jdbcClient.sql("""
                 UPDATE login_session SET touch_time = :touchTime, expires_at = :newExpiresAt
                 WHERE session_id = :sessionId AND expires_at > :now

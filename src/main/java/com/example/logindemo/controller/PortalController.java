@@ -36,6 +36,7 @@ public class PortalController {
     /** 生成 CSRF 令牌并写入 cookie，供后续非安全方法请求携带。 */
     @GetMapping("/user/index")
     public ApiResult<Void> portalIndex(HttpServletResponse response) {
+        // 每次访问都生成新的随机令牌并覆盖 cookie，后续写请求必须带回同一个值。
         String csrfToken = UUID.randomUUID().toString();
         sessionCookieManager.writeCsrfCookie(response, csrfToken);
         return ApiResult.ok(null);
@@ -44,6 +45,7 @@ public class PortalController {
     /** 登出：删除登录会话并清理 cookie，返回跳转地址。 */
     @GetMapping("/user/logout")
     public ApiResult<LogoutResponse> logout(HttpServletRequest request, HttpServletResponse response) {
+        // 服务层根据 cookie 找会话并删除，然后返回 SP 首页地址。
         return ApiResult.ok(loginService.logout(request, response));
     }
 }

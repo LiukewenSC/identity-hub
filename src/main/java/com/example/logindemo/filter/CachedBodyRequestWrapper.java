@@ -31,6 +31,7 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
     /** 每次调用返回一个基于缓存的新 ServletInputStream。 */
     @Override
     public ServletInputStream getInputStream() {
+        // 每次读取都从缓存开头创建新流，前一次解析不会耗尽下一次读取。
         ByteArrayInputStream bais = new ByteArrayInputStream(cachedBody);
         return new ServletInputStream() {
             @Override

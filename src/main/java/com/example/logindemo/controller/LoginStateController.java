@@ -36,7 +36,9 @@ public class LoginStateController {
     public ApiResult<InitLoginStateResponse> initLoginState(
             @RequestBody(required = false) InitLoginStateRequest request,
             HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
+        // 请求体允许为空，空请求按普通登录处理；spCode 决定目标应用与 SP 回跳信息。
         String spCode = (request != null) ? request.getSpCode() : null;
+        // SSO 复用会话时服务层会通过 response 重新写入会话 cookie。
         LoginInitResult result = loginService.initLoginState(spCode, httpRequest, httpResponse);
         return ApiResult.ok(new InitLoginStateResponse(result.getLoginStateId(), result.getCurrentSteps()));
     }

@@ -28,6 +28,7 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
         this.jdbcClient = jdbcClient;
     }
 
+    /** 插入待认证轨迹；此时尚无用户身份，auth_success 固定为 0。 */
     @Override
     public void save(AuthTrace trace) {
         jdbcClient.sql("""
@@ -55,6 +56,7 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
                 .update();
     }
 
+    /** 只查询未过期轨迹；已消费轨迹在过期前仍可查到，但状态已是 CONSUMED。 */
     @Override
     public Optional<AuthTrace> findById(String traceId) {
         long now = Instant.now().getEpochSecond();
@@ -70,6 +72,7 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
     public int updateAuthResult(String traceId, String username, String userUuid,
                                 String displayName, boolean authSuccess) {
         long now = Instant.now().getEpochSecond();
+        // 成功才离开 PENDING；失败记录仍保持 PENDING，便于同一轨迹再次认证。
         String newStatus = authSuccess ? TraceStatus.AUTHENTICATED.name() : TraceStatus.PENDING.name();
         return jdbcClient.sql("""
                 UPDATE auth_trace SET username = :username, user_uuid = :userUuid,
@@ -92,6 +95,7 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
     @Override
     public int consumeTrace(String traceId) {
         long now = Instant.now().getEpochSecond();
+        // 状态条件与 UPDATE 在同一条语句执行，重复请求或并发请求无法重复消费。
         return jdbcClient.sql("""
                 UPDATE auth_trace SET status = 'CONSUMED'
                 WHERE trace_id = :traceId AND status = 'AUTHENTICATED' AND expires_at > :now
@@ -101,6 +105,7 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
                 .update();
     }
 
+    /** 按 ID 物理删除认证轨迹。 */
     @Override
     public void deleteById(String traceId) {
         jdbcClient.sql("DELETE FROM auth_trace WHERE trace_id = :id")
