@@ -1,5 +1,6 @@
 package com.example.logindemo.repository;
 
+import com.example.logindemo.model.LoginStage;
 import com.example.logindemo.model.LoginState;
 
 import java.util.Optional;
@@ -20,6 +21,9 @@ public interface LoginStateRepository {
 
     /** 更新登录态的可变字段（created_at 不变）。 */
     void update(LoginState state);
+
+    /** 仅当当前阶段仍为 expectedStage 时更新，返回受影响行数。 */
+    int updateIfStage(LoginState state, LoginStage expectedStage);
 
     /** 物理删除登录态。 */
     void deleteById(String loginStateId);

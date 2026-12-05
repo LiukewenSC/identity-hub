@@ -26,16 +26,30 @@ public class AuthResult {
     /** 认证成功返回的显示名。 */
     private String displayName;
 
+    /** 跳转型认证回调关联的 traceId。 */
+    private String traceId;
+
+    /** 跳转型认证回调关联的 loginStateId。 */
+    private String loginStateId;
+
     private AuthResult() {
     }
 
     /** 构造认证成功结果，携带用户身份信息。 */
     public static AuthResult success(String username, String userUuid, String displayName) {
+        return success(username, userUuid, displayName, null, null);
+    }
+
+    /** 构造跳转型认证成功结果，携带回调关联标识。 */
+    public static AuthResult success(String username, String userUuid, String displayName,
+                                     String traceId, String loginStateId) {
         AuthResult result = new AuthResult();
         result.success = true;
         result.username = username;
         result.userUuid = userUuid;
         result.displayName = displayName;
+        result.traceId = traceId;
+        result.loginStateId = loginStateId;
         return result;
     }
 
@@ -70,5 +84,13 @@ public class AuthResult {
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    public String getTraceId() {
+        return traceId;
+    }
+
+    public String getLoginStateId() {
+        return loginStateId;
     }
 }

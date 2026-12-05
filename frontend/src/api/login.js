@@ -79,15 +79,6 @@ export function fetchResult(loginStateId) {
   )
 }
 
-// ── Mock OIDC ───────────────────────────────────────────────────
-
-export function mockOidcLogin(enterpriseAuthId, traceId, username) {
-  return http.post(
-    withCsrf(`/api/bff/v2.0/public/authenticate/${enterpriseAuthId}/mock_oidc_login`),
-    { traceId, username }
-  )
-}
-
 // ── Session / Logout ────────────────────────────────────────────
 
 export function logout() {

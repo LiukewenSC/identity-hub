@@ -67,6 +67,18 @@ public enum ErrorCode {
     UNSUPPORTED_GRANT_TYPE("unsupported_grant_type", "Unsupported grant type"),
     /** 缺少必需参数。 */
     MISSING_PARAMS("MISSING_PARAMS", "Missing required parameters"),
+    /** OIDC Discovery 获取或 issuer 校验失败。 */
+    OIDC_DISCOVERY_FAILED("OIDC_DISCOVERY_FAILED", "OIDC discovery failed"),
+    /** OIDC JWKS 获取或解析失败。 */
+    OIDC_JWKS_FAILED("OIDC_JWKS_FAILED", "OIDC JWKS failed"),
+    /** OIDC 授权码交换失败。 */
+    OIDC_TOKEN_EXCHANGE_FAILED("OIDC_TOKEN_EXCHANGE_FAILED", "OIDC token exchange failed"),
+    /** OIDC state 无效、过期或已消费。 */
+    OIDC_INVALID_STATE("OIDC_INVALID_STATE", "Invalid or expired OIDC state"),
+    /** OIDC ID Token 校验失败。 */
+    OIDC_INVALID_ID_TOKEN("OIDC_INVALID_ID_TOKEN", "Invalid OIDC ID token"),
+    /** 外部身份没有显式本地绑定。 */
+    EXTERNAL_IDENTITY_NOT_BOUND("EXTERNAL_IDENTITY_NOT_BOUND", "External identity is not bound to a local account"),
     /** 服务内部错误。 */
     INTERNAL_ERROR("INTERNAL_ERROR", "Internal server error");
 

@@ -10,18 +10,11 @@ import com.example.logindemo.plugin.AuthResult;
 import com.example.logindemo.plugin.AuthenticationPlugin;
 import com.example.logindemo.plugin.InlineAuthenticationPlugin;
 import com.example.logindemo.plugin.PluginRegistry;
-import com.example.logindemo.repository.AuthTraceRepository;
 import com.example.logindemo.repository.EnterpriseAuthRepository;
-import com.example.logindemo.repository.UdAccountRepository;
-import com.example.logindemo.model.UdAccount;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Map;
-import java.util.Optional;
-
 /**
- * 插件认证端点：内联插件（密码）校验与 Mock OIDC 登录回调，
- * 路径前缀 /api/bff/v2.0/public/authenticate。
+ * 插件认证端点：内联插件（密码）校验，路径前缀 /api/bff/v2.0/public/authenticate。
  *
  * @author kewen
  * @since 2026-09-25
@@ -36,20 +29,10 @@ public class AuthenticateController {
     /** 企业认证源仓储，按路径中的认证源标识加载配置。 */
     private final EnterpriseAuthRepository enterpriseAuthRepository;
 
-    /** 认证轨迹仓储，Mock OIDC 回调时回写认证结果。 */
-    private final AuthTraceRepository authTraceRepository;
-
-    /** 用户账号仓储，Mock OIDC 回调时按用户名匹配账号。 */
-    private final UdAccountRepository udAccountRepository;
-
     public AuthenticateController(PluginRegistry pluginRegistry,
-                                  EnterpriseAuthRepository enterpriseAuthRepository,
-                                  AuthTraceRepository authTraceRepository,
-                                  UdAccountRepository udAccountRepository) {
+                                  EnterpriseAuthRepository enterpriseAuthRepository) {
         this.pluginRegistry = pluginRegistry;
         this.enterpriseAuthRepository = enterpriseAuthRepository;
-        this.authTraceRepository = authTraceRepository;
-        this.udAccountRepository = udAccountRepository;
     }
 
     /**
@@ -63,6 +46,9 @@ public class AuthenticateController {
         EnterpriseAuth auth = enterpriseAuthRepository.findByEnterpriseAuthId(enterpriseAuthId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_SOURCE_NOT_FOUND,
                         "Enterprise auth not found: " + enterpriseAuthId));
+        if (!auth.isEnabled()) {
+            throw new BusinessException(ErrorCode.AUTH_SOURCE_DISABLED);
+        }
 
         // 企业认证源配置通过 authId 映射到实际插件。
         AuthenticationPlugin plugin = pluginRegistry.findByAuthId(auth.getAuthId())
@@ -89,36 +75,5 @@ public class AuthenticateController {
             return ApiResult.error(result.getErrorCode(), result.getErrorMessage());
         }
         return ApiResult.ok(result);
-    }
-
-    /** Mock OIDC 回调：按用户名匹配账号并把 trace 标记为认证成功；仅用于演示跳转型认证。 */
-    @PostMapping("/{enterpriseAuthId}/mock_oidc_login")
-    public ApiResult<AuthResult> mockOidcLogin(
-            @PathVariable String enterpriseAuthId,
-            @RequestBody Map<String, String> request) {
-        String username = request.get("username");
-        String traceId = request.get("traceId");
-
-        // Mock 回调只演示“身份 -> 轨迹”的衔接，不模拟真实 IdP 的授权码或签名校验。
-        if (username == null || traceId == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "username and traceId are required");
-        }
-
-        Optional<UdAccount> accountOpt = udAccountRepository.findByUsername(username);
-        if (accountOpt.isEmpty()) {
-            return ApiResult.ok(AuthResult.failure(ErrorCode.USER_NOT_FOUND.getCode(), "User not found: " + username));
-        }
-
-        UdAccount account = accountOpt.get();
-
-        // 只有 PENDING 且未过期的轨迹才能被回写；影响行数为 0 说明轨迹无效或已被处理。
-        int updated = authTraceRepository.updateAuthResult(
-                traceId, account.getUsername(), account.getUuid(), account.getDisplayName(), true);
-
-        if (updated == 0) {
-            return ApiResult.ok(AuthResult.failure("TRACE_NOT_FOUND", "Trace not found or already used"));
-        }
-
-        return ApiResult.ok(AuthResult.success(account.getUsername(), account.getUuid(), account.getDisplayName()));
     }
 }

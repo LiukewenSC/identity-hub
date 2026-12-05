@@ -7,6 +7,7 @@ import com.example.logindemo.model.LoginStage;
 import com.example.logindemo.model.LoginState;
 import com.example.logindemo.repository.LoginSessionRepository;
 import com.example.logindemo.repository.LoginStateRepository;
+import com.example.logindemo.service.impl.LoginStateBindingService;
 import com.example.logindemo.service.impl.SessionCookieManager;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,16 +38,21 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
     /** 会话 cookie 读写器，用于比对绑定会话。 */
     private final SessionCookieManager sessionCookieManager;
 
+    /** 登录态浏览器绑定服务。 */
+    private final LoginStateBindingService loginStateBindingService;
+
     /** JSON 解析器，用于从请求体提取 loginStateId。 */
     private final ObjectMapper objectMapper;
 
     public LoginStateResolver(LoginStateRepository loginStateRepository,
                               LoginSessionRepository loginSessionRepository,
                               SessionCookieManager sessionCookieManager,
+                              LoginStateBindingService loginStateBindingService,
                               ObjectMapper objectMapper) {
         this.loginStateRepository = loginStateRepository;
         this.loginSessionRepository = loginSessionRepository;
         this.sessionCookieManager = sessionCookieManager;
+        this.loginStateBindingService = loginStateBindingService;
         this.objectMapper = objectMapper;
     }
 
@@ -88,6 +94,12 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
         // 4. FINISHED 表示结果已被消费，不能再次查询步骤或继续操作。
         if (LoginStage.isFinal(loginState.getStage())) {
             throw new LoginStateException(ErrorCode.LOGIN_STATE_ALREADY_FINISHED);
+        }
+
+        // 登录态必须由发起浏览器的 HttpOnly Cookie 持有者继续操作。
+        if (!loginStateBindingService.verify(loginState, request)) {
+            throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE,
+                    "Login flow does not belong to this browser");
         }
 
         // 5. 已绑定会话的登录态只能由同一 cookie 持有者继续使用。

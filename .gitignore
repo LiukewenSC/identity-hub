@@ -36,6 +36,7 @@ test-report.md
 data/*.db
 data/*.db-wal
 data/*.db-shm
+data/oidc-client-secret.txt
 
 # Frontend
 frontend/dist/

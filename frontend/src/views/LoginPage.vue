@@ -1,19 +1,19 @@
 <template>
   <div class="page-center">
     <div class="card">
-      <!-- Loading -->
+      <!-- 加载中 -->
       <div v-if="loading" class="loading-wrap">
         <div class="spinner"></div>
         <span class="loading-text">{{ loadingText }}</span>
       </div>
 
-      <!-- Error -->
+      <!-- 错误提示 -->
       <div v-else-if="fatalError" style="text-align:center;">
         <p class="msg-error">{{ fatalError }}</p>
         <button class="btn btn-outline" @click="retryInit">Retry</button>
       </div>
 
-      <!-- Stage: WAIT_STEP1_AUTHN — select auth source -->
+      <!-- 阶段：WAIT_STEP1_AUTHN，选择认证源 -->
       <template v-else-if="stage === 'WAIT_STEP1_AUTHN'">
         <h1 class="card-title">Sign In</h1>
         <p class="card-subtitle">
@@ -34,21 +34,21 @@
         />
       </template>
 
-      <!-- Stage: WAIT_STEP2_AUTHN — 2FA placeholder -->
+      <!-- 阶段：WAIT_STEP2_AUTHN，二次认证占位 -->
       <template v-else-if="stage === 'WAIT_STEP2_AUTHN'">
         <h1 class="card-title">Two-Factor Authentication</h1>
         <p class="card-subtitle">2FA is required but not implemented in this demo.</p>
         <div class="msg-info">This demo does not support Step 2 authentication yet.</div>
       </template>
 
-      <!-- Stage: WAIT_CHANGE_PASSWORD — change password placeholder -->
+      <!-- 阶段：WAIT_CHANGE_PASSWORD，修改密码占位 -->
       <template v-else-if="stage === 'WAIT_CHANGE_PASSWORD'">
         <h1 class="card-title">Change Password</h1>
         <p class="card-subtitle">Password change is required but not implemented in this demo.</p>
         <div class="msg-info">This demo does not support password change yet.</div>
       </template>
 
-      <!-- Stage: LOGIN_COMPLETE — fetching result & redirecting -->
+      <!-- 阶段：LOGIN_COMPLETE，获取结果并跳转 -->
       <template v-else-if="stage === 'LOGIN_COMPLETE'">
         <div class="loading-wrap">
           <div class="spinner"></div>
@@ -56,14 +56,14 @@
         </div>
       </template>
 
-      <!-- Stage: FINISHED — session ended -->
+      <!-- 阶段：FINISHED，会话已结束 -->
       <template v-else-if="stage === 'FINISHED'">
         <h1 class="card-title">Session Ended</h1>
         <p class="card-subtitle">Your session has ended.</p>
         <button class="btn btn-primary" @click="retryInit">Start New Login</button>
       </template>
 
-      <!-- Unknown stage -->
+      <!-- 未知阶段 -->
       <template v-else-if="stage">
         <h1 class="card-title">Unknown Stage</h1>
         <p class="card-subtitle">Stage: {{ stage }}</p>
@@ -81,13 +81,13 @@ import {
   initPortal, getLoginData, initLoginState, querySteps,
   listFirstAuthns, beginFirstAuth, fetchResult
 } from '../api/login.js'
-import { saveLoginStateId, getLoginStateId, clearLoginStateId } from '../utils/storage.js'
+import { saveLoginStateId, getLoginStateId, clearLoginStateId, saveAuthTraceId, clearAuthTraceId } from '../utils/storage.js'
 import { handleCsrdRedirect } from '../utils/csrd.js'
 
 const route = useRoute()
 const router = useRouter()
 
-// ── Reactive state ──────────────────────────────────────────────
+// ── 响应式状态 ──────────────────────────────────────────────────
 const loading = ref(true)
 const loadingText = ref('Initialising…')
 const fatalError = ref('')
@@ -98,7 +98,7 @@ const loginStateId = ref('')
 const authSources = ref([])
 const authSourcesLoading = ref(false)
 
-// ── Lifecycle ───────────────────────────────────────────────────
+// ── 生命周期 ────────────────────────────────────────────────────
 onMounted(() => bootstrap())
 
 async function bootstrap() {
@@ -106,18 +106,18 @@ async function bootstrap() {
   fatalError.value = ''
   error.value = ''
   try {
-    // 1. Get CSRF cookie
+    // 1. 获取 CSRF Cookie
     loadingText.value = 'Getting CSRF token…'
-    await initPortal().catch(() => { /* non-fatal: cookie may already exist */ })
+    await initPortal().catch(() => { /* 非致命：Cookie 可能已存在 */ })
 
-    // 2. Get login data (clientId)
+    // 2. 获取登录配置（clientId）
     loadingText.value = 'Loading configuration…'
     const loginDataRes = await getLoginData().catch(() => null)
     if (loginDataRes?.data?.data?.clientId) {
       appName.value = loginDataRes.data.data.clientId
     }
 
-    // 3. Resolve loginStateId: URL param > sessionStorage > init new
+    // 3. 解析 loginStateId：URL 参数 > sessionStorage > 新建登录态
     const urlLoginStateId = route.query.loginStateId
     const urlSpCode = route.query.sp_code
     const storedId = getLoginStateId()
@@ -128,32 +128,32 @@ async function bootstrap() {
     } else if (storedId) {
       loginStateId.value = storedId
     } else {
-      // Init new login state
+      // 新建登录态
       loadingText.value = 'Creating login session…'
       const initRes = await initLoginState(urlSpCode || undefined)
       const data = initRes.data?.data || initRes.data
       loginStateId.value = data.loginStateId
       saveLoginStateId(data.loginStateId)
 
-      // Check stage from init response
+      // 使用初始化响应中的 stage
       if (data.currentSteps) {
         stage.value = data.currentSteps.stage
         appName.value = data.currentSteps.applicationName || appName.value
       }
     }
 
-    // 4. Query current step if we don't already have a stage
+    // 4. 尚未取得 stage 时查询当前步骤
     if (!stage.value && loginStateId.value) {
       loadingText.value = 'Querying login state…'
       await refreshStage()
     }
 
-    // 5. React to the stage
+    // 5. 根据 stage 执行对应处理
     await handleStage()
   } catch (err) {
     console.error('[LoginPage] bootstrap error:', err)
     const msg = err.response?.data?.message || err.message || 'Initialisation failed'
-    // If loginStateId is invalid, clear and retry
+    // loginStateId 无效时清理并允许重试
     if (err.response?.status === 400 || err.response?.status === 404) {
       clearLoginStateId()
       fatalError.value = msg + ' — click Retry to start a new session.'
@@ -182,7 +182,7 @@ async function handleStage() {
   }
 }
 
-// ── Auth Sources ────────────────────────────────────────────────
+// ── 认证源 ──────────────────────────────────────────────────────
 async function loadAuthSources() {
   authSourcesLoading.value = true
   try {
@@ -196,19 +196,17 @@ async function loadAuthSources() {
   }
 }
 
-const INLINE_TYPES = new Set([
-  'PASSWORD', 'OTP', 'PIN', 'SMS', 'EMAIL_CODE',
-  'CERTIFICATE', 'WEBAUTHN', 'TOTP'
-])
-
 async function onSelectAuthSource(src) {
   error.value = ''
+  clearAuthTraceId()
   try {
     const res = await beginFirstAuth(loginStateId.value, src.enterpriseAuthId)
     const data = res.data?.data || res.data
+    // 记录当前标签页发起的 trace，回调页与密码页据此拒绝串流程。
+    saveAuthTraceId(data.traceId)
 
-    if (INLINE_TYPES.has(src.authType)) {
-      // INLINE: navigate to password (or other inline) form
+    if (src.authType === 'INLINE') {
+      // INLINE：进入密码或其他内联认证表单
       router.push({
         path: '/password',
         query: {
@@ -218,26 +216,27 @@ async function onSelectAuthSource(src) {
         }
       })
     } else {
-      // REDIRECT: external IdP
-      if (data.locationURL) {
-        window.location.href = data.locationURL
-      } else {
-        // Fallback for mock OIDC — navigate to mock callback
-        router.push({
-          path: '/mock-oidc-callback',
-          query: {
-            traceId: data.traceId,
-            enterpriseAuthId: src.enterpriseAuthId
-          }
-        })
+      // REDIRECT：跳转外部 IdP
+      if (!data.locationURL) {
+        throw new Error('Redirect authentication did not return a location URL')
       }
+      bindOidcState(data.locationURL)
+      window.location.href = data.locationURL
     }
   } catch (err) {
     error.value = err.response?.data?.message || 'Failed to begin authentication'
   }
 }
 
-// ── Fetch Result & CSRD Redirect ────────────────────────────────
+// 将 OIDC state 绑定到当前浏览器，回调时由后端比对 Cookie。
+function bindOidcState(locationUrl) {
+  const state = new URL(locationUrl, window.location.origin).searchParams.get('state')
+  if (state) {
+    document.cookie = `oidc_state=${encodeURIComponent(state)}; Path=/; SameSite=Lax`
+  }
+}
+
+// ── 获取结果与 CSRD 跳转 ────────────────────────────────────────
 async function doFetchResult() {
   try {
     const res = await fetchResult(loginStateId.value)
@@ -247,7 +246,7 @@ async function doFetchResult() {
     if (data.crossSiteRedirectDirective) {
       handleCsrdRedirect(data.crossSiteRedirectDirective)
     } else {
-      // Fallback: navigate to success page
+      // 没有 CSRD 时进入成功页
       router.push('/loginSuccess')
     }
   } catch (err) {
@@ -257,7 +256,7 @@ async function doFetchResult() {
   }
 }
 
-// ── Retry ───────────────────────────────────────────────────────
+// ── 重试 ────────────────────────────────────────────────────────
 function retryInit() {
   clearLoginStateId()
   fatalError.value = ''

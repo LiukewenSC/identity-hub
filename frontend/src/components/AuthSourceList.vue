@@ -27,35 +27,29 @@ defineProps({
 
 defineEmits(['select'])
 
-/**
- * Determine if an auth source is INLINE (password-based) or REDIRECT (external IdP).
- * INLINE types: PASSWORD, OTP, PIN, etc.
- * REDIRECT types: OIDC, SAML, CAS, SOCIAL, etc.
- */
-const INLINE_TYPES = new Set([
-  'PASSWORD', 'OTP', 'PIN', 'SMS', 'EMAIL_CODE',
-  'CERTIFICATE', 'WEBAUTHN', 'TOTP'
-])
-
+// 后端认证源类型只使用 INLINE 与 REDIRECT 两种契约值。
 function isInline(src) {
-  return INLINE_TYPES.has(src.authType)
+  return src.authType === 'INLINE'
 }
 
+// 根据认证源业务 ID 选择图标样式。
 function iconClass(src) {
-  if (src.authType === 'PASSWORD') return 'password'
-  if (src.authType === 'OIDC' || src.authType === 'MOCK_OIDC') return 'oidc'
+  if (src.enterpriseAuthId === 'password' || src.authId === 'system_plugin_password') return 'password'
+  if (src.enterpriseAuthId === 'oidc' || src.authId === 'system_plugin_oidc') return 'oidc'
   return 'external'
 }
 
+// 根据认证源业务 ID 选择展示图标。
 function iconEmoji(src) {
-  if (src.authType === 'PASSWORD') return '🔑'
-  if (src.authType === 'OIDC' || src.authType === 'MOCK_OIDC') return '🌐'
+  if (src.enterpriseAuthId === 'password' || src.authId === 'system_plugin_password') return '🔑'
+  if (src.enterpriseAuthId === 'oidc' || src.authId === 'system_plugin_oidc') return '🌐'
   if (src.authType === 'SMS') return '📱'
   if (src.authType === 'EMAIL_CODE') return '✉️'
   if (src.authType === 'WEBAUTHN') return '🛡️'
   return '🔗'
 }
 
+// 根据内联或跳转类型返回徽标样式。
 function badgeClass(src) {
   return isInline(src) ? 'inline' : 'redirect'
 }

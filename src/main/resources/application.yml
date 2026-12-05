@@ -11,7 +11,7 @@ spring:
       data-locations: classpath:db/data.sql
 
 server:
-  port: 8080
+  port: 9001
 
 login-demo:
   sp-code-secret: "0123456789abcdef0123456789abcdef"
@@ -20,3 +20,22 @@ login-demo:
   session-ttl-seconds: 7200
   oauth-code-ttl-seconds: 300
   access-token-ttl-seconds: 3600
+  # 外部 OIDC 认证源配置；client-secret 可通过环境变量覆盖。
+  oidc:
+    # 认证源业务标识与插件 ID。
+    enterprise-auth-id: oidc
+    auth-id: system_plugin_oidc
+    # IdP issuer，必须与 Discovery 和 ID Token 的 iss 一致。
+    issuer: http://localhost:9010
+    # IdP 管理端登记的客户端凭据。
+    client-id: login-plugins-demo
+    client-secret: ${LOGIN_DEMO_OIDC_CLIENT_SECRET:local-dev-secret}
+    # IdP 登记的精确回调地址。
+    redirect-uri: http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback
+    # 回调完成后前端静态页面根地址。
+    frontend-base-url: http://localhost:9001/frontend/login/
+    # 授权请求 scope，拼接时使用空格分隔。
+    scopes:
+      - openid
+      - profile
+      - email

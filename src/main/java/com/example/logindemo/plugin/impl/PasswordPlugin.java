@@ -1,6 +1,10 @@
 package com.example.logindemo.plugin.impl;
 
+import com.example.logindemo.exception.BusinessException;
+import com.example.logindemo.exception.ErrorCode;
+import com.example.logindemo.model.AuthTrace;
 import com.example.logindemo.model.AuthType;
+import com.example.logindemo.model.TraceStatus;
 import com.example.logindemo.plugin.AuthRequest;
 import com.example.logindemo.plugin.AuthResult;
 import com.example.logindemo.plugin.InlineAuthenticationPlugin;
@@ -57,6 +61,16 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
     /** 委托宿主 SPI 校验密码；成功时把用户身份写回 AuthTrace，失败返回错误码。 */
     @Override
     public AuthResult authenticate(AuthRequest request) {
+        // 只允许密码插件的 PENDING 轨迹进入凭据校验，防止误用 OIDC 或其他认证源的 trace。
+        AuthTrace trace = authTraceRepository.findById(request.getTraceId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED));
+        if (!authId().equals(trace.getAuthId())
+                || !request.getEnterpriseAuthId().equals(trace.getEnterpriseAuthId())
+                || trace.getStatus() != TraceStatus.PENDING) {
+            return AuthResult.failure(ErrorCode.LOGIN_TRACE_ID_EXPIRED.getCode(),
+                    "Invalid authentication trace");
+        }
+
         // 1. 委托宿主 SPI 做实际密码校验
         PasswordValidateResult result = passwordValidationService.validatePassword(
                 request.getUsername(), request.getPassword());
@@ -67,13 +81,17 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
         }
 
         // 2. 成功后把用户身份写回认证轨迹；finish_first_auth 随后核验并一次性消费它。
-        authTraceRepository.updateAuthResult(
+        int updated = authTraceRepository.updateAuthResult(
                 request.getTraceId(),
                 result.getUsername(),
                 result.getUserUuid(),
                 result.getDisplayName(),
+                null,
                 true
         );
+        if (updated != 1) {
+            return AuthResult.failure(ErrorCode.AUTHENTICATION_FAILED.getCode(), "Authentication failed");
+        }
 
         return AuthResult.success(result.getUsername(), result.getUserUuid(), result.getDisplayName());
     }

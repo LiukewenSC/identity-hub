@@ -54,7 +54,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { validatePassword, finishFirstAuth, fetchResult, getLoginData } from '../api/login.js'
-import { getLoginStateId, clearLoginStateId } from '../utils/storage.js'
+import { getLoginStateId, getAuthTraceId, clearAuthTraceId, clearLoginStateId } from '../utils/storage.js'
 import { handleCsrdRedirect } from '../utils/csrd.js'
 
 const route = useRoute()
@@ -68,18 +68,23 @@ const password = ref('')
 const error = ref('')
 const submitting = ref(false)
 
-// Resolve clientId on mount
+// 组件挂载时解析 clientId
 const clientId = ref('demo_app')
 getLoginData()
   .then(res => {
     const data = res.data?.data || res.data
     if (data?.clientId) clientId.value = data.clientId
   })
-  .catch(() => { /* use default */ })
+  .catch(() => { /* 使用默认值 */ })
 
 async function onSubmit() {
   if (!traceId || !enterpriseAuthId) {
     error.value = 'Missing traceId or enterpriseAuthId — go back and select an auth source.'
+    return
+  }
+  // 只接受当前标签页 begin 阶段创建的 trace，避免串用其他流程的认证轨迹。
+  if (traceId !== getAuthTraceId()) {
+    error.value = 'This password form does not match the authentication trace started in this tab.'
     return
   }
 
@@ -87,7 +92,7 @@ async function onSubmit() {
   error.value = ''
 
   try {
-    // 1. Validate password
+    // 1. 校验密码
     const valRes = await validatePassword({
       traceId,
       username: username.value,
@@ -103,7 +108,7 @@ async function onSubmit() {
       return
     }
 
-    // 2. Finish first auth
+    // 2. 完成第一步认证
     const loginStateId = getLoginStateId()
     if (!loginStateId) {
       error.value = 'Login state lost — please start over.'
@@ -114,8 +119,10 @@ async function onSubmit() {
     const finishRes = await finishFirstAuth(loginStateId, traceId)
     const finishData = finishRes.data?.data || finishRes.data
     const nextStage = finishData?.currentSteps?.stage
+    // finish 已消费 trace，立即清除当前标签页的临时关联。
+    clearAuthTraceId()
 
-    // 3. Handle next stage
+    // 3. 处理下一阶段
     if (nextStage === 'LOGIN_COMPLETE') {
       const resultRes = await fetchResult(loginStateId)
       const resultData = resultRes.data?.data || resultRes.data
@@ -127,7 +134,7 @@ async function onSubmit() {
         router.push('/loginSuccess')
       }
     } else {
-      // Flow continues (e.g. 2FA) — go back to login page to handle
+      // 流程继续（例如 2FA）时回到登录页处理
       router.push({ path: '/login', query: { loginStateId } })
     }
   } catch (err) {

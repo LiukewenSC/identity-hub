@@ -70,18 +70,20 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
     /** 仅更新 PENDING 且未过期的轨迹；成功置 AUTHENTICATED，失败回到 PENDING；返回受影响行数。 */
     @Override
     public int updateAuthResult(String traceId, String username, String userUuid,
-                                String displayName, boolean authSuccess) {
+                                String displayName, String openId, boolean authSuccess) {
         long now = Instant.now().getEpochSecond();
         // 成功才离开 PENDING；失败记录仍保持 PENDING，便于同一轨迹再次认证。
         String newStatus = authSuccess ? TraceStatus.AUTHENTICATED.name() : TraceStatus.PENDING.name();
         return jdbcClient.sql("""
                 UPDATE auth_trace SET username = :username, user_uuid = :userUuid,
-                    display_name = :displayName, auth_success = :authSuccess, status = :newStatus
+                    display_name = :displayName, open_id = :openId,
+                    auth_success = :authSuccess, status = :newStatus
                 WHERE trace_id = :traceId AND status = 'PENDING' AND expires_at > :now
                 """)
                 .param("username", username)
                 .param("userUuid", userUuid)
                 .param("displayName", displayName)
+                .param("openId", openId)
                 .param("authSuccess", authSuccess ? 1 : 0)
                 .param("newStatus", newStatus)
                 .param("traceId", traceId)

@@ -121,6 +121,46 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
                 .update();
     }
 
+    /** 仅当登录态仍处于 expectedStage 且未过期时更新全部可变字段。 */
+    @Override
+    public int updateIfStage(LoginState state, LoginStage expectedStage) {
+        long now = Instant.now().getEpochSecond();
+        return jdbcClient.sql("""
+                UPDATE login_state SET stage = :stage, login_flow = :loginFlow,
+                    application_id = :applicationId, application_name = :applicationName,
+                    bind_session_id = :bindSessionId, ud_account_uuid = :udAccountUuid,
+                    require_step1_authns = :requireStep1Authns, step1_authn_source_uuid = :step1AuthnSourceUuid,
+                    require_2fa = :require2Fa, require_step2_authns = :requireStep2Authns,
+                    step2_authn_source_uuid = :step2AuthnSourceUuid,
+                    require_set_password = :requireSetPassword, require_set_password_reason = :requireSetPasswordReason,
+                    sp_code_payload = :spCodePayload, check_application_permission = :checkApplicationPermission,
+                    expires_at = :expiresAt
+                WHERE login_state_id = :loginStateId
+                  AND stage = :expectedStage
+                  AND expires_at > :now
+                """)
+                .param("stage", state.getStage().name())
+                .param("loginFlow", state.getLoginFlow())
+                .param("applicationId", state.getApplicationId())
+                .param("applicationName", state.getApplicationName())
+                .param("bindSessionId", state.getBindSessionId())
+                .param("udAccountUuid", state.getUdAccountUuid())
+                .param("requireStep1Authns", toJson(state.getRequireStep1Authns()))
+                .param("step1AuthnSourceUuid", state.getStep1AuthnSourceUuid())
+                .param("require2Fa", state.isRequire2Fa() ? 1 : 0)
+                .param("requireStep2Authns", toJson(state.getRequireStep2Authns()))
+                .param("step2AuthnSourceUuid", state.getStep2AuthnSourceUuid())
+                .param("requireSetPassword", state.isRequireSetPassword() ? 1 : 0)
+                .param("requireSetPasswordReason", state.getRequireSetPasswordReason())
+                .param("spCodePayload", state.getSpCodePayload())
+                .param("checkApplicationPermission", state.isCheckApplicationPermission() ? 1 : 0)
+                .param("expiresAt", state.getExpiresAt())
+                .param("loginStateId", state.getLoginStateId())
+                .param("expectedStage", expectedStage.name())
+                .param("now", now)
+                .update();
+    }
+
     /** 按 ID 物理删除登录态，不检查阶段或过期时间。 */
     @Override
     public void deleteById(String loginStateId) {

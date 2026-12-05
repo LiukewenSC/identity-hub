@@ -7,7 +7,6 @@ import com.example.logindemo.model.UdAccount;
 import com.example.logindemo.repository.LoginSessionRepository;
 import com.example.logindemo.repository.UdAccountRepository;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -34,31 +33,24 @@ public class LoginFlowEngine {
     /** 用户账号仓储，用于补齐会话中的用户名。 */
     private final UdAccountRepository udAccountRepository;
 
-    /** 会话 cookie 读写器，会话建立后写入 cookie。 */
-    private final SessionCookieManager sessionCookieManager;
-
     /** 当前 HTTP 请求，用于取客户端 IP。 */
     private final HttpServletRequest request;
-
-    /** 当前 HTTP 响应，用于写会话 cookie。 */
-    private final HttpServletResponse response;
 
     /** 新建或续期会话的有效期（秒），来自 AppProperties.sessionTtlSeconds。 */
     private final int sessionTtlSeconds;
 
+    /** 本次推进需要写回的会话 ID，由调用方在事务提交后写入 Cookie。 */
+    private String sessionIdToWrite;
+
     public LoginFlowEngine(LoginState loginState,
                            LoginSessionRepository loginSessionRepository,
                            UdAccountRepository udAccountRepository,
-                           SessionCookieManager sessionCookieManager,
                            HttpServletRequest request,
-                           HttpServletResponse response,
                            int sessionTtlSeconds) {
         this.loginState = loginState;
         this.loginSessionRepository = loginSessionRepository;
         this.udAccountRepository = udAccountRepository;
-        this.sessionCookieManager = sessionCookieManager;
         this.request = request;
-        this.response = response;
         this.sessionTtlSeconds = sessionTtlSeconds;
     }
 
@@ -116,6 +108,11 @@ public class LoginFlowEngine {
         }
     }
 
+    /** 返回本次状态机推进需要写回的会话 ID，未建立会话时返回 null。 */
+    public String getSessionIdToWrite() {
+        return sessionIdToWrite;
+    }
+
     /** Demo 恒返回 false（跳过 2FA）；真实实现可覆盖该方法。 */
     protected boolean needStep2Authn() {
         return false;
@@ -148,7 +145,7 @@ public class LoginFlowEngine {
                 session.setTouchTime(Instant.now().getEpochSecond());
                 session.setExpiresAt(Instant.now().getEpochSecond() + sessionTtlSeconds);
                 loginSessionRepository.update(session);
-                sessionCookieManager.writeSessionCookie(response, session.getSessionId());
+                sessionIdToWrite = session.getSessionId();
                 return;
             }
             // 绑定的会话已过期或不存在时，不能继续复用，转入下面的新建会话流程。
@@ -190,7 +187,7 @@ public class LoginFlowEngine {
 
         // 会话落库后才回写登录态绑定关系，并让浏览器持有新会话 cookie。
         loginState.setBindSessionId(sessionId);
-        sessionCookieManager.writeSessionCookie(response, sessionId);
+        sessionIdToWrite = sessionId;
     }
 
     /** 取客户端 IP：优先 X-Forwarded-For 首个地址，否则回退 remoteAddr。 */

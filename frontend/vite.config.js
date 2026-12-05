@@ -7,10 +7,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://localhost:8080',
-      '/oauth': 'http://localhost:8080',
-      '/oidc': 'http://localhost:8080',
-      '/sp': 'http://localhost:8080'
+      '/api': 'http://localhost:9001',
+      '/oauth': 'http://localhost:9001',
+      '/oidc': 'http://localhost:9001',
+      '/sp': 'http://localhost:9001'
     }
   },
   build: {

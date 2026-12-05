@@ -22,6 +22,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -72,6 +75,9 @@ public class LoginServiceImpl implements LoginService {
     /** 会话 cookie 读写器。 */
     private final SessionCookieManager sessionCookieManager;
 
+    /** 登录态浏览器绑定服务。 */
+    private final LoginStateBindingService loginStateBindingService;
+
     /** JSON 序列化器，用于把 spCodePayload 存成 JSON 文本。 */
     private final ObjectMapper objectMapper;
 
@@ -88,6 +94,7 @@ public class LoginServiceImpl implements LoginService {
                             PluginRegistry pluginRegistry,
                             SpCodeCipher spCodeCipher,
                             SessionCookieManager sessionCookieManager,
+                            LoginStateBindingService loginStateBindingService,
                             ObjectMapper objectMapper,
                             AppProperties appProperties) {
         this.loginStateRepository = loginStateRepository;
@@ -100,6 +107,7 @@ public class LoginServiceImpl implements LoginService {
         this.pluginRegistry = pluginRegistry;
         this.spCodeCipher = spCodeCipher;
         this.sessionCookieManager = sessionCookieManager;
+        this.loginStateBindingService = loginStateBindingService;
         this.objectMapper = objectMapper;
         this.appProperties = appProperties;
     }
@@ -155,15 +163,18 @@ public class LoginServiceImpl implements LoginService {
 
                 // 复用会话也要经过状态机，由它刷新会话时间并重新写入 cookie。
                 LoginFlowEngine engine = new LoginFlowEngine(loginState, loginSessionRepository,
-                        udAccountRepository, sessionCookieManager, request, response,
-                        appProperties.getSessionTtlSeconds());
+                        udAccountRepository, request, appProperties.getSessionTtlSeconds());
                 LoginStage newStage = engine.next(LoginStage.WAIT_STEP1_AUTHN);
                 loginState.setStage(newStage);
+                if (engine.getSessionIdToWrite() != null) {
+                    sessionCookieManager.writeSessionCookie(response, engine.getSessionIdToWrite());
+                }
             }
         }
 
         // 无论是否需要认证，都先保存登录态，再把 ID 与当前步骤返回前端。
         loginStateRepository.save(loginState);
+        loginStateBindingService.bind(loginState, response);
         return new LoginInitResult(loginState.getLoginStateId(), LoginSteps.fromLoginState(loginState));
     }
 
@@ -285,6 +296,7 @@ public class LoginServiceImpl implements LoginService {
 
     /** 仅 WAIT_STEP1_AUTHN 阶段可用：校验 trace 归属与成功状态、原子消费 trace、校验账号可用性，然后推进状态机。 */
     @Override
+    @Transactional
     public FinishAuthResult finishFirstAuth(LoginState loginState, String traceId,
                                             HttpServletRequest request, HttpServletResponse response) {
         if (loginState.getStage() != LoginStage.WAIT_STEP1_AUTHN) {
@@ -312,13 +324,7 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(ErrorCode.AUTH_SOURCE_NOT_IN_WHITELIST);
         }
 
-        // 通过带状态条件的 UPDATE 原子消费；并发或重复请求只有一个能成功。
-        int consumed = authTraceRepository.consumeTrace(traceId);
-        if (consumed == 0) {
-            throw new BusinessException(ErrorCode.TRACE_ALREADY_CONSUMED);
-        }
-
-        // 轨迹只携带用户 UUID，完成登录前再以数据库中的账号状态为准。
+        // 先确认本地账号仍可用，再消费一次性轨迹，避免账号异常时 trace 被提前耗尽。
         UdAccount account = udAccountRepository.findByUuid(trace.getUserUuid())
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         if (!account.isEnabled()) {
@@ -331,17 +337,36 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(ErrorCode.USER_IS_ARCHIVED);
         }
 
+        // 通过带状态条件的 UPDATE 原子消费；并发或重复请求只有一个能成功。
+        int consumed = authTraceRepository.consumeTrace(traceId);
+        if (consumed == 0) {
+            throw new BusinessException(ErrorCode.TRACE_ALREADY_CONSUMED);
+        }
+
         // 把已确认的认证源与用户身份写入登录态，供状态机和结果阶段使用。
         loginState.setStep1AuthnSourceUuid(trace.getEnterpriseAuthUuid());
         loginState.setUdAccountUuid(account.getUuid());
 
         // 从第一步认证继续推进：Demo 会跳过 2FA 与改密，直接建立会话并进入 LOGIN_COMPLETE。
         LoginFlowEngine engine = new LoginFlowEngine(loginState, loginSessionRepository,
-                udAccountRepository, sessionCookieManager, request, response,
-                appProperties.getSessionTtlSeconds());
+                udAccountRepository, request, appProperties.getSessionTtlSeconds());
         LoginStage newStage = engine.next(LoginStage.WAIT_STEP1_AUTHN);
         loginState.setStage(newStage);
-        loginStateRepository.update(loginState);
+        // 以原阶段为条件更新，防止同一登录态的并发 finish 建立多个会话。
+        int updated = loginStateRepository.updateIfStage(loginState, LoginStage.WAIT_STEP1_AUTHN);
+        if (updated != 1) {
+            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+        }
+
+        String sessionId = engine.getSessionIdToWrite();
+        if (sessionId != null && TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    sessionCookieManager.writeSessionCookie(response, sessionId);
+                }
+            });
+        }
 
         // needBind、needComplement、redirectUri 当前未启用，固定返回 false、false、null。
         return new FinishAuthResult(LoginSteps.fromLoginState(loginState), false, false, null);
@@ -388,6 +413,7 @@ public class LoginServiceImpl implements LoginService {
         // 先生成结果再结束登录态，确保终态只在成功取得 CSRD 后落库。
         loginState.setStage(LoginStage.FINISHED);
         loginStateRepository.update(loginState);
+        loginStateBindingService.clear(response);
 
         FetchResultResponse fetchResponse = new FetchResultResponse();
         fetchResponse.setCrossSiteRedirectDirective(csrd);
@@ -403,6 +429,7 @@ public class LoginServiceImpl implements LoginService {
             loginSessionRepository.deleteById(sessionId);
         }
         sessionCookieManager.clearAllCookies(response);
+        loginStateBindingService.clear(response);
         return new LogoutResponse("/sp/index.html", List.of());
     }
 

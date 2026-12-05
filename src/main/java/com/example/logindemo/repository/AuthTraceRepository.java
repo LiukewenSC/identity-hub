@@ -21,7 +21,7 @@ public interface AuthTraceRepository {
 
     /** 条件更新认证结果（仅 PENDING 且未过期）；成功后状态为 AUTHENTICATED，失败回到 PENDING；返回受影响行数。 */
     int updateAuthResult(String traceId, String username, String userUuid,
-                         String displayName, boolean authSuccess);
+                         String displayName, String openId, boolean authSuccess);
 
     /**
      * 原子消费已认证的轨迹：返回受影响行数，仅当状态为 AUTHENTICATED 且未过期时成功。
