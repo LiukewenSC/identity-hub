@@ -50,10 +50,10 @@ public class AuthenticateController {
             throw new BusinessException(ErrorCode.AUTH_SOURCE_DISABLED);
         }
 
-        // 企业认证源配置通过 authId 映射到实际插件。
-        AuthenticationPlugin plugin = pluginRegistry.findByAuthId(auth.getAuthId())
+        // 企业认证源配置通过 authenticationPluginId 映射到实际插件。
+        AuthenticationPlugin plugin = pluginRegistry.findByAuthenticationPluginId(auth.getAuthenticationPluginId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PLUGIN_NOT_FOUND,
-                        "Plugin not found: " + auth.getAuthId()));
+                        "Plugin not found: " + auth.getAuthenticationPluginId()));
 
         // 该端点只接受内联认证插件，跳转型插件必须走各自的回调端点。
         if (!(plugin instanceof InlineAuthenticationPlugin inlinePlugin)) {
@@ -63,7 +63,7 @@ public class AuthenticateController {
         // traceId 关联 begin_first_auth 创建的轨迹；clientId 原样交给插件处理。
         AuthRequest authRequest = new AuthRequest(
                 request.getTraceId(),
-                enterpriseAuthId,
+                auth,
                 request.getUsername(),
                 request.getPassword(),
                 request.getClientId()

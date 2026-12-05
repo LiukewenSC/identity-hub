@@ -21,4 +21,7 @@ public interface EnterpriseAuthRepository {
 
     /** 按认证源 UUID 查询；不存在返回空 Optional。 */
     Optional<EnterpriseAuth> findByEnterpriseAuthUuid(String enterpriseAuthUuid);
+
+    /** 更新认证源实例的插件属性。 */
+    void updateAuthPluginAttributes(String enterpriseAuthId, String authPluginAttributes);
 }

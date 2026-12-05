@@ -5,10 +5,12 @@ import com.example.logindemo.exception.BusinessException;
 import com.example.logindemo.exception.ErrorCode;
 import com.example.logindemo.model.AuthTrace;
 import com.example.logindemo.model.AuthType;
+import com.example.logindemo.model.EnterpriseAuth;
 import com.example.logindemo.model.OidcAuthContext;
 import com.example.logindemo.model.UdAccount;
 import com.example.logindemo.oidc.OidcAuthorizationUrlBuilder;
 import com.example.logindemo.oidc.OidcIdTokenValidator;
+import com.example.logindemo.oidc.OidcPluginConfig;
 import com.example.logindemo.oidc.OidcTokenClient;
 import com.example.logindemo.oidc.OidcTokenResponse;
 import com.example.logindemo.plugin.AuthResult;
@@ -16,7 +18,7 @@ import com.example.logindemo.plugin.RedirectAuthenticationPlugin;
 import com.example.logindemo.plugin.RedirectCallbackRequest;
 import com.example.logindemo.repository.AuthTraceRepository;
 import com.example.logindemo.repository.OidcAuthContextRepository;
-import com.example.logindemo.service.impl.ExternalIdentityResolver;
+import com.example.logindemo.service.impl.LocalUserResolver;
 import com.example.logindemo.service.impl.OidcProtocolContextService;
 import com.example.logindemo.service.impl.OidcTraceService;
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -25,7 +27,7 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 
 /**
- * 真实 OIDC 认证源插件：构造授权 URL、验证回调并回填认证轨迹。
+ * 内置 OIDC 认证插件：按认证源实例配置完成授权码登录、回调校验和本地用户映射。
  *
  * @author kewen
  * @since 2026-12-05
@@ -33,7 +35,7 @@ import java.util.Map;
 @Component
 public class OidcPlugin implements RedirectAuthenticationPlugin {
 
-    /** 登录 Demo 配置。 */
+    /** 登录 Demo 全局配置，仅用于 trace TTL。 */
     private final AppProperties appProperties;
 
     /** 认证轨迹仓储。 */
@@ -54,8 +56,8 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
     /** OIDC ID Token 校验器。 */
     private final OidcIdTokenValidator idTokenValidator;
 
-    /** 外部身份到本地账号的解析服务。 */
-    private final ExternalIdentityResolver identityResolver;
+    /** 协议主体到本地账号的解析服务。 */
+    private final LocalUserResolver localUserResolver;
 
     /** 认证轨迹与协议上下文的事务性回填服务。 */
     private final OidcTraceService traceService;
@@ -67,7 +69,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
                       OidcAuthorizationUrlBuilder authorizationUrlBuilder,
                       OidcTokenClient tokenClient,
                       OidcIdTokenValidator idTokenValidator,
-                      ExternalIdentityResolver identityResolver,
+                      LocalUserResolver localUserResolver,
                       OidcTraceService traceService) {
         this.appProperties = appProperties;
         this.authTraceRepository = authTraceRepository;
@@ -76,52 +78,46 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
         this.authorizationUrlBuilder = authorizationUrlBuilder;
         this.tokenClient = tokenClient;
         this.idTokenValidator = idTokenValidator;
-        this.identityResolver = identityResolver;
+        this.localUserResolver = localUserResolver;
         this.traceService = traceService;
     }
 
-    /** 返回配置的 OIDC 插件 ID。 */
     @Override
-    public String authId() {
-        return appProperties.getOidc().getAuthId();
+    public String authenticationPluginId() {
+        return "system_plugin_oidc";
     }
 
-    /** 返回登录页展示名称。 */
     @Override
     public String displayName() {
         return "OIDC Login";
     }
 
-    /** OIDC 属于跳转到外部 IdP 的认证方式。 */
-    @Override
-    public AuthType authType() {
-        return AuthType.REDIRECT;
-    }
 
-    /** 为 trace 创建并持久化 OIDC 上下文，然后返回外部授权 URL。 */
+    /** 为 trace 创建并持久化 OIDC 上下文，然后使用当前实例配置返回外部授权 URL。 */
     @Override
-    public String buildAuthUrl(String traceId, String enterpriseAuthId, String redirectUri) {
-        AppProperties.Oidc properties = appProperties.getOidc();
-        if (!properties.getEnterpriseAuthId().equals(enterpriseAuthId)) {
-            throw new BusinessException(ErrorCode.AUTH_SOURCE_NOT_FOUND);
-        }
+    public String buildAuthUrl(EnterpriseAuth enterpriseAuth, String traceId, String redirectUri) {
+        OidcPluginConfig config = OidcPluginConfig.fromJson(enterpriseAuth.getAuthPluginAttributes());
         OidcAuthContext context = protocolContextService.createContext(
                 traceId, appProperties.getTraceTtlSeconds());
         oidcAuthContextRepository.save(context);
-        return authorizationUrlBuilder.build(context);
+        return authorizationUrlBuilder.build(config, context);
     }
 
     /** 验证 OIDC 回调、解析本地身份并事务性回填 trace。 */
     @Override
     public AuthResult handleCallback(RedirectCallbackRequest request) {
         Map<String, String> parameters = request.getParameters();
+        String state = parameters.get("state");
+        if (state == null || state.isBlank()
+                || !state.equals(request.getCookies().get(callbackCookieName()))) {
+            throw new BusinessException(ErrorCode.OIDC_INVALID_STATE);
+        }
         if (parameters.containsKey("error")) {
             return AuthResult.failure(ErrorCode.AUTHENTICATION_FAILED.getCode(),
                     "OIDC authorization was not completed");
         }
-        String state = parameters.get("state");
         String code = parameters.get("code");
-        if (state == null || state.isBlank() || code == null || code.isBlank()) {
+        if (code == null || code.isBlank()) {
             throw new BusinessException(ErrorCode.OIDC_INVALID_STATE);
         }
 
@@ -129,16 +125,17 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
                 .orElseThrow(() -> new BusinessException(ErrorCode.OIDC_INVALID_STATE));
         AuthTrace trace = authTraceRepository.findById(context.getTraceId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.OIDC_INVALID_STATE));
-        AppProperties.Oidc properties = appProperties.getOidc();
-        if (!properties.getAuthId().equals(trace.getAuthId())
-                || !request.getEnterpriseAuthId().equals(trace.getEnterpriseAuthId())) {
+        EnterpriseAuth enterpriseAuth = request.getEnterpriseAuth();
+        if (!authenticationPluginId().equals(trace.getAuthenticationPluginId())
+                || !enterpriseAuth.getEnterpriseAuthId().equals(trace.getEnterpriseAuthId())) {
             throw new BusinessException(ErrorCode.OIDC_INVALID_STATE);
         }
 
-        OidcTokenResponse tokenResponse = tokenClient.exchangeCode(code, context.getCodeVerifier());
-        JWTClaimsSet claims = idTokenValidator.validate(tokenResponse.getIdToken(), context.getNonce());
-        UdAccount account = identityResolver.resolve(
-                properties.getAuthId(), properties.getIssuer(), claims.getSubject());
+        OidcPluginConfig config = OidcPluginConfig.fromJson(enterpriseAuth.getAuthPluginAttributes());
+        OidcTokenResponse tokenResponse = tokenClient.exchangeCode(config, code, context.getCodeVerifier());
+        JWTClaimsSet claims = idTokenValidator.validate(config, tokenResponse.getIdToken(), context.getNonce());
+        UdAccount account = localUserResolver.resolve(
+                claims.getSubject(), enterpriseAuth.getUserFieldMapping());
         Object nameClaim = claims.getClaim("name");
         String displayName = nameClaim instanceof String name ? name : null;
         if (displayName == null || displayName.isBlank()) {
@@ -160,5 +157,10 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
     @Override
     public boolean supportSecondAuth() {
         return false;
+    }
+
+    @Override
+    public String callbackCookieName() {
+        return "oidc_state";
     }
 }

@@ -1,6 +1,5 @@
 package com.example.logindemo.oidc;
 
-import com.example.logindemo.config.AppProperties;
 import com.example.logindemo.exception.BusinessException;
 import com.example.logindemo.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,9 +19,6 @@ import org.springframework.web.client.RestClient;
 @Service
 public class OidcTokenClient {
 
-    /** 本地 OIDC 客户端配置。 */
-    private final AppProperties.Oidc properties;
-
     /** 用于解析令牌端点的 Discovery 客户端。 */
     private final OidcDiscoveryClient discoveryClient;
 
@@ -30,31 +26,28 @@ public class OidcTokenClient {
     private final RestClient restClient;
 
     @Autowired
-    public OidcTokenClient(AppProperties appProperties, OidcDiscoveryClient discoveryClient) {
-        this(appProperties.getOidc(), discoveryClient, RestClient.create());
+    public OidcTokenClient(OidcDiscoveryClient discoveryClient) {
+        this(discoveryClient, RestClient.create());
     }
 
-    OidcTokenClient(AppProperties.Oidc properties,
-                    OidcDiscoveryClient discoveryClient,
-                    RestClient restClient) {
-        this.properties = properties;
+    OidcTokenClient(OidcDiscoveryClient discoveryClient, RestClient restClient) {
         this.discoveryClient = discoveryClient;
         this.restClient = restClient;
     }
 
     /** 使用授权码、精确 redirect_uri 与 PKCE verifier 交换令牌，并拒绝错误响应。 */
-    public OidcTokenResponse exchangeCode(String code, String codeVerifier) {
-        String tokenEndpoint = discoveryClient.getDocument().getTokenEndpoint();
+    public OidcTokenResponse exchangeCode(OidcPluginConfig config, String code, String codeVerifier) {
+        String tokenEndpoint = discoveryClient.getDocument(config).getTokenEndpoint();
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "authorization_code");
         form.add("code", code);
-        form.add("redirect_uri", properties.getRedirectUri());
+        form.add("redirect_uri", config.getRedirectUri());
         form.add("code_verifier", codeVerifier);
 
         try {
             OidcTokenResponse response = restClient.post()
                     .uri(tokenEndpoint)
-                    .header(HttpHeaders.AUTHORIZATION, basicAuthorization())
+                    .header(HttpHeaders.AUTHORIZATION, basicAuthorization(config))
                     .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                     .body(form)
                     .retrieve()
@@ -71,8 +64,8 @@ public class OidcTokenClient {
     }
 
     /** 生成 OAuth2 client_secret_basic 认证头。 */
-    private String basicAuthorization() {
-        String credentials = properties.getClientId() + ":" + properties.getClientSecret();
+    private String basicAuthorization(OidcPluginConfig config) {
+        String credentials = config.getClientId() + ":" + config.getClientSecret();
         return "Basic " + java.util.Base64.getEncoder()
                 .encodeToString(credentials.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }

@@ -1,6 +1,5 @@
 package com.example.logindemo.plugin;
 
-import com.example.logindemo.config.AppProperties;
 import com.example.logindemo.model.AuthTrace;
 import com.example.logindemo.model.AuthType;
 import com.example.logindemo.model.EnterpriseAuth;
@@ -45,11 +44,6 @@ class FakeRedirectPluginIntegrationTest {
         Path database = Files.createTempFile("fake-redirect-plugin", ".db");
         registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
         registry.add("spring.sql.init.mode", () -> "always");
-        registry.add("login-demo.oidc.issuer", () -> "http://localhost:9010");
-        registry.add("login-demo.oidc.client-id", () -> "login-plugins-demo");
-        registry.add("login-demo.oidc.client-secret", () -> "secret");
-        registry.add("login-demo.oidc.redirect-uri",
-                () -> "http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback");
     }
 
     @Autowired
@@ -69,9 +63,10 @@ class FakeRedirectPluginIntegrationTest {
     void redirectPluginCompletesWithoutMainFlowChanges() {
         jdbcClient.sql("""
                 INSERT INTO enterprise_auth
-                    (enterprise_auth_uuid, enterprise_auth_id, auth_id, name, auth_type, security_level, enabled, display_order)
+                    (enterprise_auth_uuid, enterprise_auth_id, authentication_plugin_id, name,
+                     security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
                 VALUES ('auth_fake_redirect', 'fake_redirect', 'system_plugin_fake_redirect',
-                        'Fake Redirect', 'REDIRECT', 5, 1, 3)
+                        'Fake Redirect', 5, 1, 3, '{"mode":"integration"}', 'username')
                 """).update();
 
         MockHttpServletRequest request = new MockHttpServletRequest();
@@ -82,12 +77,14 @@ class FakeRedirectPluginIntegrationTest {
         ListAuthResult sources = loginService.listFirstAuthns(loginState);
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.getEnterpriseAuthId()).isEqualTo("fake_redirect");
+            assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_fake_redirect");
             assertThat(item.getAuthType()).isEqualTo(AuthType.REDIRECT.name());
         });
 
         BeginAuthResult begin = loginService.beginFirstAuth(loginState, "fake_redirect", null);
+        EnterpriseAuth fakeRedirectAuth = enterpriseAuthRepository.findByEnterpriseAuthId("fake_redirect").orElseThrow();
         fakePlugin.handleCallback(new RedirectCallbackRequest(
-                "fake_redirect", begin.getTraceId(), Map.of("result", "ok")));
+                fakeRedirectAuth, begin.getTraceId(), Map.of("result", "ok"), Map.of()));
 
         AuthTrace trace = authTraceRepository.findById(begin.getTraceId()).orElseThrow();
         assertThat(trace.isAuthSuccess()).isTrue();
@@ -119,7 +116,7 @@ class FakeRedirectPluginIntegrationTest {
         }
 
         @Override
-        public String authId() {
+        public String authenticationPluginId() {
             return "system_plugin_fake_redirect";
         }
 
@@ -129,13 +126,9 @@ class FakeRedirectPluginIntegrationTest {
         }
 
         @Override
-        public AuthType authType() {
-            return AuthType.REDIRECT;
-        }
-
-        @Override
-        public String buildAuthUrl(String traceId, String enterpriseAuthId, String redirectUri) {
-            return "/fake-redirect?traceId=" + traceId;
+        public String buildAuthUrl(EnterpriseAuth enterpriseAuth, String traceId, String redirectUri) {
+            return "/fake-redirect?traceId=" + traceId
+                    + "&enterpriseAuthId=" + enterpriseAuth.getEnterpriseAuthId();
         }
 
         @Override

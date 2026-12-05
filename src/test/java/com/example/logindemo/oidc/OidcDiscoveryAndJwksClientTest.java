@@ -1,6 +1,5 @@
 package com.example.logindemo.oidc;
 
-import com.example.logindemo.config.AppProperties;
 import com.example.logindemo.exception.BusinessException;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -58,22 +57,32 @@ class OidcDiscoveryAndJwksClientTest {
         server.start();
 
         try {
-            AppProperties.Oidc properties = new AppProperties.Oidc();
-            properties.setIssuer(issuer);
+            OidcPluginConfig config = config(issuer);
             RestClient restClient = RestClient.create();
-            OidcDiscoveryClient discoveryClient = new OidcDiscoveryClient(properties, restClient);
+            OidcDiscoveryClient discoveryClient = new OidcDiscoveryClient(restClient);
             OidcJwksClient jwksClient = new OidcJwksClient(discoveryClient, restClient);
 
-            assertThat(discoveryClient.getDocument().getAuthorizationEndpoint())
+            assertThat(discoveryClient.getDocument(config).getAuthorizationEndpoint())
                     .isEqualTo(issuer + "/oauth2/authorize");
-            assertThat(jwksClient.getRsaKey("key-1").getKeyID()).isEqualTo("key-1");
+            assertThat(jwksClient.getRsaKey(config, "key-1").getKeyID()).isEqualTo("key-1");
             assertThat(jwksRequests).hasValue(1);
 
-            assertThatThrownBy(() -> jwksClient.getRsaKey("missing"))
+            assertThatThrownBy(() -> jwksClient.getRsaKey(config, "missing"))
                     .isInstanceOf(BusinessException.class);
             assertThat(jwksRequests).hasValue(2);
         } finally {
             server.stop(0);
         }
+    }
+
+    private static OidcPluginConfig config(String issuer) {
+        return OidcPluginConfig.fromJson("""
+                {
+                  "issuer":"%s",
+                  "clientId":"login-plugins-demo",
+                  "clientSecret":"secret",
+                  "redirectUri":"http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback"
+                }
+                """.formatted(issuer));
     }
 }

@@ -4,6 +4,7 @@ import com.example.logindemo.exception.BusinessException;
 import com.example.logindemo.exception.ErrorCode;
 import com.example.logindemo.model.AuthTrace;
 import com.example.logindemo.model.AuthType;
+import com.example.logindemo.model.EnterpriseAuth;
 import com.example.logindemo.model.TraceStatus;
 import com.example.logindemo.plugin.AuthRequest;
 import com.example.logindemo.plugin.AuthResult;
@@ -36,7 +37,7 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
     }
 
     @Override
-    public String authId() {
+    public String authenticationPluginId() {
         return "system_plugin_password";
     }
 
@@ -51,11 +52,11 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
     }
 
     @Override
-    public String buildAuthUrl(String traceId, String enterpriseAuthId, String redirectUri) {
+    public String buildAuthUrl(EnterpriseAuth enterpriseAuth, String traceId, String redirectUri) {
         // 内联插件返回前端密码表单的地址；
         // 前端渲染密码表单后 POST 到 validate_password 端点。
         return "/frontend/login/#/password?traceId=" + traceId
-                + "&enterpriseAuthId=" + enterpriseAuthId;
+                + "&enterpriseAuthId=" + enterpriseAuth.getEnterpriseAuthId();
     }
 
     /** 委托宿主 SPI 校验密码；成功时把用户身份写回 AuthTrace，失败返回错误码。 */
@@ -64,8 +65,8 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
         // 只允许密码插件的 PENDING 轨迹进入凭据校验，防止误用 OIDC 或其他认证源的 trace。
         AuthTrace trace = authTraceRepository.findById(request.getTraceId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED));
-        if (!authId().equals(trace.getAuthId())
-                || !request.getEnterpriseAuthId().equals(trace.getEnterpriseAuthId())
+        if (!authenticationPluginId().equals(trace.getAuthenticationPluginId())
+                || !request.getEnterpriseAuth().getEnterpriseAuthId().equals(trace.getEnterpriseAuthId())
                 || trace.getStatus() != TraceStatus.PENDING) {
             return AuthResult.failure(ErrorCode.LOGIN_TRACE_ID_EXPIRED.getCode(),
                     "Invalid authentication trace");

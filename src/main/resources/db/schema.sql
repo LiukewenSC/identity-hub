@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS login_state (
 -- 2. 一次性认证轨迹
 CREATE TABLE IF NOT EXISTS auth_trace (
   trace_id TEXT PRIMARY KEY,
-  auth_id TEXT NOT NULL,
+  authentication_plugin_id TEXT NOT NULL,
   enterprise_auth_uuid TEXT NOT NULL,
   enterprise_auth_id TEXT NOT NULL,
   login_state_id TEXT NOT NULL,
@@ -89,16 +89,17 @@ CREATE TABLE IF NOT EXISTS oauth_application (
   created_at INTEGER NOT NULL
 );
 
--- 7. 认证源配置
+-- 7. 认证源实例配置
 CREATE TABLE IF NOT EXISTS enterprise_auth (
   enterprise_auth_uuid TEXT PRIMARY KEY,
   enterprise_auth_id TEXT NOT NULL UNIQUE,
-  auth_id TEXT NOT NULL,
+  authentication_plugin_id TEXT NOT NULL,
   name TEXT NOT NULL,
-  auth_type TEXT NOT NULL DEFAULT 'INLINE',
   security_level INTEGER DEFAULT 5,
   enabled INTEGER DEFAULT 1,
-  display_order INTEGER DEFAULT 0
+  display_order INTEGER DEFAULT 0,
+  auth_plugin_attributes TEXT NOT NULL DEFAULT '{}',
+  user_field_mapping TEXT NOT NULL DEFAULT 'username'
 );
 
 -- 8. OIDC 一次性协议上下文
@@ -114,21 +115,6 @@ CREATE TABLE IF NOT EXISTS oidc_auth_context (
 
 CREATE INDEX IF NOT EXISTS idx_oidc_auth_context_expires_at
   ON oidc_auth_context(expires_at);
-
--- 9. 外部主体与本地账号的显式绑定
-CREATE TABLE IF NOT EXISTS external_identity (
-  id TEXT PRIMARY KEY, -- 绑定记录 ID
-  auth_id TEXT NOT NULL, -- 认证插件 ID
-  issuer TEXT NOT NULL, -- 外部身份提供方 issuer
-  sub TEXT NOT NULL, -- 外部主体标识，OIDC 为 sub，SAML 为 NameID
-  user_uuid TEXT NOT NULL, -- 本地账号 UUID
-  created_at INTEGER NOT NULL, -- 创建时间，epoch 秒
-  UNIQUE(auth_id, issuer, sub),
-  FOREIGN KEY (user_uuid) REFERENCES ud_account(uuid)
-);
-
-CREATE INDEX IF NOT EXISTS idx_external_identity_user_uuid
-  ON external_identity(user_uuid);
 
 -- 10. 登录态的服务端浏览器绑定
 CREATE TABLE IF NOT EXISTS login_state_binding (

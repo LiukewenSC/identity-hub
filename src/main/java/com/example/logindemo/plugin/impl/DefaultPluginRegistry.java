@@ -19,29 +19,29 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class DefaultPluginRegistry implements PluginRegistry {
 
-    /** 插件索引：authId -> 插件实例。 */
-    private final Map<String, AuthenticationPlugin> pluginsByAuthId = new ConcurrentHashMap<>();
+    /** 插件索引：authenticationPluginId -> 插件实例。 */
+    private final Map<String, AuthenticationPlugin> pluginsByAuthenticationPluginId = new ConcurrentHashMap<>();
 
-    /** Spring 注入全部 AuthenticationPlugin Bean，并按 authId 建立索引。 */
+    /** Spring 注入全部 AuthenticationPlugin Bean，并按 authenticationPluginId 建立索引。 */
     public DefaultPluginRegistry(List<AuthenticationPlugin> plugins) {
-        // authId 是认证源配置到插件实现的关联键，同一 ID 后注册的实例会覆盖前者。
+        // authenticationPluginId 是认证源实例到插件实现的关联键，同一 ID 后注册的实例会覆盖前者。
         for (AuthenticationPlugin plugin : plugins) {
-            pluginsByAuthId.put(plugin.authId(), plugin);
+            pluginsByAuthenticationPluginId.put(plugin.authenticationPluginId(), plugin);
         }
     }
 
     @Override
-    public Optional<AuthenticationPlugin> findByAuthId(String authId) {
-        return Optional.ofNullable(pluginsByAuthId.get(authId));
+    public Optional<AuthenticationPlugin> findByAuthenticationPluginId(String authenticationPluginId) {
+        return Optional.ofNullable(pluginsByAuthenticationPluginId.get(authenticationPluginId));
     }
 
     @Override
     public List<AuthenticationPlugin> getAllPlugins() {
-        return List.copyOf(pluginsByAuthId.values());
+        return List.copyOf(pluginsByAuthenticationPluginId.values());
     }
 
     @Override
     public void register(AuthenticationPlugin plugin) {
-        pluginsByAuthId.put(plugin.authId(), plugin);
+        pluginsByAuthenticationPluginId.put(plugin.authenticationPluginId(), plugin);
     }
 }

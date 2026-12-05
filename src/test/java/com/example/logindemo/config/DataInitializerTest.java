@@ -1,5 +1,6 @@
 package com.example.logindemo.config;
 
+import com.example.logindemo.repository.impl.JdbcEnterpriseAuthRepository;
 import com.example.logindemo.repository.impl.JdbcUdAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -14,7 +15,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 验证旧 Mock 数据清理与 OIDC 种子修复的幂等性。
+ * 验证启动数据初始化的幂等性与本地密钥注入。
  *
  * @author kewen
  * @since 2026-12-05
@@ -25,88 +26,73 @@ class DataInitializerTest {
     Path tempDir;
 
     @Test
-    void removesLegacyMockSeedAndIsIdempotent() throws Exception {
-        Path database = Files.createTempFile(tempDir, "seed-upgrade", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        new ResourceDatabasePopulator(new ClassPathResource("db/schema.sql")).execute(dataSource);
-        JdbcClient jdbcClient = JdbcClient.create(dataSource);
+    void initializesPasswordHashOnce() throws Exception {
+        JdbcClient jdbcClient = createJdbcClient();
         jdbcClient.sql("""
                 INSERT INTO ud_account (uuid, username, password_hash)
                 VALUES ('usr_admin_001', 'admin', 'PLACEHOLDER_HASH')
                 """).update();
-        jdbcClient.sql("""
-                INSERT INTO enterprise_auth
-                    (enterprise_auth_uuid, enterprise_auth_id, auth_id, name, auth_type, security_level, enabled, display_order)
-                VALUES ('auth_uuid_mock_oidc', 'mock_oidc', 'system_plugin_mock_oidc',
-                        'Mock OIDC Login', 'REDIRECT', 5, 1, 2)
-                """).update();
-        jdbcClient.sql("""
-                INSERT INTO auth_trace
-                    (trace_id, auth_id, enterprise_auth_uuid, enterprise_auth_id,
-                     login_state_id, status, auth_success, created_at, expires_at)
-                VALUES ('mock-trace', 'system_plugin_mock_oidc', 'auth_uuid_mock_oidc',
-                        'mock_oidc', 'mock-login', 'AUTHENTICATED', 1, 1, 4102444800)
-                """).update();
-        jdbcClient.sql("""
-                INSERT INTO login_state
-                    (login_state_id, stage, step1_authn_source_uuid, created_at, expires_at)
-                VALUES ('mock-login', 'LOGIN_COMPLETE', 'auth_uuid_mock_oidc', 1, 4102444800)
-                """).update();
-        jdbcClient.sql("""
-                INSERT INTO login_state_binding
-                    (login_state_id, binding_token_hash, created_at, expires_at)
-                VALUES ('mock-login', 'hash', 1, 4102444800)
-                """).update();
-        jdbcClient.sql("""
-                INSERT INTO login_session
-                    (session_id, ud_account_uuid, finish_auth_ids, created_at, expires_at)
-                VALUES ('mock-session', 'usr_admin_001', '["auth_uuid_mock_oidc"]', 1, 4102444800)
-                """).update();
 
-        AppProperties properties = properties();
-        DataInitializer initializer = new DataInitializer(
-                new JdbcUdAccountRepository(jdbcClient), jdbcClient, properties);
-
+        DataInitializer initializer = createInitializer(jdbcClient, new AppProperties());
         initializer.run();
+        String firstHash = jdbcClient.sql(
+                        "SELECT password_hash FROM ud_account WHERE username = 'admin'")
+                .query(String.class).single();
         initializer.run();
+        String secondHash = jdbcClient.sql(
+                        "SELECT password_hash FROM ud_account WHERE username = 'admin'")
+                .query(String.class).single();
 
-        assertThat(jdbcClient.sql("""
-                SELECT COUNT(*) FROM enterprise_auth
-                WHERE enterprise_auth_uuid = 'auth_uuid_mock_oidc'
-                   OR enterprise_auth_id = 'mock_oidc'
-                   OR auth_id = 'system_plugin_mock_oidc'
-                """).query(Integer.class).single()).isZero();
-        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM auth_trace WHERE trace_id='mock-trace'")
-                .query(Integer.class).single()).isZero();
-        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM login_state WHERE login_state_id='mock-login'")
-                .query(Integer.class).single()).isZero();
-        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM login_state_binding WHERE login_state_id='mock-login'")
-                .query(Integer.class).single()).isZero();
-        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM login_session WHERE session_id='mock-session'")
-                .query(Integer.class).single()).isZero();
-        assertThat(jdbcClient.sql("""
-                SELECT COUNT(*) FROM enterprise_auth
-                WHERE enterprise_auth_uuid = 'auth_uuid_oidc'
-                  AND enterprise_auth_id = 'oidc'
-                  AND auth_id = 'system_plugin_oidc'
-                """).query(Integer.class).single()).isEqualTo(1);
-        assertThat(jdbcClient.sql("""
-                SELECT COUNT(*) FROM external_identity
-                WHERE auth_id = 'system_plugin_oidc'
-                  AND issuer = 'http://localhost:9010'
-                  AND sub = 'admin'
-                  AND user_uuid = 'usr_admin_001'
-                """).query(Integer.class).single()).isEqualTo(1);
+        assertThat(firstHash).startsWith("$2a$");
+        assertThat(secondHash).isEqualTo(firstHash);
     }
 
-    private AppProperties properties() {
+    @Test
+    void injectsLocalOidcClientSecretOnce() throws Exception {
+        JdbcClient jdbcClient = createJdbcClient();
+        jdbcClient.sql("""
+                INSERT INTO enterprise_auth (
+                  enterprise_auth_uuid, enterprise_auth_id, authentication_plugin_id,
+                  name, security_level, enabled, display_order,
+                  auth_plugin_attributes, user_field_mapping
+                ) VALUES (
+                  'auth_uuid_oidc', 'oidc', 'system_plugin_oidc', 'OIDC Login',
+                  5, 1, 2,
+                  '{"issuer":"http://localhost:9010","clientId":"login-plugins-demo","clientSecret":"local-dev-secret","redirectUri":"http://localhost:9001/callback","scopes":["openid"]}',
+                  'username'
+                )
+                """).update();
+        Path secretFile = tempDir.resolve("oidc-client-secret.txt");
+        Files.writeString(secretFile, "local-secret\n");
+
         AppProperties properties = new AppProperties();
-        AppProperties.Oidc oidc = properties.getOidc();
-        oidc.setIssuer("http://localhost:9010");
-        oidc.setClientId("login-plugins-demo");
-        oidc.setClientSecret("secret");
-        oidc.setRedirectUri("http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback");
-        return properties;
+        properties.setOidcClientSecretFile(secretFile.toString());
+        DataInitializer initializer = createInitializer(jdbcClient, properties);
+        initializer.run();
+        String firstAttributes = jdbcClient.sql(
+                        "SELECT auth_plugin_attributes FROM enterprise_auth WHERE enterprise_auth_id = 'oidc'")
+                .query(String.class).single();
+        initializer.run();
+        String secondAttributes = jdbcClient.sql(
+                        "SELECT auth_plugin_attributes FROM enterprise_auth WHERE enterprise_auth_id = 'oidc'")
+                .query(String.class).single();
+
+        assertThat(firstAttributes).contains("\"clientSecret\":\"local-secret\"");
+        assertThat(secondAttributes).isEqualTo(firstAttributes);
+    }
+
+    private JdbcClient createJdbcClient() throws Exception {
+        Path database = Files.createTempFile(tempDir, "data-initializer", ".db");
+        DriverManagerDataSource dataSource = new DriverManagerDataSource(
+                "jdbc:sqlite:" + database.toAbsolutePath());
+        new ResourceDatabasePopulator(new ClassPathResource("db/schema.sql")).execute(dataSource);
+        return JdbcClient.create(dataSource);
+    }
+
+    private DataInitializer createInitializer(JdbcClient jdbcClient, AppProperties properties) {
+        return new DataInitializer(
+                new JdbcUdAccountRepository(jdbcClient),
+                new JdbcEnterpriseAuthRepository(jdbcClient),
+                properties);
     }
 }

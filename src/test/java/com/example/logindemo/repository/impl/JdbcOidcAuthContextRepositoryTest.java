@@ -59,7 +59,7 @@ class JdbcOidcAuthContextRepositoryTest {
         JdbcClient jdbcClient = JdbcClient.create(dataSource);
         jdbcClient.sql("""
                 INSERT INTO auth_trace
-                    (trace_id, auth_id, enterprise_auth_uuid, enterprise_auth_id,
+                    (trace_id, authentication_plugin_id, enterprise_auth_uuid, enterprise_auth_id,
                      login_state_id, status, created_at, expires_at)
                 VALUES
                     ('trace-1', 'system_plugin_oidc', 'auth-oidc', 'oidc',

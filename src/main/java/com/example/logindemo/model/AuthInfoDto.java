@@ -18,7 +18,7 @@ public class AuthInfoDto {
     private String enterpriseAuthId;
 
     /** 认证插件 ID。 */
-    private String authId;
+    private String authenticationPluginId;
 
     /** 交互类型字符串：INLINE 或 REDIRECT。 */
     private String authType;
@@ -59,12 +59,12 @@ public class AuthInfoDto {
         this.enterpriseAuthId = enterpriseAuthId;
     }
 
-    public String getAuthId() {
-        return authId;
+    public String getAuthenticationPluginId() {
+        return authenticationPluginId;
     }
 
-    public void setAuthId(String authId) {
-        this.authId = authId;
+    public void setAuthenticationPluginId(String authenticationPluginId) {
+        this.authenticationPluginId = authenticationPluginId;
     }
 
     public String getAuthType() {

@@ -1,10 +1,13 @@
 package com.example.logindemo.config;
 
+import com.example.logindemo.repository.EnterpriseAuthRepository;
 import com.example.logindemo.repository.UdAccountRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -29,26 +32,29 @@ public class DataInitializer implements CommandLineRunner {
     /** 用户账号仓储。 */
     private final UdAccountRepository udAccountRepository;
 
-    /** 直接执行幂等种子修复。 */
-    private final JdbcClient jdbcClient;
+    /** 认证源实例仓储。 */
+    private final EnterpriseAuthRepository enterpriseAuthRepository;
 
-    /** 登录 Demo 配置。 */
+    /** 应用配置。 */
     private final AppProperties appProperties;
 
+    /** JSON 处理器。 */
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
     public DataInitializer(UdAccountRepository udAccountRepository,
-                           JdbcClient jdbcClient,
+                           EnterpriseAuthRepository enterpriseAuthRepository,
                            AppProperties appProperties) {
         this.udAccountRepository = udAccountRepository;
-        this.jdbcClient = jdbcClient;
+        this.enterpriseAuthRepository = enterpriseAuthRepository;
         this.appProperties = appProperties;
     }
 
-    /** 应用启动后执行：创建数据目录并初始化种子账号密码。 */
+    /** 应用启动后执行：创建数据目录、初始化种子账号密码并注入本地 OIDC 密钥。 */
     @Override
     public void run(String... args) {
         ensureDataDirectory();
         initializePasswords();
-        initializeAuthenticationSources();
+        initializeOidcClientSecret();
     }
 
     /** 确保 ./data 目录存在；创建失败只记录警告，不阻断启动。 */
@@ -62,62 +68,6 @@ public class DataInitializer implements CommandLineRunner {
                 log.warn("Failed to create data directory: {}", e.getMessage());
             }
         }
-    }
-
-    /** 清理旧 Mock 种子并确保真实 OIDC 认证源与演示绑定存在。 */
-    private void initializeAuthenticationSources() {
-        // 作废旧 Mock 认证轨迹与由其建立的会话，避免升级后 TTL 内继续使用免密结果。
-        jdbcClient.sql("""
-                DELETE FROM auth_trace
-                WHERE enterprise_auth_uuid = 'auth_uuid_mock_oidc'
-                   OR auth_id = 'system_plugin_mock_oidc'
-                """).update();
-        jdbcClient.sql("""
-                DELETE FROM login_session
-                WHERE finish_auth_ids LIKE '%auth_uuid_mock_oidc%'
-                """).update();
-        // 清理旧 Mock 登录态及其浏览器绑定，再删除认证源种子本身。
-        jdbcClient.sql("""
-                DELETE FROM login_state_binding
-                WHERE login_state_id IN (
-                    SELECT login_state_id FROM login_state
-                    WHERE step1_authn_source_uuid = 'auth_uuid_mock_oidc'
-                )
-                """).update();
-        jdbcClient.sql("""
-                DELETE FROM login_state
-                WHERE step1_authn_source_uuid = 'auth_uuid_mock_oidc'
-                """).update();
-        jdbcClient.sql("""
-                DELETE FROM enterprise_auth
-                WHERE enterprise_auth_uuid = 'auth_uuid_mock_oidc'
-                   OR enterprise_auth_id = 'mock_oidc'
-                   OR auth_id = 'system_plugin_mock_oidc'
-                """).update();
-
-        // 新库与旧库都确保存在真实 OIDC 认证源和 admin 显式绑定。
-        AppProperties.Oidc oidc = appProperties.getOidc();
-        jdbcClient.sql("""
-                INSERT OR IGNORE INTO enterprise_auth
-                    (enterprise_auth_uuid, enterprise_auth_id, auth_id, name,
-                     auth_type, security_level, enabled, display_order)
-                VALUES ('auth_uuid_oidc', :enterpriseAuthId, :authId, 'OIDC Login',
-                        'REDIRECT', 5, 1, 2)
-                """)
-                .param("enterpriseAuthId", oidc.getEnterpriseAuthId())
-                .param("authId", oidc.getAuthId())
-                .update();
-
-        jdbcClient.sql("""
-                INSERT OR IGNORE INTO external_identity
-                    (id, auth_id, issuer, sub, user_uuid, created_at)
-                VALUES ('external_identity_idp_admin', :authId, :issuer, 'admin',
-                        'usr_admin_001', :createdAt)
-                """)
-                .param("authId", oidc.getAuthId())
-                .param("issuer", oidc.getIssuer())
-                .param("createdAt", java.time.Instant.now().getEpochSecond())
-                .update();
     }
 
     /** 为 admin（admin123）与 user1（password1）写入 BCrypt 哈希；已是哈希则跳过。 */
@@ -139,5 +89,50 @@ public class DataInitializer implements CommandLineRunner {
                 log.info("Initialized password hash for user: user1");
             }
         });
+    }
+
+    /** 将本地演示 OIDC 密钥注入认证源实例属性，避免把真实密钥提交到种子 SQL。 */
+    private void initializeOidcClientSecret() {
+        enterpriseAuthRepository.findByEnterpriseAuthId("oidc").ifPresent(enterpriseAuth -> {
+            try {
+                JsonNode parsed = objectMapper.readTree(enterpriseAuth.getAuthPluginAttributes());
+                if (!(parsed instanceof ObjectNode attributes)) {
+                    return;
+                }
+                JsonNode current = attributes.get("clientSecret");
+                String currentSecret = current != null && current.isTextual() ? current.asText() : "";
+                if (!currentSecret.isBlank() && !"local-dev-secret".equals(currentSecret)) {
+                    return;
+                }
+
+                String secret = resolveOidcClientSecret();
+                if (secret.isBlank()) {
+                    log.warn("OIDC client secret is not configured; set LOGIN_DEMO_OIDC_CLIENT_SECRET or create {}",
+                            appProperties.getOidcClientSecretFile());
+                    return;
+                }
+
+                attributes.put("clientSecret", secret);
+                enterpriseAuthRepository.updateAuthPluginAttributes(
+                        enterpriseAuth.getEnterpriseAuthId(), objectMapper.writeValueAsString(attributes));
+                log.info("Initialized OIDC client secret for authentication source: oidc");
+            } catch (Exception e) {
+                log.warn("Failed to initialize OIDC client secret: {}", e.getMessage());
+            }
+        });
+    }
+
+    /** 按环境变量、本地密钥文件的顺序读取 OIDC 客户端密钥。 */
+    private String resolveOidcClientSecret() throws IOException {
+        String secret = appProperties.getOidcClientSecret();
+        if (secret != null && !secret.isBlank()) {
+            return secret.trim();
+        }
+
+        Path secretFile = Paths.get(appProperties.getOidcClientSecretFile());
+        if (Files.isRegularFile(secretFile)) {
+            return Files.readString(secretFile).trim();
+        }
+        return "";
     }
 }

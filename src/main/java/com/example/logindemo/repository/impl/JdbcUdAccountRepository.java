@@ -42,6 +42,22 @@ public class JdbcUdAccountRepository implements UdAccountRepository {
     }
 
     @Override
+    public Optional<UdAccount> findByEmail(String email) {
+        return jdbcClient.sql("SELECT * FROM ud_account WHERE email = :email")
+                .param("email", email)
+                .query((rs, rowNum) -> mapRow(rs))
+                .optional();
+    }
+
+    @Override
+    public Optional<UdAccount> findByPhone(String phone) {
+        return jdbcClient.sql("SELECT * FROM ud_account WHERE phone = :phone")
+                .param("phone", phone)
+                .query((rs, rowNum) -> mapRow(rs))
+                .optional();
+    }
+
+    @Override
     public int updatePasswordHash(String uuid, String newHash) {
         return jdbcClient.sql("UPDATE ud_account SET password_hash = :hash WHERE uuid = :uuid")
                 .param("hash", newHash)

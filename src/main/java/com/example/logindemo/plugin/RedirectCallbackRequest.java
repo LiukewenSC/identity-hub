@@ -1,5 +1,7 @@
 package com.example.logindemo.plugin;
 
+import com.example.logindemo.model.EnterpriseAuth;
+
 import java.util.Map;
 
 /**
@@ -10,8 +12,8 @@ import java.util.Map;
  */
 public class RedirectCallbackRequest {
 
-    /** 回调路径中的认证源业务标识。 */
-    private final String enterpriseAuthId;
+    /** 当前认证源实例及其插件配置。 */
+    private final EnterpriseAuth enterpriseAuth;
 
     /** 已知的认证轨迹 ID；协议回调可先为空，由插件通过 state 或 RelayState 解析。 */
     private final String traceId;
@@ -19,14 +21,19 @@ public class RedirectCallbackRequest {
     /** 回调 query 或表单参数，OIDC 使用 code/state，SAML 使用 SAMLResponse/RelayState。 */
     private final Map<String, String> parameters;
 
-    public RedirectCallbackRequest(String enterpriseAuthId, String traceId, Map<String, String> parameters) {
-        this.enterpriseAuthId = enterpriseAuthId;
+    /** 当前请求携带的 Cookie，供插件执行协议相关的浏览器绑定校验。 */
+    private final Map<String, String> cookies;
+
+    public RedirectCallbackRequest(EnterpriseAuth enterpriseAuth, String traceId,
+                                   Map<String, String> parameters, Map<String, String> cookies) {
+        this.enterpriseAuth = enterpriseAuth;
         this.traceId = traceId;
         this.parameters = Map.copyOf(parameters);
+        this.cookies = cookies == null ? Map.of() : Map.copyOf(cookies);
     }
 
-    public String getEnterpriseAuthId() {
-        return enterpriseAuthId;
+    public EnterpriseAuth getEnterpriseAuth() {
+        return enterpriseAuth;
     }
 
     public String getTraceId() {
@@ -35,5 +42,9 @@ public class RedirectCallbackRequest {
 
     public Map<String, String> getParameters() {
         return parameters;
+    }
+
+    public Map<String, String> getCookies() {
+        return cookies;
     }
 }

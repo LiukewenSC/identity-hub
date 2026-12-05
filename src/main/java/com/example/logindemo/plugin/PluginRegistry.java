@@ -12,8 +12,8 @@ import java.util.Optional;
  */
 public interface PluginRegistry {
 
-    /** 按插件 authId 查找插件；未注册返回空 Optional。 */
-    Optional<AuthenticationPlugin> findByAuthId(String authId);
+    /** 按插件 authenticationPluginId 查找插件；未注册返回空 Optional。 */
+    Optional<AuthenticationPlugin> findByAuthenticationPluginId(String authenticationPluginId);
 
     /** 返回当前已注册的全部插件。 */
     List<AuthenticationPlugin> getAllPlugins();

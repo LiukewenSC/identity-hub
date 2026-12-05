@@ -31,6 +31,8 @@ public enum ErrorCode {
     AUTH_SOURCE_DISABLED("AUTH_SOURCE_DISABLED", "Authentication source is disabled"),
     /** 认证源不在当前登录态要求的认证源白名单内。 */
     AUTH_SOURCE_NOT_IN_WHITELIST("AUTH_SOURCE_NOT_IN_WHITELIST", "Auth source not in allowed whitelist"),
+    /** 认证源实例或插件配置非法。 */
+    INVALID_AUTH_SOURCE_CONFIG("INVALID_AUTH_SOURCE_CONFIG", "Invalid authentication source configuration"),
     /** 按认证类型未找到已注册的认证插件。 */
     PLUGIN_NOT_FOUND("PLUGIN_NOT_FOUND", "Authentication plugin not found"),
     /** 插件不是内联认证插件，不能通过内联接口调用。 */
@@ -77,8 +79,6 @@ public enum ErrorCode {
     OIDC_INVALID_STATE("OIDC_INVALID_STATE", "Invalid or expired OIDC state"),
     /** OIDC ID Token 校验失败。 */
     OIDC_INVALID_ID_TOKEN("OIDC_INVALID_ID_TOKEN", "Invalid OIDC ID token"),
-    /** 外部身份没有显式本地绑定。 */
-    EXTERNAL_IDENTITY_NOT_BOUND("EXTERNAL_IDENTITY_NOT_BOUND", "External identity is not bound to a local account"),
     /** 服务内部错误。 */
     INTERNAL_ERROR("INTERNAL_ERROR", "Internal server error");
 

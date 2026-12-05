@@ -1,5 +1,7 @@
 package com.example.logindemo.plugin;
 
+import com.example.logindemo.model.EnterpriseAuth;
+
 /**
  * 传给 InlineAuthenticationPlugin.authenticate() 的认证请求对象。
  *
@@ -11,8 +13,8 @@ public class AuthRequest {
     /** 本次认证轨迹 ID，插件据此更新 AuthTrace。 */
     private String traceId;
 
-    /** 认证源业务标识。 */
-    private String enterpriseAuthId;
+    /** 当前认证源实例及其插件配置。 */
+    private EnterpriseAuth enterpriseAuth;
 
     /** 用户名。 */
     private String username;
@@ -26,9 +28,9 @@ public class AuthRequest {
     public AuthRequest() {
     }
 
-    public AuthRequest(String traceId, String enterpriseAuthId, String username, String password, String clientId) {
+    public AuthRequest(String traceId, EnterpriseAuth enterpriseAuth, String username, String password, String clientId) {
         this.traceId = traceId;
-        this.enterpriseAuthId = enterpriseAuthId;
+        this.enterpriseAuth = enterpriseAuth;
         this.username = username;
         this.password = password;
         this.clientId = clientId;
@@ -42,12 +44,12 @@ public class AuthRequest {
         this.traceId = traceId;
     }
 
-    public String getEnterpriseAuthId() {
-        return enterpriseAuthId;
+    public EnterpriseAuth getEnterpriseAuth() {
+        return enterpriseAuth;
     }
 
-    public void setEnterpriseAuthId(String enterpriseAuthId) {
-        this.enterpriseAuthId = enterpriseAuthId;
+    public void setEnterpriseAuth(EnterpriseAuth enterpriseAuth) {
+        this.enterpriseAuth = enterpriseAuth;
     }
 
     public String getUsername() {

@@ -47,11 +47,6 @@ class LoginFinishTransactionTest {
         Path database = Files.createTempFile("login-finish-transaction", ".db");
         registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
         registry.add("spring.sql.init.mode", () -> "always");
-        registry.add("login-demo.oidc.issuer", () -> "http://localhost:9010");
-        registry.add("login-demo.oidc.client-id", () -> "login-plugins-demo");
-        registry.add("login-demo.oidc.client-secret", () -> "secret");
-        registry.add("login-demo.oidc.redirect-uri",
-                () -> "http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback");
     }
 
     @Autowired

@@ -13,7 +13,7 @@ public class AuthTrace {
     private String traceId;
 
     /** 认证插件 ID，例如 system_plugin_password。 */
-    private String authId;
+    private String authenticationPluginId;
 
     /** 认证源 UUID（对应 enterprise_auth 表）。 */
     private String enterpriseAuthUuid;
@@ -62,12 +62,12 @@ public class AuthTrace {
         this.traceId = traceId;
     }
 
-    public String getAuthId() {
-        return authId;
+    public String getAuthenticationPluginId() {
+        return authenticationPluginId;
     }
 
-    public void setAuthId(String authId) {
-        this.authId = authId;
+    public void setAuthenticationPluginId(String authenticationPluginId) {
+        this.authenticationPluginId = authenticationPluginId;
     }
 
     public String getEnterpriseAuthUuid() {

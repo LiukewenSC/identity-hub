@@ -34,15 +34,15 @@ function isInline(src) {
 
 // 根据认证源业务 ID 选择图标样式。
 function iconClass(src) {
-  if (src.enterpriseAuthId === 'password' || src.authId === 'system_plugin_password') return 'password'
-  if (src.enterpriseAuthId === 'oidc' || src.authId === 'system_plugin_oidc') return 'oidc'
+  if (src.enterpriseAuthId === 'password' || src.authenticationPluginId === 'system_plugin_password') return 'password'
+  if (src.enterpriseAuthId === 'oidc' || src.authenticationPluginId === 'system_plugin_oidc') return 'oidc'
   return 'external'
 }
 
 // 根据认证源业务 ID 选择展示图标。
 function iconEmoji(src) {
-  if (src.enterpriseAuthId === 'password' || src.authId === 'system_plugin_password') return '🔑'
-  if (src.enterpriseAuthId === 'oidc' || src.authId === 'system_plugin_oidc') return '🌐'
+  if (src.enterpriseAuthId === 'password' || src.authenticationPluginId === 'system_plugin_password') return '🔑'
+  if (src.enterpriseAuthId === 'oidc' || src.authenticationPluginId === 'system_plugin_oidc') return '🌐'
   if (src.authType === 'SMS') return '📱'
   if (src.authType === 'EMAIL_CODE') return '✉️'
   if (src.authType === 'WEBAUTHN') return '🛡️'

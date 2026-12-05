@@ -1,12 +1,8 @@
 package com.example.logindemo.config;
 
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
-
-import java.util.List;
 
 /**
  * 登录 Demo 配置属性：绑定 application.yml 中 login-demo.* 前缀的属性。
@@ -37,121 +33,14 @@ public class AppProperties {
     /** Access Token 有效期（秒），默认 3600。 */
     private int accessTokenTtlSeconds = 3600;
 
-    /** 外部 OIDC 认证源配置。 */
-    @Valid
-    private Oidc oidc = new Oidc();
+    /** 前端静态资源根地址，用于协议回调后跳转。 */
+    private String frontendBaseUrl = "http://localhost:9001/frontend/login/";
 
-    /**
-     * 外部 OIDC 认证源配置。
-     *
-     * @author kewen
-     * @since 2026-12-05
-     */
-    public static class Oidc {
+    /** 本地演示 OIDC 客户端密钥，优先于本地密钥文件。 */
+    private String oidcClientSecret = "";
 
-        /** 认证源业务标识。 */
-        @NotBlank
-        private String enterpriseAuthId = "oidc";
-
-        /** 认证插件标识。 */
-        @NotBlank
-        private String authId = "system_plugin_oidc";
-
-        /** IdP issuer，必须与 Discovery 和 ID Token 完全一致。 */
-        @NotBlank
-        private String issuer;
-
-        /** OIDC client_id。 */
-        @NotBlank
-        private String clientId;
-
-        /** OIDC client_secret，支持环境变量覆盖。 */
-        @NotBlank
-        private String clientSecret;
-
-        /** IdP 登记的精确回调地址。 */
-        @NotBlank
-        private String redirectUri;
-
-        /** 前端静态资源根地址，用于回调后跳转。 */
-        @NotBlank
-        private String frontendBaseUrl = "http://localhost:9001/frontend/login/";
-
-        /** OIDC scope，授权时以空格拼接。 */
-        private List<String> scopes = List.of("openid", "profile", "email");
-
-        public String getEnterpriseAuthId() {
-            return enterpriseAuthId;
-        }
-
-        public void setEnterpriseAuthId(String enterpriseAuthId) {
-            this.enterpriseAuthId = enterpriseAuthId;
-        }
-
-        public String getAuthId() {
-            return authId;
-        }
-
-        public void setAuthId(String authId) {
-            this.authId = authId;
-        }
-
-        public String getIssuer() {
-            return issuer;
-        }
-
-        public void setIssuer(String issuer) {
-            this.issuer = issuer;
-        }
-
-        public String getClientId() {
-            return clientId;
-        }
-
-        public void setClientId(String clientId) {
-            this.clientId = clientId;
-        }
-
-        public String getClientSecret() {
-            return clientSecret;
-        }
-
-        public void setClientSecret(String clientSecret) {
-            this.clientSecret = clientSecret;
-        }
-
-        public String getRedirectUri() {
-            return redirectUri;
-        }
-
-        public void setRedirectUri(String redirectUri) {
-            this.redirectUri = redirectUri;
-        }
-
-        public String getFrontendBaseUrl() {
-            return frontendBaseUrl;
-        }
-
-        public void setFrontendBaseUrl(String frontendBaseUrl) {
-            this.frontendBaseUrl = frontendBaseUrl;
-        }
-
-        public List<String> getScopes() {
-            return scopes;
-        }
-
-        public void setScopes(List<String> scopes) {
-            this.scopes = scopes;
-        }
-    }
-
-    public Oidc getOidc() {
-        return oidc;
-    }
-
-    public void setOidc(Oidc oidc) {
-        this.oidc = oidc;
-    }
+    /** 本地演示 OIDC 客户端密钥文件。 */
+    private String oidcClientSecretFile = "data/oidc-client-secret.txt";
 
     public String getSpCodeSecret() {
         return spCodeSecret;
@@ -199,5 +88,29 @@ public class AppProperties {
 
     public void setAccessTokenTtlSeconds(int accessTokenTtlSeconds) {
         this.accessTokenTtlSeconds = accessTokenTtlSeconds;
+    }
+
+    public String getFrontendBaseUrl() {
+        return frontendBaseUrl;
+    }
+
+    public void setFrontendBaseUrl(String frontendBaseUrl) {
+        this.frontendBaseUrl = frontendBaseUrl;
+    }
+
+    public String getOidcClientSecret() {
+        return oidcClientSecret;
+    }
+
+    public void setOidcClientSecret(String oidcClientSecret) {
+        this.oidcClientSecret = oidcClientSecret;
+    }
+
+    public String getOidcClientSecretFile() {
+        return oidcClientSecretFile;
+    }
+
+    public void setOidcClientSecretFile(String oidcClientSecretFile) {
+        this.oidcClientSecretFile = oidcClientSecretFile;
     }
 }

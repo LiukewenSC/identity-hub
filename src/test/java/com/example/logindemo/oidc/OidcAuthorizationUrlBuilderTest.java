@@ -1,6 +1,5 @@
 package com.example.logindemo.oidc;
 
-import com.example.logindemo.config.AppProperties;
 import com.example.logindemo.model.OidcAuthContext;
 import com.example.logindemo.service.impl.OidcProtocolContextService;
 import org.junit.jupiter.api.Test;
@@ -9,14 +8,13 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * 验证 OIDC 授权 URL 的协议参数。
+ * 验证 OIDC 授权 URL 的协议参数来自认证源实例配置。
  *
  * @author kewen
  * @since 2026-12-05
@@ -25,20 +23,25 @@ class OidcAuthorizationUrlBuilderTest {
 
     @Test
     void buildsAuthorizationCodeRequestWithPkceS256() {
-        AppProperties.Oidc properties = new AppProperties.Oidc();
-        properties.setClientId("login-plugins-demo");
-        properties.setRedirectUri("http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback");
-        properties.setScopes(List.of("openid", "profile", "email"));
+        OidcPluginConfig config = OidcPluginConfig.fromJson("""
+                {
+                  "issuer":"http://localhost:9010",
+                  "clientId":"login-plugins-demo",
+                  "clientSecret":"secret",
+                  "redirectUri":"http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback",
+                  "scopes":["openid","profile","email"]
+                }
+                """);
         OidcDiscoveryDocument document = new OidcDiscoveryDocument();
         document.setAuthorizationEndpoint("http://localhost:9010/oauth2/authorize");
         OidcDiscoveryClient discoveryClient = mock(OidcDiscoveryClient.class);
-        when(discoveryClient.getDocument()).thenReturn(document);
+        when(discoveryClient.getDocument(config)).thenReturn(document);
         OidcProtocolContextService protocolContextService = new OidcProtocolContextService();
         OidcAuthorizationUrlBuilder builder = new OidcAuthorizationUrlBuilder(
-                properties, discoveryClient, protocolContextService);
+                discoveryClient, protocolContextService);
         OidcAuthContext context = protocolContextService.createContext("trace-1", 3600);
 
-        String url = builder.build(context);
+        String url = builder.build(config, context);
         URI uri = URI.create(url);
         var params = UriComponentsBuilder.fromUri(uri).build().getQueryParams();
 
@@ -49,7 +52,7 @@ class OidcAuthorizationUrlBuilderTest {
         assertThat(params.getFirst("response_type")).isEqualTo("code");
         assertThat(params.getFirst("client_id")).isEqualTo("login-plugins-demo");
         assertThat(URLDecoder.decode(params.getFirst("redirect_uri"), StandardCharsets.UTF_8))
-                .isEqualTo(properties.getRedirectUri());
+                .isEqualTo(config.getRedirectUri());
         assertThat(URLDecoder.decode(params.getFirst("scope"), StandardCharsets.UTF_8))
                 .isEqualTo("openid profile email");
         assertThat(params.getFirst("state")).isEqualTo(context.getState());

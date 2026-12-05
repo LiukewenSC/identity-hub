@@ -1,6 +1,5 @@
 package com.example.logindemo.repository.impl;
 
-import com.example.logindemo.model.AuthType;
 import com.example.logindemo.model.EnterpriseAuth;
 import com.example.logindemo.repository.EnterpriseAuthRepository;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -52,17 +51,26 @@ public class JdbcEnterpriseAuthRepository implements EnterpriseAuthRepository {
                 .optional();
     }
 
+    @Override
+    public void updateAuthPluginAttributes(String enterpriseAuthId, String authPluginAttributes) {
+        jdbcClient.sql("UPDATE enterprise_auth SET auth_plugin_attributes = :attributes WHERE enterprise_auth_id = :id")
+                .param("attributes", authPluginAttributes)
+                .param("id", enterpriseAuthId)
+                .update();
+    }
+
     /** 把 enterprise_auth 行映射为实体。 */
     private EnterpriseAuth mapRow(ResultSet rs) throws SQLException {
         EnterpriseAuth auth = new EnterpriseAuth();
         auth.setEnterpriseAuthUuid(rs.getString("enterprise_auth_uuid"));
         auth.setEnterpriseAuthId(rs.getString("enterprise_auth_id"));
-        auth.setAuthId(rs.getString("auth_id"));
+        auth.setAuthenticationPluginId(rs.getString("authentication_plugin_id"));
         auth.setName(rs.getString("name"));
-        auth.setAuthType(AuthType.valueOf(rs.getString("auth_type")));
         auth.setSecurityLevel(rs.getInt("security_level"));
         auth.setEnabled(rs.getInt("enabled") == 1);
         auth.setDisplayOrder(rs.getInt("display_order"));
+        auth.setAuthPluginAttributes(rs.getString("auth_plugin_attributes"));
+        auth.setUserFieldMapping(rs.getString("user_field_mapping"));
         return auth;
     }
 }

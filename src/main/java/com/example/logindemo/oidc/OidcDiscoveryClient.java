@@ -1,6 +1,5 @@
 package com.example.logindemo.oidc;
 
-import com.example.logindemo.config.AppProperties;
 import com.example.logindemo.exception.BusinessException;
 import com.example.logindemo.exception.ErrorCode;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -11,8 +10,11 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
- * OIDC Discovery 客户端：加载并缓存 IdP 元数据，同时校验 issuer 一致性。
+ * OIDC Discovery 客户端：按 issuer 加载并缓存 IdP 元数据，同时校验 issuer 一致性。
  *
  * @author kewen
  * @since 2026-12-05
@@ -25,56 +27,44 @@ public class OidcDiscoveryClient {
             .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
-    /** 本地 OIDC 配置。 */
-    private final AppProperties.Oidc properties;
-
     /** 用于调用 Discovery 端点的 HTTP 客户端。 */
     private final RestClient restClient;
 
-    /** 已加载并验证过的 Discovery 文档。 */
-    private volatile OidcDiscoveryDocument document;
+    /** 已加载并验证过的 Discovery 文档，按 issuer 隔离。 */
+    private final Map<String, OidcDiscoveryDocument> documentsByIssuer = new ConcurrentHashMap<>();
 
     @Autowired
-    public OidcDiscoveryClient(AppProperties appProperties) {
-        this(appProperties.getOidc(), RestClient.create());
+    public OidcDiscoveryClient() {
+        this(RestClient.create());
     }
 
-    OidcDiscoveryClient(AppProperties.Oidc properties, RestClient restClient) {
-        this.properties = properties;
+    OidcDiscoveryClient(RestClient restClient) {
         this.restClient = restClient;
     }
 
-    /** 返回缓存的 Discovery 文档，首次调用时从 IdP 根路径加载并校验 issuer。 */
-    public OidcDiscoveryDocument getDocument() {
-        OidcDiscoveryDocument current = document;
-        if (current != null) {
-            return current;
-        }
-        synchronized (this) {
-            if (document == null) {
-                String url = properties.getIssuer() + "/.well-known/openid-configuration";
-                String body = restClient.get()
-                        .uri(url)
-                        .accept(MediaType.APPLICATION_JSON)
-                        .retrieve()
-                        .body(String.class);
-                if (body == null || body.isBlank()) {
-                    throw new BusinessException(ErrorCode.OIDC_DISCOVERY_FAILED);
-                }
-                OidcDiscoveryDocument loaded = parse(body);
-                if (!properties.getIssuer().equals(loaded.getIssuer())) {
-                    throw new BusinessException(ErrorCode.OIDC_DISCOVERY_FAILED);
-                }
-                document = loaded;
-            }
-            return document;
-        }
+    /** 返回当前 issuer 的 Discovery 文档，首次调用时从 IdP 根路径加载并校验 issuer。 */
+    public OidcDiscoveryDocument getDocument(OidcPluginConfig config) {
+        return documentsByIssuer.computeIfAbsent(config.getIssuer(), this::load);
     }
 
-    /** 解析 Discovery JSON，格式错误统一转换为业务异常。 */
-    private OidcDiscoveryDocument parse(String body) {
+    private OidcDiscoveryDocument load(String issuer) {
         try {
-            return OBJECT_MAPPER.readValue(body, OidcDiscoveryDocument.class);
+            String url = issuer + "/.well-known/openid-configuration";
+            String body = restClient.get()
+                    .uri(url)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .body(String.class);
+            if (body == null || body.isBlank()) {
+                throw new BusinessException(ErrorCode.OIDC_DISCOVERY_FAILED);
+            }
+            OidcDiscoveryDocument loaded = OBJECT_MAPPER.readValue(body, OidcDiscoveryDocument.class);
+            if (!issuer.equals(loaded.getIssuer())) {
+                throw new BusinessException(ErrorCode.OIDC_DISCOVERY_FAILED);
+            }
+            return loaded;
+        } catch (BusinessException e) {
+            throw e;
         } catch (Exception e) {
             throw new BusinessException(ErrorCode.OIDC_DISCOVERY_FAILED);
         }

@@ -221,7 +221,7 @@ public class LoginServiceImpl implements LoginService {
             if (!auth.isEnabled()) {
                 continue;
             }
-            Optional<AuthenticationPlugin> pluginOpt = pluginRegistry.findByAuthId(auth.getAuthId());
+            Optional<AuthenticationPlugin> pluginOpt = pluginRegistry.findByAuthenticationPluginId(auth.getAuthenticationPluginId());
             // 插件未注册或不支持第一步认证时，同样不向前端展示。
             if (pluginOpt.isEmpty() || !pluginOpt.get().supportFirstAuth()) {
                 continue;
@@ -230,8 +230,8 @@ public class LoginServiceImpl implements LoginService {
             dto.setName(auth.getName());
             dto.setEnterpriseAuthUuid(auth.getEnterpriseAuthUuid());
             dto.setEnterpriseAuthId(auth.getEnterpriseAuthId());
-            dto.setAuthId(auth.getAuthId());
-            dto.setAuthType(auth.getAuthType().name());
+            dto.setAuthenticationPluginId(auth.getAuthenticationPluginId());
+            dto.setAuthType(pluginOpt.get().authType().name());
             dto.setSecurityLevel(auth.getSecurityLevel());
             dto.setEnabled(auth.isEnabled());
             dto.setAutoLogin(false);
@@ -268,10 +268,10 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(ErrorCode.AUTH_SOURCE_NOT_IN_WHITELIST);
         }
 
-        // 企业认证源只是配置，实际认证行为由 authId 对应的插件实现。
-        AuthenticationPlugin plugin = pluginRegistry.findByAuthId(enterpriseAuth.getAuthId())
+        // 企业认证源只是配置，实际认证行为由 authenticationPluginId 对应的插件实现。
+        AuthenticationPlugin plugin = pluginRegistry.findByAuthenticationPluginId(enterpriseAuth.getAuthenticationPluginId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PLUGIN_NOT_FOUND,
-                        "Plugin not found: " + enterpriseAuth.getAuthId()));
+                        "Plugin not found: " + enterpriseAuth.getAuthenticationPluginId()));
 
         // 先创建可回调、可查询的认证轨迹，再让插件生成跳转地址或内联认证入口。
         String traceId = UUID.randomUUID().toString().replace("-", "");
@@ -279,7 +279,7 @@ public class LoginServiceImpl implements LoginService {
 
         AuthTrace trace = new AuthTrace();
         trace.setTraceId(traceId);
-        trace.setAuthId(enterpriseAuth.getAuthId());
+        trace.setAuthenticationPluginId(enterpriseAuth.getAuthenticationPluginId());
         trace.setEnterpriseAuthUuid(enterpriseAuth.getEnterpriseAuthUuid());
         trace.setEnterpriseAuthId(enterpriseAuth.getEnterpriseAuthId());
         trace.setLoginStateId(loginState.getLoginStateId());
@@ -290,7 +290,7 @@ public class LoginServiceImpl implements LoginService {
         trace.setExpiresAt(now + appProperties.getTraceTtlSeconds());
         authTraceRepository.save(trace);
 
-        String locationURL = plugin.buildAuthUrl(traceId, enterpriseAuthId, redirectUri);
+        String locationURL = plugin.buildAuthUrl(enterpriseAuth, traceId, redirectUri);
         return new BeginAuthResult(locationURL, traceId);
     }
 

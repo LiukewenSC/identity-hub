@@ -112,7 +112,6 @@ function mapError(code) {
     OIDC_INVALID_STATE: 'The OIDC callback expired or was already used. Please start again.',
     OIDC_INVALID_ID_TOKEN: 'The OIDC identity token could not be verified.',
     OIDC_TOKEN_EXCHANGE_FAILED: 'The OIDC authorization code could not be exchanged.',
-    EXTERNAL_IDENTITY_NOT_BOUND: 'This external identity is not bound to a local account.',
     AUTHENTICATION_FAILED: 'Authentication was cancelled or failed.'
   }
   return messages[code] || 'Authentication failed. Please start again.'

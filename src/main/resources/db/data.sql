@@ -14,13 +14,15 @@ INSERT OR IGNORE INTO ud_account (uuid, username, password_hash, display_name, e
 INSERT OR IGNORE INTO ud_account (uuid, username, password_hash, display_name, email, phone) VALUES
 ('usr_user1_001', 'user1', 'PLACEHOLDER_HASH', 'Test User One', 'user1@example.com', '13800000002');
 
--- 认证源
-INSERT OR IGNORE INTO enterprise_auth (enterprise_auth_uuid, enterprise_auth_id, auth_id, name, auth_type, security_level, enabled, display_order) VALUES
-('auth_uuid_password', 'password', 'system_plugin_password', 'Password Login', 'INLINE', 5, 1, 1);
+-- 认证源实例
+INSERT OR IGNORE INTO enterprise_auth
+  (enterprise_auth_uuid, enterprise_auth_id, authentication_plugin_id, name, security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
+VALUES
+  ('auth_uuid_password', 'password', 'system_plugin_password', 'Password Login', 5, 1, 1, '{}', 'username');
 
-INSERT OR IGNORE INTO enterprise_auth (enterprise_auth_uuid, enterprise_auth_id, auth_id, name, auth_type, security_level, enabled, display_order) VALUES
-('auth_uuid_oidc', 'oidc', 'system_plugin_oidc', 'OIDC Login', 'REDIRECT', 5, 1, 2);
-
--- 本地 IdP 管理员的显式外部身份绑定
-INSERT OR IGNORE INTO external_identity (id, auth_id, issuer, sub, user_uuid, created_at) VALUES
-('external_identity_idp_admin', 'system_plugin_oidc', 'http://localhost:9010', 'admin', 'usr_admin_001', strftime('%s','now'));
+INSERT OR IGNORE INTO enterprise_auth
+  (enterprise_auth_uuid, enterprise_auth_id, authentication_plugin_id, name, security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
+VALUES
+  ('auth_uuid_oidc', 'oidc', 'system_plugin_oidc', 'OIDC Login', 5, 1, 2,
+   '{"issuer":"http://localhost:9010","clientId":"login-plugins-demo","clientSecret":"","redirectUri":"http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback","scopes":["openid","profile","email"]}',
+   'username');
