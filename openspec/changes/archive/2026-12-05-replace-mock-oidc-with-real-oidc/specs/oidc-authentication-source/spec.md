@@ -1,0 +1,140 @@
+# Spec Delta
+
+## Purpose
+
+定义系统作为 OIDC 客户端接入外部身份提供方时的可观察行为，包括授权发起、回调校验、认证轨迹回填、错误处理，以及供未来 SAML 复用的跳转型认证扩展契约。
+
+## ADDED Requirements
+
+### Requirement: 跳转型认证源必须通过统一扩展点接入
+
+系统 SHALL 支持 `REDIRECT` 类型的认证源，认证主流程 MUST NOT 包含 OIDC 或 SAML 的协议分支。新增跳转型认证方式时，MUST NOT 要求修改登录状态机、会话建立或结果获取流程。
+
+#### Scenario: 选择 OIDC 认证源后跳转外部授权地址
+
+- **WHEN** 用户在登录页选择 OIDC 认证源并调用发起认证接口
+- **THEN** 系统 MUST 返回可跳转的外部授权地址，前端 MUST 跳转该地址而非进入密码表单
+
+#### Scenario: 未来注册 SAML 认证源不改变主流程接口
+
+- **WHEN** 系统注册一个返回 SAML 授权地址的 `REDIRECT` 认证源
+- **THEN** 登录页、发起认证、完成认证、建立会话和获取结果的接口序列 MUST 与 OIDC 登录保持一致
+
+### Requirement: OIDC 授权请求必须使用授权码与完整 PKCE 保护
+
+系统 SHALL 使用 Authorization Code 模式对接 OIDC，MUST 携带 PKCE `S256`、随机 `state` 和随机 `nonce`，MUST 使用预先登记的精确回调 URI，MUST 请求 `openid profile email` 作用域。
+
+#### Scenario: 发起 OIDC 授权
+
+- **WHEN** 系统为一次有效 OIDC 认证生成授权 URL
+- **THEN** URL MUST 包含 `response_type=code`、`client_id`、精确 `redirect_uri`、`scope=openid profile email`、`state`、`nonce`、`code_challenge` 和 `code_challenge_method=S256`
+- **AND** PKCE challenge MUST 与服务端保存的 code_verifier 对应
+
+#### Scenario: 回调地址未登记
+
+- **WHEN** OIDC 授权请求使用的回调 URI 未在 IdP 客户端登记
+- **THEN** 系统 MUST 将会话视为未建立，并向用户显示可理解的认证失败信息
+
+### Requirement: OIDC 协议上下文必须绑定认证轨迹且一次性使用
+
+系统 SHALL 将 `state`、`nonce` 和 code_verifier 与对应认证轨迹绑定，MUST 设置有效期，MUST 保证同一 state 只能成功完成一次回调，且 MUST 将 state 绑定到发起认证的浏览器。
+
+#### Scenario: 首次回调成功消费协议上下文
+
+- **WHEN** OIDC 回调通过全部校验
+- **THEN** 系统 MUST 将该 state 对应的协议上下文置为已消费或删除，后续重放 MUST 被拒绝
+
+#### Scenario: 回调来自不同浏览器
+
+- **WHEN** OIDC 回调携带的 state 与发起认证的浏览器绑定值不一致
+- **THEN** 系统 MUST 拒绝认证，MUST NOT 回填成功身份，MUST NOT 建立会话
+
+#### Scenario: 协议上下文过期
+
+- **WHEN** 回调到达时 state 对应的认证轨迹或协议上下文已过期
+- **THEN** 系统 MUST 拒绝认证，MUST NOT 建立登录会话
+
+### Requirement: OIDC 回调必须验证授权响应与 ID Token
+
+系统 MUST 验证回调 state、授权码交换结果、ID Token 签名、issuer、audience、过期时间与 nonce。ID Token 的 JWKS 公钥 MUST 来自可信 Discovery 配置，MUST NOT 硬编码单个密钥。
+
+#### Scenario: 合法 OIDC 回调
+
+- **WHEN** 回调携带有效 code 和 state，令牌交换成功，且 ID Token 通过全部校验
+- **THEN** 系统 MUST 将对应认证轨迹标记为认证成功，并保存 `sub`、用户名、显示名等身份信息
+
+#### Scenario: state 不匹配
+
+- **WHEN** 回调 state 与协议上下文不匹配
+- **THEN** 系统 MUST 拒绝认证，MUST NOT 回填成功身份，MUST NOT 建立会话
+
+#### Scenario: ID Token 签名无效
+
+- **WHEN** ID Token 无法通过 JWKS 公钥验证
+- **THEN** 系统 MUST 拒绝认证，MUST NOT 建立会话
+
+#### Scenario: ID Token issuer 或 audience 不匹配
+
+- **WHEN** ID Token 的 issuer 不等于配置的 issuer，或 audience 不包含当前 client_id
+- **THEN** 系统 MUST 拒绝认证，MUST NOT 建立会话
+
+#### Scenario: nonce 不匹配
+
+- **WHEN** ID Token 中的 nonce 与协议上下文保存的 nonce 不一致
+- **THEN** 系统 MUST 拒绝认证，MUST NOT 建立会话
+
+#### Scenario: IdP 返回授权错误
+
+- **WHEN** 回调携带 `error=access_denied` 等授权错误
+- **THEN** 系统 MUST 显示认证失败或取消信息，MUST NOT 将认证轨迹标记为成功
+
+### Requirement: 登录态必须绑定发起浏览器
+
+系统 SHALL 在创建登录态时将其绑定到发起浏览器，后续所有读取或修改登录态的接口 MUST 拒绝不匹配浏览器持有的 loginStateId。
+
+#### Scenario: 其他浏览器使用登录态
+
+- **WHEN** 请求携带有效但由其他浏览器发起的 loginStateId
+- **THEN** 系统 MUST 拒绝该请求，MUST NOT 返回或修改登录态
+
+### Requirement: OIDC 回调不得直接建立登录会话
+
+OIDC 回调端点 SHALL 只完成协议验证与认证轨迹回填。登录会话 MUST 仍由现有完成认证接口在消费成功轨迹并推进状态机后建立。回调完成页 MUST 拒绝与当前浏览器活动流程不一致的 loginStateId 或 traceId。
+
+#### Scenario: OIDC 回调成功但尚未完成登录
+
+- **WHEN** OIDC 回调验证成功并返回前端
+- **THEN** 响应 MUST NOT 下发登录会话 Cookie，MUST NOT 创建登录会话
+
+#### Scenario: 回调完成页拒绝其他流程的标识
+
+- **WHEN** 回调完成页收到的 loginStateId 或 traceId 与当前浏览器保存的活动流程不一致
+- **THEN** 系统 MUST 拒绝继续完成登录，MUST NOT 调用完成认证接口，MUST NOT 建立会话
+
+#### Scenario: 完成认证后建立会话
+
+- **WHEN** 前端使用回调得到的 traceId 调用现有完成认证接口
+- **THEN** 系统 MUST 消费该轨迹、推进状态机并建立登录会话
+
+### Requirement: Mock OIDC 必须完全移除
+
+系统 MUST 移除 Mock OIDC 认证源、免密回调接口、Mock 前端页面与路由，以及 Mock 专属 API。示例 SP 的 OAuth2 授权码、token 与 userinfo 闭环 MUST 保留。
+
+#### Scenario: 旧 Mock 回调不可访问
+
+- **WHEN** 客户端调用旧 Mock OIDC 回调接口
+- **THEN** 系统 MUST 返回 404 或等效不可用结果
+
+#### Scenario: 认证源列表不再包含 Mock OIDC
+
+- **WHEN** 客户端查询第一步认证源列表
+- **THEN** 返回项 MUST NOT 包含 Mock OIDC
+
+### Requirement: OIDC 敏感材料不得泄露
+
+系统 MUST NOT 在响应体、错误信息或应用日志中输出授权码、ID Token、access token、client_secret、state、nonce 或 code_verifier。
+
+#### Scenario: 认证失败日志检查
+
+- **WHEN** OIDC 认证因任意原因失败
+- **THEN** 应用日志 MUST NOT 包含本次授权码、令牌、client_secret、state、nonce 或 code_verifier
