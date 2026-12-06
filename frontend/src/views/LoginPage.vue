@@ -22,15 +22,15 @@
 
         <div v-if="error" class="msg-error">{{ error }}</div>
 
-        <div v-if="authSourcesLoading" class="loading-wrap">
+        <div v-if="instancesLoading" class="loading-wrap">
           <div class="spinner"></div>
-          <span class="loading-text">Loading auth sources…</span>
+          <span class="loading-text">Loading authentication plugin instances…</span>
         </div>
 
-        <AuthSourceList
+        <AuthenticationPluginInstanceList
           v-else
-          :authSources="authSources"
-          @select="onSelectAuthSource"
+          :instances="instances"
+          @select="onSelectInstance"
         />
       </template>
 
@@ -76,7 +76,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AuthSourceList from '../components/AuthSourceList.vue'
+import AuthenticationPluginInstanceList from '../components/AuthenticationPluginInstanceList.vue'
 import {
   initPortal, getLoginData, initLoginState, querySteps,
   listFirstAuthns, beginFirstAuth, fetchResult
@@ -95,8 +95,8 @@ const error = ref('')
 const stage = ref('')
 const appName = ref('')
 const loginStateId = ref('')
-const authSources = ref([])
-const authSourcesLoading = ref(false)
+const instances = ref([])
+const instancesLoading = ref(false)
 
 // ── 生命周期 ────────────────────────────────────────────────────
 onMounted(() => bootstrap())
@@ -176,31 +176,31 @@ async function refreshStage() {
 
 async function handleStage() {
   if (stage.value === 'WAIT_STEP1_AUTHN') {
-    await loadAuthSources()
+    await loadInstances()
   } else if (stage.value === 'LOGIN_COMPLETE') {
     await doFetchResult()
   }
 }
 
 // ── 认证源 ──────────────────────────────────────────────────────
-async function loadAuthSources() {
-  authSourcesLoading.value = true
+async function loadInstances() {
+  instancesLoading.value = true
   try {
     const res = await listFirstAuthns(loginStateId.value)
     const data = res.data?.data || res.data
-    authSources.value = data.items || []
+    instances.value = data.items || []
   } catch (err) {
-    error.value = err.response?.data?.message || 'Failed to load auth sources'
+    error.value = err.response?.data?.message || 'Failed to load authentication plugin instances'
   } finally {
-    authSourcesLoading.value = false
+    instancesLoading.value = false
   }
 }
 
-async function onSelectAuthSource(src) {
+async function onSelectInstance(src) {
   error.value = ''
   clearAuthTraceId()
   try {
-    const res = await beginFirstAuth(loginStateId.value, src.enterpriseAuthId)
+    const res = await beginFirstAuth(loginStateId.value, src.authenticationPluginInstanceId)
     const data = res.data?.data || res.data
     // 记录当前标签页发起的 trace，回调页与密码页据此拒绝串流程。
     saveAuthTraceId(data.traceId)
@@ -211,7 +211,7 @@ async function onSelectAuthSource(src) {
         path: '/password',
         query: {
           traceId: data.traceId,
-          enterpriseAuthId: src.enterpriseAuthId,
+          authenticationPluginInstanceId: src.authenticationPluginInstanceId,
           authType: src.authType
         }
       })

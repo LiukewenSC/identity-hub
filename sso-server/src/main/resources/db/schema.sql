@@ -24,8 +24,8 @@ CREATE TABLE IF NOT EXISTS login_state (
 CREATE TABLE IF NOT EXISTS auth_trace (
   trace_id TEXT PRIMARY KEY,
   authentication_plugin_id TEXT NOT NULL,
-  enterprise_auth_uuid TEXT NOT NULL,
-  enterprise_auth_id TEXT NOT NULL,
+  authentication_plugin_instance_uuid TEXT NOT NULL,
+  authentication_plugin_instance_id TEXT NOT NULL,
   login_state_id TEXT NOT NULL,
   redirect_uri TEXT,
   status TEXT NOT NULL DEFAULT 'PENDING',
@@ -90,9 +90,9 @@ CREATE TABLE IF NOT EXISTS oauth_application (
 );
 
 -- 7. 认证源实例配置
-CREATE TABLE IF NOT EXISTS enterprise_auth (
-  enterprise_auth_uuid TEXT PRIMARY KEY,
-  enterprise_auth_id TEXT NOT NULL UNIQUE,
+CREATE TABLE IF NOT EXISTS authentication_plugin_instance (
+  authentication_plugin_instance_uuid TEXT PRIMARY KEY,
+  authentication_plugin_instance_id TEXT NOT NULL UNIQUE,
   authentication_plugin_id TEXT NOT NULL,
   name TEXT NOT NULL,
   security_level INTEGER DEFAULT 5,

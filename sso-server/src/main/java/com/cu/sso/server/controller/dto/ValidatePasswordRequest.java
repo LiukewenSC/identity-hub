@@ -21,7 +21,7 @@ public class ValidatePasswordRequest {
     private String clientId;
 
     /** 认证源业务标识；当前接口以路径变量为准，该字段未被读取。 */
-    private String enterpriseAuthId;
+    private String authenticationPluginInstanceId;
 
     public ValidatePasswordRequest() {
     }
@@ -58,11 +58,11 @@ public class ValidatePasswordRequest {
         this.clientId = clientId;
     }
 
-    public String getEnterpriseAuthId() {
-        return enterpriseAuthId;
+    public String getAuthenticationPluginInstanceId() {
+        return authenticationPluginInstanceId;
     }
 
-    public void setEnterpriseAuthId(String enterpriseAuthId) {
-        this.enterpriseAuthId = enterpriseAuthId;
+    public void setAuthenticationPluginInstanceId(String authenticationPluginInstanceId) {
+        this.authenticationPluginInstanceId = authenticationPluginInstanceId;
     }
 }

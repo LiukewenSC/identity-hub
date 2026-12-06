@@ -40,6 +40,7 @@ java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar
 
 OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRET` → `data/oidc-client-secret.txt`。两者都不存在时，`DataInitializer` 打印告警并跳过注入。
 
+
 ## 新增一个认证源插件模块
 
 1. 新建 Maven 模块，父工程指向 `cu-sso`，依赖只声明 `authentication-plugin-core` 加协议自身所需的库。
@@ -48,7 +49,7 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 4. 插件自己的表在 `initialize()` 里用宿主 `DataSource` 建（`CREATE TABLE IF NOT EXISTS`），不要往主模块 `schema.sql` 加内容。
 5. 用 `@AutoConfiguration` 声明 Bean 并在 `@Bean` 方法里调用 `plugin.initialize(bootstrap)`，然后注册到 `src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`。
 6. 在主模块 `sso-server/pom.xml` 加一条依赖即可。不改主模块源码、不改 `application.yml`、不扩组件扫描范围。
-7. 在 `enterprise_auth` 里插入一条实例记录，`authentication_plugin_id` 填插件的 `authenticationPluginId()`，私有配置放 `auth_plugin_attributes`。
+7. 在 `authentication_plugin_instance` 里插入一条实例记录，`authentication_plugin_id` 填插件的 `authenticationPluginId()`，私有配置放 `auth_plugin_attributes`。
 
 ### 插件必须遵守的约束
 

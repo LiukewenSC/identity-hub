@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.core;
 
 import com.cu.sso.plugin.core.host.PluginBootstrap;
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
 import java.lang.reflect.Method;
@@ -25,16 +25,16 @@ class PluginContractViewTest {
 
     @Test
     void traceViewExposesNoStatusOrIdentityFields() {
-        assertEquals(Set.of("traceId", "loginStateId", "enterpriseAuthId", "enterpriseAuthUuid",
+        assertEquals(Set.of("traceId", "loginStateId", "authenticationPluginInstanceId", "authenticationPluginInstanceUuid",
                 "redirectUri", "createdAt", "expiresAt"), accessorNames(AuthTraceView.class));
         assertReadonly(AuthTraceView.class);
     }
 
     @Test
-    void authSourceExposesNoHostOnlyFields() {
-        assertEquals(Set.of("enterpriseAuthId", "authenticationPluginId", "name", "attributes"),
-                accessorNames(AuthSource.class));
-        assertReadonly(AuthSource.class);
+    void instanceViewExposesNoHostOnlyFields() {
+        assertEquals(Set.of("authenticationPluginInstanceId", "authenticationPluginId", "name", "attributes"),
+                accessorNames(AuthenticationPluginInstanceView.class));
+        assertReadonly(AuthenticationPluginInstanceView.class);
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.cu.sso.server.config;
 
-import com.cu.sso.server.repository.impl.JdbcEnterpriseAuthRepository;
+import com.cu.sso.server.repository.impl.JdbcAuthenticationPluginInstanceRepository;
 import com.cu.sso.server.repository.impl.JdbcUdAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -51,8 +51,8 @@ class DataInitializerTest {
     void injectsLocalOidcClientSecretOnce() throws Exception {
         JdbcClient jdbcClient = createJdbcClient();
         jdbcClient.sql("""
-                INSERT INTO enterprise_auth (
-                  enterprise_auth_uuid, enterprise_auth_id, authentication_plugin_id,
+                INSERT INTO authentication_plugin_instance (
+                  authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id,
                   name, security_level, enabled, display_order,
                   auth_plugin_attributes, user_field_mapping
                 ) VALUES (
@@ -70,11 +70,11 @@ class DataInitializerTest {
         DataInitializer initializer = createInitializer(jdbcClient, properties);
         initializer.run();
         String firstAttributes = jdbcClient.sql(
-                        "SELECT auth_plugin_attributes FROM enterprise_auth WHERE enterprise_auth_id = 'oidc'")
+                        "SELECT auth_plugin_attributes FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'oidc'")
                 .query(String.class).single();
         initializer.run();
         String secondAttributes = jdbcClient.sql(
-                        "SELECT auth_plugin_attributes FROM enterprise_auth WHERE enterprise_auth_id = 'oidc'")
+                        "SELECT auth_plugin_attributes FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'oidc'")
                 .query(String.class).single();
 
         assertThat(firstAttributes).contains("\"clientSecret\":\"local-secret\"");
@@ -92,7 +92,7 @@ class DataInitializerTest {
     private DataInitializer createInitializer(JdbcClient jdbcClient, AppProperties properties) {
         return new DataInitializer(
                 new JdbcUdAccountRepository(jdbcClient),
-                new JdbcEnterpriseAuthRepository(jdbcClient),
+                new JdbcAuthenticationPluginInstanceRepository(jdbcClient),
                 properties);
     }
 }

@@ -12,8 +12,8 @@ import java.util.Map;
  */
 public class RedirectCallbackRequest {
 
-    /** 当前认证源实例及其插件配置。 */
-    private final AuthSource authSource;
+    /** 当前认证插件实例及其插件配置。 */
+    private final AuthenticationPluginInstanceView authenticationPluginInstanceView;
 
     /** 回调 query 或表单参数，OIDC 使用 code/state，SAML 使用 SAMLResponse/RelayState。 */
     private final Map<String, String> parameters;
@@ -21,15 +21,16 @@ public class RedirectCallbackRequest {
     /** 当前请求携带的 Cookie，供插件执行协议相关的浏览器绑定校验。 */
     private final Map<String, String> cookies;
 
-    public RedirectCallbackRequest(AuthSource authSource, Map<String, String> parameters,
+    public RedirectCallbackRequest(AuthenticationPluginInstanceView authenticationPluginInstanceView,
+                                   Map<String, String> parameters,
                                    Map<String, String> cookies) {
-        this.authSource = authSource;
+        this.authenticationPluginInstanceView = authenticationPluginInstanceView;
         this.parameters = Map.copyOf(parameters);
         this.cookies = cookies == null ? Map.of() : Map.copyOf(cookies);
     }
 
-    public AuthSource getAuthSource() {
-        return authSource;
+    public AuthenticationPluginInstanceView getAuthenticationPluginInstanceView() {
+        return authenticationPluginInstanceView;
     }
 
     public Map<String, String> getParameters() {

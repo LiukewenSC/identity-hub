@@ -1,9 +1,9 @@
 package com.cu.sso.server.plugin;
 
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.server.model.AuthTrace;
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 
 /**
  * 宿主实体到插件契约视图的映射：插件侧只看见视图类型，
@@ -18,15 +18,15 @@ public final class PluginViewMapper {
     }
 
     /** 把认证源实例实体映射为插件可见的实例视图。 */
-    public static AuthSource toAuthSource(EnterpriseAuth auth) {
-        return new AuthSource(auth.getEnterpriseAuthId(), auth.getAuthenticationPluginId(),
+    public static AuthenticationPluginInstanceView toAuthenticationPluginInstanceView(AuthenticationPluginInstance auth) {
+        return new AuthenticationPluginInstanceView(auth.getAuthenticationPluginInstanceId(), auth.getAuthenticationPluginId(),
                 auth.getName(), auth.getAuthPluginAttributes());
     }
 
     /** 把认证轨迹实体映射为插件可见的只读视图。 */
     public static AuthTraceView toTraceView(AuthTrace trace) {
         return new AuthTraceView(trace.getTraceId(), trace.getLoginStateId(),
-                trace.getEnterpriseAuthId(), trace.getEnterpriseAuthUuid(), trace.getRedirectUri(),
+                trace.getAuthenticationPluginInstanceId(), trace.getAuthenticationPluginInstanceUuid(), trace.getRedirectUri(),
                 trace.getCreatedAt(), trace.getExpiresAt());
     }
 }

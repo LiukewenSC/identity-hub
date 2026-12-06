@@ -14,7 +14,7 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: '../src/main/resources/static/frontend/login',
+    outDir: '../sso-server/src/main/resources/static/frontend/login',
     emptyOutDir: true
   }
 })

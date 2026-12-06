@@ -4,7 +4,7 @@ import com.cu.sso.server.controller.dto.ValidatePasswordRequest;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.ApiResult;
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
@@ -12,7 +12,7 @@ import com.cu.sso.plugin.core.InlineAuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.server.plugin.PluginViewMapper;
-import com.cu.sso.server.repository.EnterpriseAuthRepository;
+import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,36 +29,36 @@ public class AuthenticateController {
     /** 认证插件注册表。 */
     private final PluginRegistry pluginRegistry;
 
-    /** 企业认证源仓储，按路径中的认证源标识加载配置。 */
-    private final EnterpriseAuthRepository enterpriseAuthRepository;
+    /** 认证插件实例仓储，按路径中的实例标识加载配置。 */
+    private final AuthenticationPluginInstanceRepository instanceRepository;
 
     /** 认证完成编排：轨迹核验、凭据校验与轨迹回填的事务边界都在宿主一侧。 */
     private final AuthenticationCompletionService completionService;
 
     public AuthenticateController(PluginRegistry pluginRegistry,
-                                  EnterpriseAuthRepository enterpriseAuthRepository,
+                                  AuthenticationPluginInstanceRepository instanceRepository,
                                   AuthenticationCompletionService completionService) {
         this.pluginRegistry = pluginRegistry;
-        this.enterpriseAuthRepository = enterpriseAuthRepository;
+        this.instanceRepository = instanceRepository;
         this.completionService = completionService;
     }
 
     /**
      * 内联插件密码校验：按路径中的认证源找到插件，用请求体中的凭据认证。
-     * 认证源以路径变量为准，body 中的 enterpriseAuthId 未被读取。
+     * 认证源以路径变量为准，body 中的 authenticationPluginInstanceId 未被读取。
      */
-    @PostMapping("/{enterpriseAuthId}/validate_password")
+    @PostMapping("/{authenticationPluginInstanceId}/validate_password")
     public ApiResult<AuthResult> validatePassword(
-            @PathVariable String enterpriseAuthId,
+            @PathVariable String authenticationPluginInstanceId,
             @RequestBody ValidatePasswordRequest request) {
-        EnterpriseAuth auth = enterpriseAuthRepository.findByEnterpriseAuthId(enterpriseAuthId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_SOURCE_NOT_FOUND,
-                        "Enterprise auth not found: " + enterpriseAuthId));
+        AuthenticationPluginInstance auth = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
+                        "Authentication plugin instance not found: " + authenticationPluginInstanceId));
         if (!auth.isEnabled()) {
-            throw new BusinessException(ErrorCode.AUTH_SOURCE_DISABLED);
+            throw new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
         }
 
-        // 企业认证源配置通过 authenticationPluginId 映射到实际插件。
+        // 认证插件实例配置通过 authenticationPluginId 映射到实际插件。
         AuthenticationPlugin plugin = pluginRegistry.findByAuthenticationPluginId(auth.getAuthenticationPluginId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PLUGIN_NOT_FOUND,
                         "Plugin not found: " + auth.getAuthenticationPluginId()));
@@ -71,7 +71,7 @@ public class AuthenticateController {
         // traceId 关联 begin_first_auth 创建的轨迹；clientId 原样交给插件处理。
         AuthRequest authRequest = new AuthRequest(
                 request.getTraceId(),
-                PluginViewMapper.toAuthSource(auth),
+                PluginViewMapper.toAuthenticationPluginInstanceView(auth),
                 request.getUsername(),
                 request.getPassword(),
                 request.getClientId()

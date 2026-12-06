@@ -1,6 +1,6 @@
 package com.cu.sso.plugin.core;
 
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthType;
 import java.util.List;
 import java.util.Optional;
@@ -68,7 +68,7 @@ class DefaultPluginRegistryTest {
         }
 
         @Override
-        public String buildAuthUrl(AuthSource authSource, String traceId, String redirectUri) {
+        public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
             return "/stub/" + traceId;
         }
     }

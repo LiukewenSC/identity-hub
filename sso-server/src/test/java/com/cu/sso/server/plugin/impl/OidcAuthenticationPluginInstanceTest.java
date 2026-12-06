@@ -1,6 +1,6 @@
 package com.cu.sso.server.plugin.impl;
 
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.LoginState;
 import com.cu.sso.plugin.oidc.OidcDiscoveryClient;
 import com.cu.sso.plugin.oidc.OidcDiscoveryDocument;
@@ -13,7 +13,7 @@ import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.server.plugin.PluginViewMapper;
-import com.cu.sso.server.repository.EnterpriseAuthRepository;
+import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.server.repository.LoginStateRepository;
 import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.ListAuthResult;
@@ -47,7 +47,7 @@ import static org.mockito.Mockito.when;
  * @since 2026-12-05
  */
 @SpringBootTest
-class OidcAuthenticationSourceInstanceTest {
+class OidcAuthenticationPluginInstanceTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) throws Exception {
@@ -68,7 +68,7 @@ class OidcAuthenticationSourceInstanceTest {
     @Autowired
     LoginStateRepository loginStateRepository;
     @Autowired
-    EnterpriseAuthRepository enterpriseAuthRepository;
+    AuthenticationPluginInstanceRepository instanceRepository;
     @Autowired
     OidcPlugin oidcPlugin;
     @Autowired
@@ -102,12 +102,12 @@ class OidcAuthenticationSourceInstanceTest {
 
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_oidc");
-            assertThat(item.getEnterpriseAuthId()).isEqualTo("oidc");
+            assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("oidc");
             assertThat(item.getName()).isEqualTo("OIDC Login");
         });
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_oidc");
-            assertThat(item.getEnterpriseAuthId()).isEqualTo("oidc_b");
+            assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("oidc_b");
             assertThat(item.getName()).isEqualTo("OIDC Instance B");
         });
 
@@ -123,8 +123,8 @@ class OidcAuthenticationSourceInstanceTest {
         assertThat(authorizationParameter(locationB, "redirect_uri"))
                 .isEqualTo("http://localhost:9001/api/bff/v2.0/public/authenticate/oidc_b/callback");
 
-        EnterpriseAuth authA = enterpriseAuthRepository.findByEnterpriseAuthId("oidc").orElseThrow();
-        EnterpriseAuth authB = enterpriseAuthRepository.findByEnterpriseAuthId("oidc_b").orElseThrow();
+        AuthenticationPluginInstance authA = instanceRepository.findByAuthenticationPluginInstanceId("oidc").orElseThrow();
+        AuthenticationPluginInstance authB = instanceRepository.findByAuthenticationPluginInstanceId("oidc_b").orElseThrow();
         String traceIdA = beginA.getTraceId();
         String traceIdB = beginB.getTraceId();
 
@@ -148,8 +148,8 @@ class OidcAuthenticationSourceInstanceTest {
 
     private void insertOidcInstanceB() {
         jdbcClient.sql("""
-                INSERT INTO enterprise_auth
-                    (enterprise_auth_uuid, enterprise_auth_id, authentication_plugin_id, name,
+                INSERT INTO authentication_plugin_instance
+                    (authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id, name,
                      security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
                 VALUES ('auth_uuid_oidc_b', 'oidc_b', 'system_plugin_oidc', 'OIDC Instance B',
                         6, 1, 3,
@@ -170,7 +170,7 @@ class OidcAuthenticationSourceInstanceTest {
         });
     }
 
-    private AuthResult handleCallback(EnterpriseAuth auth, String traceId) {
+    private AuthResult handleCallback(AuthenticationPluginInstance auth, String traceId) {
         String state = jdbcClient.sql("""
                 SELECT state FROM oidc_auth_context WHERE trace_id = :traceId
                 """)

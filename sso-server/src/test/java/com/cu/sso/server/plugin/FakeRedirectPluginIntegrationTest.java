@@ -2,15 +2,15 @@ package com.cu.sso.server.plugin;
 
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.plugin.core.model.AuthType;
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.LoginState;
 import com.cu.sso.server.repository.AuthTraceRepository;
-import com.cu.sso.server.repository.EnterpriseAuthRepository;
+import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.server.repository.LoginStateRepository;
 import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.ListAuthResult;
@@ -57,7 +57,7 @@ class FakeRedirectPluginIntegrationTest {
     @Autowired
     LoginStateRepository loginStateRepository;
     @Autowired
-    EnterpriseAuthRepository enterpriseAuthRepository;
+    AuthenticationPluginInstanceRepository instanceRepository;
     @Autowired
     AuthTraceRepository authTraceRepository;
     @Autowired
@@ -68,8 +68,8 @@ class FakeRedirectPluginIntegrationTest {
     @Test
     void redirectPluginCompletesWithoutMainFlowChanges() {
         jdbcClient.sql("""
-                INSERT INTO enterprise_auth
-                    (enterprise_auth_uuid, enterprise_auth_id, authentication_plugin_id, name,
+                INSERT INTO authentication_plugin_instance
+                    (authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id, name,
                      security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
                 VALUES ('auth_fake_redirect', 'fake_redirect', 'system_plugin_fake_redirect',
                         'Fake Redirect', 5, 1, 3, '{"mode":"integration"}', 'username')
@@ -82,15 +82,15 @@ class FakeRedirectPluginIntegrationTest {
 
         ListAuthResult sources = loginService.listFirstAuthns(loginState);
         assertThat(sources.getItems()).anySatisfy(item -> {
-            assertThat(item.getEnterpriseAuthId()).isEqualTo("fake_redirect");
+            assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("fake_redirect");
             assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_fake_redirect");
             assertThat(item.getAuthType()).isEqualTo(AuthType.REDIRECT.name());
         });
 
         BeginAuthResult begin = loginService.beginFirstAuth(loginState, "fake_redirect", null);
-        EnterpriseAuth fakeRedirectAuth = enterpriseAuthRepository.findByEnterpriseAuthId("fake_redirect").orElseThrow();
+        AuthenticationPluginInstance fakeRedirectAuth = instanceRepository.findByAuthenticationPluginInstanceId("fake_redirect").orElseThrow();
         RedirectCallbackRequest callbackRequest = new RedirectCallbackRequest(
-                PluginViewMapper.toAuthSource(fakeRedirectAuth),
+                PluginViewMapper.toAuthenticationPluginInstanceView(fakeRedirectAuth),
                 Map.of("result", "ok", "traceId", begin.getTraceId()), Map.of());
         AuthTraceView traceView = fakePlugin.resolveTraceId(callbackRequest)
                 .map(traceId -> PluginViewMapper.toTraceView(
@@ -138,9 +138,9 @@ class FakeRedirectPluginIntegrationTest {
         }
 
         @Override
-        public String buildAuthUrl(AuthSource authSource, String traceId, String redirectUri) {
+        public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
             return "/fake-redirect?traceId=" + traceId
-                    + "&enterpriseAuthId=" + authSource.getEnterpriseAuthId();
+                    + "&authenticationPluginInstanceId=" + instanceView.getAuthenticationPluginInstanceId();
         }
 
         @Override

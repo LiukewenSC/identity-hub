@@ -50,10 +50,10 @@ public class LoginAuthController {
     @GetMapping("/begin_first_auth")
     public ApiResult<BeginAuthResponse> beginFirstAuth(
             @LoginStateParam LoginState loginState,
-            @RequestParam String enterpriseAuthId,
+            @RequestParam String authenticationPluginInstanceId,
             @RequestParam(required = false) String redirectUri) {
-        // enterpriseAuthId 用于选择认证源，redirectUri 交由插件处理；控制器不承载业务校验。
-        BeginAuthResult result = loginService.beginFirstAuth(loginState, enterpriseAuthId, redirectUri);
+        // authenticationPluginInstanceId 用于选择认证源，redirectUri 交由插件处理；控制器不承载业务校验。
+        BeginAuthResult result = loginService.beginFirstAuth(loginState, authenticationPluginInstanceId, redirectUri);
         return ApiResult.ok(new BeginAuthResponse(result.getLocationURL(), result.getTraceId()));
     }
 

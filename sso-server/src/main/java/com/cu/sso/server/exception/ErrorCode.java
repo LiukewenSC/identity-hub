@@ -26,13 +26,13 @@ public enum ErrorCode {
     /** 目标应用不存在。 */
     APP_NOT_FOUND("APP_NOT_FOUND", "Application not found"),
     /** 认证源不存在。 */
-    AUTH_SOURCE_NOT_FOUND("AUTH_SOURCE_NOT_FOUND", "Authentication source not found"),
+    AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND("AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND", "Authentication plugin instance not found"),
     /** 认证源已停用。 */
-    AUTH_SOURCE_DISABLED("AUTH_SOURCE_DISABLED", "Authentication source is disabled"),
+    AUTHENTICATION_PLUGIN_INSTANCE_DISABLED("AUTHENTICATION_PLUGIN_INSTANCE_DISABLED", "Authentication plugin instance is disabled"),
     /** 认证源不在当前登录态要求的认证源白名单内。 */
-    AUTH_SOURCE_NOT_IN_WHITELIST("AUTH_SOURCE_NOT_IN_WHITELIST", "Auth source not in allowed whitelist"),
+    AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST("AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST", "Authentication plugin instance not in allowed whitelist"),
     /** 认证源实例或插件配置非法。 */
-    INVALID_AUTH_SOURCE_CONFIG("INVALID_AUTH_SOURCE_CONFIG", "Invalid authentication source configuration"),
+    INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG("INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG", "Invalid authentication plugin instance configuration"),
     /** 按认证类型未找到已注册的认证插件。 */
     PLUGIN_NOT_FOUND("PLUGIN_NOT_FOUND", "Authentication plugin not found"),
     /** 插件不是内联认证插件，不能通过内联接口调用。 */

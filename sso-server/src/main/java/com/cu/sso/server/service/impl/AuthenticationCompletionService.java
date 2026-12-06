@@ -9,7 +9,7 @@ import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthTrace;
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
 import com.cu.sso.server.plugin.PluginViewMapper;
 import com.cu.sso.server.repository.AuthTraceRepository;
@@ -43,10 +43,10 @@ public class AuthenticationCompletionService {
      * 轨迹校验先于协议求值，重放或失效的轨迹不会再向 IdP 交换令牌。
      */
     @Transactional
-    public AuthResult completeRedirect(RedirectAuthenticationPlugin plugin, EnterpriseAuth auth,
+    public AuthResult completeRedirect(RedirectAuthenticationPlugin plugin, AuthenticationPluginInstance auth,
                                        Map<String, String> parameters, Map<String, String> cookies) {
         RedirectCallbackRequest request = new RedirectCallbackRequest(
-                PluginViewMapper.toAuthSource(auth), parameters, cookies);
+                PluginViewMapper.toAuthenticationPluginInstanceView(auth), parameters, cookies);
         String traceId = plugin.resolveTraceId(request)
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED));
         AuthTrace trace = loadVerifiableTrace(traceId, plugin.authenticationPluginId(), auth);
@@ -66,7 +66,7 @@ public class AuthenticationCompletionService {
      * 内联路径的 traceId 由前端直接携带，因此不需要插件解析阶段。
      */
     @Transactional
-    public AuthResult completeInline(InlineAuthenticationPlugin plugin, EnterpriseAuth auth,
+    public AuthResult completeInline(InlineAuthenticationPlugin plugin, AuthenticationPluginInstance auth,
                                      AuthRequest request) {
         AuthTrace trace = loadVerifiableTrace(request.getTraceId(), plugin.authenticationPluginId(), auth);
         AuthResult result = plugin.authenticate(request, PluginViewMapper.toTraceView(trace));
@@ -81,13 +81,13 @@ public class AuthenticationCompletionService {
 
     /** 定位轨迹并完成归属核验，供内联与跳转型认证共用。 */
     public AuthTrace loadVerifiableTrace(String traceId, String authenticationPluginId,
-                                         EnterpriseAuth auth) {
+                                         AuthenticationPluginInstance auth) {
         AuthTrace trace = authTraceRepository.findById(traceId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED));
         if (trace.getStatus() != TraceStatus.PENDING
                 || trace.getExpiresAt() <= Instant.now().getEpochSecond()
                 || !authenticationPluginId.equals(trace.getAuthenticationPluginId())
-                || !auth.getEnterpriseAuthId().equals(trace.getEnterpriseAuthId())) {
+                || !auth.getAuthenticationPluginInstanceId().equals(trace.getAuthenticationPluginInstanceId())) {
             throw new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED);
         }
         return trace;

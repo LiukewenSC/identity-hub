@@ -12,10 +12,10 @@ public class AuthInfoDto {
     private String name;
 
     /** 认证源 UUID。 */
-    private String enterpriseAuthUuid;
+    private String authenticationPluginInstanceUuid;
 
     /** 认证源业务标识。 */
-    private String enterpriseAuthId;
+    private String authenticationPluginInstanceId;
 
     /** 认证插件 ID。 */
     private String authenticationPluginId;
@@ -43,20 +43,20 @@ public class AuthInfoDto {
         this.name = name;
     }
 
-    public String getEnterpriseAuthUuid() {
-        return enterpriseAuthUuid;
+    public String getAuthenticationPluginInstanceUuid() {
+        return authenticationPluginInstanceUuid;
     }
 
-    public void setEnterpriseAuthUuid(String enterpriseAuthUuid) {
-        this.enterpriseAuthUuid = enterpriseAuthUuid;
+    public void setAuthenticationPluginInstanceUuid(String authenticationPluginInstanceUuid) {
+        this.authenticationPluginInstanceUuid = authenticationPluginInstanceUuid;
     }
 
-    public String getEnterpriseAuthId() {
-        return enterpriseAuthId;
+    public String getAuthenticationPluginInstanceId() {
+        return authenticationPluginInstanceId;
     }
 
-    public void setEnterpriseAuthId(String enterpriseAuthId) {
-        this.enterpriseAuthId = enterpriseAuthId;
+    public void setAuthenticationPluginInstanceId(String authenticationPluginInstanceId) {
+        this.authenticationPluginInstanceId = authenticationPluginInstanceId;
     }
 
     public String getAuthenticationPluginId() {

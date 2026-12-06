@@ -24,9 +24,9 @@ import static org.mockito.Mockito.when;
 class LocalUserResolverTest {
 
     private final UdAccountRepository repository = mock(UdAccountRepository.class);
-    private final com.cu.sso.server.repository.EnterpriseAuthRepository enterpriseAuthRepository =
-            mock(com.cu.sso.server.repository.EnterpriseAuthRepository.class);
-    private final LocalUserResolver resolver = new LocalUserResolver(repository, enterpriseAuthRepository);
+    private final com.cu.sso.server.repository.AuthenticationPluginInstanceRepository instanceRepository =
+            mock(com.cu.sso.server.repository.AuthenticationPluginInstanceRepository.class);
+    private final LocalUserResolver resolver = new LocalUserResolver(repository, instanceRepository);
 
     @Test
     void mapsAllWhitelistedFields() {
@@ -57,7 +57,7 @@ class LocalUserResolverTest {
         assertThatThrownBy(() -> resolver.resolve("admin", "password_hash"))
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.INVALID_AUTH_SOURCE_CONFIG);
+                .isEqualTo(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
         verify(repository, never()).findByUsername("admin");
     }
 

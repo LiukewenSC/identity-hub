@@ -1,6 +1,6 @@
 package com.cu.sso.server.repository.impl;
 
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.ClassPathResource;
@@ -19,17 +19,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @author kewen
  * @since 2026-12-05
  */
-class JdbcEnterpriseAuthRepositoryTest {
+class JdbcAuthenticationPluginInstanceRepositoryTest {
 
     @TempDir
     Path tempDir;
 
     @Test
-    void readsAuthenticationSourceInstances() throws Exception {
-        JdbcEnterpriseAuthRepository repository = repository();
+    void readsAuthenticationPluginInstances() throws Exception {
+        JdbcAuthenticationPluginInstanceRepository repository = repository();
 
-        EnterpriseAuth password = repository.findByEnterpriseAuthId("password").orElseThrow();
-        EnterpriseAuth oidc = repository.findByEnterpriseAuthId("oidc").orElseThrow();
+        AuthenticationPluginInstance password = repository.findByAuthenticationPluginInstanceId("password").orElseThrow();
+        AuthenticationPluginInstance oidc = repository.findByAuthenticationPluginInstanceId("oidc").orElseThrow();
 
         assertThat(password.getAuthenticationPluginId()).isEqualTo("system_plugin_password");
         assertThat(password.getAuthPluginAttributes()).isEqualTo("{}");
@@ -37,31 +37,31 @@ class JdbcEnterpriseAuthRepositoryTest {
         assertThat(oidc.getAuthenticationPluginId()).isEqualTo("system_plugin_oidc");
         assertThat(oidc.getAuthPluginAttributes()).contains("instance-a-client");
         assertThat(oidc.getUserFieldMapping()).isEqualTo("username");
-        assertThat(repository.findByEnterpriseAuthUuid("auth_uuid_oidc")).isPresent();
-        assertThat(repository.findAll()).extracting(EnterpriseAuth::getEnterpriseAuthId)
+        assertThat(repository.findByAuthenticationPluginInstanceUuid("auth_uuid_oidc")).isPresent();
+        assertThat(repository.findAll()).extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
                 .containsExactly("password", "oidc");
     }
 
     @Test
-    void updatesAuthenticationSourceAttributes() throws Exception {
-        JdbcEnterpriseAuthRepository repository = repository();
+    void updatesAuthenticationPluginInstanceAttributes() throws Exception {
+        JdbcAuthenticationPluginInstanceRepository repository = repository();
 
         repository.updateAuthPluginAttributes("oidc", "{\"clientId\":\"instance-b-client\"}");
 
-        assertThat(repository.findByEnterpriseAuthId("oidc").orElseThrow().getAuthPluginAttributes())
+        assertThat(repository.findByAuthenticationPluginInstanceId("oidc").orElseThrow().getAuthPluginAttributes())
                 .isEqualTo("{\"clientId\":\"instance-b-client\"}");
     }
 
-    private JdbcEnterpriseAuthRepository repository() throws Exception {
-        Path database = Files.createTempFile(tempDir, "enterprise-auth", ".db");
+    private JdbcAuthenticationPluginInstanceRepository repository() throws Exception {
+        Path database = Files.createTempFile(tempDir, "authentication-plugin-instance", ".db");
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 "jdbc:sqlite:" + database.toAbsolutePath());
         new ResourceDatabasePopulator(new ClassPathResource("db/schema.sql"),
                 new ClassPathResource("db/data.sql")).execute(dataSource);
         JdbcClient jdbcClient = JdbcClient.create(dataSource);
-        jdbcClient.sql("UPDATE enterprise_auth SET auth_plugin_attributes = "
-                        + "'{\"clientId\":\"instance-a-client\"}' WHERE enterprise_auth_id = 'oidc'")
+        jdbcClient.sql("UPDATE authentication_plugin_instance SET auth_plugin_attributes = "
+                        + "'{\"clientId\":\"instance-a-client\"}' WHERE authentication_plugin_instance_id = 'oidc'")
                 .update();
-        return new JdbcEnterpriseAuthRepository(jdbcClient);
+        return new JdbcAuthenticationPluginInstanceRepository(jdbcClient);
     }
 }

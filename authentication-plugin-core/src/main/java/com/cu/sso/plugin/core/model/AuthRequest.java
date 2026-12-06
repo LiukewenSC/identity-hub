@@ -11,8 +11,8 @@ public class AuthRequest {
     /** 本次认证轨迹 ID，由宿主核验轨迹后使用。 */
     private String traceId;
 
-    /** 当前认证源实例及其插件配置。 */
-    private AuthSource authSource;
+    /** 当前认证插件实例及其插件配置。 */
+    private AuthenticationPluginInstanceView authenticationPluginInstanceView;
 
     /** 用户名。 */
     private String username;
@@ -26,9 +26,10 @@ public class AuthRequest {
     public AuthRequest() {
     }
 
-    public AuthRequest(String traceId, AuthSource authSource, String username, String password, String clientId) {
+    public AuthRequest(String traceId, AuthenticationPluginInstanceView authenticationPluginInstanceView,
+                       String username, String password, String clientId) {
         this.traceId = traceId;
-        this.authSource = authSource;
+        this.authenticationPluginInstanceView = authenticationPluginInstanceView;
         this.username = username;
         this.password = password;
         this.clientId = clientId;
@@ -42,12 +43,13 @@ public class AuthRequest {
         this.traceId = traceId;
     }
 
-    public AuthSource getAuthSource() {
-        return authSource;
+    public AuthenticationPluginInstanceView getAuthenticationPluginInstanceView() {
+        return authenticationPluginInstanceView;
     }
 
-    public void setAuthSource(AuthSource authSource) {
-        this.authSource = authSource;
+    public void setAuthenticationPluginInstanceView(
+            AuthenticationPluginInstanceView authenticationPluginInstanceView) {
+        this.authenticationPluginInstanceView = authenticationPluginInstanceView;
     }
 
     public String getUsername() {

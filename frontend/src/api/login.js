@@ -52,16 +52,16 @@ export function listFirstAuthns(loginStateId) {
   })
 }
 
-export function beginFirstAuth(loginStateId, enterpriseAuthId) {
+export function beginFirstAuth(loginStateId, authenticationPluginInstanceId) {
   return http.get('/api/open/v2.0/public/login/begin_first_auth', {
-    params: { loginStateId, enterpriseAuthId }
+    params: { loginStateId, authenticationPluginInstanceId }
   })
 }
 
-export function validatePassword({ traceId, username, password, clientId, enterpriseAuthId }) {
+export function validatePassword({ traceId, username, password, clientId, authenticationPluginInstanceId }) {
   return http.post(
-    withCsrf(`/api/bff/v2.0/public/authenticate/${enterpriseAuthId}/validate_password`),
-    { traceId, username, password, clientId, enterpriseAuthId }
+    withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/validate_password`),
+    { traceId, username, password, clientId, authenticationPluginInstanceId }
   )
 }
 

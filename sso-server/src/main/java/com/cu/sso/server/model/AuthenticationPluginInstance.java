@@ -1,18 +1,18 @@
 package com.cu.sso.server.model;
 
 /**
- * 企业认证源配置：描述某个租户下的一个认证源实例及其绑定的插件。
+ * 认证插件实例配置：描述某个租户下的一个认证插件实例及其绑定的插件。
  *
  * @author kewen
  * @since 2026-09-25
  */
-public class EnterpriseAuth {
+public class AuthenticationPluginInstance {
 
     /** 认证源 UUID；登录态的认证源白名单存储该值。 */
-    private String enterpriseAuthUuid;
+    private String authenticationPluginInstanceUuid;
 
     /** 认证源业务标识；begin_auth 按此查找认证源。 */
-    private String enterpriseAuthId;
+    private String authenticationPluginInstanceId;
 
     /** 关联的认证插件 ID，插件注册表按此查找。 */
     private String authenticationPluginId;
@@ -35,23 +35,23 @@ public class EnterpriseAuth {
     /** 协议主体映射的本地账号字段：username、uuid/id、email 或 phone。 */
     private String userFieldMapping;
 
-    public EnterpriseAuth() {
+    public AuthenticationPluginInstance() {
     }
 
-    public String getEnterpriseAuthUuid() {
-        return enterpriseAuthUuid;
+    public String getAuthenticationPluginInstanceUuid() {
+        return authenticationPluginInstanceUuid;
     }
 
-    public void setEnterpriseAuthUuid(String enterpriseAuthUuid) {
-        this.enterpriseAuthUuid = enterpriseAuthUuid;
+    public void setAuthenticationPluginInstanceUuid(String authenticationPluginInstanceUuid) {
+        this.authenticationPluginInstanceUuid = authenticationPluginInstanceUuid;
     }
 
-    public String getEnterpriseAuthId() {
-        return enterpriseAuthId;
+    public String getAuthenticationPluginInstanceId() {
+        return authenticationPluginInstanceId;
     }
 
-    public void setEnterpriseAuthId(String enterpriseAuthId) {
-        this.enterpriseAuthId = enterpriseAuthId;
+    public void setAuthenticationPluginInstanceId(String authenticationPluginInstanceId) {
+        this.authenticationPluginInstanceId = authenticationPluginInstanceId;
     }
 
     public String getAuthenticationPluginId() {

@@ -180,13 +180,13 @@ body {
 }
 
 /* ── Auth Source Cards ────────────────────────────────────────── */
-.auth-source-list {
+.authentication-plugin-instance-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.auth-source-btn {
+.authentication-plugin-instance-btn {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -204,13 +204,13 @@ body {
   text-align: left;
 }
 
-.auth-source-btn:hover {
+.authentication-plugin-instance-btn:hover {
   border-color: var(--color-primary);
   box-shadow: 0 0 0 3px var(--color-primary-light);
   background: rgba(26, 109, 255, 0.02);
 }
 
-.auth-source-icon {
+.authentication-plugin-instance-icon {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-sm);
@@ -221,26 +221,26 @@ body {
   flex-shrink: 0;
 }
 
-.auth-source-icon.password {
+.authentication-plugin-instance-icon.password {
   background: linear-gradient(135deg, #1a6dff, #6ea8fe);
   color: #fff;
 }
 
-.auth-source-icon.oidc {
+.authentication-plugin-instance-icon.oidc {
   background: linear-gradient(135deg, #f76707, #ffc078);
   color: #fff;
 }
 
-.auth-source-icon.external {
+.authentication-plugin-instance-icon.external {
   background: linear-gradient(135deg, #30a46c, #8ce99a);
   color: #fff;
 }
 
-.auth-source-name {
+.authentication-plugin-instance-name {
   flex: 1;
 }
 
-.auth-source-badge {
+.authentication-plugin-instance-badge {
   font-size: 0.6875rem;
   padding: 2px 8px;
   border-radius: 99px;
@@ -249,12 +249,12 @@ body {
   letter-spacing: 0.04em;
 }
 
-.auth-source-badge.inline {
+.authentication-plugin-instance-badge.inline {
   background: var(--color-primary-light);
   color: var(--color-primary);
 }
 
-.auth-source-badge.redirect {
+.authentication-plugin-instance-badge.redirect {
   background: #fff4e6;
   color: #e8590c;
 }

@@ -44,7 +44,7 @@
       </form>
 
       <div style="margin-top: 16px; text-align: center;">
-        <button class="btn btn-ghost" @click="goBack">← Back to auth sources</button>
+        <button class="btn btn-ghost" @click="goBack">← Back to authentication plugin instances</button>
       </div>
     </div>
   </div>
@@ -61,7 +61,7 @@ const route = useRoute()
 const router = useRouter()
 
 const traceId = route.query.traceId
-const enterpriseAuthId = route.query.enterpriseAuthId
+const authenticationPluginInstanceId = route.query.authenticationPluginInstanceId
 
 const username = ref('')
 const password = ref('')
@@ -78,8 +78,8 @@ getLoginData()
   .catch(() => { /* 使用默认值 */ })
 
 async function onSubmit() {
-  if (!traceId || !enterpriseAuthId) {
-    error.value = 'Missing traceId or enterpriseAuthId — go back and select an auth source.'
+  if (!traceId || !authenticationPluginInstanceId) {
+    error.value = 'Missing traceId or authenticationPluginInstanceId — go back and select an authentication plugin instance.'
     return
   }
   // 只接受当前标签页 begin 阶段创建的 trace，避免串用其他流程的认证轨迹。
@@ -98,7 +98,7 @@ async function onSubmit() {
       username: username.value,
       password: password.value,
       clientId: clientId.value,
-      enterpriseAuthId
+      authenticationPluginInstanceId
     })
 
     const valData = valRes.data

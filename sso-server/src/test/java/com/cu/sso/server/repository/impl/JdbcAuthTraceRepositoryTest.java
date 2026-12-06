@@ -33,8 +33,8 @@ class JdbcAuthTraceRepositoryTest {
         AuthTrace trace = new AuthTrace();
         trace.setTraceId("trace-1");
         trace.setAuthenticationPluginId("system_plugin_oidc");
-        trace.setEnterpriseAuthUuid("auth_uuid_oidc");
-        trace.setEnterpriseAuthId("oidc");
+        trace.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
+        trace.setAuthenticationPluginInstanceId("oidc");
         trace.setLoginStateId("login-1");
         trace.setStatus(TraceStatus.PENDING);
         trace.setAuthSuccess(false);

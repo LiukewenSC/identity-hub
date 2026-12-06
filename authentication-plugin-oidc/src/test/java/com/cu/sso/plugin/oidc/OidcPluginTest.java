@@ -3,7 +3,7 @@ package com.cu.sso.plugin.oidc;
 import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.host.UserDirectory;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
@@ -39,7 +39,7 @@ class OidcPluginTest {
     private final OidcTokenClient tokenClient = mock(OidcTokenClient.class);
     private final OidcIdTokenValidator idTokenValidator = mock(OidcIdTokenValidator.class);
     private final UserDirectory userDirectory = mock(UserDirectory.class);
-    private final AuthSource auth = oidcSource("oidc");
+    private final AuthenticationPluginInstanceView auth = oidcSource("oidc");
     private OidcPlugin plugin;
 
     @BeforeEach
@@ -170,14 +170,14 @@ class OidcPluginTest {
                 null, 0L, Long.MAX_VALUE);
     }
 
-    private AuthSource oidcSource(String enterpriseAuthId) {
-        return new AuthSource(enterpriseAuthId, "system_plugin_oidc", "OIDC Login", """
+    private AuthenticationPluginInstanceView oidcSource(String authenticationPluginInstanceId) {
+        return new AuthenticationPluginInstanceView(authenticationPluginInstanceId, "system_plugin_oidc", "OIDC Login", """
                 {
                   "issuer":"%s",
                   "clientId":"login-plugins-demo",
                   "clientSecret":"secret",
                   "redirectUri":"http://localhost:9001/api/bff/v2.0/public/authenticate/%s/callback"
                 }
-                """.formatted(ISSUER, enterpriseAuthId));
+                """.formatted(ISSUER, authenticationPluginInstanceId));
     }
 }

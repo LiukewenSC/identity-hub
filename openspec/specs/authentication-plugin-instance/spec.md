@@ -1,4 +1,4 @@
-# authentication-source-instance Specification
+# authentication-plugin-instance Specification
 
 ## Purpose
 
@@ -22,7 +22,7 @@
 
 ### Requirement: 认证源必须是认证插件下的实例
 
-系统 SHALL 将 `EnterpriseAuth` 视为某个租户下的认证源实例。实例 MUST 包含 `authenticationPluginId`、实例名称、安全等级、启用状态、展示排序、`auth_plugin_attributes` 和 `user_field_mapping`。认证交互类型 MUST 来自插件，MUST NOT 作为实例独立配置。
+系统 SHALL 将 `AuthenticationPluginInstance` 视为某个租户下的认证源实例。实例 MUST 包含 `authenticationPluginId`、实例名称、安全等级、启用状态、展示排序、`auth_plugin_attributes` 和 `user_field_mapping`。认证交互类型 MUST 来自插件，MUST NOT 作为实例独立配置。
 
 #### Scenario: 同一插件配置多个实例
 
@@ -34,7 +34,7 @@
 
 - **WHEN** 客户端查询可用认证源列表
 - **THEN** 每项 MUST 返回 `authenticationPluginId`、实例名称、实例安全等级和插件交互类型
-- **AND** MUST NOT 返回旧字段 `authId`
+- **AND** MUST NOT 返回已废弃的实例标识字段
 
 ### Requirement: 插件私有配置必须与实例绑定
 

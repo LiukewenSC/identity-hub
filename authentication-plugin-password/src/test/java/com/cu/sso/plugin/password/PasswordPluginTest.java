@@ -4,7 +4,7 @@ import com.cu.sso.plugin.core.host.PasswordValidateResult;
 import com.cu.sso.plugin.core.host.PasswordValidationService;
 import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
 import org.junit.jupiter.api.Test;
@@ -56,16 +56,16 @@ class PasswordPluginTest {
         assertThat(plugin.authType()).isEqualTo(AuthType.INLINE);
         assertThat(plugin.supportFirstAuth()).isTrue();
         assertThat(plugin.supportSecondAuth()).isFalse();
-        assertThat(plugin.buildAuthUrl(authSource(), "trace-1", null)).isEqualTo(
-                "/frontend/login/#/password?traceId=trace-1&enterpriseAuthId=password");
+        assertThat(plugin.buildAuthUrl(instanceView(), "trace-1", null)).isEqualTo(
+                "/frontend/login/#/password?traceId=trace-1&authenticationPluginInstanceId=password");
     }
 
-    private AuthSource authSource() {
-        return new AuthSource("password", "system_plugin_password", "Password Login", null);
+    private AuthenticationPluginInstanceView instanceView() {
+        return new AuthenticationPluginInstanceView("password", "system_plugin_password", "Password Login", null);
     }
 
     private AuthRequest request(String username, String password) {
-        return new AuthRequest("trace-1", authSource(), username, password, "demo_app");
+        return new AuthRequest("trace-1", instanceView(), username, password, "demo_app");
     }
 
     private AuthTraceView traceView() {

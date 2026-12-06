@@ -15,11 +15,11 @@ public class AuthTrace {
     /** 认证插件 ID，例如 system_plugin_password。 */
     private String authenticationPluginId;
 
-    /** 认证源 UUID（对应 enterprise_auth 表）。 */
-    private String enterpriseAuthUuid;
+    /** 认证源 UUID（对应 authentication_plugin_instance 表）。 */
+    private String authenticationPluginInstanceUuid;
 
     /** 认证源业务标识，由前端发起认证时传入。 */
-    private String enterpriseAuthId;
+    private String authenticationPluginInstanceId;
 
     /** 所属登录态 ID。 */
     private String loginStateId;
@@ -70,20 +70,20 @@ public class AuthTrace {
         this.authenticationPluginId = authenticationPluginId;
     }
 
-    public String getEnterpriseAuthUuid() {
-        return enterpriseAuthUuid;
+    public String getAuthenticationPluginInstanceUuid() {
+        return authenticationPluginInstanceUuid;
     }
 
-    public void setEnterpriseAuthUuid(String enterpriseAuthUuid) {
-        this.enterpriseAuthUuid = enterpriseAuthUuid;
+    public void setAuthenticationPluginInstanceUuid(String authenticationPluginInstanceUuid) {
+        this.authenticationPluginInstanceUuid = authenticationPluginInstanceUuid;
     }
 
-    public String getEnterpriseAuthId() {
-        return enterpriseAuthId;
+    public String getAuthenticationPluginInstanceId() {
+        return authenticationPluginInstanceId;
     }
 
-    public void setEnterpriseAuthId(String enterpriseAuthId) {
-        this.enterpriseAuthId = enterpriseAuthId;
+    public void setAuthenticationPluginInstanceId(String authenticationPluginInstanceId) {
+        this.authenticationPluginInstanceId = authenticationPluginInstanceId;
     }
 
     public String getLoginStateId() {

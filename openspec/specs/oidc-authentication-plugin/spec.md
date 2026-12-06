@@ -1,4 +1,4 @@
-# oidc-authentication-source Specification
+# oidc-authentication-plugin Specification
 
 ## Purpose
 
@@ -8,7 +8,7 @@
 
 ### Requirement: 跳转型认证源必须通过统一扩展点接入
 
-系统 SHALL 支持 `REDIRECT` 类型的认证源，认证主流程 MUST NOT 包含 OIDC 或 SAML 的协议分支。新增跳转型认证方式时，MUST NOT 要求修改登录状态机、会话建立或结果获取流程。通用回调入口 MUST 按 `enterpriseAuthId` 加载认证源实例并分发给对应跳转插件，MUST 支持 GET 与 POST 回调，且 MUST 将所选实例配置交给插件。回调 MUST 分两阶段执行：先由插件从回调材料解析认证轨迹标识，宿主完成轨迹校验后再将轨迹视图交给插件求值协议。
+系统 SHALL 支持 `REDIRECT` 类型的认证源，认证主流程 MUST NOT 包含 OIDC 或 SAML 的协议分支。新增跳转型认证方式时，MUST NOT 要求修改登录状态机、会话建立或结果获取流程。通用回调入口 MUST 按 `authenticationPluginInstanceId` 加载认证源实例并分发给对应跳转插件，MUST 支持 GET 与 POST 回调，且 MUST 将所选实例配置交给插件。回调 MUST 分两阶段执行：先由插件从回调材料解析认证轨迹标识，宿主完成轨迹校验后再将轨迹视图交给插件求值协议。
 
 #### Scenario: 选择 OIDC 认证源后跳转外部授权地址
 
@@ -23,7 +23,7 @@
 #### Scenario: 同一插件多个实例的回调被正确分发
 
 - **WHEN** 两个 OIDC 实例分别收到各自 IdP 的回调
-- **THEN** 系统 MUST 根据回调路径中的 `enterpriseAuthId` 加载对应实例
+- **THEN** 系统 MUST 根据回调路径中的 `authenticationPluginInstanceId` 加载对应实例
 - **AND** MUST 使用该实例的插件配置完成回调校验
 
 #### Scenario: 回调轨迹校验先于协议求值

@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.core;
 
 import com.cu.sso.plugin.core.host.PluginBootstrap;
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthType;
 
 /**
@@ -23,7 +23,7 @@ public interface AuthenticationPlugin {
     AuthType authType();
 
     /** 为 begin_auth 构造认证入口 URL。 */
-    String buildAuthUrl(AuthSource authSource, String traceId, String redirectUri);
+    String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri);
 
     /** 是否支持第一步认证，默认支持。 */
     default boolean supportFirstAuth() {

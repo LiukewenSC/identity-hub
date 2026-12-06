@@ -7,10 +7,10 @@ import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.server.controller.RedirectCallbackController;
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.model.AuthTrace;
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
 import com.cu.sso.server.repository.AuthTraceRepository;
-import com.cu.sso.server.repository.EnterpriseAuthRepository;
+import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import com.cu.sso.plugin.core.PluginRegistry;
 import jakarta.servlet.http.Cookie;
@@ -49,9 +49,9 @@ class OidcSensitiveDataTest {
         AuthTraceRepository traceRepository = mock(AuthTraceRepository.class);
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(pendingTrace()));
 
-        EnterpriseAuthRepository enterpriseAuthRepository = mock(EnterpriseAuthRepository.class);
-        when(enterpriseAuthRepository.findByEnterpriseAuthId("oidc"))
-                .thenReturn(Optional.of(enterpriseAuth()));
+        AuthenticationPluginInstanceRepository instanceRepository = mock(AuthenticationPluginInstanceRepository.class);
+        when(instanceRepository.findByAuthenticationPluginInstanceId("oidc"))
+                .thenReturn(Optional.of(instance()));
         PluginRegistry pluginRegistry = mock(PluginRegistry.class);
         when(pluginRegistry.findByAuthenticationPluginId("system_plugin_oidc"))
                 .thenReturn(Optional.of(plugin));
@@ -59,7 +59,7 @@ class OidcSensitiveDataTest {
         AppProperties properties = new AppProperties();
         properties.setFrontendBaseUrl("http://localhost:9001/frontend/login/");
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new RedirectCallbackController(
-                enterpriseAuthRepository, pluginRegistry, properties,
+                instanceRepository, pluginRegistry, properties,
                 new AuthenticationCompletionService(traceRepository))).build();
 
         String location = mockMvc.perform(get("/api/bff/v2.0/public/authenticate/oidc/callback")
@@ -77,8 +77,8 @@ class OidcSensitiveDataTest {
         AuthTrace trace = new AuthTrace();
         trace.setTraceId("trace-1");
         trace.setAuthenticationPluginId("system_plugin_oidc");
-        trace.setEnterpriseAuthId("oidc");
-        trace.setEnterpriseAuthUuid("auth_uuid_oidc");
+        trace.setAuthenticationPluginInstanceId("oidc");
+        trace.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
         trace.setLoginStateId("login-1");
         trace.setStatus(TraceStatus.PENDING);
         trace.setCreatedAt(1L);
@@ -86,10 +86,10 @@ class OidcSensitiveDataTest {
         return trace;
     }
 
-    private EnterpriseAuth enterpriseAuth() {
-        EnterpriseAuth auth = new EnterpriseAuth();
-        auth.setEnterpriseAuthUuid("auth_uuid_oidc");
-        auth.setEnterpriseAuthId("oidc");
+    private AuthenticationPluginInstance instance() {
+        AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
+        auth.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
+        auth.setAuthenticationPluginInstanceId("oidc");
         auth.setAuthenticationPluginId("system_plugin_oidc");
         auth.setName("OIDC Login");
         auth.setSecurityLevel(5);

@@ -5,7 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.host.UserDirectory;
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
@@ -42,7 +42,7 @@ class OidcPluginSensitiveDataTest {
             plugin.initialize(new PluginBootstrap(null, 3600, Map.of()));
 
             try {
-                plugin.evaluateCallback(new RedirectCallbackRequest(authSource(),
+                plugin.evaluateCallback(new RedirectCallbackRequest(instanceView(),
                         Map.of("code", "sensitive-code", "state", "sensitive-state"),
                         Map.of("oidc_state", "sensitive-state")), traceView());
             } catch (AuthenticationPluginException ignored) {
@@ -66,8 +66,8 @@ class OidcPluginSensitiveDataTest {
                 null, 0L, 4102444800L);
     }
 
-    private AuthSource authSource() {
-        return new AuthSource("oidc", "system_plugin_oidc", "OIDC Login",
+    private AuthenticationPluginInstanceView instanceView() {
+        return new AuthenticationPluginInstanceView("oidc", "system_plugin_oidc", "OIDC Login",
                 "{\"issuer\":\"http://localhost:9010\",\"clientId\":\"login-plugins-demo\","
                         + "\"clientSecret\":\"sensitive-client-secret\","
                         + "\"redirectUri\":\"http://localhost:9001/callback\"}");

@@ -4,7 +4,7 @@ import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
 import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.host.UserDirectory;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
@@ -82,8 +82,8 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
 
     /** 为 trace 创建并持久化 OIDC 上下文，然后使用当前实例配置返回外部授权 URL。 */
     @Override
-    public String buildAuthUrl(AuthSource authSource, String traceId, String redirectUri) {
-        OidcPluginConfig config = OidcPluginConfig.fromJson(authSource.getAttributes());
+    public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
+        OidcPluginConfig config = OidcPluginConfig.fromJson(instanceView.getAttributes());
         OidcAuthContext context = protocolContextService.createContext(traceId, traceTtlSeconds);
         oidcAuthContextRepository.save(context);
         return authorizationUrlBuilder.build(config, context);
@@ -116,11 +116,11 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
             throw invalidState();
         }
 
-        AuthSource authSource = request.getAuthSource();
-        OidcPluginConfig config = OidcPluginConfig.fromJson(authSource.getAttributes());
+        AuthenticationPluginInstanceView instanceView = request.getAuthenticationPluginInstanceView();
+        OidcPluginConfig config = OidcPluginConfig.fromJson(instanceView.getAttributes());
         OidcTokenResponse tokenResponse = tokenClient.exchangeCode(config, code, context.getCodeVerifier());
         JWTClaimsSet claims = idTokenValidator.validate(config, tokenResponse.getIdToken(), context.getNonce());
-        AuthenticatedPrincipal principal = userDirectory.resolve(authSource, claims.getSubject())
+        AuthenticatedPrincipal principal = userDirectory.resolve(instanceView, claims.getSubject())
                 .orElseThrow(() -> new AuthenticationPluginException(
                         PluginErrorCode.AUTHENTICATION_FAILED, "AUTHENTICATION_FAILED"));
 

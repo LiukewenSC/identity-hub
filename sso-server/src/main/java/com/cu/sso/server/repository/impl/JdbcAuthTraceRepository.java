@@ -32,17 +32,17 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
     @Override
     public void save(AuthTrace trace) {
         jdbcClient.sql("""
-                INSERT INTO auth_trace (trace_id, authentication_plugin_id, enterprise_auth_uuid, enterprise_auth_id,
+                INSERT INTO auth_trace (trace_id, authentication_plugin_id, authentication_plugin_instance_uuid, authentication_plugin_instance_id,
                     login_state_id, redirect_uri, status, username, display_name, open_id,
                     user_uuid, auth_success, created_at, expires_at)
-                VALUES (:traceId, :authenticationPluginId, :enterpriseAuthUuid, :enterpriseAuthId,
+                VALUES (:traceId, :authenticationPluginId, :authenticationPluginInstanceUuid, :authenticationPluginInstanceId,
                     :loginStateId, :redirectUri, :status, :username, :displayName, :openId,
                     :userUuid, :authSuccess, :createdAt, :expiresAt)
                 """)
                 .param("traceId", trace.getTraceId())
                 .param("authenticationPluginId", trace.getAuthenticationPluginId())
-                .param("enterpriseAuthUuid", trace.getEnterpriseAuthUuid())
-                .param("enterpriseAuthId", trace.getEnterpriseAuthId())
+                .param("authenticationPluginInstanceUuid", trace.getAuthenticationPluginInstanceUuid())
+                .param("authenticationPluginInstanceId", trace.getAuthenticationPluginInstanceId())
                 .param("loginStateId", trace.getLoginStateId())
                 .param("redirectUri", trace.getRedirectUri())
                 .param("status", trace.getStatus().name())
@@ -120,8 +120,8 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
         AuthTrace trace = new AuthTrace();
         trace.setTraceId(rs.getString("trace_id"));
         trace.setAuthenticationPluginId(rs.getString("authentication_plugin_id"));
-        trace.setEnterpriseAuthUuid(rs.getString("enterprise_auth_uuid"));
-        trace.setEnterpriseAuthId(rs.getString("enterprise_auth_id"));
+        trace.setAuthenticationPluginInstanceUuid(rs.getString("authentication_plugin_instance_uuid"));
+        trace.setAuthenticationPluginInstanceId(rs.getString("authentication_plugin_instance_id"));
         trace.setLoginStateId(rs.getString("login_state_id"));
         trace.setRedirectUri(rs.getString("redirect_uri"));
         trace.setStatus(TraceStatus.valueOf(rs.getString("status")));

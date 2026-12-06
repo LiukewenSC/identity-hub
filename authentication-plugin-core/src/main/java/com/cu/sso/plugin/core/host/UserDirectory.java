@@ -1,6 +1,6 @@
 package com.cu.sso.plugin.core.host;
 
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
 import java.util.Optional;
 
@@ -19,9 +19,9 @@ public interface UserDirectory {
     /**
      * 按当前认证源实例配置的映射字段解析本地账号。
      *
-     * @param authSource       当前认证源实例
+     * @param instanceView       当前认证源实例
      * @param externalSubject  协议主体
      * @return 命中的本地账号引用；未命中返回空，宿主不自动建号
      */
-    Optional<AuthenticatedPrincipal> resolve(AuthSource authSource, String externalSubject);
+    Optional<AuthenticatedPrincipal> resolve(AuthenticationPluginInstanceView instanceView, String externalSubject);
 }

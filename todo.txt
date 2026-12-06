@@ -1,4 +1,4 @@
-/api/bff/v2.0/public/authenticate/{enterpriseAuthId}/callback
-    需要支持所有协议，然后根据authId找到RedirectAuthenticationPlugin调用handleCallback
+/api/bff/v2.0/public/authenticate/{authenticationPluginInstanceId}/callback
+    需要支持所有协议，然后根据authenticationPluginInstanceId找到RedirectAuthenticationPlugin调用handleCallback
     传入插件的RedirectCallbackRequest要把插件信息带上；
     ExternalIdentityResolver不需要，这里应该用插件配置，sub映射用户的某一个字段；

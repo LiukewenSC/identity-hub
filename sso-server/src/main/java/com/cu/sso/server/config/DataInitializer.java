@@ -1,6 +1,6 @@
 package com.cu.sso.server.config;
 
-import com.cu.sso.server.repository.EnterpriseAuthRepository;
+import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.server.repository.UdAccountRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,7 +33,7 @@ public class DataInitializer implements CommandLineRunner {
     private final UdAccountRepository udAccountRepository;
 
     /** 认证源实例仓储。 */
-    private final EnterpriseAuthRepository enterpriseAuthRepository;
+    private final AuthenticationPluginInstanceRepository instanceRepository;
 
     /** 应用配置。 */
     private final AppProperties appProperties;
@@ -42,10 +42,10 @@ public class DataInitializer implements CommandLineRunner {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public DataInitializer(UdAccountRepository udAccountRepository,
-                           EnterpriseAuthRepository enterpriseAuthRepository,
+                           AuthenticationPluginInstanceRepository instanceRepository,
                            AppProperties appProperties) {
         this.udAccountRepository = udAccountRepository;
-        this.enterpriseAuthRepository = enterpriseAuthRepository;
+        this.instanceRepository = instanceRepository;
         this.appProperties = appProperties;
     }
 
@@ -93,9 +93,9 @@ public class DataInitializer implements CommandLineRunner {
 
     /** 将本地演示 OIDC 密钥注入认证源实例属性，避免把真实密钥提交到种子 SQL。 */
     private void initializeOidcClientSecret() {
-        enterpriseAuthRepository.findByEnterpriseAuthId("oidc").ifPresent(enterpriseAuth -> {
+        instanceRepository.findByAuthenticationPluginInstanceId("oidc").ifPresent(instance -> {
             try {
-                JsonNode parsed = objectMapper.readTree(enterpriseAuth.getAuthPluginAttributes());
+                JsonNode parsed = objectMapper.readTree(instance.getAuthPluginAttributes());
                 if (!(parsed instanceof ObjectNode attributes)) {
                     return;
                 }
@@ -113,9 +113,9 @@ public class DataInitializer implements CommandLineRunner {
                 }
 
                 attributes.put("clientSecret", secret);
-                enterpriseAuthRepository.updateAuthPluginAttributes(
-                        enterpriseAuth.getEnterpriseAuthId(), objectMapper.writeValueAsString(attributes));
-                log.info("Initialized OIDC client secret for authentication source: oidc");
+                instanceRepository.updateAuthPluginAttributes(
+                        instance.getAuthenticationPluginInstanceId(), objectMapper.writeValueAsString(attributes));
+                log.info("Initialized OIDC client secret for authentication plugin instance: oidc");
             } catch (Exception e) {
                 log.warn("Failed to initialize OIDC client secret: {}", e.getMessage());
             }

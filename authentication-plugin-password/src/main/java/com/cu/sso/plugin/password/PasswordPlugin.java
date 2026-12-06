@@ -5,7 +5,7 @@ import com.cu.sso.plugin.core.host.PasswordValidateResult;
 import com.cu.sso.plugin.core.host.PasswordValidationService;
 import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
 
@@ -37,11 +37,11 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
 
 
     @Override
-    public String buildAuthUrl(AuthSource authSource, String traceId, String redirectUri) {
+    public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
         // 内联插件返回前端密码表单的地址；
         // 前端渲染密码表单后 POST 到 validate_password 端点。
         return "/frontend/login/#/password?traceId=" + traceId
-                + "&enterpriseAuthId=" + authSource.getEnterpriseAuthId();
+                + "&authenticationPluginInstanceId=" + instanceView.getAuthenticationPluginInstanceId();
     }
 
     /** 委托宿主 SPI 校验凭据；成功返回身份，失败转述宿主给出的错误码。 */

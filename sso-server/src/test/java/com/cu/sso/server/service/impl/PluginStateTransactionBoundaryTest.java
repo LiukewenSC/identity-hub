@@ -8,7 +8,7 @@ import com.cu.sso.plugin.oidc.OidcAuthContext;
 import com.cu.sso.plugin.oidc.OidcAuthContextRepository;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.model.AuthTrace;
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
 import com.cu.sso.server.repository.AuthTraceRepository;
 import java.nio.file.Files;
@@ -128,7 +128,7 @@ class PluginStateTransactionBoundaryTest {
         }
 
         @Override
-        public String buildAuthUrl(com.cu.sso.plugin.core.model.AuthSource authSource, String traceId,
+        public String buildAuthUrl(com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView instanceView, String traceId,
                                    String redirectUri) {
             return "/stub?traceId=" + traceId;
         }
@@ -157,7 +157,7 @@ class PluginStateTransactionBoundaryTest {
     private void seedTrace(String traceId) {
         jdbcClient.sql("""
                 INSERT OR REPLACE INTO auth_trace
-                    (trace_id, authentication_plugin_id, enterprise_auth_uuid, enterprise_auth_id,
+                    (trace_id, authentication_plugin_id, authentication_plugin_instance_uuid, authentication_plugin_instance_id,
                      login_state_id, status, created_at, expires_at)
                 VALUES
                     (:traceId, 'system_plugin_oidc', 'auth_uuid_oidc', 'oidc',
@@ -169,8 +169,8 @@ class PluginStateTransactionBoundaryTest {
         AuthTrace trace = new AuthTrace();
         trace.setTraceId(traceId);
         trace.setAuthenticationPluginId("system_plugin_oidc");
-        trace.setEnterpriseAuthId("oidc");
-        trace.setEnterpriseAuthUuid("auth_uuid_oidc");
+        trace.setAuthenticationPluginInstanceId("oidc");
+        trace.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
         trace.setLoginStateId("login-1");
         trace.setStatus(TraceStatus.PENDING);
         trace.setCreatedAt(1L);
@@ -190,10 +190,10 @@ class PluginStateTransactionBoundaryTest {
         return context;
     }
 
-    private EnterpriseAuth auth(String traceId) {
-        EnterpriseAuth auth = new EnterpriseAuth();
-        auth.setEnterpriseAuthId("oidc");
-        auth.setEnterpriseAuthUuid("auth_uuid_oidc");
+    private AuthenticationPluginInstance auth(String traceId) {
+        AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
+        auth.setAuthenticationPluginInstanceId("oidc");
+        auth.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
         auth.setAuthenticationPluginId("system_plugin_oidc");
         auth.setEnabled(true);
         return auth;

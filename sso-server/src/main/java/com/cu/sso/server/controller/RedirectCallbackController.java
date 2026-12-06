@@ -3,7 +3,7 @@ package com.cu.sso.server.controller;
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
@@ -11,7 +11,7 @@ import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
-import com.cu.sso.server.repository.EnterpriseAuthRepository;
+import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,7 +38,7 @@ import java.util.Map;
 public class RedirectCallbackController {
 
     /** 认证源实例仓储。 */
-    private final EnterpriseAuthRepository enterpriseAuthRepository;
+    private final AuthenticationPluginInstanceRepository instanceRepository;
 
     /** 认证插件注册表。 */
     private final PluginRegistry pluginRegistry;
@@ -49,43 +49,43 @@ public class RedirectCallbackController {
     /** 认证完成编排：轨迹核验、插件求值与轨迹回填的事务边界都在宿主一侧。 */
     private final AuthenticationCompletionService completionService;
 
-    public RedirectCallbackController(EnterpriseAuthRepository enterpriseAuthRepository,
+    public RedirectCallbackController(AuthenticationPluginInstanceRepository instanceRepository,
                                       PluginRegistry pluginRegistry,
                                       AppProperties appProperties,
                                       AuthenticationCompletionService completionService) {
-        this.enterpriseAuthRepository = enterpriseAuthRepository;
+        this.instanceRepository = instanceRepository;
         this.pluginRegistry = pluginRegistry;
         this.appProperties = appProperties;
         this.completionService = completionService;
     }
 
     /** 接收 GET 协议回调，例如 OIDC 授权码响应。 */
-    @GetMapping("/{enterpriseAuthId}/callback")
-    public void callback(@PathVariable String enterpriseAuthId,
+    @GetMapping("/{authenticationPluginInstanceId}/callback")
+    public void callback(@PathVariable String authenticationPluginInstanceId,
                          @RequestParam Map<String, String> parameters,
                          HttpServletRequest request,
                          HttpServletResponse response) throws IOException {
-        handleCallback(enterpriseAuthId, parameters, request, response);
+        handleCallback(authenticationPluginInstanceId, parameters, request, response);
     }
 
     /** 接收 POST 协议回调，例如 SAML HTTP-POST binding。 */
-    @PostMapping("/{enterpriseAuthId}/callback")
-    public void callbackPost(@PathVariable String enterpriseAuthId,
+    @PostMapping("/{authenticationPluginInstanceId}/callback")
+    public void callbackPost(@PathVariable String authenticationPluginInstanceId,
                              @RequestParam Map<String, String> parameters,
                              HttpServletRequest request,
                              HttpServletResponse response) throws IOException {
-        handleCallback(enterpriseAuthId, parameters, request, response);
+        handleCallback(authenticationPluginInstanceId, parameters, request, response);
     }
 
-    private void handleCallback(String enterpriseAuthId, Map<String, String> parameters,
+    private void handleCallback(String authenticationPluginInstanceId, Map<String, String> parameters,
                                 HttpServletRequest request, HttpServletResponse response) throws IOException {
         RedirectAuthenticationPlugin plugin = null;
         try {
-            EnterpriseAuth auth = enterpriseAuthRepository.findByEnterpriseAuthId(enterpriseAuthId)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_SOURCE_NOT_FOUND,
-                            "Enterprise auth not found: " + enterpriseAuthId));
+            AuthenticationPluginInstance auth = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
+                    .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
+                            "Authentication plugin instance not found: " + authenticationPluginInstanceId));
             if (!auth.isEnabled()) {
-                throw new BusinessException(ErrorCode.AUTH_SOURCE_DISABLED);
+                throw new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
             }
             AuthenticationPlugin authenticationPlugin = pluginRegistry
                     .findByAuthenticationPluginId(auth.getAuthenticationPluginId())

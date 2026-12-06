@@ -64,8 +64,8 @@ public class LoginServiceImpl implements LoginService {
     /** OAuth2 应用仓储。 */
     private final OAuthApplicationRepository oAuthApplicationRepository;
 
-    /** 企业认证源仓储。 */
-    private final EnterpriseAuthRepository enterpriseAuthRepository;
+    /** 认证插件实例仓储。 */
+    private final AuthenticationPluginInstanceRepository instanceRepository;
 
     /** 认证插件注册表。 */
     private final PluginRegistry pluginRegistry;
@@ -91,7 +91,7 @@ public class LoginServiceImpl implements LoginService {
                             ApplicationPluginRegistry applicationPluginRegistry,
                             UdAccountRepository udAccountRepository,
                             OAuthApplicationRepository oAuthApplicationRepository,
-                            EnterpriseAuthRepository enterpriseAuthRepository,
+                            AuthenticationPluginInstanceRepository instanceRepository,
                             PluginRegistry pluginRegistry,
                             SpCodeCipher spCodeCipher,
                             SessionCookieManager sessionCookieManager,
@@ -104,7 +104,7 @@ public class LoginServiceImpl implements LoginService {
         this.applicationPluginRegistry = applicationPluginRegistry;
         this.udAccountRepository = udAccountRepository;
         this.oAuthApplicationRepository = oAuthApplicationRepository;
-        this.enterpriseAuthRepository = enterpriseAuthRepository;
+        this.instanceRepository = instanceRepository;
         this.pluginRegistry = pluginRegistry;
         this.spCodeCipher = spCodeCipher;
         this.sessionCookieManager = sessionCookieManager;
@@ -213,11 +213,11 @@ public class LoginServiceImpl implements LoginService {
         if (loginState.getStage() != LoginStage.WAIT_STEP1_AUTHN) {
             throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "list_first_authns requires WAIT_STEP1_AUTHN");
         }
-        List<EnterpriseAuth> authSources = enterpriseAuthRepository.findAll();
+        List<AuthenticationPluginInstance> instances = instanceRepository.findAll();
         List<AuthInfoDto> items = new ArrayList<>();
         List<String> uuids = new ArrayList<>();
 
-        for (EnterpriseAuth auth : authSources) {
+        for (AuthenticationPluginInstance auth : instances) {
             // 停用的认证源即使有对应插件，也不能出现在登录页。
             if (!auth.isEnabled()) {
                 continue;
@@ -229,8 +229,8 @@ public class LoginServiceImpl implements LoginService {
             }
             AuthInfoDto dto = new AuthInfoDto();
             dto.setName(auth.getName());
-            dto.setEnterpriseAuthUuid(auth.getEnterpriseAuthUuid());
-            dto.setEnterpriseAuthId(auth.getEnterpriseAuthId());
+            dto.setAuthenticationPluginInstanceUuid(auth.getAuthenticationPluginInstanceUuid());
+            dto.setAuthenticationPluginInstanceId(auth.getAuthenticationPluginInstanceId());
             dto.setAuthenticationPluginId(auth.getAuthenticationPluginId());
             dto.setAuthType(pluginOpt.get().authType().name());
             dto.setSecurityLevel(auth.getSecurityLevel());
@@ -238,7 +238,7 @@ public class LoginServiceImpl implements LoginService {
             dto.setAutoLogin(false);
             items.add(dto);
             // 同步收集 UUID 白名单，发起认证时会再次校验，防止跳过列表直接选择认证源。
-            uuids.add(auth.getEnterpriseAuthUuid());
+            uuids.add(auth.getAuthenticationPluginInstanceUuid());
         }
 
         // 白名单随登录态持久化；空列表表示本次没有可选认证源，也不限制具体 UUID。
@@ -249,30 +249,30 @@ public class LoginServiceImpl implements LoginService {
 
     /** 仅 WAIT_STEP1_AUTHN 阶段可用：校验认证源启用与白名单，创建 PENDING 轨迹并返回插件生成的认证入口 URL。 */
     @Override
-    public BeginAuthResult beginFirstAuth(LoginState loginState, String enterpriseAuthId, String redirectUri) {
+    public BeginAuthResult beginFirstAuth(LoginState loginState, String authenticationPluginInstanceId, String redirectUri) {
         if (loginState.getStage() != LoginStage.WAIT_STEP1_AUTHN) {
             throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "begin_first_auth requires WAIT_STEP1_AUTHN");
         }
 
         // 按对外认证源 ID 找配置，并确认该源仍处于启用状态。
-        EnterpriseAuth enterpriseAuth = enterpriseAuthRepository.findByEnterpriseAuthId(enterpriseAuthId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.AUTH_SOURCE_NOT_FOUND,
-                        "Enterprise auth not found: " + enterpriseAuthId));
-        if (!enterpriseAuth.isEnabled()) {
-            throw new BusinessException(ErrorCode.AUTH_SOURCE_DISABLED);
+        AuthenticationPluginInstance instance = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
+                        "Authentication plugin instance not found: " + authenticationPluginInstanceId));
+        if (!instance.isEnabled()) {
+            throw new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
         }
 
         // 非空白名单才做限制；未调用过 list_first_authns 时不阻断直接发起认证。
         if (loginState.getRequireStep1Authns() != null
                 && !loginState.getRequireStep1Authns().isEmpty()
-                && !loginState.getRequireStep1Authns().contains(enterpriseAuth.getEnterpriseAuthUuid())) {
-            throw new BusinessException(ErrorCode.AUTH_SOURCE_NOT_IN_WHITELIST);
+                && !loginState.getRequireStep1Authns().contains(instance.getAuthenticationPluginInstanceUuid())) {
+            throw new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
         }
 
-        // 企业认证源只是配置，实际认证行为由 authenticationPluginId 对应的插件实现。
-        AuthenticationPlugin plugin = pluginRegistry.findByAuthenticationPluginId(enterpriseAuth.getAuthenticationPluginId())
+        // 认证插件实例只是配置，实际认证行为由 authenticationPluginId 对应的插件实现。
+        AuthenticationPlugin plugin = pluginRegistry.findByAuthenticationPluginId(instance.getAuthenticationPluginId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.PLUGIN_NOT_FOUND,
-                        "Plugin not found: " + enterpriseAuth.getAuthenticationPluginId()));
+                        "Plugin not found: " + instance.getAuthenticationPluginId()));
 
         // 先创建可回调、可查询的认证轨迹，再让插件生成跳转地址或内联认证入口。
         String traceId = UUID.randomUUID().toString().replace("-", "");
@@ -280,9 +280,9 @@ public class LoginServiceImpl implements LoginService {
 
         AuthTrace trace = new AuthTrace();
         trace.setTraceId(traceId);
-        trace.setAuthenticationPluginId(enterpriseAuth.getAuthenticationPluginId());
-        trace.setEnterpriseAuthUuid(enterpriseAuth.getEnterpriseAuthUuid());
-        trace.setEnterpriseAuthId(enterpriseAuth.getEnterpriseAuthId());
+        trace.setAuthenticationPluginId(instance.getAuthenticationPluginId());
+        trace.setAuthenticationPluginInstanceUuid(instance.getAuthenticationPluginInstanceUuid());
+        trace.setAuthenticationPluginInstanceId(instance.getAuthenticationPluginInstanceId());
         trace.setLoginStateId(loginState.getLoginStateId());
         trace.setRedirectUri(redirectUri);
         trace.setStatus(TraceStatus.PENDING);
@@ -292,7 +292,7 @@ public class LoginServiceImpl implements LoginService {
         authTraceRepository.save(trace);
 
         String locationURL = plugin.buildAuthUrl(
-                PluginViewMapper.toAuthSource(enterpriseAuth), traceId, redirectUri);
+                PluginViewMapper.toAuthenticationPluginInstanceView(instance), traceId, redirectUri);
         return new BeginAuthResult(locationURL, traceId);
     }
 
@@ -322,8 +322,8 @@ public class LoginServiceImpl implements LoginService {
         // 认证源还必须属于当前登录态允许的第一步认证源范围。
         if (loginState.getRequireStep1Authns() != null
                 && !loginState.getRequireStep1Authns().isEmpty()
-                && !loginState.getRequireStep1Authns().contains(trace.getEnterpriseAuthUuid())) {
-            throw new BusinessException(ErrorCode.AUTH_SOURCE_NOT_IN_WHITELIST);
+                && !loginState.getRequireStep1Authns().contains(trace.getAuthenticationPluginInstanceUuid())) {
+            throw new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
         }
 
         // 先确认本地账号仍可用，再消费一次性轨迹，避免账号异常时 trace 被提前耗尽。
@@ -346,7 +346,7 @@ public class LoginServiceImpl implements LoginService {
         }
 
         // 把已确认的认证源与用户身份写入登录态，供状态机和结果阶段使用。
-        loginState.setStep1AuthnSourceUuid(trace.getEnterpriseAuthUuid());
+        loginState.setStep1AuthnSourceUuid(trace.getAuthenticationPluginInstanceUuid());
         loginState.setUdAccountUuid(account.getUuid());
 
         // 从第一步认证继续推进：Demo 会跳过 2FA 与改密，直接建立会话并进入 LOGIN_COMPLETE。

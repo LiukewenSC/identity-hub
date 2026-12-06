@@ -30,7 +30,7 @@ public interface LoginService {
     ListAuthResult listFirstAuthns(LoginState loginState);
 
     /** 发起第一步认证：仅 WAIT_STEP1_AUTHN 阶段可用；校验认证源后创建 PENDING 轨迹并返回入口 URL。 */
-    BeginAuthResult beginFirstAuth(LoginState loginState, String enterpriseAuthId, String redirectUri);
+    BeginAuthResult beginFirstAuth(LoginState loginState, String authenticationPluginInstanceId, String redirectUri);
 
     /** 完成第一步认证：仅 WAIT_STEP1_AUTHN 阶段可用；原子消费 trace、校验用户状态并推进状态机。 */
     FinishAuthResult finishFirstAuth(LoginState loginState, String traceId,

@@ -1,7 +1,7 @@
 package com.cu.sso.server.controller;
 
 import com.cu.sso.plugin.core.PluginRegistry;
-import com.cu.sso.server.repository.EnterpriseAuthRepository;
+import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.server.repository.AuthTraceRepository;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import org.junit.jupiter.api.Test;
@@ -23,7 +23,7 @@ class MockOidcRemovalTest {
     @Test
     void legacyMockCallbackIsNoLongerMapped() throws Exception {
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AuthenticateController(
-                mock(PluginRegistry.class), mock(EnterpriseAuthRepository.class),
+                mock(PluginRegistry.class), mock(AuthenticationPluginInstanceRepository.class),
                 new AuthenticationCompletionService(mock(AuthTraceRepository.class)))).build();
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/mock_oidc/mock_oidc_login")

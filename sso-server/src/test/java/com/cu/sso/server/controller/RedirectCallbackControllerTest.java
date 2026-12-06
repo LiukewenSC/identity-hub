@@ -4,7 +4,7 @@ import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthTrace;
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
 import com.cu.sso.server.repository.AuthTraceRepository;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
@@ -13,7 +13,7 @@ import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
-import com.cu.sso.server.repository.EnterpriseAuthRepository;
+import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class RedirectCallbackControllerTest {
 
-    private EnterpriseAuthRepository enterpriseAuthRepository;
+    private AuthenticationPluginInstanceRepository instanceRepository;
     private PluginRegistry pluginRegistry;
     private RedirectAuthenticationPlugin redirectPlugin;
     private AppProperties properties;
@@ -50,13 +50,13 @@ class RedirectCallbackControllerTest {
 
     @BeforeEach
     void setUp() {
-        enterpriseAuthRepository = mock(EnterpriseAuthRepository.class);
+        instanceRepository = mock(AuthenticationPluginInstanceRepository.class);
         pluginRegistry = mock(PluginRegistry.class);
         redirectPlugin = mock(RedirectAuthenticationPlugin.class);
         authTraceRepository = mock(AuthTraceRepository.class);
         properties = new AppProperties();
         properties.setFrontendBaseUrl("http://localhost:9001/frontend/login/");
-        when(enterpriseAuthRepository.findByEnterpriseAuthId("oidc")).thenReturn(Optional.of(enterpriseAuth()));
+        when(instanceRepository.findByAuthenticationPluginInstanceId("oidc")).thenReturn(Optional.of(instance()));
         when(pluginRegistry.findByAuthenticationPluginId("system_plugin_oidc"))
                 .thenReturn(Optional.of(redirectPlugin));
         when(redirectPlugin.callbackCookieName()).thenReturn("oidc_state");
@@ -70,7 +70,7 @@ class RedirectCallbackControllerTest {
                 org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(1);
         completionService = new AuthenticationCompletionService(authTraceRepository);
         mockMvc = MockMvcBuilders.standaloneSetup(new RedirectCallbackController(
-                enterpriseAuthRepository, pluginRegistry, properties, completionService)).build();
+                instanceRepository, pluginRegistry, properties, completionService)).build();
     }
 
     @Test
@@ -108,14 +108,14 @@ class RedirectCallbackControllerTest {
     }
 
     @Test
-    void redirectsUnknownAuthenticationSourceWithoutCallingPlugin() throws Exception {
-        when(enterpriseAuthRepository.findByEnterpriseAuthId("missing")).thenReturn(Optional.empty());
+    void redirectsUnknownAuthenticationPluginInstanceWithoutCallingPlugin() throws Exception {
+        when(instanceRepository.findByAuthenticationPluginInstanceId("missing")).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/api/bff/v2.0/public/authenticate/missing/callback")
                         .param("state", "state-1"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(header().string("Location",
-                        "http://localhost:9001/frontend/login/#/auth/callback?error=AUTH_SOURCE_NOT_FOUND"));
+                        "http://localhost:9001/frontend/login/#/auth/callback?error=AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND"));
     }
 
     @Test
@@ -154,8 +154,8 @@ class RedirectCallbackControllerTest {
         AuthTrace trace = new AuthTrace();
         trace.setTraceId("trace-1");
         trace.setAuthenticationPluginId("system_plugin_oidc");
-        trace.setEnterpriseAuthId("oidc");
-        trace.setEnterpriseAuthUuid("auth_uuid_oidc");
+        trace.setAuthenticationPluginInstanceId("oidc");
+        trace.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
         trace.setLoginStateId("login-1");
         trace.setStatus(TraceStatus.PENDING);
         trace.setCreatedAt(1L);
@@ -163,10 +163,10 @@ class RedirectCallbackControllerTest {
         return trace;
     }
 
-    private EnterpriseAuth enterpriseAuth() {
-        EnterpriseAuth auth = new EnterpriseAuth();
-        auth.setEnterpriseAuthUuid("auth_uuid_oidc");
-        auth.setEnterpriseAuthId("oidc");
+    private AuthenticationPluginInstance instance() {
+        AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
+        auth.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
+        auth.setAuthenticationPluginInstanceId("oidc");
         auth.setAuthenticationPluginId("system_plugin_oidc");
         auth.setEnabled(true);
         auth.setSecurityLevel(5);

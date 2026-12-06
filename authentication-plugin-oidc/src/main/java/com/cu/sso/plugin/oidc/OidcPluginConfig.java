@@ -46,14 +46,14 @@ public final class OidcPluginConfig {
         } catch (AuthenticationPluginException e) {
             throw e;
         } catch (Exception e) {
-            throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTH_SOURCE_CONFIG, "INVALID_AUTH_SOURCE_CONFIG");
+            throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
         }
     }
 
     private static String requiredText(JsonNode node, String field) {
         JsonNode value = node.get(field);
         if (value == null || !value.isTextual() || value.asText().isBlank()) {
-            throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTH_SOURCE_CONFIG, "INVALID_AUTH_SOURCE_CONFIG");
+            throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
         }
         return value.asText();
     }
@@ -63,12 +63,12 @@ public final class OidcPluginConfig {
             return DEFAULT_SCOPES;
         }
         if (!node.isArray()) {
-            throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTH_SOURCE_CONFIG, "INVALID_AUTH_SOURCE_CONFIG");
+            throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
         }
         List<String> scopes = new ArrayList<>();
         node.forEach(value -> {
             if (!value.isTextual() || value.asText().isBlank()) {
-                throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTH_SOURCE_CONFIG, "INVALID_AUTH_SOURCE_CONFIG");
+                throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
             }
             scopes.add(value.asText());
         });

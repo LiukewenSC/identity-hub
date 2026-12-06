@@ -8,7 +8,7 @@ import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthTrace;
-import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
 import com.cu.sso.server.repository.AuthTraceRepository;
 import java.time.Instant;
@@ -99,10 +99,10 @@ class AuthenticationCompletionServiceTest {
     }
 
     @Test
-    void rejectsTraceOwnedByAnotherAuthSource() {
+    void rejectsTraceOwnedByAnotherAuthenticationPluginInstanceView() {
         stubResolvableTrace();
         AuthTrace other = trace();
-        other.setEnterpriseAuthId("oidc_b");
+        other.setAuthenticationPluginInstanceId("oidc_b");
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(other));
 
         assertThatThrownBy(() -> service.completeRedirect(redirectPlugin, auth(),
@@ -133,7 +133,7 @@ class AuthenticationCompletionServiceTest {
         when(inlinePlugin.authenticationPluginId()).thenReturn("system_plugin_password");
         AuthTrace other = trace();
         other.setAuthenticationPluginId("system_plugin_oidc");
-        other.setEnterpriseAuthId("oidc");
+        other.setAuthenticationPluginInstanceId("oidc");
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(other));
 
         assertThatThrownBy(() -> service.completeInline(inlinePlugin, auth(),
@@ -176,8 +176,8 @@ class AuthenticationCompletionServiceTest {
         AuthTrace trace = new AuthTrace();
         trace.setTraceId("trace-1");
         trace.setAuthenticationPluginId("system_plugin_oidc");
-        trace.setEnterpriseAuthId("oidc");
-        trace.setEnterpriseAuthUuid("auth_uuid_oidc");
+        trace.setAuthenticationPluginInstanceId("oidc");
+        trace.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
         trace.setLoginStateId("login-1");
         trace.setStatus(TraceStatus.PENDING);
         trace.setCreatedAt(1L);
@@ -188,24 +188,24 @@ class AuthenticationCompletionServiceTest {
     private AuthTrace passwordTrace() {
         AuthTrace trace = trace();
         trace.setAuthenticationPluginId("system_plugin_password");
-        trace.setEnterpriseAuthId("password");
-        trace.setEnterpriseAuthUuid("auth_uuid_password");
+        trace.setAuthenticationPluginInstanceId("password");
+        trace.setAuthenticationPluginInstanceUuid("auth_uuid_password");
         return trace;
     }
 
-    private EnterpriseAuth auth() {
+    private AuthenticationPluginInstance auth() {
         return auth("oidc", "system_plugin_oidc", "auth_uuid_oidc");
     }
 
-    private EnterpriseAuth passwordAuth() {
+    private AuthenticationPluginInstance passwordAuth() {
         return auth("password", "system_plugin_password", "auth_uuid_password");
     }
 
-    private EnterpriseAuth auth(String enterpriseAuthId, String pluginId, String uuid) {
-        EnterpriseAuth auth = new EnterpriseAuth();
-        auth.setEnterpriseAuthId(enterpriseAuthId);
+    private AuthenticationPluginInstance auth(String authenticationPluginInstanceId, String pluginId, String uuid) {
+        AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
+        auth.setAuthenticationPluginInstanceId(authenticationPluginInstanceId);
         auth.setAuthenticationPluginId(pluginId);
-        auth.setEnterpriseAuthUuid(uuid);
+        auth.setAuthenticationPluginInstanceUuid(uuid);
         auth.setEnabled(true);
         return auth;
     }
