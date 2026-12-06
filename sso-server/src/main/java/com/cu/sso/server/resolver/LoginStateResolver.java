@@ -9,8 +9,8 @@ import com.cu.sso.server.repository.LoginSessionRepository;
 import com.cu.sso.server.repository.LoginStateRepository;
 import com.cu.sso.server.service.impl.LoginStateBindingService;
 import com.cu.sso.server.service.impl.SessionCookieManager;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.MethodParameter;
 import org.springframework.stereotype.Component;
@@ -128,8 +128,8 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
                 }
                 JsonNode node = objectMapper.readTree(body);
                 JsonNode loginStateIdNode = node.get("loginStateId");
-                if (loginStateIdNode != null && loginStateIdNode.isTextual()) {
-                    return loginStateIdNode.asText();
+                if (loginStateIdNode != null && loginStateIdNode.isString()) {
+                    return loginStateIdNode.asString();
                 }
             }
         } catch (Exception e) {

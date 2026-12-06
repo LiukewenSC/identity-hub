@@ -2,9 +2,9 @@ package com.cu.sso.server.repository.impl;
 
 import com.cu.sso.server.model.LoginSession;
 import com.cu.sso.server.repository.LoginSessionRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -148,7 +148,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
         }
         try {
             return objectMapper.writeValueAsString(list);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to serialize list to JSON", e);
         }
     }
@@ -160,7 +160,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
         }
         try {
             return objectMapper.readValue(json, new TypeReference<List<String>>() {});
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to deserialize JSON to list", e);
         }
     }

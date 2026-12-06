@@ -2,9 +2,9 @@ package com.cu.sso.plugin.oidc;
 
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.plugin.core.model.PluginErrorCode;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 
@@ -20,9 +20,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public class OidcDiscoveryClient {
 
     /** 支持 OAuth2/OIDC 常见 snake_case 字段并忽略未使用声明。 */
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper()
-            .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
-            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+    private static final JsonMapper OBJECT_MAPPER = JsonMapper.builder()
+            .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .build();
 
     /** 用于调用 Discovery 端点的 HTTP 客户端。 */
     private final RestClient restClient;

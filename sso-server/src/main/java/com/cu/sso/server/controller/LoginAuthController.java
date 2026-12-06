@@ -10,8 +10,8 @@ import com.cu.sso.server.resolver.LoginStateParam;
 import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.ListAuthResult;
 import com.cu.sso.server.service.LoginService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.*;
@@ -78,8 +78,8 @@ public class LoginAuthController {
                 if (body != null && body.length > 0) {
                     JsonNode node = objectMapper.readTree(body);
                     JsonNode traceIdNode = node.get("traceId");
-                    if (traceIdNode != null && traceIdNode.isTextual()) {
-                        return traceIdNode.asText();
+                    if (traceIdNode != null && traceIdNode.isString()) {
+                        return traceIdNode.asString();
                     }
                 }
             }

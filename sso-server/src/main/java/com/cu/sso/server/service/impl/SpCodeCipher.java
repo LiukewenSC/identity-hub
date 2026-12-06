@@ -2,8 +2,8 @@ package com.cu.sso.server.service.impl;
 
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.model.SpCodePayload;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.Cipher;
@@ -75,7 +75,7 @@ public class SpCodeCipher {
             System.arraycopy(ciphertext, 0, combined, IV_LENGTH, ciphertext.length);
 
             return Base64.getUrlEncoder().withoutPadding().encodeToString(combined);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to serialize SpCodePayload to JSON", e);
         } catch (Exception e) {
             throw new RuntimeException("Failed to encrypt spCode", e);

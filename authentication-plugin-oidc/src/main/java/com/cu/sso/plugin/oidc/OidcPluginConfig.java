@@ -2,8 +2,8 @@ package com.cu.sso.plugin.oidc;
 
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.plugin.core.model.PluginErrorCode;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,10 +52,10 @@ public final class OidcPluginConfig {
 
     private static String requiredText(JsonNode node, String field) {
         JsonNode value = node.get(field);
-        if (value == null || !value.isTextual() || value.asText().isBlank()) {
+        if (value == null || !value.isString() || value.asString().isBlank()) {
             throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
         }
-        return value.asText();
+        return value.asString();
     }
 
     private static List<String> parseScopes(JsonNode node) {
@@ -67,10 +67,10 @@ public final class OidcPluginConfig {
         }
         List<String> scopes = new ArrayList<>();
         node.forEach(value -> {
-            if (!value.isTextual() || value.asText().isBlank()) {
+            if (!value.isString() || value.asString().isBlank()) {
                 throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
             }
-            scopes.add(value.asText());
+            scopes.add(value.asString());
         });
         return scopes.isEmpty() ? DEFAULT_SCOPES : scopes;
     }

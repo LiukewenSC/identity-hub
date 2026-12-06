@@ -6,7 +6,7 @@
 
 ```text
 identity-hub (聚合父工程, packaging=pom)
-├── sso-server                     主模块，可执行 jar（Spring Boot 3.3 / Java 17）
+├── sso-server                     主模块，可执行 jar（Spring Boot 4.1 / Java 21）
 ├── authentication-plugin-core     认证源插件契约，纯 Java，零 Spring、零 JDBC
 ├── authentication-plugin-oidc     OIDC 认证源插件
 └── authentication-plugin-password 密码认证源插件

@@ -20,7 +20,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -53,11 +53,11 @@ class OidcAuthenticationPluginInstanceTest {
         registry.add("spring.sql.init.mode", () -> "always");
     }
 
-    @MockBean
+    @MockitoBean
     OidcDiscoveryClient discoveryClient;
-    @MockBean
+    @MockitoBean
     OidcTokenClient tokenClient;
-    @MockBean
+    @MockitoBean
     OidcIdTokenValidator idTokenValidator;
 
     @Autowired

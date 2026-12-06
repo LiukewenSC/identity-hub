@@ -18,8 +18,8 @@ import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.ListAuthResult;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -389,7 +389,7 @@ public class LoginServiceImpl implements LoginService {
         if (loginState.getSpCodePayload() != null && !loginState.getSpCodePayload().isBlank()) {
             try {
                 spPayload = objectMapper.readValue(loginState.getSpCodePayload(), SpCodePayload.class);
-            } catch (JsonProcessingException e) {
+            } catch (JacksonException e) {
                 throw new BusinessException(ErrorCode.INVALID_SP_CODE, "Failed to parse spCodePayload");
             }
         }
@@ -441,7 +441,7 @@ public class LoginServiceImpl implements LoginService {
     private String toJson(Object obj) {
         try {
             return objectMapper.writeValueAsString(obj);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to serialize to JSON", e);
         }
     }

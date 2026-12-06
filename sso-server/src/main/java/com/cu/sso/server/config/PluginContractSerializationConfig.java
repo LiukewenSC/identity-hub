@@ -2,7 +2,7 @@ package com.cu.sso.server.config;
 
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -19,8 +19,8 @@ public class PluginContractSerializationConfig {
 
     /** 屏蔽插件契约字段，对外结构维持重构前的字段集合。 */
     @Bean
-    public Jackson2ObjectMapperBuilderCustomizer hidePluginContractInternals() {
-        return builder -> builder.mixIn(AuthResult.class, AuthResultMixin.class);
+    public JsonMapperBuilderCustomizer hidePluginContractInternals() {
+        return builder -> builder.addMixIn(AuthResult.class, AuthResultMixin.class);
     }
 
     /** AuthResult 的序列化视图混入。 */

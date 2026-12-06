@@ -19,7 +19,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -66,7 +66,7 @@ class PluginStateTransactionBoundaryTest {
     JdbcClient jdbcClient;
 
     /** 轨迹仓储用 mock 替代，便于让宿主侧回填恰好失败并观察回滚。 */
-    @MockBean
+    @MockitoBean
     AuthTraceRepository authTraceRepository;
 
     @Test
