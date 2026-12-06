@@ -1,0 +1,89 @@
+# Spec Delta
+
+## Purpose
+
+定义密码认证插件的可观察行为：通过用户目录定位用户、校验账号状态与密码，并返回稳定的认证结果与细粒度错误码。
+
+## ADDED Requirements
+
+### Requirement: 密码插件必须自行完成凭据校验
+
+密码认证插件 SHALL 通过用户目录定位用户、通过密码凭据接口读取密码哈希，并在插件内部完成密码比对。宿主 MUST NOT 提供等价的密码校验服务。
+
+#### Scenario: 密码正确
+
+- **WHEN** 用户存在、账号状态可用且提交的密码与密码哈希匹配
+- **THEN** 插件 MUST 返回认证成功
+- **AND** 结果 MUST 包含用户 UUID、用户名和显示名
+
+#### Scenario: 密码错误
+
+- **WHEN** 用户存在且账号状态可用，但提交的密码与密码哈希不匹配
+- **THEN** 插件 MUST 返回认证失败
+- **AND** 错误码 MUST 为 `USER_ERROR_PASSWORD`
+
+#### Scenario: 用户不存在
+
+- **WHEN** 提交的用户名在用户目录中不存在
+- **THEN** 插件 MUST 返回认证失败
+- **AND** 错误码 MUST 为 `USER_NOT_FOUND`
+
+### Requirement: 密码插件必须按账号状态拒绝认证
+
+密码插件 SHALL 在比对密码之前检查账号状态。账号被锁定、未启用或已归档时，插件 MUST 拒绝认证并返回对应错误码。
+
+#### Scenario: 账号被锁定
+
+- **WHEN** 用户存在但账号处于锁定状态
+- **THEN** 插件 MUST 返回 `USER_IS_LOCKED`
+- **AND** MUST NOT 继续比对密码
+
+#### Scenario: 账号未启用
+
+- **WHEN** 用户存在但账号未启用
+- **THEN** 插件 MUST 返回 `USER_IS_NOT_ENABLED`
+
+#### Scenario: 账号已归档
+
+- **WHEN** 用户存在但账号已归档
+- **THEN** 插件 MUST 返回 `USER_IS_ARCHIVED`
+
+### Requirement: 密码插件不得直接访问用户表
+
+密码认证插件 MUST 只通过用户目录和密码凭据接口获取认证所需数据，MUST NOT 直接查询或修改用户账号表、密码凭据表或组织机构表。
+
+#### Scenario: 插件实现检查
+
+- **WHEN** 检查密码插件模块的数据访问代码
+- **THEN** 插件 MUST NOT 包含用户账号表或密码凭据表的 SQL
+- **AND** 所有用户数据 MUST 来自用户目录接口
+
+### Requirement: 密码插件不得泄露密码材料
+
+密码插件 MUST NOT 在认证结果、认证轨迹、登录会话、响应体或应用日志中输出明文密码或密码哈希。
+
+#### Scenario: 认证成功后的结果
+
+- **WHEN** 密码认证成功并返回认证结果
+- **THEN** 结果 MUST 只包含用户身份字段
+- **AND** MUST NOT 包含明文密码或密码哈希
+
+#### Scenario: 认证失败日志
+
+- **WHEN** 密码认证失败
+- **THEN** 应用日志 MUST NOT 包含明文密码或密码哈希
+
+### Requirement: 密码插件必须保持第一步认证能力
+
+密码认证插件 SHALL 支持作为第一步认证源，MUST NOT 声明支持第二步认证；认证入口 MUST 返回内联密码表单地址。
+
+#### Scenario: 认证源列表
+
+- **WHEN** 密码认证源实例已启用并出现在第一步认证源列表
+- **THEN** 插件 MUST 被识别为内联认证插件
+- **AND** 前端 MUST 进入密码表单而不是外部跳转
+
+#### Scenario: 第二步认证
+
+- **WHEN** 系统查询密码插件是否支持第二步认证
+- **THEN** 插件 MUST 返回不支持
