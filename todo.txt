@@ -1,4 +1,22 @@
-/api/bff/v2.0/public/authenticate/{authenticationPluginInstanceId}/callback
-    需要支持所有协议，然后根据authenticationPluginInstanceId找到RedirectAuthenticationPlugin调用handleCallback
-    传入插件的RedirectCallbackRequest要把插件信息带上；
-    ExternalIdentityResolver不需要，这里应该用插件配置，sub映射用户的某一个字段；
+
+# 认证源相关
+## SAML认证源插件
+## 邮件认证源插件
+## 方糖通知验证码认证源（类似短信，回填验证码）
+## 认证源实例管理
+
+# 全局管理
+## 租户管理
+
+# 管理接口相关
+## 账号管理
+## 组织机构管理
+## 权限系统
+
+# 应用插件相关
+## 抽离应用插件
+## 完成OIDC应用插件
+## 完成SAML应用插件
+
+# 后端技术架构
+## 统一后端异常，不应该在业务中返回异常实体，而应该抛出异常
