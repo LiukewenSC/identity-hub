@@ -1,16 +1,19 @@
-package com.cu.sso.controller;
+package com.cu.sso.server.controller;
 
-import com.cu.sso.controller.dto.ValidatePasswordRequest;
-import com.cu.sso.exception.BusinessException;
-import com.cu.sso.exception.ErrorCode;
-import com.cu.sso.model.ApiResult;
-import com.cu.sso.model.EnterpriseAuth;
-import com.cu.sso.plugin.AuthRequest;
-import com.cu.sso.plugin.AuthResult;
-import com.cu.sso.plugin.AuthenticationPlugin;
-import com.cu.sso.plugin.InlineAuthenticationPlugin;
-import com.cu.sso.plugin.PluginRegistry;
-import com.cu.sso.repository.EnterpriseAuthRepository;
+import com.cu.sso.server.controller.dto.ValidatePasswordRequest;
+import com.cu.sso.server.exception.BusinessException;
+import com.cu.sso.server.exception.ErrorCode;
+import com.cu.sso.server.model.ApiResult;
+import com.cu.sso.server.model.EnterpriseAuth;
+import com.cu.sso.plugin.core.model.AuthRequest;
+import com.cu.sso.plugin.core.model.AuthResult;
+import com.cu.sso.plugin.core.AuthenticationPlugin;
+import com.cu.sso.plugin.core.InlineAuthenticationPlugin;
+import com.cu.sso.plugin.core.PluginRegistry;
+import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.server.plugin.PluginViewMapper;
+import com.cu.sso.server.repository.EnterpriseAuthRepository;
+import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -29,10 +32,15 @@ public class AuthenticateController {
     /** 企业认证源仓储，按路径中的认证源标识加载配置。 */
     private final EnterpriseAuthRepository enterpriseAuthRepository;
 
+    /** 认证完成编排：轨迹核验、凭据校验与轨迹回填的事务边界都在宿主一侧。 */
+    private final AuthenticationCompletionService completionService;
+
     public AuthenticateController(PluginRegistry pluginRegistry,
-                                  EnterpriseAuthRepository enterpriseAuthRepository) {
+                                  EnterpriseAuthRepository enterpriseAuthRepository,
+                                  AuthenticationCompletionService completionService) {
         this.pluginRegistry = pluginRegistry;
         this.enterpriseAuthRepository = enterpriseAuthRepository;
+        this.completionService = completionService;
     }
 
     /**
@@ -63,13 +71,14 @@ public class AuthenticateController {
         // traceId 关联 begin_first_auth 创建的轨迹；clientId 原样交给插件处理。
         AuthRequest authRequest = new AuthRequest(
                 request.getTraceId(),
-                auth,
+                PluginViewMapper.toAuthSource(auth),
                 request.getUsername(),
                 request.getPassword(),
                 request.getClientId()
         );
 
-        AuthResult result = inlinePlugin.authenticate(authRequest);
+        // 轨迹核验、凭据校验与轨迹回填由宿主在同一事务内编排。
+        AuthResult result = completionService.completeInline(inlinePlugin, auth, authRequest);
         if (!result.isSuccess()) {
             // 插件认证失败不抛异常，而是按统一响应结构返回错误码与消息。
             return ApiResult.error(result.getErrorCode(), result.getErrorMessage());
