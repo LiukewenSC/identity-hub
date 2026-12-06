@@ -90,10 +90,10 @@ class FakeRedirectPluginIntegrationTest {
         BeginAuthResult begin = loginService.beginFirstAuth(loginState, "fake_redirect", null);
         AuthenticationPluginInstance fakeRedirectAuth = instanceRepository.findByAuthenticationPluginInstanceId("fake_redirect").orElseThrow();
         RedirectCallbackRequest callbackRequest = new RedirectCallbackRequest(
-                PluginViewMapper.toAuthenticationPluginInstanceView(fakeRedirectAuth),
+                PluginParamsConverter.toAuthenticationPluginInstanceView(fakeRedirectAuth),
                 Map.of("result", "ok", "traceId", begin.getTraceId()), Map.of());
         AuthTraceView traceView = fakePlugin.resolveTraceId(callbackRequest)
-                .map(traceId -> PluginViewMapper.toTraceView(
+                .map(traceId -> PluginParamsConverter.toTraceView(
                         authTraceRepository.findById(traceId).orElseThrow()))
                 .orElseThrow();
         fakePlugin.evaluateCallback(callbackRequest, traceView);

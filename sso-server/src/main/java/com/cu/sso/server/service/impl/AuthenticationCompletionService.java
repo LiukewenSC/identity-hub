@@ -11,7 +11,7 @@ import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
-import com.cu.sso.server.plugin.PluginViewMapper;
+import com.cu.sso.server.plugin.PluginParamsConverter;
 import com.cu.sso.server.repository.AuthTraceRepository;
 import java.time.Instant;
 import java.util.Arrays;
@@ -46,12 +46,12 @@ public class AuthenticationCompletionService {
     public AuthResult completeRedirect(RedirectAuthenticationPlugin plugin, AuthenticationPluginInstance auth,
                                        Map<String, String> parameters, Map<String, String> cookies) {
         RedirectCallbackRequest request = new RedirectCallbackRequest(
-                PluginViewMapper.toAuthenticationPluginInstanceView(auth), parameters, cookies);
+                PluginParamsConverter.toAuthenticationPluginInstanceView(auth), parameters, cookies);
         String traceId = plugin.resolveTraceId(request)
                 .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED));
         AuthTrace trace = loadVerifiableTrace(traceId, plugin.authenticationPluginId(), auth);
 
-        AuthResult result = plugin.evaluateCallback(request, PluginViewMapper.toTraceView(trace));
+        AuthResult result = plugin.evaluateCallback(request, PluginParamsConverter.toTraceView(trace));
         if (!result.isSuccess()) {
             return result;
         }
@@ -69,7 +69,7 @@ public class AuthenticationCompletionService {
     public AuthResult completeInline(InlineAuthenticationPlugin plugin, AuthenticationPluginInstance auth,
                                      AuthRequest request) {
         AuthTrace trace = loadVerifiableTrace(request.getTraceId(), plugin.authenticationPluginId(), auth);
-        AuthResult result = plugin.authenticate(request, PluginViewMapper.toTraceView(trace));
+        AuthResult result = plugin.authenticate(request, PluginParamsConverter.toTraceView(trace));
         if (!result.isSuccess()) {
             return result;
         }

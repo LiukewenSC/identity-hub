@@ -10,7 +10,7 @@ import com.cu.sso.server.model.*;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.server.application.ApplicationPluginRegistry;
-import com.cu.sso.server.plugin.PluginViewMapper;
+import com.cu.sso.server.plugin.PluginParamsConverter;
 import com.cu.sso.server.repository.*;
 import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.ListAuthResult;
@@ -292,7 +292,7 @@ public class LoginServiceImpl implements LoginService {
         authTraceRepository.save(trace);
 
         String locationURL = plugin.buildAuthUrl(
-                PluginViewMapper.toAuthenticationPluginInstanceView(instance), traceId, redirectUri);
+                PluginParamsConverter.toAuthenticationPluginInstanceView(instance), traceId, redirectUri);
         return new BeginAuthResult(locationURL, traceId);
     }
 

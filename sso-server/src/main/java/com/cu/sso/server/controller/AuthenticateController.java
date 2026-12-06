@@ -10,8 +10,7 @@ import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.InlineAuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.server.plugin.PluginViewMapper;
+import com.cu.sso.server.plugin.PluginParamsConverter;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import org.springframework.web.bind.annotation.*;
@@ -71,7 +70,7 @@ public class AuthenticateController {
         // traceId 关联 begin_first_auth 创建的轨迹；clientId 原样交给插件处理。
         AuthRequest authRequest = new AuthRequest(
                 request.getTraceId(),
-                PluginViewMapper.toAuthenticationPluginInstanceView(auth),
+                PluginParamsConverter.toAuthenticationPluginInstanceView(auth),
                 request.getUsername(),
                 request.getPassword(),
                 request.getClientId()
