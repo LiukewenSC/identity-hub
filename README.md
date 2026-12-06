@@ -1,11 +1,11 @@
-# cu-sso
+# identity-hub
 
-EO 风格的 SSO 登录演示：服务端驱动的登录状态机、一次性认证轨迹、可插拔的认证源插件与应用协议插件。
+统一身份认证中枢：服务端驱动的登录状态机、一次性认证轨迹、可插拔的认证源插件与应用协议插件。
 
 ## 模块结构
 
 ```text
-cu-sso (聚合父工程, packaging=pom)
+identity-hub (聚合父工程, packaging=pom)
 ├── sso-server                     主模块，可执行 jar（Spring Boot 3.3 / Java 17）
 ├── authentication-plugin-core     认证源插件契约，纯 Java，零 Spring、零 JDBC
 ├── authentication-plugin-oidc     OIDC 认证源插件
@@ -43,7 +43,7 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 
 ## 新增一个认证源插件模块
 
-1. 新建 Maven 模块，父工程指向 `cu-sso`，依赖只声明 `authentication-plugin-core` 加协议自身所需的库。
+1. 新建 Maven 模块，父工程指向 `identity-hub`，依赖只声明 `authentication-plugin-core` 加协议自身所需的库。
 2. 实现 `com.cu.sso.plugin.core.AuthenticationPlugin` 的分支接口：内联表单实现 `InlineAuthenticationPlugin`，跳转外部 IdP 实现 `RedirectAuthenticationPlugin`（必须实现 `resolveTraceId` 与 `evaluateCallback` 两个阶段）。
 3. 需要宿主能力时依赖契约而不是主模块：本地账号解析用 `UserDirectory`，凭据校验用 `PasswordValidationService`，数据源与宿主参数从 `initialize(PluginBootstrap)` 拿。
 4. 插件自己的表在 `initialize()` 里用宿主 `DataSource` 建（`CREATE TABLE IF NOT EXISTS`），不要往主模块 `schema.sql` 加内容。

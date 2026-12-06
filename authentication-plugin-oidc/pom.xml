@@ -6,7 +6,7 @@
 
     <parent>
         <groupId>com.cu</groupId>
-        <artifactId>cu-sso</artifactId>
+        <artifactId>identity-hub</artifactId>
         <version>0.0.1-SNAPSHOT</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
