@@ -3,9 +3,9 @@ package com.cu.sso.server.service.impl;
 import com.cu.sso.server.model.LoginSession;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.model.UdAccount;
 import com.cu.sso.server.repository.LoginSessionRepository;
-import com.cu.sso.server.repository.UdAccountRepository;
+import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.time.Instant;
@@ -30,8 +30,8 @@ public class LoginFlowEngine {
     /** 登录会话仓储，用于查询、更新与创建会话。 */
     private final LoginSessionRepository loginSessionRepository;
 
-    /** 用户账号仓储，用于补齐会话中的用户名。 */
-    private final UdAccountRepository udAccountRepository;
+    /** 用户身份目录，用于补齐会话中的用户名。 */
+    private final UserDirectory userDirectory;
 
     /** 当前 HTTP 请求，用于取客户端 IP。 */
     private final HttpServletRequest request;
@@ -44,12 +44,12 @@ public class LoginFlowEngine {
 
     public LoginFlowEngine(LoginState loginState,
                            LoginSessionRepository loginSessionRepository,
-                           UdAccountRepository udAccountRepository,
+                           UserDirectory userDirectory,
                            HttpServletRequest request,
                            int sessionTtlSeconds) {
         this.loginState = loginState;
         this.loginSessionRepository = loginSessionRepository;
-        this.udAccountRepository = udAccountRepository;
+        this.userDirectory = userDirectory;
         this.request = request;
         this.sessionTtlSeconds = sessionTtlSeconds;
     }
@@ -158,7 +158,7 @@ public class LoginFlowEngine {
         // 会话冗余保存用户名，避免每次读取会话都要关联查询账号；账号不存在时保持 null。
         String username = null;
         if (loginState.getUdAccountUuid() != null) {
-            Optional<UdAccount> accountOpt = udAccountRepository.findByUuid(loginState.getUdAccountUuid());
+            Optional<UserAccountView> accountOpt = userDirectory.findByUuid(loginState.getUdAccountUuid());
             if (accountOpt.isPresent()) {
                 username = accountOpt.get().getUsername();
             }

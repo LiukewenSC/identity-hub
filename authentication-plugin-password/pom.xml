@@ -22,6 +22,17 @@
             <version>${project.version}</version>
         </dependency>
 
+        <dependency>
+            <groupId>com.cu</groupId>
+            <artifactId>user-directory</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
         <!-- 仅用于自动装配，插件不引用任何宿主类型。 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

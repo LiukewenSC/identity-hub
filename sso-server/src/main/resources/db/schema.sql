@@ -66,20 +66,7 @@ CREATE TABLE IF NOT EXISTS oauth_code (
   expires_at INTEGER NOT NULL
 );
 
--- 5. 本地用户账号
-CREATE TABLE IF NOT EXISTS ud_account (
-  uuid TEXT PRIMARY KEY,
-  username TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  display_name TEXT,
-  email TEXT,
-  phone TEXT,
-  enabled INTEGER DEFAULT 1,
-  locked INTEGER DEFAULT 0,
-  archived INTEGER DEFAULT 0
-);
-
--- 6. OAuth2 应用配置
+-- 5. OAuth2 应用配置
 CREATE TABLE IF NOT EXISTS oauth_application (
   application_id TEXT PRIMARY KEY,
   application_name TEXT NOT NULL,
@@ -89,7 +76,7 @@ CREATE TABLE IF NOT EXISTS oauth_application (
   created_at INTEGER NOT NULL
 );
 
--- 7. 认证源实例配置
+-- 6. 认证源实例配置
 CREATE TABLE IF NOT EXISTS authentication_plugin_instance (
   authentication_plugin_instance_uuid TEXT PRIMARY KEY,
   authentication_plugin_instance_id TEXT NOT NULL UNIQUE,
@@ -102,7 +89,7 @@ CREATE TABLE IF NOT EXISTS authentication_plugin_instance (
   user_field_mapping TEXT NOT NULL DEFAULT 'username'
 );
 
--- 10. 登录态的服务端浏览器绑定
+-- 7. 登录态的服务端浏览器绑定
 CREATE TABLE IF NOT EXISTS login_state_binding (
   login_state_id TEXT PRIMARY KEY, -- 绑定登录态
   binding_token_hash TEXT NOT NULL, -- 浏览器绑定令牌的 SHA-256 哈希

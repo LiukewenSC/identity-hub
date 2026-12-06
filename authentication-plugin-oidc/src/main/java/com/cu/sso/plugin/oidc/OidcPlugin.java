@@ -2,7 +2,7 @@ package com.cu.sso.plugin.oidc;
 
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
 import com.cu.sso.plugin.core.host.PluginBootstrap;
-import com.cu.sso.plugin.core.host.UserDirectory;
+import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
@@ -43,7 +43,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
     private final OidcIdTokenValidator idTokenValidator;
 
     /** 协议主体到本地账号的解析服务，由宿主实现契约接口。 */
-    private final UserDirectory userDirectory;
+    private final ExternalIdentityResolver externalIdentityResolver;
 
     /** 协议上下文有效期，与宿主认证轨迹有效期对齐。 */
     private int traceTtlSeconds = FALLBACK_TRACE_TTL_SECONDS;
@@ -53,13 +53,13 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
                       OidcAuthorizationUrlBuilder authorizationUrlBuilder,
                       OidcTokenClient tokenClient,
                       OidcIdTokenValidator idTokenValidator,
-                      UserDirectory userDirectory) {
+                      ExternalIdentityResolver externalIdentityResolver) {
         this.oidcAuthContextRepository = oidcAuthContextRepository;
         this.protocolContextService = protocolContextService;
         this.authorizationUrlBuilder = authorizationUrlBuilder;
         this.tokenClient = tokenClient;
         this.idTokenValidator = idTokenValidator;
-        this.userDirectory = userDirectory;
+        this.externalIdentityResolver = externalIdentityResolver;
     }
 
     /** 宿主完成库表初始化后回调：建立插件私有上下文表并对齐轨迹有效期。 */
@@ -120,7 +120,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
         OidcPluginConfig config = OidcPluginConfig.fromJson(instanceView.getAttributes());
         OidcTokenResponse tokenResponse = tokenClient.exchangeCode(config, code, context.getCodeVerifier());
         JWTClaimsSet claims = idTokenValidator.validate(config, tokenResponse.getIdToken(), context.getNonce());
-        AuthenticatedPrincipal principal = userDirectory.resolve(instanceView, claims.getSubject())
+        AuthenticatedPrincipal principal = externalIdentityResolver.resolve(instanceView, claims.getSubject())
                 .orElseThrow(() -> new AuthenticationPluginException(
                         PluginErrorCode.AUTHENTICATION_FAILED, "AUTHENTICATION_FAILED"));
 

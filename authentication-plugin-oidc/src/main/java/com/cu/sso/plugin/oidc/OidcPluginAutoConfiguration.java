@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.oidc;
 
 import com.cu.sso.plugin.core.host.PluginBootstrap;
-import com.cu.sso.plugin.core.host.UserDirectory;
+import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
 
@@ -66,10 +66,10 @@ public class OidcPluginAutoConfiguration {
                                  OidcAuthorizationUrlBuilder authorizationUrlBuilder,
                                  OidcTokenClient tokenClient,
                                  OidcIdTokenValidator idTokenValidator,
-                                 UserDirectory userDirectory,
+                                 ExternalIdentityResolver externalIdentityResolver,
                                  PluginBootstrap bootstrap) {
         OidcPlugin plugin = new OidcPlugin(contextRepository, protocolContextService,
-                authorizationUrlBuilder, tokenClient, idTokenValidator, userDirectory);
+                authorizationUrlBuilder, tokenClient, idTokenValidator, externalIdentityResolver);
         plugin.initialize(bootstrap);
         return plugin;
     }

@@ -1,33 +1,45 @@
 package com.cu.sso.plugin.password;
 
-import com.cu.sso.plugin.core.host.PasswordValidateResult;
-import com.cu.sso.plugin.core.host.PasswordValidationService;
 import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
+import com.cu.sso.user.directory.PasswordCredential;
+import com.cu.sso.user.directory.PasswordCredentialStore;
+import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserDirectory;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * 验证密码插件只做凭据委托：交互类型为 INLINE，失败转述宿主给出的错误码。
+ * 验证密码插件自行完成用户查询、账号状态判断与密码比对。
  *
  * @author kewen
  * @since 2026-12-05
  */
 class PasswordPluginTest {
 
-    private final PasswordValidationService validationService = mock(PasswordValidationService.class);
-    private final PasswordPlugin plugin = new PasswordPlugin(validationService);
+    private static final String ADMIN_HASH = new BCryptPasswordEncoder().encode("admin123");
+
+    private final UserDirectory userDirectory = mock(UserDirectory.class);
+    private final PasswordCredentialStore credentialStore = mock(PasswordCredentialStore.class);
+    private final PasswordPlugin plugin = new PasswordPlugin(userDirectory, credentialStore);
 
     @Test
-    void delegatesCredentialValidationToHostService() {
-        when(validationService.validatePassword("admin", "admin123"))
-                .thenReturn(PasswordValidateResult.success("usr_admin_001", "admin", "Administrator"));
+    void authenticatesWhenUserIsActiveAndPasswordMatches() {
+        when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
+        when(credentialStore.findByUserUuid("usr_admin_001"))
+                .thenReturn(Optional.of(new PasswordCredential("usr_admin_001", ADMIN_HASH)));
 
         AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
 
@@ -35,18 +47,67 @@ class PasswordPluginTest {
         assertThat(result.getUsername()).isEqualTo("admin");
         assertThat(result.getUserUuid()).isEqualTo("usr_admin_001");
         assertThat(result.getDisplayName()).isEqualTo("Administrator");
-        // 认证轨迹的标识由宿主回填，插件不再回显。
         assertThat(result.getTraceId()).isNull();
     }
 
     @Test
-    void relaysHostFailureCodeWithoutInventingOne() {
-        when(validationService.validatePassword("admin", "wrong"))
-                .thenReturn(PasswordValidateResult.failure("USER_ERROR_PASSWORD"));
+    void rejectsWrongPassword() {
+        when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
+        when(credentialStore.findByUserUuid("usr_admin_001"))
+                .thenReturn(Optional.of(new PasswordCredential("usr_admin_001", ADMIN_HASH)));
 
         AuthResult result = plugin.authenticate(request("admin", "wrong"), traceView());
 
         assertThat(result.isSuccess()).isFalse();
+        assertThat(result.getErrorCode()).isEqualTo("USER_ERROR_PASSWORD");
+    }
+
+    @Test
+    void rejectsMissingUser() {
+        when(userDirectory.findByUsername("missing")).thenReturn(Optional.empty());
+
+        AuthResult result = plugin.authenticate(request("missing", "admin123"), traceView());
+
+        assertThat(result.isSuccess()).isFalse();
+        assertThat(result.getErrorCode()).isEqualTo("USER_NOT_FOUND");
+        verifyNoInteractions(credentialStore);
+    }
+
+    @Test
+    void rejectsLockedAccountWithoutReadingCredential() {
+        when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, true, false)));
+
+        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+
+        assertThat(result.getErrorCode()).isEqualTo("USER_IS_LOCKED");
+        verify(credentialStore, never()).findByUserUuid("usr_admin_001");
+    }
+
+    @Test
+    void rejectsDisabledAccount() {
+        when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(false, false, false)));
+
+        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+
+        assertThat(result.getErrorCode()).isEqualTo("USER_IS_NOT_ENABLED");
+    }
+
+    @Test
+    void rejectsArchivedAccount() {
+        when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, false, true)));
+
+        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+
+        assertThat(result.getErrorCode()).isEqualTo("USER_IS_ARCHIVED");
+    }
+
+    @Test
+    void rejectsMissingCredential() {
+        when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
+        when(credentialStore.findByUserUuid("usr_admin_001")).thenReturn(Optional.empty());
+
+        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+
         assertThat(result.getErrorCode()).isEqualTo("USER_ERROR_PASSWORD");
     }
 
@@ -58,6 +119,11 @@ class PasswordPluginTest {
         assertThat(plugin.supportSecondAuth()).isFalse();
         assertThat(plugin.buildAuthUrl(instanceView(), "trace-1", null)).isEqualTo(
                 "/frontend/login/#/password?traceId=trace-1&authenticationPluginInstanceId=password");
+    }
+
+    private UserAccountView account(boolean enabled, boolean locked, boolean archived) {
+        return new UserAccountView("usr_admin_001", "admin", "Administrator",
+                "admin@example.com", "13800000001", enabled, locked, archived);
     }
 
     private AuthenticationPluginInstanceView instanceView() {

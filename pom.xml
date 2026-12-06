@@ -24,6 +24,7 @@
 
     <modules>
         <module>authentication-plugin-core</module>
+        <module>user-directory</module>
         <module>authentication-plugin-oidc</module>
         <module>authentication-plugin-password</module>
         <module>sso-server</module>

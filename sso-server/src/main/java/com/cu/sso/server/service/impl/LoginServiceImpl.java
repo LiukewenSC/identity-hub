@@ -12,6 +12,8 @@ import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.server.application.ApplicationPluginRegistry;
 import com.cu.sso.server.plugin.PluginParamsConverter;
 import com.cu.sso.server.repository.*;
+import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserDirectory;
 import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.ListAuthResult;
 import com.cu.sso.server.service.LoginInitResult;
@@ -58,8 +60,8 @@ public class LoginServiceImpl implements LoginService {
     /** 应用插件注册表，fetch_result 时生成 CSRD。 */
     private final ApplicationPluginRegistry applicationPluginRegistry;
 
-    /** 用户账号仓储。 */
-    private final UdAccountRepository udAccountRepository;
+    /** 用户身份目录。 */
+    private final UserDirectory userDirectory;
 
     /** OAuth2 应用仓储。 */
     private final OAuthApplicationRepository oAuthApplicationRepository;
@@ -89,7 +91,7 @@ public class LoginServiceImpl implements LoginService {
                             AuthTraceRepository authTraceRepository,
                             LoginSessionRepository loginSessionRepository,
                             ApplicationPluginRegistry applicationPluginRegistry,
-                            UdAccountRepository udAccountRepository,
+                            UserDirectory userDirectory,
                             OAuthApplicationRepository oAuthApplicationRepository,
                             AuthenticationPluginInstanceRepository instanceRepository,
                             PluginRegistry pluginRegistry,
@@ -102,7 +104,7 @@ public class LoginServiceImpl implements LoginService {
         this.authTraceRepository = authTraceRepository;
         this.loginSessionRepository = loginSessionRepository;
         this.applicationPluginRegistry = applicationPluginRegistry;
-        this.udAccountRepository = udAccountRepository;
+        this.userDirectory = userDirectory;
         this.oAuthApplicationRepository = oAuthApplicationRepository;
         this.instanceRepository = instanceRepository;
         this.pluginRegistry = pluginRegistry;
@@ -164,7 +166,7 @@ public class LoginServiceImpl implements LoginService {
 
                 // 复用会话也要经过状态机，由它刷新会话时间并重新写入 cookie。
                 LoginFlowEngine engine = new LoginFlowEngine(loginState, loginSessionRepository,
-                        udAccountRepository, request, appProperties.getSessionTtlSeconds());
+                        userDirectory, request, appProperties.getSessionTtlSeconds());
                 LoginStage newStage = engine.next(LoginStage.WAIT_STEP1_AUTHN);
                 loginState.setStage(newStage);
                 if (engine.getSessionIdToWrite() != null) {
@@ -327,7 +329,7 @@ public class LoginServiceImpl implements LoginService {
         }
 
         // 先确认本地账号仍可用，再消费一次性轨迹，避免账号异常时 trace 被提前耗尽。
-        UdAccount account = udAccountRepository.findByUuid(trace.getUserUuid())
+        UserAccountView account = userDirectory.findByUuid(trace.getUserUuid())
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         if (!account.isEnabled()) {
             throw new BusinessException(ErrorCode.USER_IS_NOT_ENABLED);
@@ -351,7 +353,7 @@ public class LoginServiceImpl implements LoginService {
 
         // 从第一步认证继续推进：Demo 会跳过 2FA 与改密，直接建立会话并进入 LOGIN_COMPLETE。
         LoginFlowEngine engine = new LoginFlowEngine(loginState, loginSessionRepository,
-                udAccountRepository, request, appProperties.getSessionTtlSeconds());
+                userDirectory, request, appProperties.getSessionTtlSeconds());
         LoginStage newStage = engine.next(LoginStage.WAIT_STEP1_AUTHN);
         loginState.setStage(newStage);
         // 以原阶段为条件更新，防止同一登录态的并发 finish 建立多个会话。

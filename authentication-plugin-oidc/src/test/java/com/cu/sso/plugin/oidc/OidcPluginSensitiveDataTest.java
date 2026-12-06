@@ -4,7 +4,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.cu.sso.plugin.core.host.PluginBootstrap;
-import com.cu.sso.plugin.core.host.UserDirectory;
+import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
@@ -38,7 +38,7 @@ class OidcPluginSensitiveDataTest {
             OidcPlugin plugin = new OidcPlugin(contextRepository,
                     mock(OidcProtocolContextService.class), mock(OidcAuthorizationUrlBuilder.class),
                     mock(OidcTokenClient.class), mock(OidcIdTokenValidator.class),
-                    mock(UserDirectory.class));
+                    mock(ExternalIdentityResolver.class));
             plugin.initialize(new PluginBootstrap(null, 3600, Map.of()));
 
             try {

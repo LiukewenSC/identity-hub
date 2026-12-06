@@ -1,11 +1,11 @@
 package com.cu.sso.plugin.core.host;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import java.util.Optional;
 
 /**
- * 宿主提供的本地账号解析能力：把协议主体（OIDC 的 sub、SAML 的 NameID）
+ * 宿主提供的外部主体解析能力：把协议主体（OIDC 的 sub、SAML 的 NameID）
  * 换取本地账号引用。
  *
  * <p>映射到本地账号的哪个字段由宿主按实例配置自行决定，属于宿主内部知识，
@@ -14,7 +14,7 @@ import java.util.Optional;
  * @author kewen
  * @since 2026-12-06
  */
-public interface UserDirectory {
+public interface ExternalIdentityResolver {
 
     /**
      * 按当前认证源实例配置的映射字段解析本地账号。

@@ -5,11 +5,11 @@ import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.OAuthApplication;
 import com.cu.sso.server.model.OAuthCode;
-import com.cu.sso.server.model.UdAccount;
 import com.cu.sso.server.repository.OAuthApplicationRepository;
 import com.cu.sso.server.repository.OAuthCodeRepository;
-import com.cu.sso.server.repository.UdAccountRepository;
 import com.cu.sso.server.service.OAuthService;
+import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserDirectory;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -35,8 +35,8 @@ public class OAuthServiceImpl implements OAuthService {
     /** 授权码仓储，用于原子消费授权码。 */
     private final OAuthCodeRepository oAuthCodeRepository;
 
-    /** 用户账号仓储，用于生成用户信息声明。 */
-    private final UdAccountRepository udAccountRepository;
+    /** 用户身份目录，用于生成用户信息声明。 */
+    private final UserDirectory userDirectory;
 
     /** 应用配置，提供 Access Token TTL。 */
     private final AppProperties appProperties;
@@ -46,11 +46,11 @@ public class OAuthServiceImpl implements OAuthService {
 
     public OAuthServiceImpl(OAuthApplicationRepository oAuthApplicationRepository,
                             OAuthCodeRepository oAuthCodeRepository,
-                            UdAccountRepository udAccountRepository,
+                            UserDirectory userDirectory,
                             AppProperties appProperties) {
         this.oAuthApplicationRepository = oAuthApplicationRepository;
         this.oAuthCodeRepository = oAuthCodeRepository;
-        this.udAccountRepository = udAccountRepository;
+        this.userDirectory = userDirectory;
         this.appProperties = appProperties;
     }
 
@@ -122,7 +122,7 @@ public class OAuthServiceImpl implements OAuthService {
         }
 
         // 用户可能在 token 有效期内被删除，因此每次查询都重新加载账号。
-        UdAccount account = udAccountRepository.findByUuid(tokenInfo.udAccountUuid)
+        UserAccountView account = userDirectory.findByUuid(tokenInfo.udAccountUuid)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_TOKEN, "User not found"));
 
         Map<String, Object> claims = new LinkedHashMap<>();

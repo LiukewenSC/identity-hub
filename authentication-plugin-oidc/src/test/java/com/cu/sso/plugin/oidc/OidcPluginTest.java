@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.oidc;
 
 import com.cu.sso.plugin.core.host.PluginBootstrap;
-import com.cu.sso.plugin.core.host.UserDirectory;
+import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
@@ -38,14 +38,14 @@ class OidcPluginTest {
     private final OidcAuthorizationUrlBuilder authorizationUrlBuilder = mock(OidcAuthorizationUrlBuilder.class);
     private final OidcTokenClient tokenClient = mock(OidcTokenClient.class);
     private final OidcIdTokenValidator idTokenValidator = mock(OidcIdTokenValidator.class);
-    private final UserDirectory userDirectory = mock(UserDirectory.class);
+    private final ExternalIdentityResolver externalIdentityResolver = mock(ExternalIdentityResolver.class);
     private final AuthenticationPluginInstanceView auth = oidcSource("oidc");
     private OidcPlugin plugin;
 
     @BeforeEach
     void setUp() {
         plugin = new OidcPlugin(contextRepository, protocolContextService, authorizationUrlBuilder,
-                tokenClient, idTokenValidator, userDirectory);
+                tokenClient, idTokenValidator, externalIdentityResolver);
         plugin.initialize(new PluginBootstrap(null, 3600, Map.of()));
     }
 
@@ -90,7 +90,7 @@ class OidcPluginTest {
                 .thenReturn(tokenResponse);
         when(idTokenValidator.validate(any(OidcPluginConfig.class), eq("id-token"), eq("nonce-1")))
                 .thenReturn(claims);
-        when(userDirectory.resolve(auth, "admin"))
+        when(externalIdentityResolver.resolve(auth, "admin"))
                 .thenReturn(Optional.of(new AuthenticatedPrincipal("usr_admin_001", "admin", "Administrator")));
 
         AuthResult result = plugin.evaluateCallback(

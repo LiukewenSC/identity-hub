@@ -1,9 +1,12 @@
 package com.cu.sso.server.service.impl;
 
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
-import com.cu.sso.server.model.UdAccount;
-import com.cu.sso.server.repository.UdAccountRepository;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
+import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
+import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserDirectory;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -23,17 +26,18 @@ import static org.mockito.Mockito.when;
  */
 class LocalUserResolverTest {
 
-    private final UdAccountRepository repository = mock(UdAccountRepository.class);
-    private final com.cu.sso.server.repository.AuthenticationPluginInstanceRepository instanceRepository =
-            mock(com.cu.sso.server.repository.AuthenticationPluginInstanceRepository.class);
-    private final LocalUserResolver resolver = new LocalUserResolver(repository, instanceRepository);
+    private final UserDirectory userDirectory = mock(UserDirectory.class);
+    private final AuthenticationPluginInstanceRepository instanceRepository =
+            mock(AuthenticationPluginInstanceRepository.class);
+    private final LocalUserResolver resolver = new LocalUserResolver(userDirectory, instanceRepository);
 
     @Test
     void mapsAllWhitelistedFields() {
-        when(repository.findByUsername("admin")).thenReturn(Optional.of(account("usr_admin_001", "admin")));
-        when(repository.findByUuid("usr_admin_001")).thenReturn(Optional.of(account("usr_admin_001", "admin")));
-        when(repository.findByEmail("admin@example.com")).thenReturn(Optional.of(account("usr_admin_001", "admin")));
-        when(repository.findByPhone("13800000001")).thenReturn(Optional.of(account("usr_admin_001", "admin")));
+        UserAccountView admin = account("usr_admin_001", "admin");
+        when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(admin));
+        when(userDirectory.findByUuid("usr_admin_001")).thenReturn(Optional.of(admin));
+        when(userDirectory.findByEmail("admin@example.com")).thenReturn(Optional.of(admin));
+        when(userDirectory.findByPhone("13800000001")).thenReturn(Optional.of(admin));
 
         assertThat(resolver.resolve("admin", "username").getUuid()).isEqualTo("usr_admin_001");
         assertThat(resolver.resolve("usr_admin_001", "uuid").getUuid()).isEqualTo("usr_admin_001");
@@ -43,8 +47,17 @@ class LocalUserResolverTest {
     }
 
     @Test
+    void interfaceResolveReturnsEmptyWhenLocalAccountIsMissing() {
+        when(instanceRepository.findByAuthenticationPluginInstanceId("password"))
+                .thenReturn(Optional.of(instance("password", "username")));
+        when(userDirectory.findByUsername("missing")).thenReturn(Optional.empty());
+
+        assertThat(resolver.resolve(instanceView("password"), "missing")).isEmpty();
+    }
+
+    @Test
     void rejectsUnmappedLocalAccount() {
-        when(repository.findByUsername("missing")).thenReturn(Optional.empty());
+        when(userDirectory.findByUsername("missing")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> resolver.resolve("missing", "username"))
                 .isInstanceOf(BusinessException.class)
@@ -58,13 +71,21 @@ class LocalUserResolverTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
-        verify(repository, never()).findByUsername("admin");
+        verify(userDirectory, never()).findByUsername("admin");
     }
 
-    private UdAccount account(String uuid, String username) {
-        UdAccount account = new UdAccount();
-        account.setUuid(uuid);
-        account.setUsername(username);
-        return account;
+    private UserAccountView account(String uuid, String username) {
+        return new UserAccountView(uuid, username, username, null, null, true, false, false);
+    }
+
+    private AuthenticationPluginInstance instance(String id, String userFieldMapping) {
+        AuthenticationPluginInstance instance = new AuthenticationPluginInstance();
+        instance.setAuthenticationPluginInstanceId(id);
+        instance.setUserFieldMapping(userFieldMapping);
+        return instance;
+    }
+
+    private AuthenticationPluginInstanceView instanceView(String id) {
+        return new AuthenticationPluginInstanceView(id, "system_plugin_password", "Password Login", null);
     }
 }

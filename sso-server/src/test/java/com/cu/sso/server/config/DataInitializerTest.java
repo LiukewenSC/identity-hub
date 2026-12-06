@@ -1,7 +1,6 @@
 package com.cu.sso.server.config;
 
 import com.cu.sso.server.repository.impl.JdbcAuthenticationPluginInstanceRepository;
-import com.cu.sso.server.repository.impl.JdbcUdAccountRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.ClassPathResource;
@@ -24,28 +23,6 @@ class DataInitializerTest {
 
     @TempDir
     Path tempDir;
-
-    @Test
-    void initializesPasswordHashOnce() throws Exception {
-        JdbcClient jdbcClient = createJdbcClient();
-        jdbcClient.sql("""
-                INSERT INTO ud_account (uuid, username, password_hash)
-                VALUES ('usr_admin_001', 'admin', 'PLACEHOLDER_HASH')
-                """).update();
-
-        DataInitializer initializer = createInitializer(jdbcClient, new AppProperties());
-        initializer.run();
-        String firstHash = jdbcClient.sql(
-                        "SELECT password_hash FROM ud_account WHERE username = 'admin'")
-                .query(String.class).single();
-        initializer.run();
-        String secondHash = jdbcClient.sql(
-                        "SELECT password_hash FROM ud_account WHERE username = 'admin'")
-                .query(String.class).single();
-
-        assertThat(firstHash).startsWith("$2a$");
-        assertThat(secondHash).isEqualTo(firstHash);
-    }
 
     @Test
     void injectsLocalOidcClientSecretOnce() throws Exception {
@@ -91,7 +68,6 @@ class DataInitializerTest {
 
     private DataInitializer createInitializer(JdbcClient jdbcClient, AppProperties properties) {
         return new DataInitializer(
-                new JdbcUdAccountRepository(jdbcClient),
                 new JdbcAuthenticationPluginInstanceRepository(jdbcClient),
                 properties);
     }

@@ -1,28 +1,52 @@
 package com.cu.sso.plugin.password;
 
 import com.cu.sso.plugin.core.InlineAuthenticationPlugin;
-import com.cu.sso.plugin.core.host.PasswordValidateResult;
-import com.cu.sso.plugin.core.host.PasswordValidationService;
 import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.AuthType;
+import com.cu.sso.user.directory.PasswordCredential;
+import com.cu.sso.user.directory.PasswordCredentialStore;
+import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserDirectory;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 /**
- * 内置密码认证插件：把实际凭据校验委托给宿主的 PasswordValidationService。
- * 插件不查认证轨迹、也不写认证轨迹；轨迹核验与身份回填都由宿主完成。
+ * 内置密码认证插件：通过 user-directory 定位本地用户、读取密码凭据，
+ * 并在插件内完成账号状态判断与 BCrypt 密码比对。
  *
  * @author kewen
  * @since 2026-09-25
  */
 public class PasswordPlugin implements InlineAuthenticationPlugin {
 
-    /** 宿主提供的密码校验 SPI。 */
-    private final PasswordValidationService passwordValidationService;
+    /** 用户不存在。 */
+    private static final String USER_NOT_FOUND = "USER_NOT_FOUND";
 
-    public PasswordPlugin(PasswordValidationService passwordValidationService) {
-        this.passwordValidationService = passwordValidationService;
+    /** 用户被锁定。 */
+    private static final String USER_IS_LOCKED = "USER_IS_LOCKED";
+
+    /** 用户未启用。 */
+    private static final String USER_IS_NOT_ENABLED = "USER_IS_NOT_ENABLED";
+
+    /** 用户已归档。 */
+    private static final String USER_IS_ARCHIVED = "USER_IS_ARCHIVED";
+
+    /** 密码错误或凭据缺失。 */
+    private static final String USER_ERROR_PASSWORD = "USER_ERROR_PASSWORD";
+
+    /** 用户身份目录。 */
+    private final UserDirectory userDirectory;
+
+    /** 密码凭据读取接口。 */
+    private final PasswordCredentialStore passwordCredentialStore;
+
+    /** BCrypt 密码比对器。 */
+    private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+    public PasswordPlugin(UserDirectory userDirectory, PasswordCredentialStore passwordCredentialStore) {
+        this.userDirectory = userDirectory;
+        this.passwordCredentialStore = passwordCredentialStore;
     }
 
     @Override
@@ -35,7 +59,6 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
         return "Password Login";
     }
 
-
     @Override
     public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
         // 内联插件返回前端密码表单的地址；
@@ -44,16 +67,29 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
                 + "&authenticationPluginInstanceId=" + instanceView.getAuthenticationPluginInstanceId();
     }
 
-    /** 委托宿主 SPI 校验凭据；成功返回身份，失败转述宿主给出的错误码。 */
+    /** 查用户、判状态、比对密码；成功返回身份，失败返回细粒度错误码。 */
     @Override
     public AuthResult authenticate(AuthRequest request, AuthTraceView trace) {
-        PasswordValidateResult result = passwordValidationService.validatePassword(
-                request.getUsername(), request.getPassword());
-        if (!result.isSuccess()) {
-            // 密码错误只返回认证结果，不推进登录流程。
-            return AuthResult.failure(result.getErrorCode(), "Authentication failed");
+        UserAccountView user = userDirectory.findByUsername(request.getUsername()).orElse(null);
+        if (user == null) {
+            return failure(USER_NOT_FOUND);
         }
-        return AuthResult.success(result.getUsername(), result.getUserUuid(), result.getDisplayName());
+        if (user.isLocked()) {
+            return failure(USER_IS_LOCKED);
+        }
+        if (!user.isEnabled()) {
+            return failure(USER_IS_NOT_ENABLED);
+        }
+        if (user.isArchived()) {
+            return failure(USER_IS_ARCHIVED);
+        }
+
+        PasswordCredential credential = passwordCredentialStore.findByUserUuid(user.getUuid()).orElse(null);
+        if (credential == null || request.getPassword() == null
+                || !passwordEncoder.matches(request.getPassword(), credential.getPasswordHash())) {
+            return failure(USER_ERROR_PASSWORD);
+        }
+        return AuthResult.success(user.getUsername(), user.getUuid(), user.getDisplayName());
     }
 
     @Override
@@ -64,5 +100,10 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
     @Override
     public boolean supportSecondAuth() {
         return false;
+    }
+
+    /** 认证失败不推进登录流程，消息保持通用，避免泄露具体校验细节。 */
+    private AuthResult failure(String errorCode) {
+        return AuthResult.failure(errorCode, "Authentication failed");
     }
 }

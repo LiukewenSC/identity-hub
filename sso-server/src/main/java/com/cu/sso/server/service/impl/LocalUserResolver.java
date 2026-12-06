@@ -1,36 +1,36 @@
 package com.cu.sso.server.service.impl;
 
-import com.cu.sso.plugin.core.host.UserDirectory;
-import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
+import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
+import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
-import com.cu.sso.server.model.UdAccount;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
-import com.cu.sso.server.repository.UdAccountRepository;
+import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserDirectory;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
 /**
- * 本地用户解析服务：把 OIDC sub 或 SAML NameID 按实例配置映射到本地账号字段。
- * 作为宿主侧 UserDirectory 契约的实现，映射字段属于宿主内部知识，不下发给插件。
+ * 外部主体解析服务：把 OIDC sub 或 SAML NameID 按实例配置映射到本地账号字段。
+ * 映射字段属于宿主内部知识，不下发给插件；本地账号查询统一委托 user-directory。
  *
  * @author kewen
  * @since 2026-12-05
  */
 @Service
-public class LocalUserResolver implements UserDirectory {
+public class LocalUserResolver implements ExternalIdentityResolver {
 
-    /** 本地账号仓储。 */
-    private final UdAccountRepository udAccountRepository;
+    /** 用户身份目录，负责本地账号查询。 */
+    private final UserDirectory userDirectory;
 
     /** 认证源实例仓储，用于取该实例配置的本地映射字段。 */
     private final AuthenticationPluginInstanceRepository instanceRepository;
 
-    public LocalUserResolver(UdAccountRepository udAccountRepository,
+    public LocalUserResolver(UserDirectory userDirectory,
                              AuthenticationPluginInstanceRepository instanceRepository) {
-        this.udAccountRepository = udAccountRepository;
+        this.userDirectory = userDirectory;
         this.instanceRepository = instanceRepository;
     }
 
@@ -40,23 +40,28 @@ public class LocalUserResolver implements UserDirectory {
         AuthenticationPluginInstance auth = instanceRepository
                 .findByAuthenticationPluginInstanceId(instanceView.getAuthenticationPluginInstanceId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND));
-        UdAccount account = resolve(externalSubject, auth.getUserFieldMapping());
-        return Optional.of(new AuthenticatedPrincipal(
-                account.getUuid(), account.getUsername(), account.getDisplayName()));
+        return find(externalSubject, auth.getUserFieldMapping())
+                .map(account -> new AuthenticatedPrincipal(
+                        account.getUuid(), account.getUsername(), account.getDisplayName()));
     }
 
-    /** 按白名单字段解析本地账号；非法配置或未命中账号时拒绝认证。 */
-    public UdAccount resolve(String sub, String userFieldMapping) {
+    /** 按白名单字段解析本地账号；非法配置拒绝认证，未命中返回空。 */
+    public Optional<UserAccountView> find(String sub, String userFieldMapping) {
         if (sub == null || sub.isBlank() || userFieldMapping == null) {
-            throw new BusinessException(ErrorCode.AUTHENTICATION_FAILED);
+            return Optional.empty();
         }
-        Optional<UdAccount> account = switch (userFieldMapping) {
-            case "username" -> udAccountRepository.findByUsername(sub);
-            case "uuid", "id" -> udAccountRepository.findByUuid(sub);
-            case "email" -> udAccountRepository.findByEmail(sub);
-            case "phone" -> udAccountRepository.findByPhone(sub);
+        return switch (userFieldMapping) {
+            case "username" -> userDirectory.findByUsername(sub);
+            case "uuid", "id" -> userDirectory.findByUuid(sub);
+            case "email" -> userDirectory.findByEmail(sub);
+            case "phone" -> userDirectory.findByPhone(sub);
             default -> throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
         };
-        return account.orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_FAILED));
+    }
+
+    /** 按白名单字段解析本地账号；未命中或非法配置时拒绝认证。 */
+    public UserAccountView resolve(String sub, String userFieldMapping) {
+        return find(sub, userFieldMapping)
+                .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_FAILED));
     }
 }
