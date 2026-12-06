@@ -1,7 +1,8 @@
-package com.cu.sso.plugin;
+package com.cu.sso.plugin.core;
 
-import com.cu.sso.model.AuthType;
-import com.cu.sso.model.EnterpriseAuth;
+import com.cu.sso.plugin.core.host.PluginBootstrap;
+import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthType;
 
 /**
  * 认证源插件核心 SPI：所有认证方式（密码、OIDC、OTP 等）都实现该接口，
@@ -22,7 +23,7 @@ public interface AuthenticationPlugin {
     AuthType authType();
 
     /** 为 begin_auth 构造认证入口 URL。 */
-    String buildAuthUrl(EnterpriseAuth enterpriseAuth, String traceId, String redirectUri);
+    String buildAuthUrl(AuthSource authSource, String traceId, String redirectUri);
 
     /** 是否支持第一步认证，默认支持。 */
     default boolean supportFirstAuth() {
@@ -32,5 +33,12 @@ public interface AuthenticationPlugin {
     /** 是否支持第二步认证（2FA），默认不支持。 */
     default boolean supportSecondAuth() {
         return false;
+    }
+
+    /**
+     * 宿主完成库表初始化后回调，供插件准备私有状态结构与读取宿主参数。
+     * 默认不做任何事，无私有状态的插件无需覆盖。
+     */
+    default void initialize(PluginBootstrap bootstrap) {
     }
 }

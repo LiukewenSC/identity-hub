@@ -1,0 +1,47 @@
+package com.cu.sso.plugin.core.model;
+
+/**
+ * 认证源实例的插件侧只读视图：宿主把自己的实例实体映射为该视图后交给插件，
+ * 使插件无需依赖宿主的持久化模型。
+ * 视图刻意不包含 user_field_mapping、enabled、displayOrder 等宿主专用字段。
+ *
+ * @author kewen
+ * @since 2026-12-06
+ */
+public final class AuthSource {
+
+    /** 认证源对外业务标识。 */
+    private final String enterpriseAuthId;
+
+    /** 该实例绑定的插件 ID。 */
+    private final String authenticationPluginId;
+
+    /** 认证源展示名称。 */
+    private final String name;
+
+    /** 插件私有配置 JSON，由插件自行解释。 */
+    private final String attributes;
+
+    public AuthSource(String enterpriseAuthId, String authenticationPluginId, String name, String attributes) {
+        this.enterpriseAuthId = enterpriseAuthId;
+        this.authenticationPluginId = authenticationPluginId;
+        this.name = name;
+        this.attributes = attributes;
+    }
+
+    public String getEnterpriseAuthId() {
+        return enterpriseAuthId;
+    }
+
+    public String getAuthenticationPluginId() {
+        return authenticationPluginId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getAttributes() {
+        return attributes;
+    }
+}

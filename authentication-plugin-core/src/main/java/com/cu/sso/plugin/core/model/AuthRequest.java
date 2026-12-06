@@ -1,6 +1,4 @@
-package com.cu.sso.plugin;
-
-import com.cu.sso.model.EnterpriseAuth;
+package com.cu.sso.plugin.core.model;
 
 /**
  * 传给 InlineAuthenticationPlugin.authenticate() 的认证请求对象。
@@ -10,11 +8,11 @@ import com.cu.sso.model.EnterpriseAuth;
  */
 public class AuthRequest {
 
-    /** 本次认证轨迹 ID，插件据此更新 AuthTrace。 */
+    /** 本次认证轨迹 ID，由宿主核验轨迹后使用。 */
     private String traceId;
 
     /** 当前认证源实例及其插件配置。 */
-    private EnterpriseAuth enterpriseAuth;
+    private AuthSource authSource;
 
     /** 用户名。 */
     private String username;
@@ -28,9 +26,9 @@ public class AuthRequest {
     public AuthRequest() {
     }
 
-    public AuthRequest(String traceId, EnterpriseAuth enterpriseAuth, String username, String password, String clientId) {
+    public AuthRequest(String traceId, AuthSource authSource, String username, String password, String clientId) {
         this.traceId = traceId;
-        this.enterpriseAuth = enterpriseAuth;
+        this.authSource = authSource;
         this.username = username;
         this.password = password;
         this.clientId = clientId;
@@ -44,12 +42,12 @@ public class AuthRequest {
         this.traceId = traceId;
     }
 
-    public EnterpriseAuth getEnterpriseAuth() {
-        return enterpriseAuth;
+    public AuthSource getAuthSource() {
+        return authSource;
     }
 
-    public void setEnterpriseAuth(EnterpriseAuth enterpriseAuth) {
-        this.enterpriseAuth = enterpriseAuth;
+    public void setAuthSource(AuthSource authSource) {
+        this.authSource = authSource;
     }
 
     public String getUsername() {

@@ -1,4 +1,4 @@
-package com.cu.sso.model;
+package com.cu.sso.plugin.core.model;
 
 /**
  * 认证源的交互类型：决定登录页如何发起该认证源的认证。

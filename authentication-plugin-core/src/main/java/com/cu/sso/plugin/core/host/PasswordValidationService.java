@@ -1,4 +1,4 @@
-package com.cu.sso.plugin;
+package com.cu.sso.plugin.core.host;
 
 /**
  * 宿主侧密码校验 SPI 回调：密码插件把实际凭据校验委托给宿主应用实现，

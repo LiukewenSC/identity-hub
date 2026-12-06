@@ -1,11 +1,11 @@
-package com.cu.sso.plugin;
-
-import com.cu.sso.model.EnterpriseAuth;
+package com.cu.sso.plugin.core.model;
 
 import java.util.Map;
 
 /**
  * 跳转型认证插件收到的协议回调参数封装。
+ * 认证轨迹标识不在这里：它由插件先在 resolveTraceId 阶段解析、再由宿主核验后
+ * 以 AuthTraceView 传入 evaluateCallback。
  *
  * @author kewen
  * @since 2026-12-05
@@ -13,10 +13,7 @@ import java.util.Map;
 public class RedirectCallbackRequest {
 
     /** 当前认证源实例及其插件配置。 */
-    private final EnterpriseAuth enterpriseAuth;
-
-    /** 已知的认证轨迹 ID；协议回调可先为空，由插件通过 state 或 RelayState 解析。 */
-    private final String traceId;
+    private final AuthSource authSource;
 
     /** 回调 query 或表单参数，OIDC 使用 code/state，SAML 使用 SAMLResponse/RelayState。 */
     private final Map<String, String> parameters;
@@ -24,20 +21,15 @@ public class RedirectCallbackRequest {
     /** 当前请求携带的 Cookie，供插件执行协议相关的浏览器绑定校验。 */
     private final Map<String, String> cookies;
 
-    public RedirectCallbackRequest(EnterpriseAuth enterpriseAuth, String traceId,
-                                   Map<String, String> parameters, Map<String, String> cookies) {
-        this.enterpriseAuth = enterpriseAuth;
-        this.traceId = traceId;
+    public RedirectCallbackRequest(AuthSource authSource, Map<String, String> parameters,
+                                   Map<String, String> cookies) {
+        this.authSource = authSource;
         this.parameters = Map.copyOf(parameters);
         this.cookies = cookies == null ? Map.of() : Map.copyOf(cookies);
     }
 
-    public EnterpriseAuth getEnterpriseAuth() {
-        return enterpriseAuth;
-    }
-
-    public String getTraceId() {
-        return traceId;
+    public AuthSource getAuthSource() {
+        return authSource;
     }
 
     public Map<String, String> getParameters() {

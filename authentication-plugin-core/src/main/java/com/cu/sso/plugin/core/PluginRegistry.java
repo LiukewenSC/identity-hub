@@ -1,4 +1,4 @@
-package com.cu.sso.plugin;
+package com.cu.sso.plugin.core;
 
 import java.util.List;
 import java.util.Optional;

@@ -1,4 +1,4 @@
-package com.cu.sso.plugin;
+package com.cu.sso.plugin.core.host;
 
 /**
  * 宿主侧密码校验 SPI 返回的校验结果。
