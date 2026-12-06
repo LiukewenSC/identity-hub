@@ -1,0 +1,178 @@
+package com.cu.sso.plugin.oidc;
+
+import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
+import com.cu.sso.plugin.core.host.PluginBootstrap;
+import com.cu.sso.plugin.core.host.UserDirectory;
+import com.cu.sso.plugin.core.model.AuthResult;
+import com.cu.sso.plugin.core.model.AuthSource;
+import com.cu.sso.plugin.core.model.AuthTraceView;
+import com.cu.sso.plugin.core.model.AuthType;
+import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
+import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
+import com.nimbusds.jwt.JWTClaimsSet;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * 内置 OIDC 认证插件：按认证源实例配置完成授权码登录、回调校验和本地用户映射。
+ * 插件只依赖认证契约模块：协议上下文由自己建表读写，认证轨迹的核验与回填归宿主。
+ *
+ * @author kewen
+ * @since 2026-12-05
+ */
+public class OidcPlugin implements RedirectAuthenticationPlugin {
+
+    /** 宿主未交付有效期时的兜底值（秒）。 */
+    private static final int FALLBACK_TRACE_TTL_SECONDS = 3600;
+
+    /** 插件私有协议上下文仓储，建表与一次性消费都在本插件内完成。 */
+    private final OidcAuthContextRepository oidcAuthContextRepository;
+
+    /** 用于生成 state、nonce 与 PKCE 上下文的服务。 */
+    private final OidcProtocolContextService protocolContextService;
+
+    /** OIDC 授权 URL 构造器。 */
+    private final OidcAuthorizationUrlBuilder authorizationUrlBuilder;
+
+    /** OIDC 授权码交换客户端。 */
+    private final OidcTokenClient tokenClient;
+
+    /** OIDC ID Token 校验器。 */
+    private final OidcIdTokenValidator idTokenValidator;
+
+    /** 协议主体到本地账号的解析服务，由宿主实现契约接口。 */
+    private final UserDirectory userDirectory;
+
+    /** 协议上下文有效期，与宿主认证轨迹有效期对齐。 */
+    private int traceTtlSeconds = FALLBACK_TRACE_TTL_SECONDS;
+
+    public OidcPlugin(OidcAuthContextRepository oidcAuthContextRepository,
+                      OidcProtocolContextService protocolContextService,
+                      OidcAuthorizationUrlBuilder authorizationUrlBuilder,
+                      OidcTokenClient tokenClient,
+                      OidcIdTokenValidator idTokenValidator,
+                      UserDirectory userDirectory) {
+        this.oidcAuthContextRepository = oidcAuthContextRepository;
+        this.protocolContextService = protocolContextService;
+        this.authorizationUrlBuilder = authorizationUrlBuilder;
+        this.tokenClient = tokenClient;
+        this.idTokenValidator = idTokenValidator;
+        this.userDirectory = userDirectory;
+    }
+
+    /** 宿主完成库表初始化后回调：建立插件私有上下文表并对齐轨迹有效期。 */
+    @Override
+    public void initialize(PluginBootstrap bootstrap) {
+        this.traceTtlSeconds = bootstrap.traceTtlSeconds() > 0
+                ? bootstrap.traceTtlSeconds() : FALLBACK_TRACE_TTL_SECONDS;
+        oidcAuthContextRepository.initializeSchema();
+    }
+
+    @Override
+    public String authenticationPluginId() {
+        return "system_plugin_oidc";
+    }
+
+    @Override
+    public String displayName() {
+        return "OIDC Login";
+    }
+
+    /** 为 trace 创建并持久化 OIDC 上下文，然后使用当前实例配置返回外部授权 URL。 */
+    @Override
+    public String buildAuthUrl(AuthSource authSource, String traceId, String redirectUri) {
+        OidcPluginConfig config = OidcPluginConfig.fromJson(authSource.getAttributes());
+        OidcAuthContext context = protocolContextService.createContext(traceId, traceTtlSeconds);
+        oidcAuthContextRepository.save(context);
+        return authorizationUrlBuilder.build(config, context);
+    }
+
+    /** 第一阶段：用回调 state 定位认证轨迹；只读，不消费协议上下文。 */
+    @Override
+    public Optional<String> resolveTraceId(RedirectCallbackRequest request) {
+        String state = requireBrowserBoundState(request);
+        OidcAuthContext context = findContext(state);
+        return Optional.of(context.getTraceId());
+    }
+
+    /** 第二阶段：验证授权响应与 ID Token，消费协议上下文并返回认证身份。 */
+    @Override
+    public AuthResult evaluateCallback(RedirectCallbackRequest request, AuthTraceView trace) {
+        Map<String, String> parameters = request.getParameters();
+        String state = requireBrowserBoundState(request);
+        if (parameters.containsKey("error")) {
+            return AuthResult.failure(PluginErrorCode.AUTHENTICATION_FAILED,
+                    "OIDC authorization was not completed");
+        }
+        String code = parameters.get("code");
+        if (code == null || code.isBlank()) {
+            throw invalidState();
+        }
+
+        OidcAuthContext context = findContext(state);
+        if (!context.getTraceId().equals(trace.getTraceId())) {
+            throw invalidState();
+        }
+
+        AuthSource authSource = request.getAuthSource();
+        OidcPluginConfig config = OidcPluginConfig.fromJson(authSource.getAttributes());
+        OidcTokenResponse tokenResponse = tokenClient.exchangeCode(config, code, context.getCodeVerifier());
+        JWTClaimsSet claims = idTokenValidator.validate(config, tokenResponse.getIdToken(), context.getNonce());
+        AuthenticatedPrincipal principal = userDirectory.resolve(authSource, claims.getSubject())
+                .orElseThrow(() -> new AuthenticationPluginException(
+                        PluginErrorCode.AUTHENTICATION_FAILED, "AUTHENTICATION_FAILED"));
+
+        Object nameClaim = claims.getClaim("name");
+        String displayName = nameClaim instanceof String name ? name : null;
+        if (displayName == null || displayName.isBlank()) {
+            displayName = principal.getDisplayName();
+        }
+
+        // 一次性消费协议上下文：与宿主的轨迹回填同处宿主事务，失败一并回滚。
+        if (oidcAuthContextRepository.consumeByState(state) != 1) {
+            throw invalidState();
+        }
+
+        AuthResult result = AuthResult.success(principal.getUsername(), principal.getUuid(), displayName);
+        result.setExternalSubject(claims.getSubject());
+        return result;
+    }
+
+    /** OIDC 支持作为第一步认证源。 */
+    @Override
+    public boolean supportFirstAuth() {
+        return true;
+    }
+
+    /** 当前不实现 OIDC 作为第二步认证源。 */
+    @Override
+    public boolean supportSecondAuth() {
+        return false;
+    }
+
+    @Override
+    public String callbackCookieName() {
+        return "oidc_state";
+    }
+
+    /** 校验回调 state 与浏览器绑定 Cookie 一致；不一致视为协议状态无效。 */
+    private String requireBrowserBoundState(RedirectCallbackRequest request) {
+        String state = request.getParameters().get("state");
+        if (state == null || state.isBlank()
+                || !state.equals(request.getCookies().get(callbackCookieName()))) {
+            throw invalidState();
+        }
+        return state;
+    }
+
+    private OidcAuthContext findContext(String state) {
+        return oidcAuthContextRepository.findByState(state).orElseThrow(this::invalidState);
+    }
+
+    private AuthenticationPluginException invalidState() {
+        return new AuthenticationPluginException(
+                PluginErrorCode.INVALID_PROTOCOL_STATE, "OIDC_INVALID_STATE");
+    }
+}

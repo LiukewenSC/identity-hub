@@ -1,0 +1,74 @@
+package com.cu.sso.plugin.oidc;
+
+import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.nimbusds.jose.jwk.JWK;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.RestClient;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * OIDC JWKS 客户端：按 jwks_uri 缓存公钥并在未知 kid 出现时刷新密钥集。
+ *
+ * @author kewen
+ * @since 2026-12-05
+ */
+public class OidcJwksClient {
+
+    /** 用于解析 JWKS URI 的 Discovery 客户端。 */
+    private final OidcDiscoveryClient discoveryClient;
+
+    /** 用于下载 JWKS 的 HTTP 客户端。 */
+    private final RestClient restClient;
+
+    /** 最近一次加载的 JWKS，按 jwks_uri 隔离。 */
+    private final Map<String, JWKSet> cachedByJwksUri = new ConcurrentHashMap<>();
+
+    public OidcJwksClient(OidcDiscoveryClient discoveryClient) {
+        this(discoveryClient, RestClient.create());
+    }
+
+    OidcJwksClient(OidcDiscoveryClient discoveryClient, RestClient restClient) {
+        this.discoveryClient = discoveryClient;
+        this.restClient = restClient;
+    }
+
+    /** 返回 kid 对应的 RSA 公钥，缓存未命中时刷新该 jwks_uri 的密钥集。 */
+    public RSAKey getRsaKey(OidcPluginConfig config, String keyId) {
+        String jwksUri = discoveryClient.getDocument(config).getJwksUri();
+        JWKSet current = cachedByJwksUri.computeIfAbsent(jwksUri, this::load);
+        JWK key = current.getKeyByKeyId(keyId);
+        if (key == null) {
+            JWKSet refreshed = load(jwksUri);
+            cachedByJwksUri.put(jwksUri, refreshed);
+            key = refreshed.getKeyByKeyId(keyId);
+        }
+        if (!(key instanceof RSAKey rsaKey)) {
+            throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_JWKS_FAILED");
+        }
+        return rsaKey;
+    }
+
+    /** 从 Discovery 返回的 jwks_uri 下载并解析 JWKS。 */
+    private JWKSet load(String jwksUri) {
+        try {
+            String body = restClient.get()
+                    .uri(jwksUri)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .body(String.class);
+            if (body == null || body.isBlank()) {
+                throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_JWKS_FAILED");
+            }
+            return JWKSet.parse(body);
+        } catch (AuthenticationPluginException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_JWKS_FAILED");
+        }
+    }
+}
