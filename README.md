@@ -44,6 +44,12 @@ java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar
 
 在**仓库根目录**运行。SQLite 数据文件与本地演示密钥按工作目录相对路径解析（`./data/login-demo.db`、`data/oidc-client-secret.txt`）；`sso-server/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl sso-server spring-boot:run` 同样有效。
 
+启动后访问 `http://localhost:9001/` 即为无需认证的首页，可从首页进入：
+
+- 用户登录：`/frontend/login/`
+- 管理后台：`/frontend/admin/`
+- SP 示例应用：`/sp/index.html`
+
 OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRET` → `data/oidc-client-secret.txt`。两者都不存在时，`DataInitializer` 打印告警并跳过注入。
 
 ## 认证源管理
