@@ -11,10 +11,13 @@ identity-hub (聚合父工程, packaging=pom)
 ├── authentication-plugin-oidc     OIDC 认证源插件
 ├── authentication-plugin-password 密码认证源插件
 ├── authentication-plugin-saml     SAML 2.0 认证源插件
-└── authentication-plugin-email-code 邮箱验证码认证源插件
+├── authentication-plugin-email-code 邮箱验证码认证源插件
+├── notification-plugin-core       通知插件契约，纯 Java，零 Spring、零 JDBC
+├── notification-plugin-email      SMTP 邮件通知插件
+└── notification-plugin-sms        短信通知插件（v1 仅 mock 通道）
 ```
 
-依赖方向单向：插件模块与主模块都只依赖 `authentication-plugin-core`；插件模块不引用主模块的任何类型。主模块依赖插件模块，仅仅为了把它们的 Bean 带进容器。
+依赖方向单向：认证插件与主模块都只依赖 `authentication-plugin-core`，通知插件与主模块都只依赖 `notification-plugin-core`；插件模块不引用主模块的任何类型。主模块依赖插件模块，仅仅为了把它们的 Bean 带进容器。
 
 `frontend/` 是独立的 Vue 3 + Vite 工程，构建产物放在 `sso-server/src/main/resources/static/`。
 
@@ -31,7 +34,8 @@ identity-hub (聚合父工程, packaging=pom)
 | `spring-boot-autoconfigure`、`spring-jdbc`、`spring-web` | `authentication-plugin-oidc` | 装配、访问宿主数据源、协议 HTTP |
 | `spring-boot-autoconfigure`、`spring-jdbc`、`spring-web` | `authentication-plugin-saml` | 装配、访问宿主数据源、Redirect binding URL |
 | `spring-boot-autoconfigure` | `authentication-plugin-password` | 仅装配 |
-| `spring-boot-starter-mail` | `authentication-plugin-email-code` | 标准 SMTP 验证码邮件发送 |
+| `spring-boot-starter-mail` | `authentication-plugin-email-code`、`notification-plugin-email` | 标准 SMTP 邮件发送 |
+| `spring-boot-autoconfigure` | `notification-plugin-sms` | 仅装配通知插件 |
 | `spring-boot-maven-plugin` | 只在 `sso-server` | 只有主模块需要可执行 jar |
 
 ## 构建与运行
@@ -219,6 +223,59 @@ SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `au
 - 不得自建数据库连接池，不得裸调 `DataSource.getConnection()`。必须经 `JdbcTemplate` / `DataSourceUtils` 取连接，否则插件的写入会脱离宿主事务，出现"协议上下文已消费但轨迹未认证成功"。
 - 失败一律抛 `AuthenticationPluginException`（携带 `PluginErrorCode` 与对外错误码），不要抛宿主异常类型。
 - 不得把授权码、令牌、`client_secret`、`state`、`nonce`、`code_verifier`、验证码明文、SMTP 密码写进响应、异常消息或日志。
+
+## 通知插件族
+
+通知服务是全局、插件驱动的出站通知出口：渠道由插件表示，实例是渠道下的一份具体配置，例如 `system_notify_email` 下可以有多份 SMTP 配置，`system_notify_sms` 下可以有多份 provider 配置。宿主保证同一插件最多一个启用实例，但允许保留多份禁用配置用于切换。
+
+默认通知源以插件为单位全局唯一；调用方不传插件 ID 时使用默认插件，传入插件 ID 时使用该插件当前启用的实例。v1 只提供管理面测试发送，不提供公开发送 API，也不接管邮箱/短信验证码认证源的发送逻辑。
+
+```text
+notification-plugin-core   NotificationPlugin SPI、注册表、消息与实例视图
+notification-plugin-email  system_notify_email，SMTP 纯文本邮件
+notification-plugin-sms    system_notify_sms，v1 provider=mock
+```
+
+通知源管理入口：管理后台 `/frontend/admin/` 的“通知源管理”标签页。通知源创建后一律为禁用状态，启用/禁用只在列表行操作；同插件已有启用实例时，启用其他实例会被拒绝。
+
+### 新增一个通知渠道插件模块
+
+1. 新建 Maven 模块，父工程指向 `identity-hub`，依赖只声明 `notification-plugin-core` 加渠道自身所需的库。
+2. 实现 `com.cu.sso.notification.core.NotificationPlugin`：提供插件标识、展示名称和 `send(NotificationPluginInstanceView, NotificationMessage)`，实例配置由插件自行从 attributes 解析。
+3. 在 `META-INF/notification-plugin/<pluginId>/schema.json` 声明配置字段；密码、AccessKey 等密钥字段必须标记 `secret: true` 且不得提供默认值。
+4. 用 `@AutoConfiguration` 声明 Bean，并注册到 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`。
+5. 在 `sso-server/pom.xml` 加一条依赖，宿主即可自动发现插件；不改主模块源码和 `application.yml`。
+6. 插件只负责传输：不得生成验证码、管理挑战状态或实施登录限流；不得把收件人、正文、密钥或提供方原始错误写进响应、异常消息或日志。
+
+### 邮件通知配置
+
+| 字段 | 必填 | 默认 | 说明 |
+|---|---|---|---|
+| `smtpHost` | 是 | — | SMTP 主机 |
+| `smtpPort` | 是 | `587` | 465 通常配 SSL，587 通常配 STARTTLS |
+| `smtpSsl` | 否 | `false` | 使用 SSL |
+| `smtpStarttls` | 否 | 未显式配置时取 `smtpSsl` 的反值 | 使用 STARTTLS |
+| `smtpUsername` | 否 | 空 | 与密码必须同时配置或同时留空 |
+| `smtpPassword` | 否 | — | 只写密钥字段；留空表示保留原密码 |
+| `smtpTimeoutMillis` | 否 | `5000` | 连接、读取、写入超时 |
+| `fromAddress` | 是 | — | 发件人地址 |
+| `fromName` | 否 | `Identity Hub` | 发件人名称 |
+
+邮件通知只发送调用方提供的纯文本正文，不渲染模板、不加附件、不支持批量收件人。测试发送会真实连接 SMTP；本地联调请使用可用账号或本地邮件捕获器。
+
+### 短信通知配置
+
+v1 只有 `provider=mock` 和 `phoneRegion=CN`。mock 通道把手机号、正文和发送时间写入 `data/notification-sms-outbox/`，不发起真实短信网络请求；该目录已加入 `.gitignore`。
+
+未来接入阿里、腾讯或其他真实 provider 时，实现 `SmsProviderSender` 并新增对应 provider 配置字段与发送策略，不需要修改通知插件 SPI、宿主发送 API 或其他通知插件。
+
+### 通知源管理页
+
+1. 配置 `IDENTITY_HUB_ADMIN_TOKEN` 后启动服务，打开 `/frontend/admin/`，进入“通知源管理”。
+2. 在插件分组内点击“新建配置”。通知源创建后一律为禁用状态。
+3. 行内勾选“启用”切换当前配置；同一插件已有启用配置时，其他行的开关置灰，需要先停用当前配置。
+4. “测试”可以对禁用实例执行，不会改变启用状态或默认设置。推荐流程：新建（禁用）→ 测试 → 停用旧配置 → 启用新配置。
+5. 插件分组上的“设为默认”要求该插件已有启用实例；默认插件失去启用实例后设置保留，但未指定插件的通知会失败，页面会显示警告。
 
 ## 相关文档
 

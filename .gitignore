@@ -38,6 +38,7 @@ data/*.db-wal
 data/*.db-shm
 data/oidc-client-secret.txt
 data/sms-outbox/
+data/notification-sms-outbox/
 
 # Frontend
 frontend/dist/

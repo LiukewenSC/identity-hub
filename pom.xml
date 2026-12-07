@@ -25,6 +25,9 @@
 
     <modules>
         <module>authentication-plugin-core</module>
+        <module>notification-plugin-core</module>
+        <module>notification-plugin-email</module>
+        <module>notification-plugin-sms</module>
         <module>user-directory</module>
         <module>application-plugin-core</module>
         <module>application-plugin-oauth2</module>
