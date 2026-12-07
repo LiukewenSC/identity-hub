@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS login_state (
   login_state_id TEXT PRIMARY KEY,
   stage TEXT NOT NULL DEFAULT 'WAIT_STEP1_AUTHN',
   login_flow TEXT DEFAULT 'sso',
-  application_id TEXT,
+  application_plugin_instance_id TEXT,
   application_name TEXT,
   bind_session_id TEXT,
   ud_account_uuid TEXT,
@@ -66,29 +66,25 @@ CREATE TABLE IF NOT EXISTS oauth_code (
   expires_at INTEGER NOT NULL
 );
 
--- 5. OAuth2 应用配置（旧表，保留以兼容已有数据库；新流程不再读取）
-CREATE TABLE IF NOT EXISTS oauth_application (
-  application_id TEXT PRIMARY KEY,
-  application_name TEXT NOT NULL,
-  client_id TEXT NOT NULL UNIQUE,
-  client_secret TEXT NOT NULL,
-  redirect_uri TEXT NOT NULL,
-  created_at INTEGER NOT NULL
-);
-
--- 5.1 通用应用注册表：application_plugin_id + application_key 定位应用，
--- application_plugin_attributes 由对应应用插件解释，宿主不解析协议字段。
-CREATE TABLE IF NOT EXISTS application (
-  application_id TEXT PRIMARY KEY,
-  application_name TEXT NOT NULL,
+-- 5. 应用插件实例注册表：application_plugin_instance_id 为宿主业务标识，
+-- application_plugin_instance_key 为协议侧标识（OAuth2/OIDC 的 client_id、
+-- SAML 的 entityID），application_plugin_attributes 由对应应用插件解释，
+-- 宿主不解析协议字段。
+CREATE TABLE IF NOT EXISTS application_plugin_instance (
+  application_plugin_instance_uuid TEXT PRIMARY KEY,
+  application_plugin_instance_id TEXT NOT NULL UNIQUE,
   application_plugin_id TEXT NOT NULL,
-  application_key TEXT NOT NULL,
-  application_plugin_attributes TEXT NOT NULL DEFAULT '{}',
+  application_plugin_instance_key TEXT NOT NULL,
+  name TEXT NOT NULL,
   enabled INTEGER NOT NULL DEFAULT 1,
   is_default INTEGER NOT NULL DEFAULT 0,
-  created_at INTEGER NOT NULL,
-  UNIQUE (application_plugin_id, application_key)
+  application_plugin_attributes TEXT NOT NULL DEFAULT '{}',
+  UNIQUE (application_plugin_id, application_plugin_instance_key)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_application_plugin_instance_default
+  ON application_plugin_instance(is_default)
+  WHERE is_default = 1;
 
 -- 6. 认证源实例配置
 CREATE TABLE IF NOT EXISTS authentication_plugin_instance (

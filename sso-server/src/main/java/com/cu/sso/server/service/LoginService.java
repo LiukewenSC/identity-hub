@@ -1,7 +1,7 @@
 package com.cu.sso.server.service;
 
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.server.controller.dto.FetchResultResponse;
 import com.cu.sso.server.controller.dto.FinishAuthResult;
 import com.cu.sso.server.controller.dto.LogoutResponse;
@@ -23,7 +23,7 @@ public interface LoginService {
     LoginInitResult initLoginState(String spCode, HttpServletRequest request, HttpServletResponse response);
 
     /** 由通用应用授权入口创建登录态：应用与授权参数已由应用插件解析完成。 */
-    LoginInitResult initLoginState(ApplicationInstanceView application,
+    LoginInitResult initLoginState(ApplicationPluginInstanceView application,
                                    ApplicationAuthorizeRequest authorizeRequest,
                                    HttpServletRequest request,
                                    HttpServletResponse response);

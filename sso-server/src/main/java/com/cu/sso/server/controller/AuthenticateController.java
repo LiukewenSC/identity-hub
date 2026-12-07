@@ -63,13 +63,12 @@ public class AuthenticateController {
             throw new BusinessException(ErrorCode.PLUGIN_TYPE_MISMATCH);
         }
 
-        // traceId 关联 begin_first_auth 创建的轨迹；clientId 原样交给插件处理。
+        // traceId 关联 begin_first_auth 创建的轨迹；认证请求只携带内联认证所需字段。
         AuthRequest authRequest = new AuthRequest(
                 request.getTraceId(),
                 PluginParamsConverter.toAuthenticationPluginInstanceView(auth),
                 request.getUsername(),
-                request.getPassword(),
-                request.getClientId()
+                request.getPassword()
         );
 
         // 轨迹核验、凭据校验与轨迹回填由宿主在同一事务内编排。

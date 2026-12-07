@@ -4,7 +4,7 @@ import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
 import com.cu.sso.server.exception.BusinessException;
@@ -79,7 +79,7 @@ public class ApplicationAuthorizationService {
                         "Application plugin not found: " + applicationPluginId));
 
         // 3. 由插件描述如何从请求中定位应用（OAuth2/OIDC 用 client_id）。
-        ApplicationInstanceView application = plugin.resolveApplication(applicationRegistry, parameters)
+        ApplicationPluginInstanceView application = plugin.resolveApplication(applicationRegistry, parameters)
                 .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND,
                         "Application not found for plugin: " + applicationPluginId));
 
@@ -98,8 +98,8 @@ public class ApplicationAuthorizationService {
         // 7. 已有会话快速路径：重新加载登录态与应用，确保应用未被停用或删除。
         LoginState loginState = loginStateRepository.findById(initResult.getLoginStateId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_LOGIN_STATE));
-        ApplicationInstanceView currentApplication = applicationRegistry
-                .findByApplicationId(loginState.getApplicationId())
+        ApplicationPluginInstanceView currentApplication = applicationRegistry
+                .findByApplicationPluginInstanceId(loginState.getApplicationPluginInstanceId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND));
 
         // 8. 插件签发协议凭据并生成 CSRD；登录态一次性结束，失败则整体回滚。

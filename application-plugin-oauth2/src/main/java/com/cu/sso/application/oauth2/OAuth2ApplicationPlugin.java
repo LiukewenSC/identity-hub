@@ -2,7 +2,7 @@ package com.cu.sso.application.oauth2;
 
 import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.application.core.model.ApplicationSessionView;
@@ -64,7 +64,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
      */
     @Override
     public ApplicationAuthorizeRequest parseAuthorizationRequest(
-            ApplicationInstanceView application, Map<String, String> parameters) {
+            ApplicationPluginInstanceView application, Map<String, String> parameters) {
         // 1. 读取插件私有配置，不把 clientSecret/回调地址交给宿主解释。
         OAuth2ApplicationConfig config = configParser.parse(application);
 
@@ -79,7 +79,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
 
         // 3. client_id 必须与宿主解析出的应用键一致。
         String clientId = parameters.get("client_id");
-        if (clientId == null || !clientId.equals(application.getApplicationKey())) {
+        if (clientId == null || !clientId.equals(application.getApplicationPluginInstanceKey())) {
             throw new ApplicationPluginException(
                     ApplicationPluginErrorCode.INVALID_AUTHORIZATION_REQUEST,
                     "invalid_request",
@@ -111,7 +111,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
     @Override
     public CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session) {
         // 1. 读取应用配置，并决定回跳目标；直接登录回退到内置静态 SP。
-        ApplicationInstanceView application = session.getApplication();
+        ApplicationPluginInstanceView application = session.getApplicationPluginInstance();
         OAuth2ApplicationConfig config = configParser.parse(application);
 
         String redirectUri = hasText(session.getRedirectUri()) ? session.getRedirectUri() : "/sp/callback";
@@ -121,7 +121,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
         // 2. 签发一次性授权码，授权码记录同时绑定客户端、用户、回跳地址与会话。
         String code = protocolSupport.issueAuthorizationCode(
                 PLUGIN_ID,
-                application.getApplicationKey(),
+                application.getApplicationPluginInstanceKey(),
                 session.getUdAccountUuid(),
                 redirectUri,
                 state,

@@ -2,7 +2,7 @@ package com.cu.sso.application.oauth2;
 
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationUserView;
 import com.cu.sso.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
@@ -37,7 +37,7 @@ class OAuth2EndpointControllerTest {
     private OAuth2ProtocolSupport protocolSupport;
     private OAuth2TokenEndpointService tokenService;
     private OAuth2UserInfoService userInfoService;
-    private ApplicationInstanceView application;
+    private ApplicationPluginInstanceView application;
     private MockMvc tokenMvc;
     private MockMvc userInfoMvc;
 
@@ -47,22 +47,22 @@ class OAuth2EndpointControllerTest {
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 "jdbc:sqlite:" + database.toAbsolutePath());
         protocolSupport = new OAuth2ProtocolSupport(dataSource, 300, 3600);
-        application = new ApplicationInstanceView("app_1", "Demo App", "oauth2", "client",
+        application = new ApplicationPluginInstanceView("app_1", "client", "oauth2", "Demo App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"/callback\"],\"scopes\":[\"openid\"]}");
         ApplicationRegistry registry = new ApplicationRegistry() {
             @Override
-            public Optional<ApplicationInstanceView> findByApplicationId(String applicationId) {
+            public Optional<ApplicationPluginInstanceView> findByApplicationPluginInstanceId(String applicationId) {
                 return Optional.empty();
             }
 
             @Override
-            public Optional<ApplicationInstanceView> findByPluginIdAndKey(String pluginId, String applicationKey) {
+            public Optional<ApplicationPluginInstanceView> findByApplicationPluginIdAndKey(String pluginId, String applicationKey) {
                 return "oauth2".equals(pluginId) && "client".equals(applicationKey)
                         ? Optional.of(application) : Optional.empty();
             }
 
             @Override
-            public Optional<ApplicationInstanceView> findDefault() {
+            public Optional<ApplicationPluginInstanceView> findDefault() {
                 return Optional.empty();
             }
         };

@@ -41,12 +41,12 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
     @Override
     public void save(LoginState state) {
         jdbcClient.sql("""
-                INSERT INTO login_state (login_state_id, stage, login_flow, application_id, application_name,
+                INSERT INTO login_state (login_state_id, stage, login_flow, application_plugin_instance_id, application_name,
                     bind_session_id, ud_account_uuid, require_step1_authns, step1_authn_source_uuid,
                     require_2fa, require_step2_authns, step2_authn_source_uuid,
                     require_set_password, require_set_password_reason, sp_code_payload,
                     check_application_permission, created_at, expires_at)
-                VALUES (:loginStateId, :stage, :loginFlow, :applicationId, :applicationName,
+                VALUES (:loginStateId, :stage, :loginFlow, :applicationPluginInstanceId, :applicationName,
                     :bindSessionId, :udAccountUuid, :requireStep1Authns, :step1AuthnSourceUuid,
                     :require2Fa, :requireStep2Authns, :step2AuthnSourceUuid,
                     :requireSetPassword, :requireSetPasswordReason, :spCodePayload,
@@ -55,7 +55,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
                 .param("loginStateId", state.getLoginStateId())
                 .param("stage", state.getStage().name())
                 .param("loginFlow", state.getLoginFlow())
-                .param("applicationId", state.getApplicationId())
+                .param("applicationPluginInstanceId", state.getApplicationPluginInstanceId())
                 .param("applicationName", state.getApplicationName())
                 .param("bindSessionId", state.getBindSessionId())
                 .param("udAccountUuid", state.getUdAccountUuid())
@@ -91,7 +91,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
         // 阶段、认证结果、会话绑定等字段会在各登录步骤中被修改，统一覆盖写入。
         jdbcClient.sql("""
                 UPDATE login_state SET stage = :stage, login_flow = :loginFlow,
-                    application_id = :applicationId, application_name = :applicationName,
+                    application_plugin_instance_id = :applicationPluginInstanceId, application_name = :applicationName,
                     bind_session_id = :bindSessionId, ud_account_uuid = :udAccountUuid,
                     require_step1_authns = :requireStep1Authns, step1_authn_source_uuid = :step1AuthnSourceUuid,
                     require_2fa = :require2Fa, require_step2_authns = :requireStep2Authns,
@@ -103,7 +103,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
                 """)
                 .param("stage", state.getStage().name())
                 .param("loginFlow", state.getLoginFlow())
-                .param("applicationId", state.getApplicationId())
+                .param("applicationPluginInstanceId", state.getApplicationPluginInstanceId())
                 .param("applicationName", state.getApplicationName())
                 .param("bindSessionId", state.getBindSessionId())
                 .param("udAccountUuid", state.getUdAccountUuid())
@@ -127,7 +127,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
         long now = Instant.now().getEpochSecond();
         return jdbcClient.sql("""
                 UPDATE login_state SET stage = :stage, login_flow = :loginFlow,
-                    application_id = :applicationId, application_name = :applicationName,
+                    application_plugin_instance_id = :applicationPluginInstanceId, application_name = :applicationName,
                     bind_session_id = :bindSessionId, ud_account_uuid = :udAccountUuid,
                     require_step1_authns = :requireStep1Authns, step1_authn_source_uuid = :step1AuthnSourceUuid,
                     require_2fa = :require2Fa, require_step2_authns = :requireStep2Authns,
@@ -141,7 +141,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
                 """)
                 .param("stage", state.getStage().name())
                 .param("loginFlow", state.getLoginFlow())
-                .param("applicationId", state.getApplicationId())
+                .param("applicationPluginInstanceId", state.getApplicationPluginInstanceId())
                 .param("applicationName", state.getApplicationName())
                 .param("bindSessionId", state.getBindSessionId())
                 .param("udAccountUuid", state.getUdAccountUuid())
@@ -175,7 +175,7 @@ public class JdbcLoginStateRepository implements LoginStateRepository {
         state.setLoginStateId(rs.getString("login_state_id"));
         state.setStage(LoginStage.valueOf(rs.getString("stage")));
         state.setLoginFlow(rs.getString("login_flow"));
-        state.setApplicationId(rs.getString("application_id"));
+        state.setApplicationPluginInstanceId(rs.getString("application_plugin_instance_id"));
         state.setApplicationName(rs.getString("application_name"));
         state.setBindSessionId(rs.getString("bind_session_id"));
         state.setUdAccountUuid(rs.getString("ud_account_uuid"));

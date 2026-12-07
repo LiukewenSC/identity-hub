@@ -1,7 +1,7 @@
 package com.cu.sso.application.oidc;
 
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
@@ -32,7 +32,7 @@ class OidcApplicationPluginTest {
 
     private OidcApplicationPlugin plugin;
     private OAuth2ProtocolSupport protocolSupport;
-    private ApplicationInstanceView application;
+    private ApplicationPluginInstanceView application;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -48,7 +48,7 @@ class OidcApplicationPluginTest {
                 new OidcAuthorizationRequestParser(configParser),
                 configParser,
                 objectMapper);
-        application = new ApplicationInstanceView("app_oidc", "OIDC App", "oidc", "client",
+        application = new ApplicationPluginInstanceView("app_oidc", "client", "oidc", "OIDC App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"http://localhost:8080/callback\"],"
                         + "\"scopes\":[\"openid\",\"profile\",\"email\"]}");
     }

@@ -1,7 +1,7 @@
 package com.cu.sso.application.oidc;
 
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.application.core.model.KeyValue;
@@ -25,7 +25,7 @@ public class OidcAuthorizationRequestParser {
     }
 
     /** 校验并返回宿主可持久化的授权上下文。 */
-    public ApplicationAuthorizeRequest parse(ApplicationInstanceView application, Map<String, String> parameters) {
+    public ApplicationAuthorizeRequest parse(ApplicationPluginInstanceView application, Map<String, String> parameters) {
         OidcApplicationConfig config = configParser.parse(application);
 
         String responseType = parameters.get("response_type");
@@ -37,7 +37,7 @@ public class OidcAuthorizationRequestParser {
         }
 
         String clientId = parameters.get("client_id");
-        if (clientId == null || !clientId.equals(application.getApplicationKey())) {
+        if (clientId == null || !clientId.equals(application.getApplicationPluginInstanceKey())) {
             throw new ApplicationPluginException(
                     ApplicationPluginErrorCode.INVALID_AUTHORIZATION_REQUEST,
                     "invalid_request",

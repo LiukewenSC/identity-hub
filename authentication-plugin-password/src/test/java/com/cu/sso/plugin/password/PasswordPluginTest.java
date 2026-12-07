@@ -131,7 +131,7 @@ class PasswordPluginTest {
     }
 
     private AuthRequest request(String username, String password) {
-        return new AuthRequest("trace-1", instanceView(), username, password, "demo_app");
+        return new AuthRequest("trace-1", instanceView(), username, password);
     }
 
     private AuthTraceView traceView() {

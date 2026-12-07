@@ -142,7 +142,7 @@ class AuthenticationCompletionServiceTest {
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(other));
 
         assertThatThrownBy(() -> service.completeInline(inlinePlugin, auth(),
-                new AuthRequest("trace-1", null, "admin", "admin123", null)))
+                new AuthRequest("trace-1", null, "admin", "admin123")))
                 .isInstanceOf(BusinessException.class);
         verify(inlinePlugin, never()).authenticate(any(), any());
     }
@@ -158,7 +158,7 @@ class AuthenticationCompletionServiceTest {
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
 
         AuthResult result = service.completeInline(inlinePlugin, passwordAuth(),
-                new AuthRequest("trace-1", null, "admin", "admin123", null));
+                new AuthRequest("trace-1", null, "admin", "admin123"));
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getLoginStateId()).isEqualTo("login-1");

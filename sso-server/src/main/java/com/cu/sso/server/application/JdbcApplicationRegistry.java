@@ -1,16 +1,15 @@
 package com.cu.sso.server.application;
 
 import com.cu.sso.application.core.host.ApplicationRegistry;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
+import com.cu.sso.server.model.ApplicationPluginInstance;
+import com.cu.sso.server.repository.ApplicationPluginInstanceRepository;
 import java.util.Optional;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 /**
- * 通用应用注册表的 JdbcClient 实现：只查询已启用的应用，
- * 并把应用行映射为插件侧只读视图。
+ * 通用应用插件实例注册表的 Jdbc 适配器：只查询已启用的实例，
+ * 并把宿主实体映射为插件侧只读视图。
  *
  * @author kewen
  * @since 2026-12-07
@@ -18,67 +17,48 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JdbcApplicationRegistry implements ApplicationRegistry {
 
-    /** JDBC 客户端，直接执行 SQL。 */
-    private final JdbcClient jdbcClient;
+    /** 应用插件实例仓储。 */
+    private final ApplicationPluginInstanceRepository instanceRepository;
 
-    public JdbcApplicationRegistry(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
+    public JdbcApplicationRegistry(ApplicationPluginInstanceRepository instanceRepository) {
+        this.instanceRepository = instanceRepository;
     }
 
-    /** 按应用标识查询启用应用；空白或停用返回空。 */
+    /** 按实例业务标识查询启用应用。 */
     @Override
-    public Optional<ApplicationInstanceView> findByApplicationId(String applicationId) {
-        if (applicationId == null || applicationId.isBlank()) {
+    public Optional<ApplicationPluginInstanceView> findByApplicationPluginInstanceId(String applicationPluginInstanceId) {
+        if (applicationPluginInstanceId == null || applicationPluginInstanceId.isBlank()) {
             return Optional.empty();
         }
-        return jdbcClient.sql("""
-                        SELECT * FROM application
-                        WHERE application_id = :applicationId AND enabled = 1
-                        """)
-                .param("applicationId", applicationId)
-                .query((rs, rowNum) -> mapRow(rs))
-                .optional();
+        return instanceRepository.findByApplicationPluginInstanceId(applicationPluginInstanceId)
+                .map(this::toView);
     }
 
-    /** 按插件标识 + 应用键查询启用应用，避免不同插件复用同一 client_id 时串用。 */
+    /** 按插件标识 + 实例键查询启用应用，避免不同插件复用同一 client_id 时串用。 */
     @Override
-    public Optional<ApplicationInstanceView> findByPluginIdAndKey(String applicationPluginId, String applicationKey) {
+    public Optional<ApplicationPluginInstanceView> findByApplicationPluginIdAndKey(String applicationPluginId,
+                                                                                   String applicationPluginInstanceKey) {
         if (applicationPluginId == null || applicationPluginId.isBlank()
-                || applicationKey == null || applicationKey.isBlank()) {
+                || applicationPluginInstanceKey == null || applicationPluginInstanceKey.isBlank()) {
             return Optional.empty();
         }
-        return jdbcClient.sql("""
-                        SELECT * FROM application
-                        WHERE application_plugin_id = :pluginId
-                          AND application_key = :applicationKey
-                          AND enabled = 1
-                        """)
-                .param("pluginId", applicationPluginId)
-                .param("applicationKey", applicationKey)
-                .query((rs, rowNum) -> mapRow(rs))
-                .optional();
+        return instanceRepository.findByApplicationPluginIdAndKey(applicationPluginId, applicationPluginInstanceKey)
+                .map(this::toView);
     }
 
-    /** 返回唯一默认应用；多个默认值时按创建时间取最早的一条。 */
+    /** 返回唯一默认应用；多个默认值时按名称和实例标识取最早的一条。 */
     @Override
-    public Optional<ApplicationInstanceView> findDefault() {
-        return jdbcClient.sql("""
-                        SELECT * FROM application
-                        WHERE is_default = 1 AND enabled = 1
-                        ORDER BY created_at ASC, application_id ASC
-                        LIMIT 1
-                        """)
-                .query((rs, rowNum) -> mapRow(rs))
-                .optional();
+    public Optional<ApplicationPluginInstanceView> findDefault() {
+        return instanceRepository.findDefault().map(this::toView);
     }
 
-    /** 把 application 行映射为插件侧只读视图。 */
-    private ApplicationInstanceView mapRow(ResultSet rs) throws SQLException {
-        return new ApplicationInstanceView(
-                rs.getString("application_id"),
-                rs.getString("application_name"),
-                rs.getString("application_plugin_id"),
-                rs.getString("application_key"),
-                rs.getString("application_plugin_attributes"));
+    /** 把宿主实体映射为插件侧只读视图。 */
+    private ApplicationPluginInstanceView toView(ApplicationPluginInstance instance) {
+        return new ApplicationPluginInstanceView(
+                instance.getApplicationPluginInstanceId(),
+                instance.getApplicationPluginInstanceKey(),
+                instance.getApplicationPluginId(),
+                instance.getName(),
+                instance.getApplicationPluginAttributes());
     }
 }

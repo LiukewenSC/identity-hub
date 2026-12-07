@@ -58,10 +58,10 @@ export function beginFirstAuth(loginStateId, authenticationPluginInstanceId) {
   })
 }
 
-export function validatePassword({ traceId, username, password, clientId, authenticationPluginInstanceId }) {
+export function validatePassword({ traceId, username, password, authenticationPluginInstanceId }) {
   return http.post(
     withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/validate_password`),
-    { traceId, username, password, clientId, authenticationPluginInstanceId }
+    { traceId, username, password, authenticationPluginInstanceId }
   )
 }
 

@@ -1,7 +1,7 @@
 package com.cu.sso.application.core;
 
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
 import java.util.List;
@@ -65,7 +65,7 @@ class DefaultApplicationPluginRegistryTest {
 
             @Override
             public ApplicationAuthorizeRequest parseAuthorizationRequest(
-                    ApplicationInstanceView application, Map<String, String> parameters) {
+                    ApplicationPluginInstanceView application, Map<String, String> parameters) {
                 return new ApplicationAuthorizeRequest("/callback", "GET", List.of());
             }
 
@@ -75,7 +75,7 @@ class DefaultApplicationPluginRegistryTest {
             }
 
             @Override
-            public Optional<ApplicationInstanceView> resolveApplication(
+            public Optional<ApplicationPluginInstanceView> resolveApplication(
                     com.cu.sso.application.core.host.ApplicationRegistry registry,
                     Map<String, String> parameters) {
                 return Optional.empty();

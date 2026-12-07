@@ -3,7 +3,7 @@ package com.cu.sso.application.core.model;
 import java.util.List;
 
 /**
- * 登录完成时交给应用插件的只读会话视图：包含应用实例、登录用户、
+ * 登录完成时交给应用插件的只读会话视图：包含应用插件实例、登录用户、
  * 宿主登录会话标识、回跳地址与完整授权参数。
  *
  * @author kewen
@@ -11,8 +11,8 @@ import java.util.List;
  */
 public final class ApplicationSessionView {
 
-    /** 本次登录所属应用。 */
-    private final ApplicationInstanceView application;
+    /** 本次登录所属应用插件实例。 */
+    private final ApplicationPluginInstanceView applicationPluginInstance;
 
     /** 宿主登录态标识。 */
     private final String loginStateId;
@@ -32,14 +32,14 @@ public final class ApplicationSessionView {
     /** 发起授权时保存的完整参数。 */
     private final List<KeyValue> parameters;
 
-    public ApplicationSessionView(ApplicationInstanceView application,
+    public ApplicationSessionView(ApplicationPluginInstanceView applicationPluginInstance,
                                   String loginStateId,
                                   String udAccountUuid,
                                   String bindSessionId,
                                   String redirectUri,
                                   String httpMethod,
                                   List<KeyValue> parameters) {
-        this.application = application;
+        this.applicationPluginInstance = applicationPluginInstance;
         this.loginStateId = loginStateId;
         this.udAccountUuid = udAccountUuid;
         this.bindSessionId = bindSessionId;
@@ -48,9 +48,9 @@ public final class ApplicationSessionView {
         this.parameters = parameters == null ? List.of() : List.copyOf(parameters);
     }
 
-    /** 返回本次登录所属应用。 */
-    public ApplicationInstanceView getApplication() {
-        return application;
+    /** 返回本次登录所属应用插件实例。 */
+    public ApplicationPluginInstanceView getApplicationPluginInstance() {
+        return applicationPluginInstance;
     }
 
     /** 返回宿主登录态标识。 */

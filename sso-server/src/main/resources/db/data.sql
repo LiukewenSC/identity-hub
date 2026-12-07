@@ -1,32 +1,35 @@
--- 演示应用
-INSERT OR IGNORE INTO oauth_application (application_id, application_name, client_id, client_secret, redirect_uri, created_at) VALUES
-('app_demo_001', 'Demo SP Application', 'demo_app', 'demo_secret', '/sp/callback', strftime('%s','now'));
+-- 应用插件实例种子：只播一次；删除种子实例后，重启不会被 data.sql 复活。
+-- application_plugin_instance_key 是协议侧标识：OAuth2/OIDC 为 client_id，
+-- 未来 SAML 为 entityID；客户端密钥与回调地址仍存放在插件私有 attributes。
+INSERT OR IGNORE INTO application_plugin_instance
+  (application_plugin_instance_uuid, application_plugin_instance_id, application_plugin_id,
+   application_plugin_instance_key, name, enabled, is_default, application_plugin_attributes)
+SELECT
+  'app_uuid_demo', 'demo-app', 'oauth2', 'demo_app', 'Demo SP Application', 1, 1,
+  '{"clientSecret":"demo_secret","redirectUris":["/sp/callback"],"scopes":["openid"]}'
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-v1');
 
--- 第二个演示应用（用于 SSO 测试）
-INSERT OR IGNORE INTO oauth_application (application_id, application_name, client_id, client_secret, redirect_uri, created_at) VALUES
-('app_demo_002', 'Demo SP Application B', 'demo_app_b', 'demo_secret_b', '/sp-b/callback', strftime('%s','now'));
+INSERT OR IGNORE INTO application_plugin_instance
+  (application_plugin_instance_uuid, application_plugin_instance_id, application_plugin_id,
+   application_plugin_instance_key, name, enabled, is_default, application_plugin_attributes)
+SELECT
+  'app_uuid_demo_b', 'demo-app-b', 'oauth2', 'demo_app_b', 'Demo SP Application B', 1, 0,
+  '{"clientSecret":"demo_secret_b","redirectUris":["/sp-b/callback"],"scopes":["openid"]}'
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-v1');
 
--- 通用应用注册表种子：OAuth2 静态 SP 应用
-INSERT OR IGNORE INTO application
-  (application_id, application_name, application_plugin_id, application_key,
-   application_plugin_attributes, enabled, is_default, created_at)
-VALUES
-  ('app_demo_001', 'Demo SP Application', 'oauth2', 'demo_app',
-   '{"clientSecret":"demo_secret","redirectUris":["/sp/callback"],"scopes":["openid"]}',
-   1, 1, strftime('%s','now')),
-  ('app_demo_002', 'Demo SP Application B', 'oauth2', 'demo_app_b',
-   '{"clientSecret":"demo_secret_b","redirectUris":["/sp-b/callback"],"scopes":["openid"]}',
-   1, 0, strftime('%s','now'));
+-- identity-hub OIDC 联调专用应用：与 login-boot-sample 的 identity-hub-oidc
+-- 客户端凭据和回调地址保持一致。
+INSERT OR IGNORE INTO application_plugin_instance
+  (application_plugin_instance_uuid, application_plugin_instance_id, application_plugin_id,
+   application_plugin_instance_key, name, enabled, is_default, application_plugin_attributes)
+SELECT
+  'app_uuid_identity_hub_oidc', 'identity-hub-oidc-demo', 'oidc', 'identity-hub-oidc-demo',
+  'Identity Hub OIDC Sample', 1, 0,
+  '{"clientSecret":"identity-hub-oidc-secret","redirectUris":["http://localhost:8080/login/oauth2/code/identity-hub-oidc"],"scopes":["openid","profile","email"]}'
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-v1');
 
--- 通用应用注册表种子：identity-hub OIDC 联调专用应用。
--- login-boot-sample 中新增的 identity-hub-oidc 客户端只用于测试本仓库，不影响原有 demo-oauth2*/demo-oidc 配置。
-INSERT OR IGNORE INTO application
-  (application_id, application_name, application_plugin_id, application_key,
-   application_plugin_attributes, enabled, is_default, created_at)
-VALUES
-  ('app_identity_hub_oidc', 'Identity Hub OIDC Sample', 'oidc', 'identity-hub-oidc-demo',
-   '{"clientSecret":"identity-hub-oidc-secret","redirectUris":["http://localhost:8080/login/oauth2/code/identity-hub-oidc"],"scopes":["openid","profile","email"]}',
-   1, 0, strftime('%s','now'));
+INSERT OR IGNORE INTO seed_state (seed_key, applied_at)
+VALUES ('application-plugin-instances-v1', strftime('%s','now'));
 
 -- 认证源实例：只播一次；删除种子实例后，重启不会被 data.sql 复活
 INSERT OR IGNORE INTO authentication_plugin_instance

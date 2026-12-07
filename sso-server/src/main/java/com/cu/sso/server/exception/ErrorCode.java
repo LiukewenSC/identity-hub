@@ -103,6 +103,16 @@ public enum ErrorCode {
     AUTHENTICATION_SOURCE_ALREADY_EXISTS("AUTHENTICATION_SOURCE_ALREADY_EXISTS", "Authentication source already exists"),
     /** 认证源业务标识格式非法。 */
     INVALID_AUTHENTICATION_SOURCE_ID("INVALID_AUTHENTICATION_SOURCE_ID", "Invalid authentication source ID"),
+    /** 应用插件实例不存在。 */
+    APPLICATION_PLUGIN_INSTANCE_NOT_FOUND("APPLICATION_PLUGIN_INSTANCE_NOT_FOUND", "Application plugin instance not found"),
+    /** 应用插件实例业务标识已存在。 */
+    APPLICATION_PLUGIN_INSTANCE_ALREADY_EXISTS("APPLICATION_PLUGIN_INSTANCE_ALREADY_EXISTS", "Application plugin instance already exists"),
+    /** 应用插件实例业务标识格式非法。 */
+    INVALID_APPLICATION_PLUGIN_INSTANCE_ID("INVALID_APPLICATION_PLUGIN_INSTANCE_ID", "Invalid application plugin instance ID"),
+    /** 应用插件实例配置非法。 */
+    INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG("INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG", "Invalid application plugin instance configuration"),
+    /** 应用插件实例已停用，当前操作不允许。 */
+    APPLICATION_PLUGIN_INSTANCE_DISABLED("APPLICATION_PLUGIN_INSTANCE_DISABLED", "Application plugin instance is disabled"),
     /** 服务内部错误。 */
     INTERNAL_ERROR("INTERNAL_ERROR", "Internal server error");
 

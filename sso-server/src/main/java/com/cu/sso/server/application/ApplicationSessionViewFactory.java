@@ -1,6 +1,6 @@
 package com.cu.sso.server.application;
 
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.KeyValue;
 import com.cu.sso.server.exception.BusinessException;
@@ -33,7 +33,7 @@ public class ApplicationSessionViewFactory {
      * 构造插件会话视图。直接登录没有 SP 载荷时，回跳地址与参数为空，
      * 由插件自行决定默认回跳目标。
      */
-    public ApplicationSessionView from(LoginState loginState, ApplicationInstanceView application) {
+    public ApplicationSessionView from(LoginState loginState, ApplicationPluginInstanceView application) {
         SpCodePayload payload = parsePayload(loginState.getSpCodePayload());
 
         String redirectUri = payload == null ? null : payload.getSpRedirectUrl();

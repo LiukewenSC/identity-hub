@@ -12,7 +12,8 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 验证通用应用注册表种子可重复执行，并包含静态 SP 与 login-boot-sample 应用。
+ * 验证应用插件实例种子可重复执行，包含静态 SP 与 identity-hub OIDC 示例，
+ * 并确认旧 application / oauth_application 表不再创建。
  */
 class ApplicationSeedTest {
 
@@ -20,8 +21,8 @@ class ApplicationSeedTest {
     Path tempDir;
 
     @Test
-    void seedsApplicationsIdempotently() throws Exception {
-        Path database = Files.createTempFile(tempDir, "application-seed", ".db");
+    void seedsApplicationPluginInstancesIdempotently() throws Exception {
+        Path database = Files.createTempFile(tempDir, "application-plugin-instance-seed", ".db");
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 "jdbc:sqlite:" + database.toAbsolutePath());
         JdbcClient jdbcClient = JdbcClient.create(dataSource);
@@ -31,28 +32,37 @@ class ApplicationSeedTest {
 
         assertThat(count(jdbcClient)).isEqualTo(3);
         assertThat(jdbcClient.sql("""
-                        SELECT application_plugin_id || ':' || application_key
-                        FROM application
+                        SELECT application_plugin_id || ':' || application_plugin_instance_key
+                        FROM application_plugin_instance
                         WHERE is_default = 1
                         """)
                 .query(String.class)
                 .single()).isEqualTo("oauth2:demo_app");
+
         assertThat(jdbcClient.sql("""
                         SELECT application_plugin_attributes
-                        FROM application
-                        WHERE application_id = 'app_identity_hub_oidc'
+                        FROM application_plugin_instance
+                        WHERE application_plugin_instance_id = 'identity-hub-oidc-demo'
                         """)
                 .query(String.class)
                 .single())
-                .contains("identity-hub-oidc")
+                .contains("identity-hub-oidc-secret")
                 .contains("openid");
+
         assertThat(jdbcClient.sql("""
                         SELECT application_plugin_id
-                        FROM application
-                        WHERE application_key = 'identity-hub-oidc-demo'
+                        FROM application_plugin_instance
+                        WHERE application_plugin_instance_key = 'identity-hub-oidc-demo'
                         """)
                 .query(String.class)
                 .single()).isEqualTo("oidc");
+
+        assertThat(jdbcClient.sql("""
+                        SELECT COUNT(*) FROM sqlite_master
+                        WHERE type = 'table' AND name IN ('application', 'oauth_application')
+                        """)
+                .query(Integer.class)
+                .single()).isZero();
     }
 
     private void runScripts(DriverManagerDataSource dataSource, String... locations) {
@@ -64,6 +74,6 @@ class ApplicationSeedTest {
     }
 
     private int count(JdbcClient jdbcClient) {
-        return jdbcClient.sql("SELECT COUNT(*) FROM application").query(Integer.class).single();
+        return jdbcClient.sql("SELECT COUNT(*) FROM application_plugin_instance").query(Integer.class).single();
     }
 }

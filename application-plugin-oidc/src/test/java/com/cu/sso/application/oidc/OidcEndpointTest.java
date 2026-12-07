@@ -2,7 +2,7 @@ package com.cu.sso.application.oidc;
 
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationUserView;
 import com.cu.sso.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
@@ -40,7 +40,7 @@ class OidcEndpointTest {
     private OAuth2ProtocolSupport protocolSupport;
     private OidcKeyService keyService;
     private OidcTokenService tokenService;
-    private ApplicationInstanceView application;
+    private ApplicationPluginInstanceView application;
     private MockMvc tokenMvc;
     private MockMvc userInfoMvc;
     private MockMvc discoveryMvc;
@@ -55,24 +55,24 @@ class OidcEndpointTest {
         protocolSupport = new OAuth2ProtocolSupport(dataSource, 300, 3600);
         objectMapper = new ObjectMapper();
         keyService = new OidcKeyService();
-        application = new ApplicationInstanceView("app_oidc", "OIDC App", "oidc", "client",
+        application = new ApplicationPluginInstanceView("app_oidc", "client", "oidc", "OIDC App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"http://localhost:8080/callback\"],"
                         + "\"scopes\":[\"openid\",\"profile\"]}");
 
         ApplicationRegistry registry = new ApplicationRegistry() {
             @Override
-            public Optional<ApplicationInstanceView> findByApplicationId(String applicationId) {
+            public Optional<ApplicationPluginInstanceView> findByApplicationPluginInstanceId(String applicationId) {
                 return "app_oidc".equals(applicationId) ? Optional.of(application) : Optional.empty();
             }
 
             @Override
-            public Optional<ApplicationInstanceView> findByPluginIdAndKey(String pluginId, String applicationKey) {
+            public Optional<ApplicationPluginInstanceView> findByApplicationPluginIdAndKey(String pluginId, String applicationKey) {
                 return "oidc".equals(pluginId) && "client".equals(applicationKey)
                         ? Optional.of(application) : Optional.empty();
             }
 
             @Override
-            public Optional<ApplicationInstanceView> findDefault() {
+            public Optional<ApplicationPluginInstanceView> findDefault() {
                 return Optional.empty();
             }
         };

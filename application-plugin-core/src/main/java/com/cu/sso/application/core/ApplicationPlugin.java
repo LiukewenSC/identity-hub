@@ -3,7 +3,7 @@ package com.cu.sso.application.core;
 import com.cu.sso.application.core.host.ApplicationPluginBootstrap;
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
 import java.util.Map;
@@ -46,9 +46,10 @@ public interface ApplicationPlugin {
      * 从授权请求参数中解析目标应用。默认按 {@link #applicationKeyParameterName()}
      * 取应用键，再交给宿主注册表按“插件标识 + 应用键”查询。
      */
-    default Optional<ApplicationInstanceView> resolveApplication(
+    default Optional<ApplicationPluginInstanceView> resolveApplication(
             ApplicationRegistry registry, Map<String, String> parameters) {
-        return registry.findByPluginIdAndKey(applicationPluginId(), parameters.get(applicationKeyParameterName()));
+        return registry.findByApplicationPluginIdAndKey(
+                applicationPluginId(), parameters.get(applicationKeyParameterName()));
     }
 
     /** 授权请求中承载应用键的参数名；OAuth2/OIDC 默认为 client_id。 */
@@ -61,7 +62,7 @@ public interface ApplicationPlugin {
      * 并把宿主在登录完成时需要的协议材料原样放入返回值的参数列表。
      */
     ApplicationAuthorizeRequest parseAuthorizationRequest(
-            ApplicationInstanceView application, Map<String, String> parameters);
+            ApplicationPluginInstanceView application, Map<String, String> parameters);
 
     /**
      * 登录完成时生成跨站跳转指令。插件在此签发授权码、id_token 或
