@@ -59,10 +59,10 @@ class JdbcAuthenticationPluginInstanceRepositoryTest {
         repository.updateEnabled("password", false);
 
         assertThat(repository.findAll()).extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
-                .containsExactly("oidc");
+                .containsExactly("oidc", "email-code");
         assertThat(repository.findAllIncludingDisabled())
                 .extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
-                .containsExactly("password", "oidc");
+                .containsExactly("password", "oidc", "email-code");
         assertThat(repository.findByAuthenticationPluginInstanceId("password").orElseThrow().isEnabled()).isFalse();
     }
 

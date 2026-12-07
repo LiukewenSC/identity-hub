@@ -1,0 +1,222 @@
+# authentication-source-management Specification
+
+## Purpose
+
+提供认证源实例的管理能力：发现已加载插件、按插件声明的 schema 配置实例、查询列表与详情、修改、启用/禁用和删除，并在受信管理面保护密钥。
+
+## Requirements
+
+### Requirement: 管理接口必须受静态令牌保护
+
+系统 SHALL 要求所有 `/api/admin/**` 请求携带配置的 `X-Admin-Token`。令牌 MUST 从服务端配置或环境变量读取，MUST NOT 出现在前端构建产物、响应体或日志中。未配置令牌时，管理接口 MUST 整体禁用且不得影响公开登录接口。
+
+#### Scenario: 携带有效令牌
+
+- **WHEN** 请求携带与服务端配置一致的 `X-Admin-Token`
+- **THEN** 系统 MUST 允许请求进入管理接口
+
+#### Scenario: 令牌缺失或错误
+
+- **WHEN** 请求未携带令牌或令牌不匹配
+- **THEN** 系统 MUST 返回 401 并拒绝请求
+- **AND** 响应 MUST NOT 提示令牌的部分内容
+
+#### Scenario: 管理接口未配置令牌
+
+- **WHEN** 服务端未配置管理令牌
+- **THEN** 所有管理接口 MUST 返回 503
+- **AND** 公开登录接口 MUST 保持可用
+
+### Requirement: 管理面必须暴露已加载插件的配置目录
+
+系统 SHALL 返回当前进程已加载的认证插件及其配置 schema。每个插件项 MUST 包含插件标识、展示名称、交互类型、是否支持第一步认证、schema 状态和 schema 内容。schema 缺失或非法时，系统 MUST 保留该插件但标记其配置描述不可用，MUST NOT 让公开登录启动失败。
+
+#### Scenario: 已加载插件带 schema
+
+- **WHEN** 管理员查询插件目录且 OIDC 插件已加载并带有合法 schema
+- **THEN** 响应 MUST 包含 OIDC 插件及其字段描述
+
+#### Scenario: schema 缺失或非法
+
+- **WHEN** 某已加载插件的 schema 缺失或不符合格式
+- **THEN** 响应 MUST 将该插件的 schema 状态标记为不可用
+- **AND** 其他插件和公开登录接口 MUST 不受影响
+
+### Requirement: 认证源列表必须包含禁用实例且不泄露配置
+
+系统 SHALL 在管理列表中返回全部认证源实例，包括已禁用实例，并按展示排序和名称稳定排序。列表项 MUST 包含实例标识、插件标识、名称、插件交互类型、启用状态、安全等级、展示排序和本地用户映射字段。列表 MUST NOT 返回插件私有配置值、密钥或原始 `auth_plugin_attributes`。
+
+#### Scenario: 禁用实例仍出现在管理列表
+
+- **WHEN** 管理员查询认证源列表且存在已禁用实例
+- **THEN** 该实例 MUST 出现在列表中并标记为禁用
+- **AND** 它 MUST NOT 出现在公开登录认证源列表
+
+#### Scenario: 列表不泄露配置
+
+- **WHEN** 管理员查询包含 OIDC 客户端密钥的认证源列表
+- **THEN** 响应 MUST NOT 包含任何配置值、密钥或原始 `auth_plugin_attributes`
+
+### Requirement: 创建认证源必须校验宿主字段和插件 schema
+
+系统 SHALL 在创建认证源时校验实例业务标识、插件标识、名称、安全等级、展示排序、启用状态、本地用户映射字段和插件配置值。实例业务标识 MUST 唯一且符合 URL 安全格式；实例 UUID MUST 由服务端生成。插件标识 MUST 对应当前已加载插件。插件配置值 MUST 按该插件的 schema 校验；未知字段、类型错误和缺少必填字段 MUST 被拒绝。
+
+#### Scenario: 合法创建
+
+- **WHEN** 管理员提交已加载插件、唯一实例标识和满足 schema 的配置值
+- **THEN** 系统 MUST 持久化实例并返回其标识
+- **AND** 实例 MUST 按提交的启用状态出现在公开登录面（若启用）
+
+#### Scenario: 插件未加载
+
+- **WHEN** 创建请求引用的插件标识当前没有对应插件
+- **THEN** 系统 MUST 拒绝创建
+- **AND** 系统 MUST NOT 持久化实例
+
+#### Scenario: schema 校验失败
+
+- **WHEN** 配置值缺少必填字段、类型错误或包含 schema 未声明的字段
+- **THEN** 系统 MUST 拒绝创建
+- **AND** 错误 MUST 只标识字段和错误类型，MUST NOT 回显字段值
+
+#### Scenario: 实例标识冲突
+
+- **WHEN** 创建请求使用的实例业务标识已存在
+- **THEN** 系统 MUST 拒绝创建并返回冲突错误
+
+### Requirement: 认证源详情必须返回字段级配置视图
+
+系统 SHALL 在管理详情中按插件 schema 返回字段级配置视图。非密钥字段 MUST 返回其值；密钥字段 MUST 只返回已配置或未配置状态。详情 MUST NOT 返回原始 `auth_plugin_attributes`，MUST NOT 返回 schema 未声明的存储字段。
+
+#### Scenario: 详情包含密钥
+
+- **WHEN** 管理员查询一个已配置 OIDC 客户端密钥的实例详情
+- **THEN** 响应 MUST 返回非密钥字段值
+- **AND** 密钥字段 MUST 只返回 `configured` 状态
+- **AND** 响应 MUST NOT 包含密钥值或原始 attributes
+
+#### Scenario: 存储中存在 schema 未声明的字段
+
+- **WHEN** 实例存储的 attributes 包含 schema 未声明的 key
+- **THEN** 详情 MUST NOT 返回该 key
+- **AND** 后续更新 MUST 保留该 key，避免插件升级时丢失数据
+
+### Requirement: 修改认证源必须保持实例身份不可变
+
+系统 SHALL 允许修改实例名称、安全等级、展示排序、本地用户映射字段和插件配置值。实例业务标识和插件标识在创建后 MUST NOT 被修改；切换插件类型 MUST 通过新建实例完成。启用状态 MUST 通过独立的启用/禁用操作修改。
+
+#### Scenario: 修改展示字段
+
+- **WHEN** 管理员修改实例名称、安全等级或展示排序
+- **THEN** 系统 MUST 持久化新值
+- **AND** 实例业务标识和插件标识 MUST 保持不变
+
+#### Scenario: 尝试修改实例标识或插件标识
+
+- **WHEN** 更新请求试图改变实例业务标识或插件标识
+- **THEN** 系统 MUST 拒绝该请求
+
+### Requirement: 密钥更新必须支持保留、替换和显式清除
+
+系统 SHALL 将密钥字段视为只写字段。更新时，密钥字段缺失或为空字符串 MUST 保留原值；非空字符串 MUST 替换原值；显式 `null` MUST 清除原值。必填密钥被清除时，系统 MUST 拒绝更新。
+
+#### Scenario: 留空保留密钥
+
+- **WHEN** 更新请求未提供 OIDC 客户端密钥或提供空字符串
+- **THEN** 系统 MUST 保留已存储的密钥
+
+#### Scenario: 替换密钥
+
+- **WHEN** 更新请求提供新的非空密钥值
+- **THEN** 系统 MUST 用新值替换旧值
+- **AND** 响应 MUST NOT 回显新值
+
+#### Scenario: 清除必填密钥
+
+- **WHEN** 更新请求对必填密钥显式提交 `null`
+- **THEN** 系统 MUST 拒绝更新
+- **AND** 系统 MUST 保留原密钥
+
+### Requirement: 修改必须按插件 schema 重新校验配置
+
+系统 SHALL 在每次更新时按插件 schema 重新校验非密钥配置值，并按提交值整体替换非密钥字段。缺少必填字段、类型错误或包含 schema 未声明的字段时，系统 MUST 拒绝更新且 MUST NOT 改变已存储的配置。
+
+#### Scenario: 更新包含非法字段
+
+- **WHEN** 更新请求包含 schema 未声明的字段或错误类型的值
+- **THEN** 系统 MUST 拒绝更新
+- **AND** 已存储的配置 MUST 保持不变
+
+#### Scenario: 缺少必填字段
+
+- **WHEN** 更新请求缺少一个必填的非密钥字段
+- **THEN** 系统 MUST 拒绝更新
+- **AND** 已存储的配置 MUST 保持不变
+
+### Requirement: 启用和禁用必须立即影响公开认证面
+
+系统 SHALL 在禁用认证源后立即将其从公开认证源列表中移除，并拒绝以该实例发起认证或完成回调。重新启用后，实例 MUST 按展示排序重新出现在公开列表中。
+
+#### Scenario: 禁用认证源
+
+- **WHEN** 管理员禁用一个启用的认证源
+- **THEN** 后续公开认证源列表 MUST 不包含该实例
+- **AND** 使用该实例发起认证或完成回调 MUST 被拒绝
+
+#### Scenario: 重新启用认证源
+
+- **WHEN** 管理员重新启用一个已禁用的认证源
+- **THEN** 该实例 MUST 按排序重新出现在公开认证源列表中
+
+### Requirement: 删除认证源必须是永久删除
+
+系统 SHALL 在删除认证源时永久移除实例记录。删除后，实例 MUST 不出现在管理列表或公开列表中，MUST NOT 再被用于发起认证或完成回调。删除种子实例后，后续启动 MUST NOT 因种子脚本重新插入该实例。
+
+#### Scenario: 删除普通实例
+
+- **WHEN** 管理员删除一个认证源
+- **THEN** 系统 MUST 永久移除该记录
+- **AND** 后续查询 MUST 不再返回该实例
+
+#### Scenario: 删除种子实例后重启
+
+- **WHEN** 管理员删除由种子数据创建的认证源，随后服务重启
+- **THEN** 种子脚本 MUST NOT 重新插入该实例
+
+#### Scenario: 删除后的进行中回调
+
+- **WHEN** 认证源被删除后，仍有回调携带该实例标识
+- **THEN** 系统 MUST 拒绝该回调并返回可理解的认证失败
+- **AND** MUST NOT 建立登录会话
+
+### Requirement: 管理面必须按插件 schema 渲染配置表单
+
+系统 SHALL 在管理页按插件 schema 渲染插件配置字段，并将宿主字段与插件字段分区展示。schema 为空的插件 MUST 只展示宿主字段。遇到不支持的字段类型时，管理页 MUST 显示明确的不可用提示，MUST NOT 静默丢弃该字段。
+
+#### Scenario: 渲染 OIDC 字段
+
+- **WHEN** 管理员选择 OIDC 插件创建认证源
+- **THEN** 管理页 MUST 按 schema 展示 issuer、clientId、clientSecret、redirectUri 和 scopes 字段
+- **AND** 密钥字段 MUST 以只写控件展示
+
+#### Scenario: 空 schema
+
+- **WHEN** 管理员选择没有插件配置字段的密码插件
+- **THEN** 管理页 MUST 只展示宿主字段
+- **AND** 创建请求 MUST 不需要插件配置值
+
+#### Scenario: 不支持的字段类型
+
+- **WHEN** schema 包含管理页不支持的字段类型
+- **THEN** 管理页 MUST 显示明确的不可用提示
+- **AND** MUST NOT 静默提交或丢弃该字段
+
+### Requirement: 管理能力不得改变公开登录契约
+
+系统 SHALL 保持现有公开登录接口的行为不变：公开认证源列表仍只返回已启用且插件可用的实例，认证入口和回调仍按实例校验启用状态和插件标识。管理能力的新增 MUST NOT 让公开响应包含配置值、密钥或禁用实例。
+
+#### Scenario: 公开登录流程回归
+
+- **WHEN** 使用已启用实例完成密码或 OIDC 登录
+- **THEN** 登录流程 MUST 与变更前一致
+- **AND** 公开响应 MUST NOT 包含配置值或密钥
