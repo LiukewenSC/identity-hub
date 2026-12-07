@@ -65,6 +65,20 @@ export function validatePassword({ traceId, username, password, clientId, authen
   )
 }
 
+export function sendVerificationCode({ traceId, email, authenticationPluginInstanceId }) {
+  return http.post(
+    withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/send_verification_code`),
+    { traceId, email }
+  )
+}
+
+export function validateVerificationCode({ traceId, email, code, authenticationPluginInstanceId }) {
+  return http.post(
+    withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/validate_verification_code`),
+    { traceId, email, code }
+  )
+}
+
 export function finishFirstAuth(loginStateId, traceId) {
   return http.post(
     withCsrf('/api/open/v2.0/public/login/finish_first_auth'),

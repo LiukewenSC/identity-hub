@@ -17,13 +17,22 @@ class LoginServiceArchitectureTest {
 
     @Test
     void loginServiceDoesNotDependOnOidcImplementationTypes() {
+        assertNoPluginImplementationDependency(".oidc");
+    }
+
+    @Test
+    void loginServiceDoesNotDependOnSamlImplementationTypes() {
+        assertNoPluginImplementationDependency(".saml");
+    }
+
+    private void assertNoPluginImplementationDependency(String packageFragment) {
         for (Field field : LoginServiceImpl.class.getDeclaredFields()) {
-            assertThat(field.getType().getName()).doesNotContain(".oidc");
+            assertThat(field.getType().getName()).doesNotContain(packageFragment);
         }
         for (Method method : LoginServiceImpl.class.getDeclaredMethods()) {
-            assertThat(method.getReturnType().getName()).doesNotContain(".oidc");
+            assertThat(method.getReturnType().getName()).doesNotContain(packageFragment);
             for (Class<?> parameterType : method.getParameterTypes()) {
-                assertThat(parameterType.getName()).doesNotContain(".oidc");
+                assertThat(parameterType.getName()).doesNotContain(packageFragment);
             }
         }
     }

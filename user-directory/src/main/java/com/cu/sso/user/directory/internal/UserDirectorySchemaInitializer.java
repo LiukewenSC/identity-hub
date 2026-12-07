@@ -39,5 +39,10 @@ public final class UserDirectorySchemaInitializer implements InitializingBean {
     /** 幂等建表，供自动装配与测试显式调用。 */
     public void initialize() {
         jdbcClient.sql(CREATE_UD_ACCOUNT).update();
+        // 邮箱登录必须唯一；SQLite 部分唯一索引允许多个 NULL，但非空邮箱不能重复。
+        jdbcClient.sql("""
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_ud_account_email
+                    ON ud_account(email) WHERE email IS NOT NULL
+                """).update();
     }
 }

@@ -4,6 +4,7 @@ import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
+import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -12,6 +13,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -48,6 +50,20 @@ class PluginContractViewTest {
     void bootstrapDeliversHostRuntimeHandles() {
         assertTrue(declaredNames(PluginBootstrap.class).containsAll(
                 List.of("dataSource", "traceTtlSeconds", "setting")));
+    }
+
+    @Test
+    void verificationCodeRequestCarriesOnlyChallengeInputs() {
+        AuthenticationPluginInstanceView instance = new AuthenticationPluginInstanceView(
+                "email-code", "system_plugin_email_code", "Email Login", "{}");
+        VerificationCodeRequest request = new VerificationCodeRequest(instance, "user@example.com", null);
+
+        assertEquals(Set.of("authenticationPluginInstanceView", "destination", "code"),
+                accessorNames(VerificationCodeRequest.class));
+        assertEquals(instance, request.getAuthenticationPluginInstanceView());
+        assertEquals("user@example.com", request.getDestination());
+        assertNull(request.getCode());
+        assertReadonly(VerificationCodeRequest.class);
     }
 
     /** 视图不得有 setter：插件改动作废后仍以为已落库，是最难排查的一类缺陷。 */

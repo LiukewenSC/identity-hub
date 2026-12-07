@@ -231,6 +231,11 @@ body {
   color: #fff;
 }
 
+.authentication-plugin-instance-icon.email {
+  background: linear-gradient(135deg, #7b61ff, #b197fc);
+  color: #fff;
+}
+
 .authentication-plugin-instance-icon.external {
   background: linear-gradient(135deg, #30a46c, #8ce99a);
   color: #fff;

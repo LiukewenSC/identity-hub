@@ -2,9 +2,12 @@ package com.cu.sso.server.service.impl;
 
 import com.cu.sso.plugin.core.InlineAuthenticationPlugin;
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
+import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
 import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
+import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
+import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthTrace;
@@ -41,6 +44,8 @@ class AuthenticationCompletionServiceTest {
             new AuthenticationCompletionService(traceRepository);
     private final RedirectAuthenticationPlugin redirectPlugin = mock(RedirectAuthenticationPlugin.class);
     private final InlineAuthenticationPlugin inlinePlugin = mock(InlineAuthenticationPlugin.class);
+    private final VerificationCodeAuthenticationPlugin verificationCodePlugin =
+            mock(VerificationCodeAuthenticationPlugin.class);
 
     @Test
     void rejectsUnresolvableTraceBeforeEvaluatingProtocol() {
@@ -159,6 +164,76 @@ class AuthenticationCompletionServiceTest {
         assertThat(result.getLoginStateId()).isEqualTo("login-1");
     }
 
+    @Test
+    void verificationCodeSendValidatesTraceWithoutRecordingIdentity() {
+        when(verificationCodePlugin.authenticationPluginId()).thenReturn("system_plugin_email_code");
+        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
+        when(verificationCodePlugin.sendCode(any(VerificationCodeRequest.class), any())).thenReturn(60);
+
+        int resendAfterSeconds = service.requestVerificationCode(
+                verificationCodePlugin, emailAuth(), "trace-1", "user@example.com");
+
+        assertThat(resendAfterSeconds).isEqualTo(60);
+        verify(verificationCodePlugin).sendCode(
+                org.mockito.ArgumentMatchers.argThat(request ->
+                        "user@example.com".equals(request.getDestination()) && request.getCode() == null),
+                any());
+        verify(traceRepository, never()).updateAuthResult(any(), any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean());
+        verify(traceRepository, never()).consumeTrace(any());
+    }
+
+    @Test
+    void verificationCodeVerifyRecordsAuthenticatedResult() {
+        when(verificationCodePlugin.authenticationPluginId()).thenReturn("system_plugin_email_code");
+        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
+        when(verificationCodePlugin.verifyCode(any(VerificationCodeRequest.class), any()))
+                .thenReturn(AuthResult.success("admin", "usr_admin_001", "Administrator"));
+        when(traceRepository.updateAuthResult("trace-1", "admin", "usr_admin_001",
+                "Administrator", null, true)).thenReturn(1);
+
+        AuthResult result = service.completeVerificationCode(
+                verificationCodePlugin, emailAuth(), "trace-1", "user@example.com", "123456");
+
+        assertThat(result.isSuccess()).isTrue();
+        assertThat(result.getTraceId()).isEqualTo("trace-1");
+        assertThat(result.getLoginStateId()).isEqualTo("login-1");
+        verify(traceRepository).updateAuthResult("trace-1", "admin", "usr_admin_001",
+                "Administrator", null, true);
+    }
+
+    @Test
+    void verificationCodeVerifyFailureDoesNotRecordIdentity() {
+        when(verificationCodePlugin.authenticationPluginId()).thenReturn("system_plugin_email_code");
+        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
+        when(verificationCodePlugin.verifyCode(any(VerificationCodeRequest.class), any()))
+                .thenReturn(AuthResult.failure(PluginErrorCode.VERIFICATION_CODE_INVALID, "Invalid code"));
+
+        AuthResult result = service.completeVerificationCode(
+                verificationCodePlugin, emailAuth(), "trace-1", "user@example.com", "000000");
+
+        assertThat(result.isSuccess()).isFalse();
+        assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
+        verify(traceRepository, never()).updateAuthResult(any(), any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean());
+    }
+
+    @Test
+    void mapsVerificationCodeWireCodesToHostErrorCodes() {
+        assertThat(AuthenticationCompletionService.resolveErrorCode("VERIFICATION_CODE_INVALID"))
+                .isEqualTo(ErrorCode.VERIFICATION_CODE_INVALID);
+        assertThat(AuthenticationCompletionService.resolveErrorCode("VERIFICATION_CODE_EXPIRED"))
+                .isEqualTo(ErrorCode.VERIFICATION_CODE_EXPIRED);
+        assertThat(AuthenticationCompletionService.resolveErrorCode("VERIFICATION_CODE_ATTEMPTS_EXCEEDED"))
+                .isEqualTo(ErrorCode.VERIFICATION_CODE_ATTEMPTS_EXCEEDED);
+        assertThat(AuthenticationCompletionService.resolveErrorCode("VERIFICATION_CODE_RESEND_TOO_SOON"))
+                .isEqualTo(ErrorCode.VERIFICATION_CODE_RESEND_TOO_SOON);
+        assertThat(AuthenticationCompletionService.resolveErrorCode("EMAIL_SEND_FAILED"))
+                .isEqualTo(ErrorCode.EMAIL_SEND_FAILED);
+        assertThat(AuthenticationCompletionService.resolveErrorCode("INVALID_EMAIL_ADDRESS"))
+                .isEqualTo(ErrorCode.INVALID_EMAIL_ADDRESS);
+    }
+
     private void stubResolvableTrace() {
         when(redirectPlugin.authenticationPluginId()).thenReturn("system_plugin_oidc");
         when(redirectPlugin.resolveTraceId(any(RedirectCallbackRequest.class)))
@@ -193,12 +268,24 @@ class AuthenticationCompletionServiceTest {
         return trace;
     }
 
+    private AuthTrace emailTrace() {
+        AuthTrace trace = trace();
+        trace.setAuthenticationPluginId("system_plugin_email_code");
+        trace.setAuthenticationPluginInstanceId("email-code");
+        trace.setAuthenticationPluginInstanceUuid("auth_uuid_email_code");
+        return trace;
+    }
+
     private AuthenticationPluginInstance auth() {
         return auth("oidc", "system_plugin_oidc", "auth_uuid_oidc");
     }
 
     private AuthenticationPluginInstance passwordAuth() {
         return auth("password", "system_plugin_password", "auth_uuid_password");
+    }
+
+    private AuthenticationPluginInstance emailAuth() {
+        return auth("email-code", "system_plugin_email_code", "auth_uuid_email_code");
     }
 
     private AuthenticationPluginInstance auth(String authenticationPluginInstanceId, String pluginId, String uuid) {

@@ -1,0 +1,50 @@
+package com.cu.sso.plugin.email;
+
+import com.cu.sso.plugin.core.host.PluginBootstrap;
+import com.cu.sso.user.directory.UserDirectory;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.context.annotation.Bean;
+
+/**
+ * 邮箱验证码插件的自动装配：宿主只需添加本模块依赖即可获得插件，
+ * 数据源与轨迹有效期统一从 {@link PluginBootstrap} 获取。
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
+@AutoConfiguration
+public class EmailCodePluginAutoConfiguration {
+
+    @Bean
+    public EmailCodeGenerator emailCodeGenerator() {
+        return new EmailCodeGenerator();
+    }
+
+    @Bean
+    public EmailCodeHasher emailCodeHasher() {
+        return new EmailCodeHasher();
+    }
+
+    @Bean
+    public EmailCodeSender emailCodeSender() {
+        return new SmtpEmailCodeSender();
+    }
+
+    @Bean
+    public EmailCodeChallengeRepository emailCodeChallengeRepository(PluginBootstrap bootstrap) {
+        return new JdbcEmailCodeChallengeRepository(bootstrap.dataSource());
+    }
+
+    @Bean
+    public EmailCodePlugin emailCodePlugin(UserDirectory userDirectory,
+                                           EmailCodeChallengeRepository challengeRepository,
+                                           EmailCodeGenerator codeGenerator,
+                                           EmailCodeHasher codeHasher,
+                                           EmailCodeSender emailCodeSender,
+                                           PluginBootstrap bootstrap) {
+        EmailCodePlugin plugin = new EmailCodePlugin(userDirectory, challengeRepository,
+                codeGenerator, codeHasher, emailCodeSender);
+        plugin.initialize(bootstrap);
+        return plugin;
+    }
+}
