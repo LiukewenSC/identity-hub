@@ -77,6 +77,8 @@ public enum ErrorCode {
     OIDC_TOKEN_EXCHANGE_FAILED("OIDC_TOKEN_EXCHANGE_FAILED", "OIDC token exchange failed"),
     /** OIDC state 无效、过期或已消费。 */
     OIDC_INVALID_STATE("OIDC_INVALID_STATE", "Invalid or expired OIDC state"),
+    /** 通用协议状态无效，例如 SAML RelayState/Cookie 不匹配或协议上下文已被消费。 */
+    INVALID_PROTOCOL_STATE("INVALID_PROTOCOL_STATE", "Invalid or expired authentication protocol state"),
     /** OIDC ID Token 校验失败。 */
     OIDC_INVALID_ID_TOKEN("OIDC_INVALID_ID_TOKEN", "Invalid OIDC ID token"),
     /** 服务内部错误。 */

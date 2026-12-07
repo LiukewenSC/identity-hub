@@ -221,6 +221,7 @@ async function onSelectInstance(src) {
         throw new Error('Redirect authentication did not return a location URL')
       }
       bindOidcState(data.locationURL)
+      bindSamlRelayState(data.locationURL)
       window.location.href = data.locationURL
     }
   } catch (err) {
@@ -233,6 +234,18 @@ function bindOidcState(locationUrl) {
   const state = new URL(locationUrl, window.location.origin).searchParams.get('state')
   if (state) {
     document.cookie = `oidc_state=${encodeURIComponent(state)}; Path=/; SameSite=Lax`
+  }
+}
+
+// 将 SAML RelayState 绑定到当前浏览器，回调时由后端比对 Cookie。
+// HTTPS 跨站 POST 需要 SameSite=None; Secure；本地 HTTP 使用 Lax。
+function bindSamlRelayState(locationUrl) {
+  const relayState = new URL(locationUrl, window.location.origin).searchParams.get('RelayState')
+  if (relayState) {
+    const attributes = window.location.protocol === 'https:'
+      ? '; Path=/; SameSite=None; Secure'
+      : '; Path=/; SameSite=Lax'
+    document.cookie = `saml_relay_state=${encodeURIComponent(relayState)}${attributes}`
   }
 }
 

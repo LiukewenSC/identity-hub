@@ -9,7 +9,8 @@ identity-hub (聚合父工程, packaging=pom)
 ├── sso-server                     主模块，可执行 jar（Spring Boot 4.1 / Java 21）
 ├── authentication-plugin-core     认证源插件契约，纯 Java，零 Spring、零 JDBC
 ├── authentication-plugin-oidc     OIDC 认证源插件
-└── authentication-plugin-password 密码认证源插件
+├── authentication-plugin-password 密码认证源插件
+└── authentication-plugin-saml     SAML 2.0 认证源插件
 ```
 
 依赖方向单向：插件模块与主模块都只依赖 `authentication-plugin-core`；插件模块不引用主模块的任何类型。主模块依赖插件模块，仅仅为了把它们的 Bean 带进容器。
@@ -24,7 +25,10 @@ identity-hub (聚合父工程, packaging=pom)
 | `sqlite-jdbc` | `sso-server`（插件模块仅 test 作用域） | 数据源由宿主提供 |
 | `spring-security-crypto` | `sso-server` | BCrypt 在宿主侧凭据校验实现内 |
 | `nimbus-jose-jwt` | `authentication-plugin-oidc` | 只有 OIDC 插件解析 JWT |
+| `opensaml-saml-api`、`opensaml-saml-impl` | `authentication-plugin-saml` | 只有 SAML 插件解析/校验 SAML XML 与签名 |
+| `bcprov-jdk18on` | `authentication-plugin-saml` | OpenSAML 的 EC 曲线注册需要 BouncyCastle 运行时支持 |
 | `spring-boot-autoconfigure`、`spring-jdbc`、`spring-web` | `authentication-plugin-oidc` | 装配、访问宿主数据源、协议 HTTP |
+| `spring-boot-autoconfigure`、`spring-jdbc`、`spring-web` | `authentication-plugin-saml` | 装配、访问宿主数据源、Redirect binding URL |
 | `spring-boot-autoconfigure` | `authentication-plugin-password` | 仅装配 |
 | `spring-boot-maven-plugin` | 只在 `sso-server` | 只有主模块需要可执行 jar |
 
@@ -40,6 +44,28 @@ java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar
 
 OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRET` → `data/oidc-client-secret.txt`。两者都不存在时，`DataInitializer` 打印告警并跳过注入。
 
+## SAML 认证源
+
+SAML 2.0 认证源插件标识为 `system_plugin_saml`。实例的全部私有配置放在 `auth_plugin_attributes`，示例：
+
+```json
+{
+  "idpEntityId": "idp-demo3",
+  "idpSsoUrl": "http://localhost:9010/saml/sso",
+  "spEntityId": "identity-hub-sp",
+  "acsUrl": "http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback",
+  "idpCertificate": "MIIC...",
+  "nameIdFormat": "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+  "displayNameAttribute": "displayName"
+}
+```
+
+- 必填：`idpEntityId`、`idpSsoUrl`、`spEntityId`、`acsUrl`、`idpCertificate`。
+- `idpCertificate` 支持原始 Base64 或 PEM；示例中的 `MIIC...` 是占位符，实际值来自 IdP 的 `/saml/metadata?id=<applicationId>`。
+- 本地账号映射使用 NameID，字段由实例的 `user_field_mapping` 决定；`displayNameAttribute` 只影响展示名。
+- 示例实例：`authentication_plugin_instance_id=saml`、`authentication_plugin_id=system_plugin_saml`、`user_field_mapping=username`。
+- 浏览器绑定 Cookie 为 `saml_relay_state`，前端代码在 `frontend/src/views/LoginPage.vue`，修改后需要重新执行 `npm run build`。
+- 本地联调步骤见 `docs/SAML本地联调.md`；自动联调脚本为 `scripts/saml-live-e2e.ps1`。
 
 ## 新增一个认证源插件模块
 
@@ -64,4 +90,5 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 - `docs/登录流程完全指南.md`：接口清单、状态机、逐步时序与数据模型
 - `docs/登录流程核心设计决策说明.md`：每层复杂度解决什么问题，含"接口插件化 → 模块插件化"的边界说明
 - `docs/登录流程详解.md`：早期逐层拆解
+- `docs/SAML本地联调.md`：kw-idp-simple SAML 应用创建、证书获取、实例配置与端到端联调
 - `openspec/specs/`：已发布的能力契约；`openspec/changes/`：进行中的变更
