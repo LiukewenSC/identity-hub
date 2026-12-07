@@ -59,6 +59,40 @@ export function deleteSource(instanceId) {
   return http.delete(`/authentication-sources/${encodeURIComponent(instanceId)}`)
 }
 
+// ── 应用插件目录与实例 CRUD ──────────────────────────────────────
+
+export function listApplicationPlugins() {
+  return http.get('/application-plugins')
+}
+
+export function listApplicationPluginInstances() {
+  return http.get('/application-plugin-instances')
+}
+
+export function getApplicationPluginInstance(instanceId) {
+  return http.get(`/application-plugin-instances/${encodeURIComponent(instanceId)}`)
+}
+
+export function createApplicationPluginInstance(payload) {
+  return http.post('/application-plugin-instances', payload)
+}
+
+export function updateApplicationPluginInstance(instanceId, payload) {
+  return http.put(`/application-plugin-instances/${encodeURIComponent(instanceId)}`, payload)
+}
+
+export function setApplicationPluginInstanceEnabled(instanceId, enabled) {
+  return http.patch(`/application-plugin-instances/${encodeURIComponent(instanceId)}/enabled`, { enabled })
+}
+
+export function setApplicationPluginInstanceDefault(instanceId, defaultApplication) {
+  return http.patch(`/application-plugin-instances/${encodeURIComponent(instanceId)}/default`, { defaultApplication })
+}
+
+export function deleteApplicationPluginInstance(instanceId) {
+  return http.delete(`/application-plugin-instances/${encodeURIComponent(instanceId)}`)
+}
+
 export function errorMessage(error) {
   return error?.response?.data?.message || error?.message || '请求失败'
 }

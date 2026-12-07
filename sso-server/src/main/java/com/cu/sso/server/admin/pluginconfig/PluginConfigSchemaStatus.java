@@ -1,4 +1,4 @@
-package com.cu.sso.server.admin.authentication.schema;
+package com.cu.sso.server.admin.pluginconfig;
 
 /**
  * 插件配置 schema 的加载状态。

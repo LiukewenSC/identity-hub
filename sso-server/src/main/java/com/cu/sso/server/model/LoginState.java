@@ -20,8 +20,8 @@ public class LoginState {
     /** 登录流程类型；initLoginState 固定写入 sso。 */
     private String loginFlow;
 
-    /** 目标应用 ID；来自 sp_code 载荷，未携带时使用默认应用 demo_app。 */
-    private String applicationId;
+    /** 目标应用插件实例 ID；来自 sp_code 载荷，未携带时使用默认应用。 */
+    private String applicationPluginInstanceId;
 
     /** 目标应用名称，用于登录页展示。 */
     private String applicationName;
@@ -92,12 +92,12 @@ public class LoginState {
         this.loginFlow = loginFlow;
     }
 
-    public String getApplicationId() {
-        return applicationId;
+    public String getApplicationPluginInstanceId() {
+        return applicationPluginInstanceId;
     }
 
-    public void setApplicationId(String applicationId) {
-        this.applicationId = applicationId;
+    public void setApplicationPluginInstanceId(String applicationPluginInstanceId) {
+        this.applicationPluginInstanceId = applicationPluginInstanceId;
     }
 
     public String getApplicationName() {

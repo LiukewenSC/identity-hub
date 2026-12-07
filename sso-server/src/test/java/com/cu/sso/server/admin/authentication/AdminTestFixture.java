@@ -6,6 +6,7 @@ import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthType;
 import com.cu.sso.server.admin.authentication.schema.PluginConfigSchemaCatalog;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.controller.GlobalExceptionHandler;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
@@ -42,7 +43,8 @@ final class AdminTestFixture {
     static AuthenticationSourceAdminService service(InMemoryInstanceRepository repository,
                                                    PluginRegistry registry) {
         PluginConfigSchemaCatalog catalog = new PluginConfigSchemaCatalog(registry, MAPPER);
-        return new AuthenticationSourceAdminService(repository, registry, catalog, MAPPER);
+        return new AuthenticationSourceAdminService(
+                repository, registry, catalog, new PluginConfigAttributesCodec(MAPPER));
     }
 
     static MockMvc mvc(AuthenticationSourceAdminService service) {

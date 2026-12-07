@@ -1,4 +1,4 @@
-package com.cu.sso.server.admin.authentication.schema;
+package com.cu.sso.server.admin.pluginconfig;
 
 /**
  * 单个插件的 schema 加载结果：状态、解析后的 schema 或错误说明。

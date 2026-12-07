@@ -3,6 +3,7 @@ package com.cu.sso.server.application;
 import com.cu.sso.application.oauth2.support.OAuth2EndpointException;
 import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
 import com.cu.sso.application.oauth2.support.OAuth2UserInfoService;
+import com.cu.sso.application.oidc.OidcTokenService;
 import com.cu.sso.server.controller.dto.FetchResultResponse;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
@@ -52,6 +53,8 @@ class ApplicationPluginIntegrationTest {
     OAuth2TokenEndpointService tokenEndpointService;
     @Autowired
     OAuth2UserInfoService userInfoService;
+    @Autowired
+    OidcTokenService oidcTokenService;
 
     @Test
     void completesOAuth2ApplicationFlowEndToEnd() throws Exception {
@@ -112,6 +115,67 @@ class ApplicationPluginIntegrationTest {
         assertThatThrownBy(() -> tokenEndpointService.exchange("oauth2", tokenParams, null))
                 .isInstanceOf(OAuth2EndpointException.class)
                 .hasMessageContaining("Invalid or expired authorization code");
+    }
+
+    @Test
+    void completesOidcApplicationFlowEndToEnd() throws Exception {
+        String redirectUri = "http://localhost:8080/login/oauth2/code/identity-hub-oidc";
+        MockHttpServletRequest authorizeRequest = new MockHttpServletRequest("GET", "/application/oidc/authorize");
+        authorizeRequest.setServerName("localhost");
+        authorizeRequest.setServerPort(9002);
+        authorizeRequest.addParameter("client_id", "identity-hub-oidc-demo");
+        authorizeRequest.addParameter("redirect_uri", redirectUri);
+        authorizeRequest.addParameter("response_type", "code");
+        authorizeRequest.addParameter("state", "oidc-state");
+        authorizeRequest.addParameter("scope", "openid profile email");
+        authorizeRequest.addParameter("nonce", "oidc-nonce");
+        MockHttpServletResponse authorizeResponse = new MockHttpServletResponse();
+
+        authorizationService.authorize("oidc", authorizeRequest, authorizeResponse);
+
+        String redirect = authorizeResponse.getRedirectedUrl();
+        assertThat(redirect).contains("/frontend/login/#/login?loginStateId=LS_");
+        String loginStateId = redirect.substring(redirect.indexOf("loginStateId=") + "loginStateId=".length());
+
+        Cookie bindingCookie = cookie(authorizeResponse, "idaas_login_flow");
+        assertThat(bindingCookie).isNotNull();
+        LoginState loginState = loginStateRepository.findById(loginStateId).orElseThrow();
+
+        MockHttpServletRequest loginRequest = new MockHttpServletRequest("GET", "/api/open/v2.0/public/login/list_first_authns");
+        loginRequest.setCookies(bindingCookie);
+        loginService.listFirstAuthns(loginState);
+
+        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
+        authTraceRepository.updateAuthResult(
+                begin.getTraceId(), "admin", "usr_admin_001", "Administrator", null, true);
+
+        MockHttpServletResponse finishResponse = new MockHttpServletResponse();
+        loginService.finishFirstAuth(loginState, begin.getTraceId(), loginRequest, finishResponse);
+        LoginState completed = loginStateRepository.findById(loginStateId).orElseThrow();
+        assertThat(completed.getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
+
+        FetchResultResponse fetch = loginService.fetchResult(
+                completed, new MockHttpServletRequest(), new MockHttpServletResponse());
+        assertThat(fetch.getCrossSiteRedirectDirective().getAction()).isEqualTo(redirectUri);
+        String code = fetch.getCrossSiteRedirectDirective().getParameters().stream()
+                .filter(parameter -> "code".equals(parameter.getKey()))
+                .findFirst().orElseThrow().getValue();
+
+        Map<String, String> tokenParams = new HashMap<>();
+        tokenParams.put("grant_type", "authorization_code");
+        tokenParams.put("code", code);
+        tokenParams.put("client_id", "identity-hub-oidc-demo");
+        tokenParams.put("client_secret", "identity-hub-oidc-secret");
+        tokenParams.put("redirect_uri", redirectUri);
+        var token = oidcTokenService.exchange("oidc", tokenParams, null, "http://localhost:9001");
+
+        assertThat(token.accessToken()).isNotBlank();
+        assertThat(token.idToken()).isNotBlank();
+
+        Map<String, Object> claims = userInfoService.userInfo(
+                "oidc", "Bearer " + token.accessToken());
+        assertThat(claims.get("sub")).isEqualTo("usr_admin_001");
+        assertThat(claims.get("preferred_username")).isEqualTo("admin");
     }
 
     private Cookie cookie(MockHttpServletResponse response, String name) {

@@ -1,6 +1,6 @@
 package com.cu.sso.application.oauth2.support;
 
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import java.util.ArrayList;
@@ -26,7 +26,7 @@ public class OAuth2ApplicationConfigParser {
     }
 
     /** 解析应用私有配置。 */
-    public OAuth2ApplicationConfig parse(ApplicationInstanceView application) {
+    public OAuth2ApplicationConfig parse(ApplicationPluginInstanceView application) {
         try {
             JsonNode root = objectMapper.readTree(application.getAttributes());
             if (root == null || !root.isObject()) {

@@ -15,8 +15,8 @@ public class SpCodePayload {
     /** SP 的回跳地址（redirect_uri），授权码回送目标。 */
     private String spRedirectUrl;
 
-    /** 发起 SSO 的目标应用 ID，init_login_state 时据此加载应用。 */
-    private String applicationId;
+    /** 发起 SSO 的目标应用插件实例 ID，init_login_state 时据此加载应用。 */
+    private String applicationPluginInstanceId;
 
     /** 回跳 HTTP 方法；当前构造时固定为 GET。 */
     private String httpMethod;
@@ -38,12 +38,12 @@ public class SpCodePayload {
         this.spRedirectUrl = spRedirectUrl;
     }
 
-    public String getApplicationId() {
-        return applicationId;
+    public String getApplicationPluginInstanceId() {
+        return applicationPluginInstanceId;
     }
 
-    public void setApplicationId(String applicationId) {
-        this.applicationId = applicationId;
+    public void setApplicationPluginInstanceId(String applicationPluginInstanceId) {
+        this.applicationPluginInstanceId = applicationPluginInstanceId;
     }
 
     public String getHttpMethod() {

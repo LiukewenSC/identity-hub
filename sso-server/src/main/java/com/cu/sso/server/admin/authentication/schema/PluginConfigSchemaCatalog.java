@@ -2,6 +2,10 @@ package com.cu.sso.server.admin.authentication.schema;
 
 import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaParser;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;

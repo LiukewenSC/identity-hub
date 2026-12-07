@@ -1,68 +1,106 @@
-﻿# application-plugin-instance Specification
+# application-plugin-instance Specification
 
 ## Purpose
 
-瀹氫箟搴旂敤浣滀负鎻掍欢瀹炰緥鐨勬敞鍐屻€佽В鏋愩€侀粯璁ゅ簲鐢ㄤ笌鎻掍欢绉佹湁閰嶇疆杈圭晫锛屼娇鍚屼竴搴旂敤鎻掍欢鍙互鎵胯浇澶氫釜鐩镐簰闅旂鐨?SP 搴旂敤锛屽苟鐢辨彃浠惰В閲婂悇鑷崗璁厤缃€?
+定义应用作为应用插件实例的注册、解析、默认应用与插件私有配置边界，使同一应用插件可以承载多个相互隔离的协议应用，并由插件解释各自协议配置。
 
 ## Requirements
 
-### Requirement: 搴旂敤蹇呴』鏄簲鐢ㄦ彃浠朵笅鐨勫疄渚?
-绯荤粺 SHALL 灏嗘瘡涓簲鐢ㄦ敞鍐屼负鏌愪釜搴旂敤鎻掍欢涓嬬殑瀹炰緥銆傚疄渚?MUST 鍖呭惈绋冲畾鐨勫簲鐢ㄦ爣璇嗐€佸簲鐢ㄥ悕绉般€乣applicationPluginId`銆佸簲鐢ㄩ敭銆佹彃浠剁鏈夐厤缃笌鍚敤鐘舵€併€傚簲鐢ㄩ敭 MUST 鍦ㄥ悓涓€涓?`applicationPluginId` 涓嬪敮涓€锛屼笉鍚屾彃浠朵箣闂?MAY 澶嶇敤鐩稿悓鐨勫簲鐢ㄩ敭銆?
-#### Scenario: 鍚屼竴鎻掍欢閰嶇疆澶氫釜搴旂敤
+### Requirement: 应用必须是应用插件实例
 
-- **WHEN** 绯荤粺涓哄悓涓€ OIDC 鎻掍欢娉ㄥ唽涓や釜搴旂敤骞跺垎鍒厤缃笉鍚岀殑瀹㈡埛绔瘑閽ヤ笌鍥炶皟鍦板潃
-- **THEN** 涓や釜搴旂敤 MUST 鑳界嫭绔嬪彂璧锋巿鏉冧笌瀹屾垚 token 浜ゆ崲
-- **AND** 涓€涓簲鐢ㄧ殑閰嶇疆 MUST NOT 琚彟涓€涓簲鐢ㄤ娇鐢?
-#### Scenario: 涓嶅悓鎻掍欢澶嶇敤搴旂敤閿?
-- **WHEN** OAuth2 搴旂敤涓?OIDC 搴旂敤浣跨敤鐩稿悓鐨?`client_id`
-- **THEN** 绯荤粺 MUST 鑳芥寜 `applicationPluginId` 鍜屽簲鐢ㄩ敭鍒嗗埆瑙ｆ瀽鍒板悇鑷殑搴旂敤瀹炰緥
-- **AND** MUST NOT 鍙戠敓璺ㄦ彃浠朵覆鐢?
-### Requirement: 鎻掍欢绉佹湁閰嶇疆蹇呴』涓庡簲鐢ㄥ疄渚嬬粦瀹?
-绯荤粺 SHALL 灏嗘彃浠剁鏈夐厤缃繚瀛樺湪搴旂敤瀹炰緥鐨?`application_plugin_attributes` 涓紝骞剁敱瀵瑰簲鎻掍欢瑙ｉ噴銆傚涓?MUST NOT 浠ュ崗璁鏈夎涔夎В閲?attributes锛汳UST NOT 鍦ㄥ叕寮€鎺堟潈鍝嶅簲鎴栧簲鐢ㄦ棩蹇椾腑杩斿洖 attributes锛涘彈淇＄鐞嗛潰 MAY 杩斿洖 schema 娲剧敓鐨勫瓧娈电骇瑙嗗浘锛屼絾瀵嗛挜瀛楁 MUST 鍙繑鍥為厤缃姸鎬併€?
-#### Scenario: 鍏紑鎺堟潈闈笉娉勯湶瀹㈡埛绔瘑閽?
-- **WHEN** 瀹㈡埛绔彂璧?OAuth2 鎴?OIDC 鎺堟潈
-- **THEN** 鍝嶅簲 MUST NOT 鍖呭惈 `application_plugin_attributes` 鎴栧叾涓殑 `client_secret`
-- **AND** 閿欒鍝嶅簲 MUST NOT 鍥炴樉璇ュ簲鐢ㄩ厤缃唴瀹?
-#### Scenario: 鎻掍欢閰嶇疆缂哄け鎴栭潪娉?
-- **WHEN** 搴旂敤瀹炰緥鐨?attributes 缂哄皯璇ユ彃浠惰姹傜殑閰嶇疆鎴栨牸寮忛潪娉?- **THEN** 绯荤粺 MUST 鎷掔粷璇ュ簲鐢ㄧ殑鎺堟潈璇锋眰
-- **AND** 閿欒鍝嶅簲 MUST NOT 娉勯湶 attributes 鍐呭
+系统 SHALL 将每个应用注册为某个应用插件下的 `application_plugin_instance`。实例 MUST 包含稳定的 `applicationPluginInstanceId`、`applicationPluginInstanceKey`、`applicationPluginId`、名称、插件私有属性、启用状态与默认标记。`applicationPluginInstanceId` MUST 全局唯一；`applicationPluginInstanceKey` MUST 在同一 `applicationPluginId` 下唯一；两者创建后 MUST NOT 被修改。
 
-### Requirement: 搴旂敤蹇呴』鍙寜鎻掍欢鏍囪瘑涓庡簲鐢ㄩ敭瑙ｆ瀽
+#### Scenario: 同一插件配置多个应用
+- **WHEN** 系统为同一 OIDC 插件注册两个实例并分别配置不同的客户端密钥与回调地址
+- **THEN** 两个实例 MUST 能独立发起授权与完成 token 交换
+- **AND** 一个实例的配置 MUST NOT 被另一个实例使用
 
-绯荤粺 SHALL 鎻愪緵鎸?`applicationPluginId` 涓庡簲鐢ㄩ敭鏌ヨ搴旂敤瀹炰緥鐨勫涓昏兘鍔涳紝渚涙彃浠跺湪鎺堟潈鍏ュ彛瑙ｆ瀽鐩爣搴旂敤銆傚涓?MUST 鍙繑鍥炲凡鍚敤鐨勫簲鐢紱鏈懡涓椂 MUST 杩斿洖绌虹粨鏋滆€屼笉鏄垱寤哄簲鐢ㄦ垨鍥為€€鍒伴粯璁ゅ簲鐢ㄣ€?
-#### Scenario: 鎸?client_id 瑙ｆ瀽 OIDC 搴旂敤
+#### Scenario: 不同插件复用相同实例键
+- **WHEN** OAuth2 应用与 OIDC 应用使用相同的 `applicationPluginInstanceKey`
+- **THEN** 系统 MUST 按 `applicationPluginId` 和 `applicationPluginInstanceKey` 分别解析到各自实例
+- **AND** MUST NOT 发生跨插件串用
 
-- **WHEN** OIDC 鎻掍欢浠?`client_id` 浣滀负搴旂敤閿煡璇㈠簲鐢?- **THEN** 瀹夸富 MUST 杩斿洖鍚屼竴鎻掍欢涓嬪尮閰嶈閿殑鍚敤搴旂敤
-- **AND** 鎻掍欢 MUST 浣跨敤璇ュ疄渚嬬殑閰嶇疆鏍￠獙鍥炶皟鍦板潃涓庡鎴风鍑嵁
+#### Scenario: 实例身份不可变
+- **WHEN** 修改请求尝试更改 `applicationPluginInstanceId`、`applicationPluginId` 或 `applicationPluginInstanceKey`
+- **THEN** 系统 MUST 拒绝修改
+- **AND** MUST NOT 改变已存储的实例
 
-#### Scenario: 鏈煡搴旂敤閿?
-- **WHEN** 鎺堟潈璇锋眰鎼哄甫鏈櫥璁扮殑 `client_id`
-- **THEN** 绯荤粺 MUST 鎷掔粷璇ユ巿鏉冭姹?- **AND** MUST NOT 鍥為€€鍒伴粯璁ゅ簲鐢ㄦ垨鍏朵粬搴旂敤
+### Requirement: 插件私有配置必须与应用实例绑定
 
-### Requirement: 鍋滅敤搴旂敤蹇呴』鎷掔粷鎺堟潈
+系统 SHALL 将插件私有配置保存在应用实例的 `application_plugin_attributes` 中，并由对应插件解释。宿主 MUST NOT 以协议私有语义解释 attributes；MUST NOT 在公开授权响应或应用日志中返回 attributes；受信管理面 MAY 返回 schema 派生的字段级视图，但密钥字段 MUST 只返回配置状态。
 
-绯荤粺 SHALL 鍦ㄨВ鏋愬簲鐢ㄦ椂鏍￠獙鍚敤鐘舵€併€傚凡鍋滅敤鐨勫簲鐢?MUST NOT 鍙戣捣鏂扮殑鎺堟潈锛屼篃 MUST NOT 浣跨敤宸叉湁鐧诲綍鎬佸畬鎴愬洖璺炽€?
-#### Scenario: 鍋滅敤搴旂敤鍙戣捣鎺堟潈
+#### Scenario: 公开授权面不泄露客户端密钥
+- **WHEN** 客户端发起 OAuth2 或 OIDC 授权
+- **THEN** 响应 MUST NOT 包含 `application_plugin_attributes` 或其中的 `clientSecret`
+- **AND** 错误响应 MUST NOT 回显该实例的配置内容
 
-- **WHEN** 瀹㈡埛绔娇鐢ㄥ凡鍋滅敤搴旂敤鐨?`client_id` 璁块棶鎺堟潈鍏ュ彛
-- **THEN** 绯荤粺 MUST 鎷掔粷璇ヨ姹?- **AND** MUST NOT 鍒涘缓鐧诲綍鎬佹垨绛惧彂鎺堟潈鐮?
-#### Scenario: 搴旂敤鍦ㄧ櫥褰曡繃绋嬩腑琚仠鐢?
-- **WHEN** 鐧诲綍瀹屾垚鏃舵墍灞炲簲鐢ㄥ凡琚仠鐢?- **THEN** 绯荤粺 MUST 鎷掔粷鐢熸垚璺ㄧ珯璺宠浆鎸囦护
-- **AND** MUST NOT 寤虹珛鏂扮殑鐧诲綍浼氳瘽鎴栫鍙戝崗璁嚟鎹?
-### Requirement: 榛樿搴旂敤蹇呴』鏀寔鏃?SP 鐨勭洿鎺ョ櫥褰?
-绯荤粺 SHALL 鍏佽鏍囪涓€涓惎鐢ㄧ殑搴旂敤涓洪粯璁ゅ簲鐢ㄣ€傛湭鎼哄甫 SP 鎺堟潈涓婁笅鏂囩殑鐩存帴鐧诲綍 MUST 浣跨敤榛樿搴旂敤锛涢粯璁ゅ簲鐢ㄤ笉瀛樺湪鎴栧凡鍋滅敤鏃?MUST 杩斿洖鏄庣‘鐨勫け璐ワ紝鑰屼笉鏄潤榛橀€夋嫨浠绘剰搴旂敤銆?
-#### Scenario: 鐩存帴鎵撳紑鐧诲綍椤?
-- **WHEN** 鐢ㄦ埛鍦ㄦ病鏈?SP 鎺堟潈涓婁笅鏂囩殑鎯呭喌涓嬫墦寮€鐧诲綍椤?- **THEN** 绯荤粺 MUST 浣跨敤榛樿搴旂敤鍒涘缓鐧诲綍鎬?- **AND** 鐧诲綍瀹屾垚鍚?MUST 鐢遍粯璁ゅ簲鐢ㄦ墍灞炴彃浠剁敓鎴愬洖璺虫寚浠?
-#### Scenario: 榛樿搴旂敤涓嶅彲鐢?
-- **WHEN** 榛樿搴旂敤涓嶅瓨鍦ㄣ€佸凡鍋滅敤鎴栨墍灞炴彃浠舵湭娉ㄥ唽
-- **THEN** 绯荤粺 MUST 鎷掔粷鍒涘缓鐧诲綍鎬?- **AND** MUST NOT 鍥為€€鍒板叾浠栧簲鐢ㄦ垨鎻掍欢
+#### Scenario: 插件配置缺失或非法
+- **WHEN** 应用实例的 attributes 缺少该插件要求的配置或格式非法
+- **THEN** 系统 MUST 拒绝该应用的授权请求
+- **AND** 错误响应 MUST NOT 泄露 attributes 内容
 
-### Requirement: 搴旂敤娉ㄥ唽鏉ユ簮蹇呴』鍞竴
+### Requirement: 应用必须可按插件标识与实例键解析
 
-绯荤粺 SHALL 浠ラ€氱敤 `application` 娉ㄥ唽琛ㄤ綔涓哄敮涓€搴旂敤鏌ヨ鏉ユ簮銆備富妯″潡 MUST NOT 璇诲彇鏃?`oauth_application` 琛ㄦ潵瑙ｆ瀽搴旂敤锛涙棫琛ㄦ暟鎹?MUST NOT 褰卞搷鏂版巿鏉冩祦绋嬨€傛紨绀哄簲鐢?MUST 閫氳繃閫氱敤搴旂敤绉嶅瓙閲嶅缓銆?
-#### Scenario: 鏃ц〃瀛樺湪浣嗘湭琚鍙?
-- **WHEN** 鏈湴鏁版嵁搴撲粛淇濈暀鏃?`oauth_application` 琛?- **THEN** 鏂版巿鏉冩祦绋?MUST 鍙娇鐢ㄩ€氱敤 `application` 娉ㄥ唽琛?- **AND** 鏃ц〃琛?MUST NOT 鏀瑰彉搴旂敤瑙ｆ瀽缁撴灉
+系统 SHALL 提供按 `applicationPluginId` 与 `applicationPluginInstanceKey` 查询启用应用实例的能力，供插件在授权入口解析目标应用。`applicationPluginInstanceKey` 对宿主 MUST 保持不透明；插件负责把它映射为 `client_id`、`entityID` 或等价协议标识。查询 MUST 只返回已启用的实例；未命中时 MUST 返回空结果而不是创建实例或回退到默认应用。
 
-#### Scenario: 鍏ㄦ柊鏁版嵁搴撳惎鍔?
-- **WHEN** 搴旂敤杩炴帴涓€涓病鏈夋棫琛ㄦ暟鎹殑鏂版暟鎹簱骞跺惎鍔?- **THEN** 婕旂ず搴旂敤 MUST 浠庨€氱敤搴旂敤绉嶅瓙鍒濆鍖?- **AND** 鐜版湁闈欐€?SP 鐨?OAuth2 闂幆 MUST 浠嶇劧鍙敤
+#### Scenario: 按 client_id 解析 OIDC 应用
+- **WHEN** OIDC 插件以 `client_id` 作为应用实例键查询应用
+- **THEN** 宿主 MUST 返回同一插件下匹配该键的启用实例
+- **AND** 插件 MUST 使用该实例的配置校验回调地址与客户端凭据
 
+#### Scenario: 未知实例键
+- **WHEN** 授权请求携带未登记的 `client_id`
+- **THEN** 系统 MUST 拒绝该授权请求
+- **AND** MUST NOT 回退到默认应用或其他应用
+
+#### Scenario: 停用实例不参与解析
+- **WHEN** 应用实例已被停用但实例键仍被请求
+- **THEN** 宿主 MUST 返回空结果
+- **AND** MUST NOT 返回该实例的配置
+
+### Requirement: 停用应用必须拒绝授权
+
+系统 SHALL 在解析应用时校验启用状态。已停用的应用 MUST NOT 发起新的授权，也 MUST NOT 使用已有登录态完成回调。
+
+#### Scenario: 停用应用发起授权
+- **WHEN** 客户端使用已停用应用的 `client_id` 访问授权入口
+- **THEN** 系统 MUST 拒绝该请求
+- **AND** MUST NOT 创建登录态或签发授权码
+
+#### Scenario: 应用在登录过程中被停用
+- **WHEN** 登录完成时所属应用已被停用
+- **THEN** 系统 MUST 拒绝生成跨站跳转指令
+- **AND** MUST NOT 建立新的登录会话或签发协议凭据
+
+### Requirement: 默认应用必须支持无 SP 的直接登录
+
+系统 SHALL 允许标记最多一个已启用的应用实例为默认应用。未携带 SP 授权上下文的直接登录 MUST 使用默认应用；默认应用不存在、已停用或所属插件未注册时 MUST 返回明确失败，而不是静默选择任意应用。设置默认应用 MUST 要求该实例已启用；禁用或删除默认应用可以发生，但直接登录随后 MUST 明确失败。
+
+#### Scenario: 直接打开登录页
+- **WHEN** 用户在没有 SP 授权上下文的情况下打开登录页
+- **THEN** 系统 MUST 使用默认应用创建登录态
+- **AND** 登录完成后 MUST 由默认应用所属插件生成回跳指令
+
+#### Scenario: 默认应用不可用
+- **WHEN** 默认应用不存在、已停用或所属插件未注册
+- **THEN** 系统 MUST 拒绝创建登录态
+- **AND** MUST NOT 回退到其他应用或插件
+
+#### Scenario: 新默认应用替换旧默认应用
+- **WHEN** 管理员把另一个已启用实例设为默认
+- **THEN** 系统 MUST 清除旧默认标记并只保留新默认
+- **AND** 后续直接登录 MUST 使用新默认应用
+
+### Requirement: 应用实例注册来源必须唯一
+
+系统 SHALL 以 `application_plugin_instance` 作为唯一应用实例查询来源。主模块 MUST NOT 读取或依赖已删除的 `application` 与 `oauth_application` 表；演示应用 MUST 通过新应用实例种子重建。
+
+#### Scenario: 数据库只包含新注册表
+- **WHEN** 应用连接一个只包含 `application_plugin_instance` 的数据库并启动
+- **THEN** 公开授权流程 MUST 正常工作
+- **AND** MUST NOT 因缺少旧表而失败
+
+#### Scenario: 全新数据库启动
+- **WHEN** 应用连接一个全新的数据库并启动
+- **THEN** 演示应用 MUST 从应用实例种子初始化
+- **AND** 现有静态 SP 的 OAuth2 闭环 MUST 仍然可用

@@ -1,7 +1,7 @@
 package com.cu.sso.application.oauth2.support;
 
 import com.cu.sso.application.core.host.ApplicationRegistry;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
@@ -65,8 +65,8 @@ public class OAuth2TokenEndpointService {
         }
 
         // 3. 先认证客户端，避免未授权请求消耗合法用户尚未使用的授权码。
-        ApplicationInstanceView application = applicationRegistry
-                .findByPluginIdAndKey(applicationPluginId, clientId)
+        ApplicationPluginInstanceView application = applicationRegistry
+                .findByApplicationPluginIdAndKey(applicationPluginId, clientId)
                 .orElseThrow(() -> new OAuth2EndpointException("invalid_client", "Unknown client_id", 400));
         OAuth2ApplicationConfig config = configParser.parse(application);
         if (!config.getClientSecret().equals(clientSecret)) {

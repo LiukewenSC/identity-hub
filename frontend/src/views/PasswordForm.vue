@@ -53,7 +53,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { validatePassword, finishFirstAuth, fetchResult, getLoginData } from '../api/login.js'
+import { validatePassword, finishFirstAuth, fetchResult } from '../api/login.js'
 import { getLoginStateId, getAuthTraceId, clearAuthTraceId, clearLoginStateId } from '../utils/storage.js'
 import { handleCsrdRedirect } from '../utils/csrd.js'
 
@@ -67,15 +67,6 @@ const username = ref('')
 const password = ref('')
 const error = ref('')
 const submitting = ref(false)
-
-// 组件挂载时解析 clientId
-const clientId = ref('demo_app')
-getLoginData()
-  .then(res => {
-    const data = res.data?.data || res.data
-    if (data?.clientId) clientId.value = data.clientId
-  })
-  .catch(() => { /* 使用默认值 */ })
 
 async function onSubmit() {
   if (!traceId || !authenticationPluginInstanceId) {
@@ -97,7 +88,6 @@ async function onSubmit() {
       traceId,
       username: username.value,
       password: password.value,
-      clientId: clientId.value,
       authenticationPluginInstanceId
     })
 

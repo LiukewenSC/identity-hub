@@ -2,7 +2,7 @@ package com.cu.sso.application.oidc;
 
 import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.application.core.model.ApplicationSessionView;
@@ -64,7 +64,7 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
     /** 交给 OIDC 专用解析器校验 response_type、openid scope、nonce 与回调地址。 */
     @Override
     public ApplicationAuthorizeRequest parseAuthorizationRequest(
-            ApplicationInstanceView application, Map<String, String> parameters) {
+            ApplicationPluginInstanceView application, Map<String, String> parameters) {
         return authorizationRequestParser.parse(application, parameters);
     }
 
@@ -75,7 +75,7 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
     @Override
     public CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session) {
         // 1. 读取应用配置并校验 OIDC 必需上下文。
-        ApplicationInstanceView application = session.getApplication();
+        ApplicationPluginInstanceView application = session.getApplicationPluginInstance();
         OidcApplicationConfig config = configParser.parse(application);
 
         String redirectUri = session.getRedirectUri();
@@ -103,7 +103,7 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
         // 2. 签发授权码，protocol_data 中保存 nonce/scope 供 token 端点使用。
         String code = protocolSupport.issueAuthorizationCode(
                 PLUGIN_ID,
-                application.getApplicationKey(),
+                application.getApplicationPluginInstanceKey(),
                 session.getUdAccountUuid(),
                 redirectUri,
                 state,

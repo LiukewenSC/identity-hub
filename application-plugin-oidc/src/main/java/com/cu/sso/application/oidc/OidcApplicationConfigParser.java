@@ -1,6 +1,6 @@
 package com.cu.sso.application.oidc;
 
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.oauth2.support.OAuth2ApplicationConfigParser;
 
 /**
@@ -20,7 +20,7 @@ public class OidcApplicationConfigParser {
     }
 
     /** 解析 OIDC 应用配置，复用 OAuth2 的 clientSecret/redirectUris/scopes 语义。 */
-    public OidcApplicationConfig parse(ApplicationInstanceView application) {
+    public OidcApplicationConfig parse(ApplicationPluginInstanceView application) {
         return new OidcApplicationConfig(oauth2ConfigParser.parse(application));
     }
 }

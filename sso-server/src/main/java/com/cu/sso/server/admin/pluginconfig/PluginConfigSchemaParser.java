@@ -1,4 +1,4 @@
-package com.cu.sso.server.admin.authentication.schema;
+package com.cu.sso.server.admin.pluginconfig;
 
 import tools.jackson.databind.JsonNode;
 

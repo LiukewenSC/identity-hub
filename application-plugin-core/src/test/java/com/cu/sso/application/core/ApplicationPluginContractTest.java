@@ -1,7 +1,7 @@
 package com.cu.sso.application.core;
 
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
@@ -23,7 +23,7 @@ class ApplicationPluginContractTest {
 
     @Test
     void applicationViewsAreImmutableValueObjects() {
-        assertFinalFields(ApplicationInstanceView.class);
+        assertFinalFields(ApplicationPluginInstanceView.class);
         assertFinalFields(ApplicationSessionView.class);
     }
 
@@ -42,7 +42,7 @@ class ApplicationPluginContractTest {
     @Test
     void sessionViewFindsFirstParameterValue() {
         ApplicationSessionView session = new ApplicationSessionView(
-                new ApplicationInstanceView("app", "App", "oidc", "client", "{}"),
+                new ApplicationPluginInstanceView("app", "client", "oidc", "App", "{}"),
                 "LS_1", "usr_1", "SS_1", "/callback", "GET",
                 List.of(new KeyValue("state", "s1"), new KeyValue("nonce", "n1")));
 

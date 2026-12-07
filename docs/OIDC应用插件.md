@@ -16,20 +16,21 @@ Discovery 的 `issuer` 从当前请求 base URL 派生，例如 `http://localhos
 
 ## 应用配置
 
-OIDC 应用登记在通用 `application` 表：
+OIDC 应用登记在 `application_plugin_instance` 表：
 
 ```text
-application_plugin_id = oidc
-application_key       = client_50d901b5844247df
+application_plugin_instance_id  = identity-hub-oidc-demo
+application_plugin_id           = oidc
+application_plugin_instance_key = identity-hub-oidc-demo
 application_plugin_attributes =
 {
-  "clientSecret": "35fcd41f49ed477992cc9ff6dbbd4e19d193b4e627ee4030aca195d2dec8a053",
-  "redirectUris": ["http://localhost:8080/login/oauth2/code/demo-oidc"],
+  "clientSecret": "identity-hub-oidc-secret",
+  "redirectUris": ["http://localhost:8080/login/oauth2/code/identity-hub-oidc"],
   "scopes": ["openid", "profile", "email"]
 }
 ```
 
-宿主不解析这些字段；OIDC 插件负责校验 `redirect_uri`、`openid` scope、`nonce` 与客户端密钥。
+宿主只把 `application_plugin_instance_key` 当作不透明标识做等值查找；OIDC 插件负责把它当作 `client_id`，并校验 `redirect_uri`、`openid` scope、`nonce` 与客户端密钥。
 
 ## 联调 login-boot-sample
 

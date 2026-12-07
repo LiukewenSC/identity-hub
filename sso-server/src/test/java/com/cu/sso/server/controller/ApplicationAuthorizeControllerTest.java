@@ -4,7 +4,7 @@ import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
 import com.cu.sso.application.core.model.KeyValue;
@@ -47,7 +47,7 @@ class ApplicationAuthorizeControllerTest {
     private LoginStateRepository loginStateRepository;
     private ApplicationSessionViewFactory sessionViewFactory;
     private ApplicationPlugin plugin;
-    private ApplicationInstanceView application;
+    private ApplicationPluginInstanceView application;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -58,8 +58,8 @@ class ApplicationAuthorizeControllerTest {
         loginStateRepository = mock(LoginStateRepository.class);
         sessionViewFactory = mock(ApplicationSessionViewFactory.class);
         plugin = mock(ApplicationPlugin.class);
-        application = new ApplicationInstanceView("app_oidc", "OIDC App", "oidc",
-                "client_50d901b5844247df", "{}");
+        application = new ApplicationPluginInstanceView("app_oidc", "client_50d901b5844247df", "oidc",
+                "OIDC App", "{}");
 
         ApplicationAuthorizationService service = new ApplicationAuthorizationService(
                 pluginRegistry, applicationRegistry, loginService, loginStateRepository,
@@ -125,7 +125,7 @@ class ApplicationAuthorizeControllerTest {
                 any(HttpServletRequest.class), any())).thenReturn(
                 new LoginInitResult("LS_1", LoginSteps.fromLoginState(state)));
         when(loginStateRepository.findById("LS_1")).thenReturn(Optional.of(state));
-        when(applicationRegistry.findByApplicationId("app_oidc")).thenReturn(Optional.of(application));
+        when(applicationRegistry.findByApplicationPluginInstanceId("app_oidc")).thenReturn(Optional.of(application));
         when(sessionViewFactory.from(state, application))
                 .thenReturn(new ApplicationSessionView(application, "LS_1", "usr_1", "SS_1",
                         "/callback", "GET", List.of(new KeyValue("state", "s1"))));
@@ -147,7 +147,7 @@ class ApplicationAuthorizeControllerTest {
         state.setLoginStateId("LS_1");
         state.setStage(stage);
         state.setLoginFlow("sso");
-        state.setApplicationId("app_oidc");
+        state.setApplicationPluginInstanceId("app_oidc");
         state.setApplicationName("OIDC App");
         state.setUdAccountUuid("usr_1");
         state.setBindSessionId("SS_1");

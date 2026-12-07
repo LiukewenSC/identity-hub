@@ -5,6 +5,7 @@ import com.cu.sso.plugin.core.DefaultPluginRegistry;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthType;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaStatus;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 

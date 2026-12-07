@@ -1,7 +1,7 @@
 package com.cu.sso.application.oauth2;
 
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
@@ -31,7 +31,7 @@ class OAuth2ApplicationPluginTest {
 
     private OAuth2ApplicationPlugin plugin;
     private OAuth2ProtocolSupport protocolSupport;
-    private ApplicationInstanceView application;
+    private ApplicationPluginInstanceView application;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -42,7 +42,7 @@ class OAuth2ApplicationPluginTest {
         ObjectMapper objectMapper = new ObjectMapper();
         plugin = new OAuth2ApplicationPlugin(
                 protocolSupport, new OAuth2ApplicationConfigParser(objectMapper), objectMapper);
-        application = new ApplicationInstanceView("app_1", "Demo App", "oauth2", "demo_app",
+        application = new ApplicationPluginInstanceView("app_1", "demo_app", "oauth2", "Demo App",
                 "{\"clientSecret\":\"demo_secret\",\"redirectUris\":[\"/sp/callback\"],\"scopes\":[\"openid\"]}");
     }
 

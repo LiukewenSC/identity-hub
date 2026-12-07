@@ -4,7 +4,7 @@ import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
 import com.cu.sso.server.application.ApplicationSessionViewFactory;
@@ -136,13 +136,14 @@ public class LoginServiceImpl implements LoginService {
         if (spCode != null && !spCode.isBlank()) {
             // 带 sp_code 表示由某个 SP 发起登录：先验明载荷，再按 applicationId 找目标应用。
             SpCodePayload payload = spCodeCipher.decrypt(spCode);
-            ApplicationInstanceView application = applicationRegistry.findByApplicationId(payload.getApplicationId())
+            ApplicationPluginInstanceView application = applicationRegistry
+                    .findByApplicationPluginInstanceId(payload.getApplicationPluginInstanceId())
                     .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND,
-                            "Application not found: " + payload.getApplicationId()));
+                            "Application not found: " + payload.getApplicationPluginInstanceId()));
             return createLoginState(application, payload, request, response);
         }
 
-        ApplicationInstanceView defaultApplication = applicationRegistry.findDefault()
+        ApplicationPluginInstanceView defaultApplication = applicationRegistry.findDefault()
                 .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND, "Default application not found"));
         return createLoginState(defaultApplication, null, request, response);
     }
@@ -152,13 +153,13 @@ public class LoginServiceImpl implements LoginService {
      * 宿主只负责持久化回跳上下文与推进已有会话。
      */
     @Override
-    public LoginInitResult initLoginState(ApplicationInstanceView application,
+    public LoginInitResult initLoginState(ApplicationPluginInstanceView application,
                                           ApplicationAuthorizeRequest authorizeRequest,
                                           HttpServletRequest request,
                                           HttpServletResponse response) {
         SpCodePayload payload = new SpCodePayload();
         payload.setSpRedirectUrl(authorizeRequest.getRedirectUri());
-        payload.setApplicationId(application.getApplicationId());
+        payload.setApplicationPluginInstanceId(application.getApplicationPluginInstanceId());
         payload.setHttpMethod(authorizeRequest.getHttpMethod());
         payload.setParameters(authorizeRequest.getParameters());
         payload.setPostParameters(List.of());
@@ -166,7 +167,7 @@ public class LoginServiceImpl implements LoginService {
     }
 
     /** 以插件已解析的应用与回跳载荷创建登录态，并处理已有会话复用。 */
-    private LoginInitResult createLoginState(ApplicationInstanceView application,
+    private LoginInitResult createLoginState(ApplicationPluginInstanceView application,
                                              SpCodePayload payload,
                                              HttpServletRequest request,
                                              HttpServletResponse response) {
@@ -178,8 +179,8 @@ public class LoginServiceImpl implements LoginService {
         loginState.setLoginStateId("LS_" + UUID.randomUUID().toString().replace("-", ""));
         loginState.setStage(LoginStage.WAIT_STEP1_AUTHN);
         loginState.setLoginFlow("sso");
-        loginState.setApplicationId(application.getApplicationId());
-        loginState.setApplicationName(application.getApplicationName());
+        loginState.setApplicationPluginInstanceId(application.getApplicationPluginInstanceId());
+        loginState.setApplicationName(application.getName());
         loginState.setSpCodePayload(spCodePayloadJson);
         loginState.setCheckApplicationPermission(true);
         loginState.setCreatedAt(now);
@@ -416,7 +417,8 @@ public class LoginServiceImpl implements LoginService {
         }
 
         // 按登录态记录的应用解析所属插件；应用在登录期间被停用时不允许继续签发协议凭据。
-        ApplicationInstanceView application = applicationRegistry.findByApplicationId(loginState.getApplicationId())
+        ApplicationPluginInstanceView application = applicationRegistry
+                .findByApplicationPluginInstanceId(loginState.getApplicationPluginInstanceId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND));
         ApplicationPlugin plugin = applicationPluginRegistry
                 .findByApplicationPluginId(application.getApplicationPluginId())

@@ -1,6 +1,7 @@
 package com.cu.sso.server.application;
 
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
+import com.cu.sso.server.repository.impl.JdbcApplicationPluginInstanceRepository;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
@@ -13,8 +14,8 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 验证通用应用注册表按应用标识、插件标识 + 应用键、默认应用查询，
- * 并过滤停用应用与跨插件同键。
+ * 验证通用应用实例注册表按实例标识、插件标识 + 实例键、默认应用查询，
+ * 并过滤停用实例与跨插件同键。
  */
 class JdbcApplicationRegistryTest {
 
@@ -25,25 +26,30 @@ class JdbcApplicationRegistryTest {
     void findsApplicationByIdAndPluginKey() throws Exception {
         JdbcApplicationRegistry registry = registry();
 
-        ApplicationInstanceView demo = registry.findByApplicationId("app_demo_001").orElseThrow();
+        ApplicationPluginInstanceView demo = registry.findByApplicationPluginInstanceId("demo-app").orElseThrow();
         assertThat(demo.getApplicationPluginId()).isEqualTo("oauth2");
-        assertThat(demo.getApplicationKey()).isEqualTo("demo_app");
+        assertThat(demo.getApplicationPluginInstanceKey()).isEqualTo("demo_app");
         assertThat(demo.getAttributes()).contains("demo_secret");
 
-        assertThat(registry.findByPluginIdAndKey("oauth2", "client_50d901b5844247df")).isPresent();
-        assertThat(registry.findByPluginIdAndKey("oidc", "client_50d901b5844247df")).isPresent();
-        assertThat(registry.findByPluginIdAndKey("oidc", "missing")).isEmpty();
+        assertThat(registry.findByApplicationPluginIdAndKey("oauth2", "demo_app")).isPresent();
+        assertThat(registry.findByApplicationPluginIdAndKey("oidc", "identity-hub-oidc-demo")).isPresent();
+        assertThat(registry.findByApplicationPluginIdAndKey("oidc", "missing")).isEmpty();
     }
 
     @Test
     void filtersDisabledApplicationsEverywhere() throws Exception {
         JdbcClient jdbcClient = jdbcClient();
-        JdbcApplicationRegistry registry = new JdbcApplicationRegistry(jdbcClient);
+        JdbcApplicationRegistry registry = new JdbcApplicationRegistry(
+                new JdbcApplicationPluginInstanceRepository(jdbcClient));
 
-        jdbcClient.sql("UPDATE application SET enabled = 0 WHERE application_id = 'app_demo_001'").update();
+        jdbcClient.sql("""
+                        UPDATE application_plugin_instance
+                        SET enabled = 0
+                        WHERE application_plugin_instance_id = 'demo-app'
+                        """).update();
 
-        assertThat(registry.findByApplicationId("app_demo_001")).isEmpty();
-        assertThat(registry.findByPluginIdAndKey("oauth2", "demo_app")).isEmpty();
+        assertThat(registry.findByApplicationPluginInstanceId("demo-app")).isEmpty();
+        assertThat(registry.findByApplicationPluginIdAndKey("oauth2", "demo_app")).isEmpty();
         assertThat(registry.findDefault()).isEmpty();
     }
 
@@ -51,24 +57,24 @@ class JdbcApplicationRegistryTest {
     void findsDefaultApplication() throws Exception {
         JdbcApplicationRegistry registry = registry();
 
-        ApplicationInstanceView defaultApp = registry.findDefault().orElseThrow();
+        ApplicationPluginInstanceView defaultApp = registry.findDefault().orElseThrow();
 
-        assertThat(defaultApp.getApplicationId()).isEqualTo("app_demo_001");
-        assertThat(defaultApp.getApplicationKey()).isEqualTo("demo_app");
+        assertThat(defaultApp.getApplicationPluginInstanceId()).isEqualTo("demo-app");
+        assertThat(defaultApp.getApplicationPluginInstanceKey()).isEqualTo("demo_app");
     }
 
     @Test
     void returnsEmptyForBlankInputs() throws Exception {
         JdbcApplicationRegistry registry = registry();
 
-        assertThat(registry.findByApplicationId(null)).isEmpty();
-        assertThat(registry.findByApplicationId(" ")).isEmpty();
-        assertThat(registry.findByPluginIdAndKey(null, "demo_app")).isEmpty();
-        assertThat(registry.findByPluginIdAndKey("oauth2", null)).isEmpty();
+        assertThat(registry.findByApplicationPluginInstanceId(null)).isEmpty();
+        assertThat(registry.findByApplicationPluginInstanceId(" ")).isEmpty();
+        assertThat(registry.findByApplicationPluginIdAndKey(null, "demo_app")).isEmpty();
+        assertThat(registry.findByApplicationPluginIdAndKey("oauth2", null)).isEmpty();
     }
 
     private JdbcApplicationRegistry registry() throws Exception {
-        return new JdbcApplicationRegistry(jdbcClient());
+        return new JdbcApplicationRegistry(new JdbcApplicationPluginInstanceRepository(jdbcClient()));
     }
 
     private JdbcClient jdbcClient() throws Exception {

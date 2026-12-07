@@ -7,31 +7,25 @@ import com.cu.sso.server.admin.authentication.dto.AuthenticationSourceSummary;
 import com.cu.sso.server.admin.authentication.dto.CreateAuthenticationSourceRequest;
 import com.cu.sso.server.admin.authentication.dto.PluginCatalogItem;
 import com.cu.sso.server.admin.authentication.dto.UpdateAuthenticationSourceRequest;
-import com.cu.sso.server.admin.authentication.schema.PluginConfigField;
-import com.cu.sso.server.admin.authentication.schema.PluginConfigOption;
-import com.cu.sso.server.admin.authentication.schema.PluginConfigSchema;
 import com.cu.sso.server.admin.authentication.schema.PluginConfigSchemaCatalog;
-import com.cu.sso.server.admin.authentication.schema.PluginConfigSchemaDescriptor;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigField;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
+import com.cu.sso.server.admin.pluginconfig.PluginConfigValidationException;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ArrayNode;
-import tools.jackson.databind.node.ObjectNode;
-
-import java.net.URI;
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 认证源管理服务：插件目录、认证源 CRUD、启用/禁用，以及 schema 驱动的配置校验。
@@ -55,16 +49,16 @@ public class AuthenticationSourceAdminService {
 
     private final PluginConfigSchemaCatalog schemaCatalog;
 
-    private final ObjectMapper objectMapper;
+    private final PluginConfigAttributesCodec configCodec;
 
     public AuthenticationSourceAdminService(AuthenticationPluginInstanceRepository instanceRepository,
                                             PluginRegistry pluginRegistry,
                                             PluginConfigSchemaCatalog schemaCatalog,
-                                            ObjectMapper objectMapper) {
+                                            PluginConfigAttributesCodec configCodec) {
         this.instanceRepository = instanceRepository;
         this.pluginRegistry = pluginRegistry;
         this.schemaCatalog = schemaCatalog;
-        this.objectMapper = objectMapper;
+        this.configCodec = configCodec;
     }
 
     /**
@@ -131,7 +125,7 @@ public class AuthenticationSourceAdminService {
         // 只允许创建带可用 schema 的插件实例；配置值完全由 schema 驱动，不做协议特判。
         PluginConfigSchema schema = requireSchema(pluginId);
         Map<String, Object> configValues = request.configValues() == null ? Map.of() : request.configValues();
-        ObjectNode attributes = buildAttributesForCreate(schema, configValues);
+        ObjectNode attributes = buildForCreate(schema, configValues);
 
         AuthenticationPluginInstance instance = new AuthenticationPluginInstance();
         instance.setAuthenticationPluginInstanceUuid(UUID.randomUUID().toString());
@@ -141,7 +135,7 @@ public class AuthenticationSourceAdminService {
         instance.setSecurityLevel(securityLevel);
         instance.setEnabled(enabled);
         instance.setDisplayOrder(displayOrder);
-        instance.setAuthPluginAttributes(serialize(attributes));
+        instance.setAuthPluginAttributes(configCodec.serialize(attributes));
         instance.setUserFieldMapping(userFieldMapping);
         instanceRepository.insert(instance);
 
@@ -185,11 +179,11 @@ public class AuthenticationSourceAdminService {
         PluginConfigSchemaDescriptor descriptor = schemaCatalog.find(instance.getAuthenticationPluginId());
         Map<String, Object> configValues = request.configValues();
         if (descriptor.isAvailable()) {
-            ObjectNode attributes = mergeAttributesForUpdate(
+            ObjectNode attributes = mergeForUpdate(
                     descriptor.schema(),
                     instance.getAuthPluginAttributes(),
                     configValues == null ? Map.of() : configValues);
-            instance.setAuthPluginAttributes(serialize(attributes));
+            instance.setAuthPluginAttributes(configCodec.serialize(attributes));
         } else if (configValues != null && !configValues.isEmpty()) {
             // schema 不可用时禁止改插件配置，但允许继续修改名称、排序等宿主字段。
             throw fieldError("configValues", "SCHEMA_UNAVAILABLE");
@@ -253,20 +247,17 @@ public class AuthenticationSourceAdminService {
                 .findByAuthenticationPluginId(instance.getAuthenticationPluginId())
                 .orElse(null);
         PluginConfigSchemaDescriptor descriptor = schemaCatalog.find(instance.getAuthenticationPluginId());
-        Map<String, Object> configValues = new LinkedHashMap<>();
-        Map<String, Boolean> secretStates = new LinkedHashMap<>();
+        Map<String, Object> configValues = Map.of();
+        Map<String, Boolean> secretStates = Map.of();
 
         // 只暴露 schema 声明的字段：非密钥返回值，密钥只返回 configured 状态。
         // 未声明的历史 key 继续留在存储里，但不出现在详情响应中。
         if (descriptor.isAvailable()) {
-            ObjectNode attributes = parseAttributes(instance.getAuthPluginAttributes());
-            for (PluginConfigField field : descriptor.schema().fields()) {
-                JsonNode value = attributes.get(field.key());
-                if (field.secret()) {
-                    secretStates.put(field.key(), isConfiguredSecret(value));
-                } else if (value != null && !value.isNull()) {
-                    configValues.put(field.key(), value);
-                }
+            try {
+                configValues = configCodec.visibleValues(descriptor.schema(), instance.getAuthPluginAttributes());
+                secretStates = configCodec.secretStates(descriptor.schema(), instance.getAuthPluginAttributes());
+            } catch (IllegalArgumentException e) {
+                throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
             }
         }
 
@@ -285,206 +276,31 @@ public class AuthenticationSourceAdminService {
                 secretStates);
     }
 
-    /**
-     * 创建时的配置构建：只处理 schema 声明的字段。
-     * - 必填字段缺失直接拒绝；
-     * - 密钥字段要求非空，且只写不返回；
-     * - 未知请求 key 在进入循环前统一拒绝。
-     */
-    private ObjectNode buildAttributesForCreate(PluginConfigSchema schema, Map<String, Object> configValues) {
-        rejectUnknownKeys(schema, configValues);
-        ObjectNode attributes = objectMapper.createObjectNode();
-        for (PluginConfigField field : schema.fields()) {
-            boolean present = configValues.containsKey(field.key());
-            Object value = configValues.get(field.key());
-            if (field.secret()) {
-                if (!present || value == null || isBlankString(value)) {
-                    if (field.required()) {
-                        throw fieldError(field.key(), "REQUIRED");
-                    }
-                    continue;
-                }
-                String secret = requireString(field, value);
-                validateStringConstraints(field, secret);
-                attributes.put(field.key(), secret);
-                continue;
-            }
-            if (!present || value == null) {
-                if (field.required()) {
-                    throw fieldError(field.key(), "REQUIRED");
-                }
-                continue;
-            }
-            putValidatedValue(attributes, field, value);
-        }
-        return attributes;
-    }
-
-    /**
-     * 修改时的配置合并：以已存储 attributes 为底稿，保留 schema 未声明的旧 key。
-     * 密钥字段：缺失/空字符串 = 保留，非空字符串 = 替换，null = 清除（必填拒绝）。
-     * 非密钥字段：按请求整体替换，缺失必填拒绝，缺失可选删除。
-     */
-    private ObjectNode mergeAttributesForUpdate(PluginConfigSchema schema,
-                                                String existingAttributes,
-                                                Map<String, Object> configValues) {
-        rejectUnknownKeys(schema, configValues);
-        ObjectNode attributes = parseAttributes(existingAttributes);
-        for (PluginConfigField field : schema.fields()) {
-            boolean present = configValues.containsKey(field.key());
-            Object value = configValues.get(field.key());
-            if (field.secret()) {
-                // 前端未修改密码框时通常提交空字符串；这里按“保留原值”处理。
-                if (!present || isBlankString(value)) {
-                    if (field.required() && !isConfiguredSecret(attributes.get(field.key()))) {
-                        throw fieldError(field.key(), "REQUIRED");
-                    }
-                    continue;
-                }
-                // 显式 null 表示清除；必填密钥不允许清除。
-                if (value == null) {
-                    if (field.required()) {
-                        throw fieldError(field.key(), "REQUIRED");
-                    }
-                    attributes.remove(field.key());
-                    continue;
-                }
-                String secret = requireString(field, value);
-                validateStringConstraints(field, secret);
-                attributes.put(field.key(), secret);
-                continue;
-            }
-            if (!present || value == null) {
-                if (field.required()) {
-                    throw fieldError(field.key(), "REQUIRED");
-                }
-                attributes.remove(field.key());
-                continue;
-            }
-            putValidatedValue(attributes, field, value);
-        }
-        return attributes;
-    }
-
-    /**
-     * 按 schema 字段类型做通用校验并写入 ObjectNode。
-     * 这里只认识 text/url/number/... 等通用类型，不认识 issuer、scopes 等协议语义。
-     */
-    private void putValidatedValue(ObjectNode attributes, PluginConfigField field, Object value) {
-        switch (field.type()) {
-            case "text", "textarea", "url" -> {
-                String text = requireString(field, value);
-                validateStringConstraints(field, text);
-                if ("url".equals(field.type())) {
-                    validateUrl(field, text);
-                }
-                attributes.put(field.key(), text);
-            }
-            case "select" -> {
-                String text = requireString(field, value);
-                validateStringConstraints(field, text);
-                if (field.options().stream().noneMatch(option -> option.value().equals(text))) {
-                    throw fieldError(field.key(), "INVALID_OPTION");
-                }
-                attributes.put(field.key(), text);
-            }
-            case "number" -> {
-                if (!(value instanceof Number number)) {
-                    throw fieldError(field.key(), "EXPECTED_NUMBER");
-                }
-                double numberValue = number.doubleValue();
-                if (field.min() != null && numberValue < field.min()) {
-                    throw fieldError(field.key(), "LESS_THAN_MIN");
-                }
-                if (field.max() != null && numberValue > field.max()) {
-                    throw fieldError(field.key(), "GREATER_THAN_MAX");
-                }
-                attributes.put(field.key(), numberValue);
-            }
-            case "boolean" -> {
-                if (!(value instanceof Boolean bool)) {
-                    throw fieldError(field.key(), "EXPECTED_BOOLEAN");
-                }
-                attributes.put(field.key(), bool);
-            }
-            case "multiselect" -> {
-                List<String> values = requireStringList(field, value);
-                Set<String> allowed = field.options().stream()
-                        .map(PluginConfigOption::value)
-                        .collect(java.util.stream.Collectors.toSet());
-                if (!allowed.containsAll(values)) {
-                    throw fieldError(field.key(), "INVALID_OPTION");
-                }
-                attributes.set(field.key(), toArrayNode(values));
-            }
-            case "string-list" -> attributes.set(field.key(), toArrayNode(requireStringList(field, value)));
-            default -> throw fieldError(field.key(), "UNSUPPORTED_TYPE");
-        }
-    }
-
-    /** 通用字符串约束：长度和正则只在 schema 声明时生效。 */
-    private void validateStringConstraints(PluginConfigField field, String value) {
-        if (field.minLength() != null && value.length() < field.minLength()) {
-            throw fieldError(field.key(), "TOO_SHORT");
-        }
-        if (field.maxLength() != null && value.length() > field.maxLength()) {
-            throw fieldError(field.key(), "TOO_LONG");
-        }
-        if (field.pattern() != null && !Pattern.compile(field.pattern()).matcher(value).matches()) {
-            throw fieldError(field.key(), "PATTERN_MISMATCH");
-        }
-    }
-
-    /** url 类型只校验“绝对 URI”，不校验可达性；可达性属于插件认证阶段。 */
-    private void validateUrl(PluginConfigField field, String value) {
+    /** 把共享 codec 的字段级异常映射为认证源配置错误码。 */
+    private ObjectNode buildForCreate(PluginConfigSchema schema, Map<String, Object> configValues) {
         try {
-            URI uri = URI.create(value);
-            if (!uri.isAbsolute()) {
-                throw fieldError(field.key(), "EXPECTED_ABSOLUTE_URL");
-            }
+            return configCodec.buildForCreate(schema, configValues);
+        } catch (PluginConfigValidationException e) {
+            throw fieldError(e.getField(), e.getError());
         } catch (IllegalArgumentException e) {
-            throw fieldError(field.key(), "EXPECTED_URL");
+            throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
+        } catch (IllegalStateException e) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, e.getMessage());
         }
     }
 
-    /** 字符串字段要求非空白；密钥字段也走这里，但错误消息不会包含值。 */
-    private String requireString(PluginConfigField field, Object value) {
-        if (!(value instanceof String text) || text.isBlank()) {
-            throw fieldError(field.key(), "EXPECTED_STRING");
-        }
-        return text;
-    }
-
-    /** 列表字段要求元素都是非空字符串；required 时不允许空数组。 */
-    private List<String> requireStringList(PluginConfigField field, Object value) {
-        if (!(value instanceof List<?> list) || (field.required() && list.isEmpty())) {
-            throw fieldError(field.key(), "EXPECTED_STRING_LIST");
-        }
-        List<String> result = new ArrayList<>();
-        for (Object item : list) {
-            if (!(item instanceof String text) || text.isBlank()) {
-                throw fieldError(field.key(), "EXPECTED_STRING_LIST");
-            }
-            result.add(text);
-        }
-        return result;
-    }
-
-    private ArrayNode toArrayNode(List<String> values) {
-        ArrayNode arrayNode = objectMapper.createArrayNode();
-        values.forEach(arrayNode::add);
-        return arrayNode;
-    }
-
-    /** 请求里出现 schema 未声明的 key 时直接拒绝，避免拼写错误被静默写入。 */
-    private void rejectUnknownKeys(PluginConfigSchema schema, Map<String, Object> configValues) {
-        Set<String> keys = schema.fields().stream()
-                .map(PluginConfigField::key)
-                .collect(java.util.stream.Collectors.toSet());
-        for (String key : configValues.keySet()) {
-            if (!keys.contains(key)) {
-                throw fieldError(key, "UNKNOWN_FIELD");
-            }
+    /** 把共享 codec 的更新合并异常映射为认证源配置错误码。 */
+    private ObjectNode mergeForUpdate(PluginConfigSchema schema,
+                                      String existingAttributes,
+                                      Map<String, Object> configValues) {
+        try {
+            return configCodec.mergeForUpdate(schema, existingAttributes, configValues);
+        } catch (PluginConfigValidationException e) {
+            throw fieldError(e.getField(), e.getError());
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
+        } catch (IllegalStateException e) {
+            throw new BusinessException(ErrorCode.INTERNAL_ERROR, e.getMessage());
         }
     }
 
@@ -540,48 +356,6 @@ public class AuthenticationSourceAdminService {
             throw fieldError("userFieldMapping", "UNSUPPORTED");
         }
         return normalized;
-    }
-
-    /**
-     * 解析已存储的 attributes 为 ObjectNode。
-     * 这里只在宿主侧做合并/展示裁剪，解析结果不会作为原始 attributes 返回给前端。
-     */
-    private ObjectNode parseAttributes(String json) {
-        if (json == null || json.isBlank()) {
-            return objectMapper.createObjectNode();
-        }
-        try {
-            JsonNode node = objectMapper.readTree(json);
-            if (node instanceof ObjectNode objectNode) {
-                return objectNode;
-            }
-            throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG,
-                    "attributes: EXPECTED_OBJECT");
-        } catch (BusinessException e) {
-            throw e;
-        } catch (Exception e) {
-            // 异常消息不包含原始 JSON，避免密钥等敏感内容进入响应或日志。
-            throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG,
-                    "attributes: INVALID_JSON");
-        }
-    }
-
-    /** 序列化插件私有配置；失败只返回通用内部错误，不输出配置内容。 */
-    private String serialize(ObjectNode attributes) {
-        try {
-            return objectMapper.writeValueAsString(attributes);
-        } catch (Exception e) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, "attributes: SERIALIZATION_FAILED");
-        }
-    }
-
-    /** 密钥是否已配置；空值和空白字符串都视为未配置。 */
-    private boolean isConfiguredSecret(JsonNode value) {
-        return value != null && !value.isNull() && !value.asString("").isBlank();
-    }
-
-    private boolean isBlankString(Object value) {
-        return value instanceof String text && text.isBlank();
     }
 
     /** 字段级错误只携带字段 key 与错误类型，绝不回显提交值。 */

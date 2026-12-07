@@ -1,7 +1,7 @@
 package com.cu.sso.application.oauth2;
 
 import com.cu.sso.application.core.host.ApplicationRegistry;
-import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.sso.application.oauth2.support.OAuth2EndpointException;
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
@@ -29,7 +29,8 @@ class OAuth2TokenEndpointServiceTest {
 
     private OAuth2ProtocolSupport protocolSupport;
     private OAuth2TokenEndpointService tokenService;
-    private ApplicationInstanceView application;
+    private ApplicationPluginInstanceView application;
+    private boolean applicationEnabled = true;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -37,22 +38,22 @@ class OAuth2TokenEndpointServiceTest {
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 "jdbc:sqlite:" + database.toAbsolutePath());
         protocolSupport = new OAuth2ProtocolSupport(dataSource, 300, 3600);
-        application = new ApplicationInstanceView("app_1", "Demo App", "oauth2", "client",
+        application = new ApplicationPluginInstanceView("app_1", "client", "oauth2", "Demo App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"/callback\"],\"scopes\":[\"openid\"]}");
         ApplicationRegistry registry = new ApplicationRegistry() {
             @Override
-            public Optional<ApplicationInstanceView> findByApplicationId(String applicationId) {
+            public Optional<ApplicationPluginInstanceView> findByApplicationPluginInstanceId(String applicationId) {
                 return Optional.empty();
             }
 
             @Override
-            public Optional<ApplicationInstanceView> findByPluginIdAndKey(String pluginId, String applicationKey) {
-                return "oauth2".equals(pluginId) && "client".equals(applicationKey)
+            public Optional<ApplicationPluginInstanceView> findByApplicationPluginIdAndKey(String pluginId, String applicationKey) {
+                return applicationEnabled && "oauth2".equals(pluginId) && "client".equals(applicationKey)
                         ? Optional.of(application) : Optional.empty();
             }
 
             @Override
-            public Optional<ApplicationInstanceView> findDefault() {
+            public Optional<ApplicationPluginInstanceView> findDefault() {
                 return Optional.empty();
             }
         };
@@ -117,6 +118,22 @@ class OAuth2TokenEndpointServiceTest {
                 "redirect_uri", "/other"), null))
                 .isInstanceOf(OAuth2EndpointException.class)
                 .hasMessageContaining("redirect_uri");
+    }
+
+    @Test
+    void rejectsDisabledApplicationWithoutConsumingCode() {
+        String code = issueCode();
+        applicationEnabled = false;
+
+        assertThatThrownBy(() -> tokenService.exchange("oauth2", Map.of(
+                "grant_type", "authorization_code",
+                "code", code,
+                "client_id", "client",
+                "client_secret", "secret"), null))
+                .isInstanceOf(OAuth2EndpointException.class)
+                .hasMessageContaining("Unknown client_id");
+
+        assertThat(protocolSupport.consumeAuthorizationCode(code)).isPresent();
     }
 
     private String issueCode() {
