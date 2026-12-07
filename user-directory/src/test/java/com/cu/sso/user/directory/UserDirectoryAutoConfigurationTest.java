@@ -41,6 +41,7 @@ class UserDirectoryAutoConfigurationTest {
 
                     UserDirectory directory = context.getBean(UserDirectory.class);
                     assertThat(directory.findByUsername("admin")).isPresent();
+                    assertThat(directory.findByEmail("kewen@example.com")).isPresent();
                     assertThat(directory.findByUsername("missing")).isEmpty();
 
                     PasswordCredentialStore credentialStore = context.getBean(PasswordCredentialStore.class);
@@ -48,9 +49,9 @@ class UserDirectoryAutoConfigurationTest {
                     assertThat(credentialStore.findByUserUuid("missing")).isEmpty();
 
                     JdbcClient jdbcClient = context.getBean(JdbcClient.class);
-                    assertThat(countAccounts(jdbcClient)).isEqualTo(2);
+                    assertThat(countAccounts(jdbcClient)).isEqualTo(3);
                     context.getBean(UserDirectorySeeder.class).seed();
-                    assertThat(countAccounts(jdbcClient)).isEqualTo(2);
+                    assertThat(countAccounts(jdbcClient)).isEqualTo(3);
                 });
     }
 

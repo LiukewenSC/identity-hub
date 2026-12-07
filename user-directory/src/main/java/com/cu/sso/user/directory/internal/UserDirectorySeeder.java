@@ -4,7 +4,7 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
- * 用户目录演示种子数据：只在开发/演示环境使用，幂等写入 admin 与 user1。
+ * 用户目录演示种子数据：只在开发/演示环境使用，幂等写入 admin、user1 与 kewen。
  *
  * @author kewen
  * @since 2026-12-06
@@ -18,6 +18,10 @@ public final class UserDirectorySeeder implements InitializingBean {
     /** user1/password1 的 BCrypt 哈希。 */
     private static final String USER1_PASSWORD_HASH =
             "$2a$10$/JRtNkL3SVcnDNgOTd/r7endF7sdfWckD56SM7h1p7DGMEKNVhsMi";
+
+    /** kewen/kewen123 的 BCrypt 哈希；kewen 主要用于邮箱验证码登录联调。 */
+    private static final String KEWEN_PASSWORD_HASH =
+            "$2a$10$vegEdTWFUGLaZzSXXYaiZe6WAXH4NRdFcrxZXV1qATv8PABxO.9Pe";
 
     private static final String INSERT_ACCOUNT = """
             INSERT OR IGNORE INTO ud_account
@@ -44,6 +48,8 @@ public final class UserDirectorySeeder implements InitializingBean {
                 "admin@example.com", "13800000001");
         insert("usr_user1_001", "user1", USER1_PASSWORD_HASH, "Test User One",
                 "user1@example.com", "13800000002");
+        insert("usr_kewen_001", "kewen", KEWEN_PASSWORD_HASH, "Kewen",
+                "kewen@example.com", "13900000003");
     }
 
     private void insert(String uuid, String username, String passwordHash, String displayName,

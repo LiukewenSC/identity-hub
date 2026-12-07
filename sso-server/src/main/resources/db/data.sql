@@ -21,11 +21,14 @@ SELECT
   'username'
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-v1');
 
--- 邮箱验证码实例；SMTP 密钥由 DataInitializer 从 data/email-code-config.json 注入。
+-- 邮箱验证码实例：SMTP 配置与其他认证源一样存放在 auth_plugin_attributes。
+-- 当前为本地联调用的 QQ SMTP 临时授权码，测试完成后必须轮换并更新该种子或管理端配置。
 INSERT OR IGNORE INTO authentication_plugin_instance
   (authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id, name, security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
 SELECT
-  'auth_uuid_email_code', 'email-code', 'system_plugin_email_code', 'Email Code Login', 5, 1, 3, '{}', 'email'
+  'auth_uuid_email_code', 'email-code', 'system_plugin_email_code', 'Email Code Login', 5, 1, 3,
+  '{"smtpHost":"smtp.qq.com","smtpPort":465,"smtpSsl":true,"smtpStarttls":false,"smtpUsername":"kewen@example.com","smtpPassword":"xxxxx","smtpTimeoutMillis":5000,"fromAddress":"kewen@example.com","fromName":"Identity Hub","subject":"Identity Hub login code","codeLength":6,"codeTtlSeconds":300,"resendIntervalSeconds":60,"maxAttempts":5}',
+  'email'
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-v1');
 
 -- SAML 默认实例：对接本地 kw-idp-simple 的 identity-hub-sp 应用（application.id=6）。

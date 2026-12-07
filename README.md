@@ -117,11 +117,13 @@ SAML 2.0 认证源插件标识为 `system_plugin_saml`。`data.sql` 默认种入
 
 邮箱验证码 SMTP 配置优先在管理端 `/frontend/admin/` 编辑 `email-code` 实例，按插件 schema 填写 SMTP 主机、端口、加密方式、账号密码、发件人与验证码参数。`smtpPassword` 为只写密钥，留空保持不变，勾选“清除已保存值”可显式清除。
 
-`data/email-code-config.example.json` 与 `data/email-code-config.json` 保留为本地注入兜底：复制模板并填写真实 SMTP 参数，该文件被 `.gitignore` 忽略；`DataInitializer` 仅在种子实例尚未配置 `smtpHost` 时注入，管理端写入的配置不会被覆盖。
+SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `auth_plugin_attributes`，由管理端或种子数据维护；不再使用单独的 `data/email-code-config.json` 文件。
 
 ## 邮箱验证码插件
 
-种子实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第一步认证）。SMTP 与验证码参数通过管理端按 schema 配置；`smtpStarttls` 在未显式设置时由插件按 `!smtpSsl` 决定。
+种子实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第一步认证），`auth_plugin_attributes` 默认带本地联调 SMTP 配置；`smtpStarttls` 在未显式设置时由插件按 `!smtpSsl` 决定。种子中的 QQ SMTP 授权码仅用于本地联调，测试完成后必须轮换。
+
+本地邮箱登录联调账号：`kewen / kewen123`，邮箱 `kewen@example.com`。邮箱验证码插件按邮箱定位本地账号，不会自动建号。
 
 登录流程：
 

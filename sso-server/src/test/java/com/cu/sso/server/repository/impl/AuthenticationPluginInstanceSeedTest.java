@@ -1,5 +1,6 @@
 package com.cu.sso.server.repository.impl;
 
+import com.cu.sso.plugin.email.EmailCodePluginConfig;
 import com.cu.sso.plugin.saml.SamlPluginConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -48,6 +49,17 @@ class AuthenticationPluginInstanceSeedTest {
         assertThat(samlConfig.getAcsUrl())
                 .isEqualTo("http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback");
         assertThat(samlConfig.getIdpCertificate()).isNotNull();
+
+        String emailAttributes = jdbcClient.sql("""
+                        SELECT auth_plugin_attributes FROM authentication_plugin_instance
+                        WHERE authentication_plugin_instance_id = 'email-code'
+                        """)
+                .query(String.class).single();
+        EmailCodePluginConfig emailConfig = EmailCodePluginConfig.fromJson(emailAttributes);
+        assertThat(emailConfig.getSmtpHost()).isEqualTo("smtp.qq.com");
+        assertThat(emailConfig.getSmtpPort()).isEqualTo(465);
+        assertThat(emailConfig.getFromAddress()).isEqualTo("kewen@example.com");
+        assertThat(emailConfig.getSmtpPassword()).isNotBlank();
 
         jdbcClient.sql("DELETE FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'password'")
                 .update();

@@ -58,65 +58,6 @@ class DataInitializerTest {
         assertThat(secondAttributes).isEqualTo(firstAttributes);
     }
 
-    @Test
-    void injectsEmailCodeSmtpConfigOnlyWhenInstanceIsUnconfigured() throws Exception {
-        JdbcClient jdbcClient = createJdbcClient();
-        insertEmailInstance(jdbcClient, "{}");
-        Path configFile = tempDir.resolve("email-code-config.json");
-        Files.writeString(configFile, """
-                {"smtpHost":"smtp.example.com","smtpPort":587,"smtpStarttls":true,
-                 "fromAddress":"noreply@example.com","smtpUsername":"noreply@example.com",
-                 "smtpPassword":"local-secret"}
-                """);
-
-        AppProperties properties = new AppProperties();
-        properties.setEmailCodeConfigFile(configFile.toString());
-        DataInitializer initializer = createInitializer(jdbcClient, properties);
-        initializer.run();
-        String firstAttributes = emailAttributes(jdbcClient);
-        initializer.run();
-        String secondAttributes = emailAttributes(jdbcClient);
-
-        assertThat(firstAttributes).contains("\"smtpHost\":\"smtp.example.com\"");
-        assertThat(firstAttributes).contains("\"smtpPassword\":\"local-secret\"");
-        assertThat(secondAttributes).isEqualTo(firstAttributes);
-    }
-
-    @Test
-    void doesNotOverwriteConsoleManagedEmailConfig() throws Exception {
-        JdbcClient jdbcClient = createJdbcClient();
-        insertEmailInstance(jdbcClient, "{\"smtpHost\":\"console.example.com\"}");
-        Path configFile = tempDir.resolve("email-code-config.json");
-        Files.writeString(configFile, """
-                {"smtpHost":"file.example.com","smtpPort":587,"fromAddress":"noreply@example.com"}
-                """);
-
-        AppProperties properties = new AppProperties();
-        properties.setEmailCodeConfigFile(configFile.toString());
-        createInitializer(jdbcClient, properties).run();
-
-        assertThat(emailAttributes(jdbcClient)).isEqualTo("{\"smtpHost\":\"console.example.com\"}");
-    }
-
-    private void insertEmailInstance(JdbcClient jdbcClient, String attributes) {
-        jdbcClient.sql("""
-                INSERT INTO authentication_plugin_instance (
-                  authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id,
-                  name, security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping
-                ) VALUES (
-                  'auth_uuid_email_code', 'email-code', 'system_plugin_email_code', 'Email Code Login',
-                  5, 1, 3, :attributes, 'email'
-                )
-                """).param("attributes", attributes).update();
-    }
-
-    private String emailAttributes(JdbcClient jdbcClient) {
-        return jdbcClient.sql("""
-                SELECT auth_plugin_attributes FROM authentication_plugin_instance
-                WHERE authentication_plugin_instance_id = 'email-code'
-                """).query(String.class).single();
-    }
-
     private JdbcClient createJdbcClient() throws Exception {
         Path database = Files.createTempFile(tempDir, "data-initializer", ".db");
         DriverManagerDataSource dataSource = new DriverManagerDataSource(

@@ -42,9 +42,6 @@ public class AppProperties {
     /** 本地演示 OIDC 客户端密钥文件。 */
     private String oidcClientSecretFile = "data/oidc-client-secret.txt";
 
-    /** 本地演示邮箱验证码 SMTP 配置 JSON 文件。 */
-    private String emailCodeConfigFile = "data/email-code-config.json";
-
     /** 管理接口静态令牌；为空时管理接口整体禁用。 */
     private String adminToken = "";
 
@@ -118,14 +115,6 @@ public class AppProperties {
 
     public void setOidcClientSecretFile(String oidcClientSecretFile) {
         this.oidcClientSecretFile = oidcClientSecretFile;
-    }
-
-    public String getEmailCodeConfigFile() {
-        return emailCodeConfigFile;
-    }
-
-    public void setEmailCodeConfigFile(String emailCodeConfigFile) {
-        this.emailCodeConfigFile = emailCodeConfigFile;
     }
 
     public String getAdminToken() {
