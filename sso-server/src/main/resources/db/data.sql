@@ -18,22 +18,14 @@ VALUES
    '{"clientSecret":"demo_secret_b","redirectUris":["/sp-b/callback"],"scopes":["openid"]}',
    1, 0, strftime('%s','now'));
 
--- 通用应用注册表种子：login-boot-sample 的 OAuth2 入口（与示例 application.yml 中的客户端一致）
+-- 通用应用注册表种子：identity-hub OIDC 联调专用应用。
+-- login-boot-sample 中新增的 identity-hub-oidc 客户端只用于测试本仓库，不影响原有 demo-oauth2*/demo-oidc 配置。
 INSERT OR IGNORE INTO application
   (application_id, application_name, application_plugin_id, application_key,
    application_plugin_attributes, enabled, is_default, created_at)
 VALUES
-  ('app_oauth2_sample', 'Login Boot Sample (OAuth2)', 'oauth2', 'client_50d901b5844247df',
-   '{"clientSecret":"35fcd41f49ed477992cc9ff6dbbd4e19d193b4e627ee4030aca195d2dec8a053","redirectUris":["http://localhost:8080/login/oauth2/code/demo-oauth2","http://localhost:8080/login/oauth2/code/demo-oauth2-secondary","http://localhost:8080/login/oauth2/code/demo-oauth2-third"],"scopes":["read"]}',
-   1, 0, strftime('%s','now'));
-
--- 通用应用注册表种子：login-boot-sample 的 OIDC 入口
-INSERT OR IGNORE INTO application
-  (application_id, application_name, application_plugin_id, application_key,
-   application_plugin_attributes, enabled, is_default, created_at)
-VALUES
-  ('app_oidc_sample', 'Login Boot Sample (OIDC)', 'oidc', 'client_50d901b5844247df',
-   '{"clientSecret":"35fcd41f49ed477992cc9ff6dbbd4e19d193b4e627ee4030aca195d2dec8a053","redirectUris":["http://localhost:8080/login/oauth2/code/demo-oidc"],"scopes":["openid","profile","email"]}',
+  ('app_identity_hub_oidc', 'Identity Hub OIDC Sample', 'oidc', 'identity-hub-oidc-demo',
+   '{"clientSecret":"identity-hub-oidc-secret","redirectUris":["http://localhost:8080/login/oauth2/code/identity-hub-oidc"],"scopes":["openid","profile","email"]}',
    1, 0, strftime('%s','now'));
 
 -- 认证源实例：只播一次；删除种子实例后，重启不会被 data.sql 复活
