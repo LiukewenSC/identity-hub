@@ -46,6 +46,51 @@ java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar
 
 OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRET` → `data/oidc-client-secret.txt`。两者都不存在时，`DataInitializer` 打印告警并跳过注入。
 
+## 认证源管理
+
+管理面入口：`/frontend/admin/`。管理接口统一挂在 `/api/admin/v1/**`，由 `X-Admin-Token` 保护。
+
+```bash
+# 管理令牌；未设置时管理接口整体禁用，公开登录不受影响
+export IDENTITY_HUB_ADMIN_TOKEN=dev-token
+# PowerShell: $env:IDENTITY_HUB_ADMIN_TOKEN="dev-token"
+```
+
+管理接口：
+
+- `GET /api/admin/v1/authentication-plugins`
+- `GET /api/admin/v1/authentication-sources`
+- `POST /api/admin/v1/authentication-sources`
+- `GET /api/admin/v1/authentication-sources/{instanceId}`
+- `PUT /api/admin/v1/authentication-sources/{instanceId}`
+- `PATCH /api/admin/v1/authentication-sources/{instanceId}/enabled`
+- `DELETE /api/admin/v1/authentication-sources/{instanceId}`
+
+密钥字段只写不回显：详情只返回 `secretStates`；更新时密钥缺失或空字符串保留原值，`null` 清除（必填密钥清除返回 400）。
+
+插件配置由 `META-INF/authentication-plugin/{pluginId}/schema.json` 声明，目前支持 `text`、`textarea`、`url`、`number`、`boolean`、`select`、`multiselect`、`string-list`。`secret: true` 的字段不能声明默认值。
+
+删除是硬删除；`seed_state` 记录 `auth-instances-v1` 种子是否已执行，删除种子实例后重启不会复活。
+
+### 在 9002 端口测试
+
+```bash
+java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar \
+  --server.port=9002 \
+  "--spring.datasource.url=jdbc:sqlite:./data/login-demo-9002.db?journal_mode=WAL&busy_timeout=5000&foreign_keys=true" \
+  --login-demo.admin-token=dev-token \
+  --login-demo.frontend-base-url=http://localhost:9002/frontend/login/
+```
+
+前端：
+
+```bash
+cd frontend
+npm install
+npm run build        # 同时构建登录页与管理页
+npm run dev:admin    # 管理页开发服务器，默认 5174
+```
+
 ## SAML 认证源
 
 SAML 2.0 认证源插件标识为 `system_plugin_saml`。实例的全部私有配置放在 `auth_plugin_attributes`，示例：

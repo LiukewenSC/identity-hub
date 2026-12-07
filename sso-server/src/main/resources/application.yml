@@ -25,3 +25,5 @@ login-demo:
   # 本地演示 OIDC 密钥：环境变量优先，其次读取已忽略的本地文件。
   oidc-client-secret: ${LOGIN_DEMO_OIDC_CLIENT_SECRET:}
   oidc-client-secret-file: data/oidc-client-secret.txt
+  # 管理接口静态令牌；未配置时 /api/admin/** 整体禁用。
+  admin-token: ${IDENTITY_HUB_ADMIN_TOKEN:}

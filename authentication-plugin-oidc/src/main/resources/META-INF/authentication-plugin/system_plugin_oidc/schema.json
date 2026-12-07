@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "system_plugin_oidc",
+  "title": "OIDC 配置",
+  "description": "OpenID Connect 认证源参数",
+  "fields": [
+    {
+      "key": "issuer",
+      "label": "Issuer",
+      "type": "url",
+      "required": true,
+      "placeholder": "https://idp.example.com",
+      "help": "OIDC Discovery 的 issuer 地址"
+    },
+    {
+      "key": "clientId",
+      "label": "Client ID",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "clientSecret",
+      "label": "Client Secret",
+      "type": "text",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "redirectUri",
+      "label": "Redirect URI",
+      "type": "url",
+      "required": true,
+      "help": "必须与 IdP 登记的回调地址一致"
+    },
+    {
+      "key": "scopes",
+      "label": "Scopes",
+      "type": "string-list",
+      "required": false,
+      "default": ["openid", "profile", "email"],
+      "itemPlaceholder": "openid"
+    }
+  ]
+}

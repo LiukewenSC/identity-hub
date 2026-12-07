@@ -25,6 +25,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -116,6 +117,22 @@ class RedirectCallbackControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(header().string("Location",
                         "http://localhost:9001/frontend/login/#/auth/callback?error=AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND"));
+    }
+
+    // 禁用实例必须在插件解析轨迹之前被拒绝，避免调用插件协议逻辑。
+    @Test
+    void rejectsDisabledAuthenticationPluginInstanceWithoutCallingPlugin() throws Exception {
+        AuthenticationPluginInstance disabled = instance();
+        disabled.setEnabled(false);
+        when(instanceRepository.findByAuthenticationPluginInstanceId("oidc")).thenReturn(Optional.of(disabled));
+
+        mockMvc.perform(get("/api/bff/v2.0/public/authenticate/oidc/callback")
+                        .param("state", "state-1"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location",
+                        "http://localhost:9001/frontend/login/#/auth/callback?error=AUTHENTICATION_PLUGIN_INSTANCE_DISABLED"));
+
+        verify(redirectPlugin, never()).resolveTraceId(any(RedirectCallbackRequest.class));
     }
 
     @Test

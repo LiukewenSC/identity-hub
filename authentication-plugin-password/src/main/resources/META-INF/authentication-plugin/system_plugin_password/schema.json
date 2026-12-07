@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "system_plugin_password",
+  "title": "密码登录",
+  "description": "本地密码认证源，无插件私有配置",
+  "fields": []
+}
