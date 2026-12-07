@@ -1,0 +1,64 @@
+import axios from 'axios'
+
+const TOKEN_KEY = 'identity_hub_admin_token'
+
+// 管理 API 客户端：统一加 X-Admin-Token，令牌只存 sessionStorage。
+const http = axios.create({
+  baseURL: '/api/admin/v1',
+  timeout: 15000
+})
+
+// 请求拦截器：每次请求都从 sessionStorage 读取最新令牌，避免手动传参。
+http.interceptors.request.use((config) => {
+  const token = getToken()
+  if (token) {
+    config.headers['X-Admin-Token'] = token
+  }
+  return config
+})
+
+export function getToken() {
+  return sessionStorage.getItem(TOKEN_KEY) || ''
+}
+
+export function setToken(token) {
+  sessionStorage.setItem(TOKEN_KEY, token)
+}
+
+export function clearToken() {
+  sessionStorage.removeItem(TOKEN_KEY)
+}
+
+// ── 插件目录与认证源 CRUD ─────────────────────────────────────────
+
+export function listPlugins() {
+  return http.get('/authentication-plugins')
+}
+
+export function listSources() {
+  return http.get('/authentication-sources')
+}
+
+export function getSource(instanceId) {
+  return http.get(`/authentication-sources/${encodeURIComponent(instanceId)}`)
+}
+
+export function createSource(payload) {
+  return http.post('/authentication-sources', payload)
+}
+
+export function updateSource(instanceId, payload) {
+  return http.put(`/authentication-sources/${encodeURIComponent(instanceId)}`, payload)
+}
+
+export function setSourceEnabled(instanceId, enabled) {
+  return http.patch(`/authentication-sources/${encodeURIComponent(instanceId)}/enabled`, { enabled })
+}
+
+export function deleteSource(instanceId) {
+  return http.delete(`/authentication-sources/${encodeURIComponent(instanceId)}`)
+}
+
+export function errorMessage(error) {
+  return error?.response?.data?.message || error?.message || '请求失败'
+}

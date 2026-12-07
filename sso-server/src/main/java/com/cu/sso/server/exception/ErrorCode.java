@@ -79,6 +79,14 @@ public enum ErrorCode {
     OIDC_INVALID_STATE("OIDC_INVALID_STATE", "Invalid or expired OIDC state"),
     /** OIDC ID Token 校验失败。 */
     OIDC_INVALID_ID_TOKEN("OIDC_INVALID_ID_TOKEN", "Invalid OIDC ID token"),
+    /** 管理接口未配置令牌，整体禁用。 */
+    ADMIN_API_DISABLED("ADMIN_API_DISABLED", "Admin API is disabled"),
+    /** 管理令牌缺失或不匹配。 */
+    INVALID_ADMIN_TOKEN("INVALID_ADMIN_TOKEN", "Invalid admin token"),
+    /** 认证源业务标识已存在。 */
+    AUTHENTICATION_SOURCE_ALREADY_EXISTS("AUTHENTICATION_SOURCE_ALREADY_EXISTS", "Authentication source already exists"),
+    /** 认证源业务标识格式非法。 */
+    INVALID_AUTHENTICATION_SOURCE_ID("INVALID_AUTHENTICATION_SOURCE_ID", "Invalid authentication source ID"),
     /** 服务内部错误。 */
     INTERNAL_ERROR("INTERNAL_ERROR", "Internal server error");
 

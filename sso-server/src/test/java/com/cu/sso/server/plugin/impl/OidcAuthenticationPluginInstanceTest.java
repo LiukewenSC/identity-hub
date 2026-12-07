@@ -75,6 +75,7 @@ class OidcAuthenticationPluginInstanceTest {
 
     @Test
     void twoOidcInstancesUseIndependentConfigAndUserMapping() throws Exception {
+        ensureOidcInstanceASecret();
         insertOidcInstanceB();
         mockDiscovery();
         when(tokenClient.exchangeCode(any(OidcPluginConfig.class), any(), any()))
@@ -141,6 +142,15 @@ class OidcAuthenticationPluginInstanceTest {
         verify(tokenClient).exchangeCode(org.mockito.ArgumentMatchers.argThat(
                 config -> "http://localhost:9011".equals(config.getIssuer())
                         && "instance-b-client".equals(config.getClientId())), any(), any());
+    }
+
+    // 测试不依赖 data/oidc-client-secret.txt，直接给种子实例写入测试用密钥。
+    private void ensureOidcInstanceASecret() {
+        jdbcClient.sql("""
+                UPDATE authentication_plugin_instance
+                SET auth_plugin_attributes = '{"issuer":"http://localhost:9010","clientId":"login-plugins-demo","clientSecret":"secret-a","redirectUri":"http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback","scopes":["openid","profile","email"]}'
+                WHERE authentication_plugin_instance_id = 'oidc'
+                """).update();
     }
 
     private void insertOidcInstanceB() {

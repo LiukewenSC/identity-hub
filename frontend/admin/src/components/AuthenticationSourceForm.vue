@@ -1,0 +1,245 @@
+<template>
+  <form class="admin-form" @submit.prevent="submit">
+    <div v-if="error" class="admin-error">{{ error }}</div>
+
+    <section class="admin-section">
+      <h3>基础信息</h3>
+
+      <div class="admin-field">
+        <label for="source-instance-id">实例 ID <span class="admin-required">*</span></label>
+        <input
+          id="source-instance-id"
+          v-model="form.authenticationPluginInstanceId"
+          type="text"
+          :readonly="mode === 'edit'"
+          placeholder="例如 corp-oidc"
+        />
+        <p class="admin-hint">创建后不可修改；会出现在公开回调地址中。</p>
+      </div>
+
+      <div class="admin-field">
+        <label for="source-plugin">插件 <span class="admin-required">*</span></label>
+        <select
+          v-if="mode === 'create'"
+          id="source-plugin"
+          :value="form.authenticationPluginId"
+          @change="onPluginChange"
+        >
+          <option value="">请选择插件</option>
+          <option v-for="plugin in plugins" :key="plugin.authenticationPluginId" :value="plugin.authenticationPluginId">
+            {{ plugin.displayName }} ({{ plugin.authenticationPluginId }})
+            <template v-if="plugin.schemaStatus !== 'OK'"> · 配置描述不可用</template>
+          </option>
+        </select>
+        <input v-else id="source-plugin" type="text" :value="form.authenticationPluginId" readonly />
+        <p v-if="mode === 'edit'" class="admin-hint">插件类型创建后不可修改。</p>
+      </div>
+
+      <div class="admin-field">
+        <label for="source-name">名称 <span class="admin-required">*</span></label>
+        <input id="source-name" v-model="form.name" type="text" placeholder="例如 企业 OIDC" />
+      </div>
+
+      <div class="admin-row">
+        <div class="admin-field">
+          <label for="source-security-level">安全等级</label>
+          <input id="source-security-level" v-model.number="form.securityLevel" type="number" min="0" />
+        </div>
+        <div class="admin-field">
+          <label for="source-display-order">展示排序</label>
+          <input id="source-display-order" v-model.number="form.displayOrder" type="number" />
+        </div>
+      </div>
+
+      <div class="admin-field">
+        <label for="source-mapping">本地用户映射字段</label>
+        <select id="source-mapping" v-model="form.userFieldMapping">
+          <option value="username">username</option>
+          <option value="uuid">uuid</option>
+          <option value="email">email</option>
+          <option value="phone">phone</option>
+        </select>
+      </div>
+
+      <label v-if="mode === 'create'" class="admin-checkbox">
+        <input v-model="form.enabled" type="checkbox" />
+        <span>创建后启用</span>
+      </label>
+    </section>
+
+    <section class="admin-section">
+      <h3>插件配置</h3>
+
+      <div v-if="!selectedPlugin" class="admin-hint">请选择插件。</div>
+      <div v-else-if="!schemaAvailable" class="admin-warning">
+        该插件的配置描述不可用（{{ selectedPlugin.schemaStatus }}），无法编辑插件私有配置。
+      </div>
+      <template v-else>
+        <p v-if="selectedPlugin.configSchema.title" class="admin-section-subtitle">
+          {{ selectedPlugin.configSchema.title }}
+        </p>
+        <DynamicField
+          v-for="field in selectedPlugin.configSchema.fields"
+          :key="field.key"
+          :field="field"
+          v-model="form.configValues[field.key]"
+          :secret-configured="!!secretStates[field.key]"
+        />
+      </template>
+    </section>
+
+    <div class="admin-form-actions">
+      <button type="button" class="admin-btn admin-btn-outline" @click="$emit('cancel')">取消</button>
+      <button type="submit" class="admin-btn admin-btn-primary" :disabled="saving || !canSave">
+        {{ saving ? '保存中…' : '保存' }}
+      </button>
+    </div>
+  </form>
+</template>
+
+<script setup>
+import { computed, reactive, watch } from 'vue'
+import DynamicField from './DynamicField.vue'
+
+const props = defineProps({
+  plugins: { type: Array, default: () => [] },
+  source: { type: Object, default: null },
+  mode: { type: String, default: 'create' },
+  saving: { type: Boolean, default: false },
+  error: { type: String, default: '' }
+})
+
+const emit = defineEmits(['submit', 'cancel'])
+
+const form = reactive({
+  authenticationPluginInstanceId: '',
+  authenticationPluginId: '',
+  name: '',
+  securityLevel: 5,
+  displayOrder: 0,
+  userFieldMapping: 'username',
+  enabled: true,
+  configValues: {}
+})
+
+const selectedPlugin = computed(() => {
+  return props.plugins.find((plugin) => plugin.authenticationPluginId === form.authenticationPluginId) || null
+})
+
+const schemaAvailable = computed(() => {
+  return selectedPlugin.value?.schemaStatus === 'OK' && !!selectedPlugin.value.configSchema
+})
+
+const secretStates = computed(() => props.source?.secretStates || {})
+
+const canSave = computed(() => {
+  if (!form.name.trim() || !form.authenticationPluginInstanceId.trim()) return false
+  if (props.mode === 'create' && !selectedPlugin.value) return false
+  if (props.mode === 'create' && !schemaAvailable.value) return false
+  return true
+})
+
+watch(
+  () => [props.mode, props.source, props.plugins],
+  () => initialize(),
+  { immediate: true, deep: true }
+)
+
+// 表单初始化：编辑模式用详情回填；创建模式选第一个 schema 可用的插件。
+// 密钥字段始终从空字符串开始，只显示“已配置”提示，不把密钥写进表单值。
+function initialize() {
+  if (props.mode === 'edit' && props.source) {
+    form.authenticationPluginInstanceId = props.source.authenticationPluginInstanceId
+    form.authenticationPluginId = props.source.authenticationPluginId
+    form.name = props.source.name
+    form.securityLevel = props.source.securityLevel
+    form.displayOrder = props.source.displayOrder
+    form.userFieldMapping = props.source.userFieldMapping
+    resetConfig(props.source.configValues || {}, props.source.authenticationPluginId)
+    return
+  }
+
+  const firstPlugin = props.plugins.find((plugin) => plugin.schemaStatus === 'OK') || props.plugins[0] || null
+  form.authenticationPluginInstanceId = ''
+  form.authenticationPluginId = firstPlugin?.authenticationPluginId || ''
+  form.name = ''
+  form.securityLevel = 5
+  form.displayOrder = 0
+  form.userFieldMapping = 'username'
+  form.enabled = true
+  resetConfig({}, form.authenticationPluginId)
+}
+
+// 按插件 schema 重置 configValues：密钥占位为空，布尔默认 false，列表默认空数组。
+function resetConfig(existingValues, pluginId) {
+  form.configValues = {}
+  for (const field of fieldsFor(pluginId)) {
+    if (field.secret) {
+      form.configValues[field.key] = ''
+    } else if (existingValues[field.key] !== undefined && existingValues[field.key] !== null) {
+      form.configValues[field.key] = cloneValue(existingValues[field.key])
+    } else {
+      form.configValues[field.key] = defaultValueFor(field)
+    }
+  }
+}
+
+function fieldsFor(pluginId) {
+  const plugin = props.plugins.find((item) => item.authenticationPluginId === pluginId)
+  return plugin?.configSchema?.fields || []
+}
+
+function defaultValueFor(field) {
+  if (field.defaultValue !== undefined && field.defaultValue !== null) {
+    return cloneValue(field.defaultValue)
+  }
+  if (field.type === 'boolean') return false
+  if (field.type === 'number') return null
+  if (field.type === 'multiselect' || field.type === 'string-list') return []
+  return ''
+}
+
+function cloneValue(value) {
+  return Array.isArray(value) ? [...value] : value
+}
+
+// 创建时切换插件会重置插件配置区；编辑模式插件下拉框只读。
+function onPluginChange(event) {
+  form.authenticationPluginId = event.target.value
+  resetConfig({}, form.authenticationPluginId)
+}
+
+// 提交时只发送 schema 声明的字段：
+// - 非密钥字段空字符串跳过，空数组/0/false 保留；
+// - 密钥字段只在用户输入了新值时才发送，留空表示后端保留原值。
+function submit() {
+  if (!canSave.value) return
+  const configValues = {}
+  for (const field of fieldsFor(form.authenticationPluginId)) {
+    const value = form.configValues[field.key]
+    if (field.secret) {
+      if (typeof value === 'string' && value.trim() !== '') {
+        configValues[field.key] = value
+      }
+      continue
+    }
+    if (value === null || value === undefined) continue
+    if (typeof value === 'string' && value === '') continue
+    configValues[field.key] = value
+  }
+
+  const payload = {
+    name: form.name.trim(),
+    securityLevel: Number(form.securityLevel) || 0,
+    displayOrder: Number(form.displayOrder) || 0,
+    userFieldMapping: form.userFieldMapping,
+    configValues
+  }
+  if (props.mode === 'create') {
+    payload.authenticationPluginInstanceId = form.authenticationPluginInstanceId.trim()
+    payload.authenticationPluginId = form.authenticationPluginId
+    payload.enabled = form.enabled
+  }
+  emit('submit', payload)
+}
+</script>

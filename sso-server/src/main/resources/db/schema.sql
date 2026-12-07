@@ -89,7 +89,13 @@ CREATE TABLE IF NOT EXISTS authentication_plugin_instance (
   user_field_mapping TEXT NOT NULL DEFAULT 'username'
 );
 
--- 7. 登录态的服务端浏览器绑定
+-- 7. 一次性种子标记：记录已执行过的演示数据种子
+CREATE TABLE IF NOT EXISTS seed_state (
+  seed_key TEXT PRIMARY KEY,
+  applied_at INTEGER NOT NULL
+);
+
+-- 8. 登录态的服务端浏览器绑定
 CREATE TABLE IF NOT EXISTS login_state_binding (
   login_state_id TEXT PRIMARY KEY, -- 绑定登录态
   binding_token_hash TEXT NOT NULL, -- 浏览器绑定令牌的 SHA-256 哈希

@@ -41,11 +41,14 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .addResourceLocations("classpath:/static/sp/");
     }
 
-    /** 登录页与 SP 回调页的转发路由。 */
+    /** 登录页、管理页与 SP 回调页的转发路由。 */
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
         registry.addViewController("/frontend/login").setViewName("forward:/frontend/login/index.html");
         registry.addViewController("/frontend/login/").setViewName("forward:/frontend/login/index.html");
+        // 管理页是独立 Vite 入口，目录访问转发到构建产物 index.html。
+        registry.addViewController("/frontend/admin").setViewName("forward:/frontend/admin/index.html");
+        registry.addViewController("/frontend/admin/").setViewName("forward:/frontend/admin/index.html");
         registry.addViewController("/sp/callback").setViewName("forward:/sp/callback.html");
         registry.addViewController("/sp-b/callback").setViewName("forward:/sp/callback.html");
     }

@@ -52,6 +52,70 @@ class JdbcAuthenticationPluginInstanceRepositoryTest {
                 .isEqualTo("{\"clientId\":\"instance-b-client\"}");
     }
 
+    @Test
+    void queryIncludesDisabledOnlyInManagementListing() throws Exception {
+        JdbcAuthenticationPluginInstanceRepository repository = repository();
+
+        repository.updateEnabled("password", false);
+
+        assertThat(repository.findAll()).extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
+                .containsExactly("oidc");
+        assertThat(repository.findAllIncludingDisabled())
+                .extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
+                .containsExactly("password", "oidc");
+        assertThat(repository.findByAuthenticationPluginInstanceId("password").orElseThrow().isEnabled()).isFalse();
+    }
+
+    @Test
+    void insertsUpdatesDeletesAndReusesBusinessId() throws Exception {
+        JdbcAuthenticationPluginInstanceRepository repository = repository();
+
+        AuthenticationPluginInstance created = new AuthenticationPluginInstance();
+        created.setAuthenticationPluginInstanceUuid("auth_uuid_custom");
+        created.setAuthenticationPluginInstanceId("custom");
+        created.setAuthenticationPluginId("system_plugin_password");
+        created.setName("Custom Login");
+        created.setSecurityLevel(3);
+        created.setEnabled(true);
+        created.setDisplayOrder(10);
+        created.setAuthPluginAttributes("{}");
+        created.setUserFieldMapping("email");
+
+        repository.insert(created);
+
+        assertThat(repository.existsByInstanceId("custom")).isTrue();
+        assertThat(repository.findByAuthenticationPluginInstanceId("custom").orElseThrow().getName())
+                .isEqualTo("Custom Login");
+
+        created.setName("Custom Login Updated");
+        created.setSecurityLevel(4);
+        created.setEnabled(false);
+        created.setDisplayOrder(20);
+        created.setAuthPluginAttributes("{\"note\":\"updated\"}");
+        created.setUserFieldMapping("phone");
+        repository.update(created);
+
+        AuthenticationPluginInstance updated = repository.findByAuthenticationPluginInstanceId("custom").orElseThrow();
+        assertThat(updated.getName()).isEqualTo("Custom Login Updated");
+        assertThat(updated.getSecurityLevel()).isEqualTo(4);
+        assertThat(updated.isEnabled()).isFalse();
+        assertThat(updated.getDisplayOrder()).isEqualTo(20);
+        assertThat(updated.getAuthPluginAttributes()).isEqualTo("{\"note\":\"updated\"}");
+        assertThat(updated.getUserFieldMapping()).isEqualTo("phone");
+
+        repository.updateEnabled("custom", true);
+        assertThat(repository.findByAuthenticationPluginInstanceId("custom").orElseThrow().isEnabled()).isTrue();
+
+        repository.deleteByInstanceId("custom");
+        assertThat(repository.existsByInstanceId("custom")).isFalse();
+        assertThat(repository.findByAuthenticationPluginInstanceId("custom")).isEmpty();
+
+        created.setAuthenticationPluginInstanceUuid("auth_uuid_custom_2");
+        created.setEnabled(true);
+        repository.insert(created);
+        assertThat(repository.existsByInstanceId("custom")).isTrue();
+    }
+
     private JdbcAuthenticationPluginInstanceRepository repository() throws Exception {
         Path database = Files.createTempFile(tempDir, "authentication-plugin-instance", ".db");
         DriverManagerDataSource dataSource = new DriverManagerDataSource(

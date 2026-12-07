@@ -36,6 +36,14 @@ public interface AuthenticationPlugin {
     }
 
     /**
+     * 插件配置 schema 的资源位置；默认按插件标识约定，插件可覆盖。
+     * 返回空或资源不存在时，管理面将该插件的配置描述标记为不可用。
+     */
+    default String configSchemaLocation() {
+        return "META-INF/authentication-plugin/" + authenticationPluginId() + "/schema.json";
+    }
+
+    /**
      * 宿主完成库表初始化后回调，供插件准备私有状态结构与读取宿主参数。
      * 默认不做任何事，无私有状态的插件无需覆盖。
      */

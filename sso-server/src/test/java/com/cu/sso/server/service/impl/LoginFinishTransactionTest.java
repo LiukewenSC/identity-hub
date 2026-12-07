@@ -69,6 +69,27 @@ class LoginFinishTransactionTest {
                 .update();
     }
 
+    @org.junit.jupiter.api.AfterEach
+    void reEnablePasswordSource() {
+        jdbcClient.sql("UPDATE authentication_plugin_instance SET enabled=1 WHERE authentication_plugin_instance_id='password'")
+                .update();
+    }
+
+    // 管理面禁用认证源后，begin_first_auth 必须在创建轨迹前拒绝。
+    @Test
+    void disabledSourceIsRejectedByBeginFirstAuth() {
+        LoginInitResult init = loginService.initLoginState(null,
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+        LoginState loginState = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
+        jdbcClient.sql("UPDATE authentication_plugin_instance SET enabled=0 WHERE authentication_plugin_instance_id='password'")
+                .update();
+
+        assertThatThrownBy(() -> loginService.beginFirstAuth(loginState, "password", null))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("AUTHENTICATION_PLUGIN_INSTANCE_DISABLED"));
+    }
+
     @Test
     void disabledAccountDoesNotConsumeAuthenticatedTrace() {
         PreparedFlow flow = prepareAuthenticatedFlow();
