@@ -12,6 +12,7 @@
         type="password"
         autocomplete="new-password"
         :value="modelValue ?? ''"
+        :disabled="disabled"
         :placeholder="secretConfigured ? '已配置，留空保持不变' : (field.placeholder || '')"
         @input="emitString"
       />
@@ -19,7 +20,7 @@
     </template>
 
     <template v-else-if="field.type === 'textarea'">
-      <textarea :id="inputId" :value="modelValue ?? ''" @input="emitString"></textarea>
+      <textarea :id="inputId" :value="modelValue ?? ''" :disabled="disabled" @input="emitString"></textarea>
     </template>
 
     <template v-else-if="field.type === 'number'">
@@ -27,6 +28,7 @@
         :id="inputId"
         type="number"
         :value="modelValue ?? ''"
+        :disabled="disabled"
         :min="field.min ?? undefined"
         :max="field.max ?? undefined"
         @input="emitNumber"
@@ -35,13 +37,13 @@
 
     <template v-else-if="field.type === 'boolean'">
       <label class="admin-checkbox">
-        <input :id="inputId" type="checkbox" :checked="!!modelValue" @change="emitBoolean" />
+        <input :id="inputId" type="checkbox" :checked="!!modelValue" :disabled="disabled" @change="emitBoolean" />
         <span>{{ field.placeholder || '启用' }}</span>
       </label>
     </template>
 
     <template v-else-if="field.type === 'select'">
-      <select :id="inputId" :value="modelValue ?? ''" @change="emitString">
+      <select :id="inputId" :value="modelValue ?? ''" :disabled="disabled" @change="emitString">
         <option value="">请选择</option>
         <option v-for="option in field.options" :key="option.value" :value="option.value">
           {{ option.label }}
@@ -55,6 +57,7 @@
           type="checkbox"
           :value="option.value"
           :checked="Array.isArray(modelValue) && modelValue.includes(option.value)"
+          :disabled="disabled"
           @change="toggleMulti(option.value, $event.target.checked)"
         />
         <span>{{ option.label }}</span>
@@ -66,6 +69,7 @@
         :id="inputId"
         type="text"
         :value="listText"
+        :disabled="disabled"
         :placeholder="field.itemPlaceholder || '用逗号分隔'"
         @input="emitList"
       />
@@ -73,11 +77,11 @@
     </template>
 
     <template v-else-if="field.type === 'url'">
-      <input :id="inputId" type="url" :value="modelValue ?? ''" @input="emitString" />
+      <input :id="inputId" type="url" :value="modelValue ?? ''" :disabled="disabled" @input="emitString" />
     </template>
 
     <template v-else>
-      <input :id="inputId" type="text" :value="modelValue ?? ''" @input="emitString" />
+      <input :id="inputId" type="text" :value="modelValue ?? ''" :disabled="disabled" @input="emitString" />
     </template>
 
     <p v-if="error" class="admin-field-error">{{ error }}</p>
@@ -91,6 +95,7 @@ const props = defineProps({
   field: { type: Object, required: true },
   modelValue: { default: null },
   secretConfigured: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
   error: { type: String, default: '' }
 })
 

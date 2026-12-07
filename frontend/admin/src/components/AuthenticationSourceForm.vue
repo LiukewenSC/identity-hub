@@ -78,13 +78,18 @@
         <p v-if="selectedPlugin.configSchema.title" class="admin-section-subtitle">
           {{ selectedPlugin.configSchema.title }}
         </p>
-        <DynamicField
-          v-for="field in selectedPlugin.configSchema.fields"
-          :key="field.key"
-          :field="field"
-          v-model="form.configValues[field.key]"
-          :secret-configured="!!secretStates[field.key]"
-        />
+        <template v-for="field in selectedPlugin.configSchema.fields" :key="field.key">
+          <DynamicField
+            :field="field"
+            v-model="form.configValues[field.key]"
+            :secret-configured="!!secretStates[field.key]"
+            :disabled="!!clearSecrets[field.key]"
+          />
+          <label v-if="canClearSecret(field)" class="admin-checkbox">
+            <input v-model="clearSecrets[field.key]" type="checkbox" />
+            <span>清除已保存的密钥</span>
+          </label>
+        </template>
       </template>
     </section>
 
@@ -122,6 +127,9 @@ const form = reactive({
   configValues: {}
 })
 
+// 记录每个可选密钥字段是否被显式清除；勾选后提交 null，而不是省略字段。
+const clearSecrets = reactive({})
+
 const selectedPlugin = computed(() => {
   return props.plugins.find((plugin) => plugin.authenticationPluginId === form.authenticationPluginId) || null
 })
@@ -131,6 +139,11 @@ const schemaAvailable = computed(() => {
 })
 
 const secretStates = computed(() => props.source?.secretStates || {})
+
+// 只有可选且已经配置的密钥才展示清除入口；必填密钥仍由后端拒绝清除。
+function canClearSecret(field) {
+  return field.secret && !field.required && !!secretStates.value[field.key]
+}
 
 const canSave = computed(() => {
   if (!form.name.trim() || !form.authenticationPluginInstanceId.trim()) return false
@@ -170,12 +183,16 @@ function initialize() {
   resetConfig({}, form.authenticationPluginId)
 }
 
-// 按插件 schema 重置 configValues：密钥占位为空，布尔默认 false，列表默认空数组。
+// 按插件 schema 重置 configValues：密钥占位为空，布尔无默认值时保持未设置，列表默认空数组。
 function resetConfig(existingValues, pluginId) {
   form.configValues = {}
+  for (const key of Object.keys(clearSecrets)) {
+    delete clearSecrets[key]
+  }
   for (const field of fieldsFor(pluginId)) {
     if (field.secret) {
       form.configValues[field.key] = ''
+      clearSecrets[field.key] = false
     } else if (existingValues[field.key] !== undefined && existingValues[field.key] !== null) {
       form.configValues[field.key] = cloneValue(existingValues[field.key])
     } else {
@@ -193,7 +210,8 @@ function defaultValueFor(field) {
   if (field.defaultValue !== undefined && field.defaultValue !== null) {
     return cloneValue(field.defaultValue)
   }
-  if (field.type === 'boolean') return false
+  // 没有 schema 默认值时，boolean 保持“未操作”，提交时省略该字段。
+  if (field.type === 'boolean') return undefined
   if (field.type === 'number') return null
   if (field.type === 'multiselect' || field.type === 'string-list') return []
   return ''
@@ -210,15 +228,17 @@ function onPluginChange(event) {
 }
 
 // 提交时只发送 schema 声明的字段：
-// - 非密钥字段空字符串跳过，空数组/0/false 保留；
-// - 密钥字段只在用户输入了新值时才发送，留空表示后端保留原值。
+// - 非密钥字段空字符串或未设置跳过，空数组/0/false 保留；
+// - 密钥字段只在用户输入新值或显式清除时发送，留空表示后端保留原值。
 function submit() {
   if (!canSave.value) return
   const configValues = {}
   for (const field of fieldsFor(form.authenticationPluginId)) {
     const value = form.configValues[field.key]
     if (field.secret) {
-      if (typeof value === 'string' && value.trim() !== '') {
+      if (clearSecrets[field.key]) {
+        configValues[field.key] = null
+      } else if (typeof value === 'string' && value.trim() !== '') {
         configValues[field.key] = value
       }
       continue

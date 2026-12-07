@@ -47,7 +47,22 @@ curl "http://localhost:9010/saml/metadata?id=<applicationId>"
 
 ## 4. 配置 identity-hub 的 SAML 认证源实例
 
-在 `authentication_plugin_instance` 中插入或更新一条实例记录。示例 SQL（证书替换为第 3 步的值）：
+`data.sql` 已经默认种入一个启用状态的 `saml` 实例，直接使用本地 `kw-idp-simple` 的 `identity-hub-sp` 应用（当前 application id=6）和它的公开签名证书。全新数据库或删除旧 `data/login-demo.db` 后启动即可直接联调，不需要手工执行 SQL。
+
+日常修改优先使用管理端：
+
+1. 设置 `IDENTITY_HUB_ADMIN_TOKEN` 后启动 identity-hub。
+2. 打开 `/frontend/admin/`，选择 `saml` 实例点击“修改”。
+3. 按 SAML schema 修改 IdP EntityID、SSO URL、SP EntityID、ACS URL、签名证书、NameID 格式或展示名属性并保存。
+
+字段说明：
+
+- `spEntityId` 必须与 IdP 应用的 `client_id` 一致。
+- `acsUrl` 必须与 IdP 应用的 `protocolConfig.acsUrl` 一致。
+- `user_field_mapping` 决定 NameID 映射到本地哪个字段；默认实例为 `username`。
+- `idpCertificate` 支持原始 Base64 或 PEM。
+
+只有在需要初始化 SQL 或排查管理端问题时，才参考以下等价 SQL：
 
 ```sql
 INSERT OR REPLACE INTO authentication_plugin_instance
@@ -55,17 +70,10 @@ INSERT OR REPLACE INTO authentication_plugin_instance
    authentication_plugin_id, name, security_level, enabled, display_order,
    auth_plugin_attributes, user_field_mapping)
 VALUES
-  ('auth_uuid_saml', 'saml', 'system_plugin_saml', 'SAML Login', 5, 1, 3,
+  ('auth_uuid_saml', 'saml', 'system_plugin_saml', 'SAML Login', 5, 1, 4,
    '{"idpEntityId":"idp-demo3","idpSsoUrl":"http://localhost:9010/saml/sso","spEntityId":"identity-hub-sp","acsUrl":"http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback","idpCertificate":"<证书>","nameIdFormat":"urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified","displayNameAttribute":"displayName"}',
    'username');
 ```
-
-字段说明：
-
-- `spEntityId` 必须与 IdP 应用的 `client_id` 一致。
-- `acsUrl` 必须与 IdP 应用的 `protocolConfig.acsUrl` 一致。
-- `user_field_mapping` 决定 NameID 映射到本地哪个字段；本示例为 `username`。
-- `idpCertificate` 支持原始 Base64 或 PEM。
 
 如果 identity-hub 正在运行，SQLite 使用 WAL 模式，直接插入即可；插入后下一次 `list_first_authns` 会读到新实例。若遇到写锁，停止 identity-hub 后插入再启动。
 
@@ -118,8 +126,9 @@ powershell -ExecutionPolicy Bypass -File scripts/saml-live-e2e.ps1 `
 IdP 重新生成证书后：
 
 1. 重新访问 `/saml/metadata?id=<applicationId>` 获取新证书。
-2. 更新 identity-hub 实例 `auth_plugin_attributes.idpCertificate`。
-3. 重新发起认证。旧证书签名的断言会被拒绝。
+2. 优先在 identity-hub 管理端修改 `saml` 实例的 `idpCertificate` 并保存；也可以运行 `scripts/saml-live-e2e.ps1` 自动同步。
+3. 如果希望全新数据库仍带最新证书，同时更新 `sso-server/src/main/resources/db/data.sql` 中的默认证书。
+4. 重新发起认证。旧证书签名的断言会被拒绝。
 
 ## 8. 常见问题
 

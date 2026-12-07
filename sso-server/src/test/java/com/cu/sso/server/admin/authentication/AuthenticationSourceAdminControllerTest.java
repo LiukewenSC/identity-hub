@@ -37,12 +37,18 @@ class AuthenticationSourceAdminControllerTest {
     void listsPluginsWithSchemas() throws Exception {
         mvc.perform(get("/api/admin/v1/authentication-plugins"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(2))
-                .andExpect(jsonPath("$.data[0].authenticationPluginId").value("system_plugin_oidc"))
+                .andExpect(jsonPath("$.data.length()").value(4))
+                .andExpect(jsonPath("$.data[0].authenticationPluginId").value("system_plugin_email_code"))
                 .andExpect(jsonPath("$.data[0].schemaStatus").value("OK"))
-                .andExpect(jsonPath("$.data[0].configSchema.fields.length()").value(5))
-                .andExpect(jsonPath("$.data[1].authenticationPluginId").value("system_plugin_password"))
-                .andExpect(jsonPath("$.data[1].configSchema.fields.length()").value(0));
+                .andExpect(jsonPath("$.data[0].configSchema.fields.length()").value(14))
+                .andExpect(jsonPath("$.data[1].authenticationPluginId").value("system_plugin_oidc"))
+                .andExpect(jsonPath("$.data[1].schemaStatus").value("OK"))
+                .andExpect(jsonPath("$.data[1].configSchema.fields.length()").value(5))
+                .andExpect(jsonPath("$.data[2].authenticationPluginId").value("system_plugin_password"))
+                .andExpect(jsonPath("$.data[2].configSchema.fields.length()").value(0))
+                .andExpect(jsonPath("$.data[3].authenticationPluginId").value("system_plugin_saml"))
+                .andExpect(jsonPath("$.data[3].schemaStatus").value("OK"))
+                .andExpect(jsonPath("$.data[3].configSchema.fields.length()").value(7));
     }
 
     @Test
@@ -123,6 +129,50 @@ class AuthenticationSourceAdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_SOURCE_ALREADY_EXISTS"));
+    }
+
+    @Test
+    void createsEmailSourceWithWriteOnlyPasswordAndClearsOptionalSecret() throws Exception {
+        mvc.perform(post("/api/admin/v1/authentication-sources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(AdminTestFixture.createBody("corp-email", "system_plugin_email_code", true,
+                                AdminTestFixture.emailCodeConfig("smtp-secret"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.secretStates.smtpPassword").value(true))
+                .andExpect(jsonPath("$.data.configValues.smtpPassword").doesNotExist())
+                .andExpect(jsonPath("$.data.configValues.smtpHost").value("smtp.example.com"));
+
+        mvc.perform(put("/api/admin/v1/authentication-sources/corp-email")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(AdminTestFixture.updateBody(AdminTestFixture.emailCodeConfig(""))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.secretStates.smtpPassword").value(true));
+        assertThat(storedAttributes("corp-email")).contains("\"smtpPassword\":\"smtp-secret\"");
+
+        Map<String, Object> clearPassword = AdminTestFixture.emailCodeConfig("ignored");
+        clearPassword.put("smtpPassword", null);
+        mvc.perform(put("/api/admin/v1/authentication-sources/corp-email")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(AdminTestFixture.updateBody(clearPassword)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.secretStates.smtpPassword").value(false));
+        assertThat(storedAttributes("corp-email")).doesNotContain("smtpPassword");
+    }
+
+    @Test
+    void createsSamlSourceAndReturnsCertificateWithoutRawAttributes() throws Exception {
+        mvc.perform(post("/api/admin/v1/authentication-sources")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(AdminTestFixture.createBody("corp-saml", "system_plugin_saml", true,
+                                AdminTestFixture.samlConfig())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.configValues.idpEntityId").value("idp-demo3"))
+                .andExpect(jsonPath("$.data.configValues.idpCertificate").value("test-certificate"))
+                .andExpect(jsonPath("$.data.secretStates.idpCertificate").doesNotExist());
+
+        assertThat(storedAttributes("corp-saml"))
+                .contains("\"spEntityId\":\"identity-hub-sp\"")
+                .contains("\"idpCertificate\":\"test-certificate\"");
     }
 
     @Test
@@ -223,7 +273,11 @@ class AuthenticationSourceAdminControllerTest {
     }
 
     private String storedAttributes() {
-        return repository.findByAuthenticationPluginInstanceId("corp-oidc")
+        return storedAttributes("corp-oidc");
+    }
+
+    private String storedAttributes(String instanceId) {
+        return repository.findByAuthenticationPluginInstanceId(instanceId)
                 .orElseThrow()
                 .getAuthPluginAttributes();
     }

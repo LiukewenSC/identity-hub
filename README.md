@@ -93,7 +93,7 @@ npm run dev:admin    # 管理页开发服务器，默认 5174
 
 ## SAML 认证源
 
-SAML 2.0 认证源插件标识为 `system_plugin_saml`。实例的全部私有配置放在 `auth_plugin_attributes`，示例：
+SAML 2.0 认证源插件标识为 `system_plugin_saml`。`data.sql` 默认种入一个已启用的 `saml` 实例，直接对接本地 `kw-idp-simple`（`http://localhost:9010`）的 `identity-hub-sp` 应用：
 
 ```json
 {
@@ -101,24 +101,27 @@ SAML 2.0 认证源插件标识为 `system_plugin_saml`。实例的全部私有�
   "idpSsoUrl": "http://localhost:9010/saml/sso",
   "spEntityId": "identity-hub-sp",
   "acsUrl": "http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback",
-  "idpCertificate": "MIIC...",
+  "idpCertificate": "<kw-idp-simple 公开签名证书>",
   "nameIdFormat": "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
   "displayNameAttribute": "displayName"
 }
 ```
 
-- 必填：`idpEntityId`、`idpSsoUrl`、`spEntityId`、`acsUrl`、`idpCertificate`。
-- `idpCertificate` 支持原始 Base64 或 PEM；示例中的 `MIIC...` 是占位符，实际值来自 IdP 的 `/saml/metadata?id=<applicationId>`。
+- 默认实例：`authentication_plugin_instance_id=saml`、`authentication_plugin_id=system_plugin_saml`、`display_order=4`、`user_field_mapping=username`。
+- 管理端 `/frontend/admin/` 会按 SAML schema 展示全部配置字段；新增、修改或轮换证书都优先在管理端完成，不再需要手工改 SQL。
+- 必填：`idpEntityId`、`idpSsoUrl`、`spEntityId`、`acsUrl`、`idpCertificate`；证书支持原始 Base64 或 PEM。
 - 本地账号映射使用 NameID，字段由实例的 `user_field_mapping` 决定；`displayNameAttribute` 只影响展示名。
-- 示例实例：`authentication_plugin_instance_id=saml`、`authentication_plugin_id=system_plugin_saml`、`user_field_mapping=username`。
+- `kw-idp-simple` 为 `identity-hub-sp` 重新生成证书后，在管理端更新 `saml` 实例的 IdP 签名证书，或运行 `scripts/saml-live-e2e.ps1` 重新同步；`data.sql` 中的默认证书也需要按同一流程更新。
 - 浏览器绑定 Cookie 为 `saml_relay_state`，前端代码在 `frontend/src/views/LoginPage.vue`，修改后需要重新执行 `npm run build`。
 - 本地联调步骤见 `docs/SAML本地联调.md`；自动联调脚本为 `scripts/saml-live-e2e.ps1`。
 
-邮箱验证码 SMTP 配置：复制 `data/email-code-config.example.json` 为 `data/email-code-config.json` 并填写真实 SMTP 参数。该文件已被 `.gitignore` 忽略；`DataInitializer` 仅在种子实例尚未配置 `smtpHost` 时注入，后续控制台写入的配置不会被覆盖。
+邮箱验证码 SMTP 配置优先在管理端 `/frontend/admin/` 编辑 `email-code` 实例，按插件 schema 填写 SMTP 主机、端口、加密方式、账号密码、发件人与验证码参数。`smtpPassword` 为只写密钥，留空保持不变，勾选“清除已保存值”可显式清除。
+
+`data/email-code-config.example.json` 与 `data/email-code-config.json` 保留为本地注入兜底：复制模板并填写真实 SMTP 参数，该文件被 `.gitignore` 忽略；`DataInitializer` 仅在种子实例尚未配置 `smtpHost` 时注入，管理端写入的配置不会被覆盖。
 
 ## 邮箱验证码插件
 
-种子实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第一步认证）。
+种子实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第一步认证）。SMTP 与验证码参数通过管理端按 schema 配置；`smtpStarttls` 在未显式设置时由插件按 `!smtpSsl` 决定。
 
 登录流程：
 
@@ -134,7 +137,7 @@ SAML 2.0 认证源插件标识为 `system_plugin_saml`。实例的全部私有�
 | `smtpHost` | 是 | - | SMTP 主机 |
 | `smtpPort` | 是 | - | SMTP 端口，465/587/1025 等 |
 | `smtpSsl` | 否 | `false` | 465 常见配置 |
-| `smtpStarttls` | 否 | `!smtpSsl` | 587 常见配置；不能与 `smtpSsl` 同时为 true |
+| `smtpStarttls` | 否 | 未设置时 `!smtpSsl` | 587 常见配置；不能与 `smtpSsl` 同时为 true |
 | `smtpUsername` / `smtpPassword` | 否 | 空 | 本地无认证 SMTP 可留空；二者必须同时配置 |
 | `fromAddress` | 是 | - | 发件人邮箱 |
 | `fromName` | 否 | `Identity Hub` | 发件人显示名 |

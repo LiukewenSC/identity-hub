@@ -1,5 +1,6 @@
 package com.cu.sso.server.repository.impl;
 
+import com.cu.sso.plugin.saml.SamlPluginConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.ClassPathResource;
@@ -31,7 +32,22 @@ class AuthenticationPluginInstanceSeedTest {
 
         assertThat(countByInstanceId(jdbcClient, "password")).isEqualTo(1);
         assertThat(countByInstanceId(jdbcClient, "oidc")).isEqualTo(1);
+        assertThat(countByInstanceId(jdbcClient, "email-code")).isEqualTo(1);
+        assertThat(countByInstanceId(jdbcClient, "saml")).isEqualTo(1);
         assertThat(countSeedMarker(jdbcClient)).isEqualTo(1);
+
+        String samlAttributes = jdbcClient.sql("""
+                        SELECT auth_plugin_attributes FROM authentication_plugin_instance
+                        WHERE authentication_plugin_instance_id = 'saml'
+                        """)
+                .query(String.class).single();
+        SamlPluginConfig samlConfig = SamlPluginConfig.fromJson(samlAttributes);
+        assertThat(samlConfig.getIdpEntityId()).isEqualTo("idp-demo3");
+        assertThat(samlConfig.getIdpSsoUrl()).isEqualTo("http://localhost:9010/saml/sso");
+        assertThat(samlConfig.getSpEntityId()).isEqualTo("identity-hub-sp");
+        assertThat(samlConfig.getAcsUrl())
+                .isEqualTo("http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback");
+        assertThat(samlConfig.getIdpCertificate()).isNotNull();
 
         jdbcClient.sql("DELETE FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'password'")
                 .update();
@@ -39,6 +55,7 @@ class AuthenticationPluginInstanceSeedTest {
 
         assertThat(countByInstanceId(jdbcClient, "password")).isZero();
         assertThat(countByInstanceId(jdbcClient, "oidc")).isEqualTo(1);
+        assertThat(countByInstanceId(jdbcClient, "saml")).isEqualTo(1);
     }
 
     private void runScripts(DriverManagerDataSource dataSource, String... locations) {

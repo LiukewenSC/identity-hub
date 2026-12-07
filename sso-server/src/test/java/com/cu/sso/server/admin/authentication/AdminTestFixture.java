@@ -34,7 +34,9 @@ final class AdminTestFixture {
     static PluginRegistry registry() {
         return new DefaultPluginRegistry(List.of(
                 new TestPlugin("system_plugin_oidc", "OIDC Login", AuthType.REDIRECT),
-                new TestPlugin("system_plugin_password", "Password Login", AuthType.INLINE)));
+                new TestPlugin("system_plugin_password", "Password Login", AuthType.INLINE),
+                new TestPlugin("system_plugin_email_code", "Email Login", AuthType.INLINE),
+                new TestPlugin("system_plugin_saml", "SAML Login", AuthType.REDIRECT)));
     }
 
     static AuthenticationSourceAdminService service(InMemoryInstanceRepository repository,
@@ -86,6 +88,30 @@ final class AdminTestFixture {
     static Map<String, Object> oidcConfigWithoutSecret() {
         Map<String, Object> config = oidcConfig("unused");
         config.remove("clientSecret");
+        return config;
+    }
+
+    static Map<String, Object> emailCodeConfig(String smtpPassword) {
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("smtpHost", "smtp.example.com");
+        config.put("smtpPort", 587);
+        config.put("smtpSsl", false);
+        config.put("smtpUsername", "noreply@example.com");
+        config.put("smtpPassword", smtpPassword);
+        config.put("fromAddress", "noreply@example.com");
+        config.put("fromName", "Identity Hub");
+        return config;
+    }
+
+    static Map<String, Object> samlConfig() {
+        Map<String, Object> config = new LinkedHashMap<>();
+        config.put("idpEntityId", "idp-demo3");
+        config.put("idpSsoUrl", "http://localhost:9010/saml/sso");
+        config.put("spEntityId", "identity-hub-sp");
+        config.put("acsUrl", "http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback");
+        config.put("idpCertificate", "test-certificate");
+        config.put("nameIdFormat", "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified");
+        config.put("displayNameAttribute", "displayName");
         return config;
     }
 

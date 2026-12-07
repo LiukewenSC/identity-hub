@@ -88,7 +88,7 @@ function Update-IdentityHubSamlInstance {
         "(authentication_plugin_instance_uuid, authentication_plugin_instance_id, " +
         "authentication_plugin_id, name, security_level, enabled, display_order, " +
         "auth_plugin_attributes, user_field_mapping) VALUES " +
-        "('auth_uuid_saml', 'saml', 'system_plugin_saml', 'SAML Login', 5, 1, 3, '$escaped', 'username');"
+        "('auth_uuid_saml', 'saml', 'system_plugin_saml', 'SAML Login', 5, 1, 4, '$escaped', 'username');"
     $tempSql = [System.IO.Path]::GetTempFileName()
     try {
         $sql | Set-Content -Path $tempSql -Encoding ascii -NoNewline
