@@ -33,7 +33,7 @@ class UserDirectorySeederTest {
         seeder.seed();
         seeder.seed();
 
-        assertThat(countAccounts(jdbcClient)).isEqualTo(2);
+        assertThat(countAccounts(jdbcClient)).isEqualTo(3);
 
         JdbcPasswordCredentialStore credentialStore = new JdbcPasswordCredentialStore(jdbcClient);
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
@@ -44,6 +44,11 @@ class UserDirectorySeederTest {
 
         PasswordCredential user1 = credentialStore.findByUserUuid("usr_user1_001").orElseThrow();
         assertThat(encoder.matches("password1", user1.getPasswordHash())).isTrue();
+
+        PasswordCredential kewen = credentialStore.findByUserUuid("usr_kewen_001").orElseThrow();
+        assertThat(encoder.matches("kewen123", kewen.getPasswordHash())).isTrue();
+        assertThat(jdbcClient.sql("SELECT email FROM ud_account WHERE username = 'kewen'")
+                .query(String.class).single()).isEqualTo("kewen@example.com");
     }
 
     private JdbcClient jdbcClient() throws Exception {

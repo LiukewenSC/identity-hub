@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "system_plugin_saml",
+  "title": "SAML 配置",
+  "description": "SAML 2.0 服务提供方参数",
+  "fields": [
+    {
+      "key": "idpEntityId",
+      "label": "IdP Entity ID",
+      "type": "text",
+      "required": true,
+      "help": "必须与 IdP 应用的 EntityID 一致"
+    },
+    {
+      "key": "idpSsoUrl",
+      "label": "IdP SSO URL",
+      "type": "url",
+      "required": true,
+      "placeholder": "http://localhost:9010/saml/sso",
+      "help": "SAML AuthnRequest 的目标地址"
+    },
+    {
+      "key": "spEntityId",
+      "label": "SP Entity ID",
+      "type": "text",
+      "required": true,
+      "placeholder": "identity-hub-sp",
+      "help": "identity-hub 作为 SP 的 EntityID"
+    },
+    {
+      "key": "acsUrl",
+      "label": "ACS URL",
+      "type": "url",
+      "required": true,
+      "placeholder": "http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback",
+      "help": "必须与 IdP 应用登记的 ACS URL 一致"
+    },
+    {
+      "key": "idpCertificate",
+      "label": "IdP Signing Certificate",
+      "type": "textarea",
+      "required": true,
+      "help": "支持 PEM 或去除头尾的 Base64"
+    },
+    {
+      "key": "nameIdFormat",
+      "label": "NameID Format",
+      "type": "text",
+      "required": false,
+      "default": "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified"
+    },
+    {
+      "key": "displayNameAttribute",
+      "label": "Display Name Attribute",
+      "type": "text",
+      "required": false,
+      "default": "displayName",
+      "help": "断言中用于展示名的属性名；缺失时回退本地账号展示名"
+    }
+  ]
+}

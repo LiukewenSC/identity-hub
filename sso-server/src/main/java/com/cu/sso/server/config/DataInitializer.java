@@ -16,6 +16,8 @@ import java.nio.file.Paths;
 
 /**
  * 启动数据初始化：确保 ./data 目录存在，并把本地 OIDC 客户端密钥注入认证源实例。
+ * 邮箱验证码等插件私有配置与其他认证源一致，统一存放在 auth_plugin_attributes，
+ * 由管理端或种子数据维护，不再从单独的 JSON 文件注入。
  * 用户账号与密码哈希由 user-directory 自行初始化和播种，主模块不再直接处理。
  *
  * @author kewen
@@ -47,7 +49,6 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         ensureDataDirectory();
         initializeOidcClientSecret();
-        initializeEmailCodeConfig();
     }
 
     /** 确保 ./data 目录存在；创建失败只记录警告，不阻断启动。 */
@@ -90,45 +91,6 @@ public class DataInitializer implements CommandLineRunner {
                 log.info("Initialized OIDC client secret for authentication plugin instance: oidc");
             } catch (Exception e) {
                 log.warn("Failed to initialize OIDC client secret: {}", e.getMessage());
-            }
-        });
-    }
-
-    /**
-     * 将本地忽略文件中的 SMTP 配置合并到邮箱验证码实例。
-     * 只在该实例尚未配置 smtpHost 时生效，避免覆盖后续控制台写入的配置。
-     */
-    private void initializeEmailCodeConfig() {
-        instanceRepository.findByAuthenticationPluginInstanceId("email-code").ifPresent(instance -> {
-            try {
-                JsonNode parsed = objectMapper.readTree(instance.getAuthPluginAttributes());
-                ObjectNode attributes = parsed instanceof ObjectNode objectNode
-                        ? objectNode : objectMapper.createObjectNode();
-                JsonNode currentHost = attributes.get("smtpHost");
-                if (currentHost != null && currentHost.isString() && !currentHost.asString().isBlank()) {
-                    return;
-                }
-
-                Path configFile = Paths.get(appProperties.getEmailCodeConfigFile());
-                if (!Files.isRegularFile(configFile)) {
-                    log.info("Email code SMTP config is not configured; create {}", configFile);
-                    return;
-                }
-
-                JsonNode file = objectMapper.readTree(Files.readString(configFile));
-                if (!(file instanceof ObjectNode fileAttributes)) {
-                    log.warn("Email code SMTP config file must contain a JSON object: {}", configFile);
-                    return;
-                }
-                attributes.setAll(fileAttributes);
-                instanceRepository.updateAuthPluginAttributes(
-                        instance.getAuthenticationPluginInstanceId(),
-                        objectMapper.writeValueAsString(attributes));
-                log.info("Initialized email-code SMTP config for authentication plugin instance: email-code");
-            } catch (Exception e) {
-                // 不记录配置内容或异常消息，避免 SMTP 密码进入日志。
-                log.warn("Failed to initialize email-code SMTP config; check {}",
-                        appProperties.getEmailCodeConfigFile());
             }
         });
     }

@@ -43,6 +43,83 @@ class PluginConfigSchemaParserTest {
     }
 
     @Test
+    void parsesBundledSamlSchema() throws Exception {
+        PluginConfigSchema schema = parse("META-INF/authentication-plugin/system_plugin_saml/schema.json",
+                "system_plugin_saml");
+
+        assertThat(schema.schemaVersion()).isEqualTo(1);
+        assertThat(schema.pluginId()).isEqualTo("system_plugin_saml");
+        assertThat(schema.fields()).extracting(PluginConfigField::key)
+                .containsExactly("idpEntityId", "idpSsoUrl", "spEntityId", "acsUrl",
+                        "idpCertificate", "nameIdFormat", "displayNameAttribute");
+        assertThat(schema.fields().stream()
+                .filter(field -> field.required())
+                .map(PluginConfigField::key))
+                .containsExactly("idpEntityId", "idpSsoUrl", "spEntityId", "acsUrl", "idpCertificate");
+        assertThat(schema.fields().stream()
+                .filter(field -> "idpCertificate".equals(field.key()))
+                .findFirst().orElseThrow().type()).isEqualTo("textarea");
+        assertThat(schema.fields().stream()
+                .filter(field -> "idpCertificate".equals(field.key()))
+                .findFirst().orElseThrow().secret()).isFalse();
+        assertThat(schema.fields().stream()
+                .filter(field -> "nameIdFormat".equals(field.key()))
+                .findFirst().orElseThrow().defaultValue())
+                .isEqualTo("urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified");
+    }
+
+    @Test
+    void parsesBundledEmailCodeSchema() throws Exception {
+        PluginConfigSchema schema = parse(
+                "META-INF/authentication-plugin/system_plugin_email_code/schema.json",
+                "system_plugin_email_code");
+
+        assertThat(schema.pluginId()).isEqualTo("system_plugin_email_code");
+        assertThat(schema.fields()).hasSize(14);
+        assertThat(schema.fields()).extracting(PluginConfigField::key)
+                .containsExactly("smtpHost", "smtpPort", "smtpSsl", "smtpStarttls",
+                        "smtpUsername", "smtpPassword", "smtpTimeoutMillis", "fromAddress",
+                        "fromName", "subject", "codeLength", "codeTtlSeconds",
+                        "resendIntervalSeconds", "maxAttempts");
+
+        PluginConfigField password = schema.fields().stream()
+                .filter(field -> "smtpPassword".equals(field.key()))
+                .findFirst().orElseThrow();
+        assertThat(password.secret()).isTrue();
+        assertThat(password.required()).isFalse();
+        assertThat(password.defaultValue()).isNull();
+
+        PluginConfigField starttls = schema.fields().stream()
+                .filter(field -> "smtpStarttls".equals(field.key()))
+                .findFirst().orElseThrow();
+        assertThat(starttls.type()).isEqualTo("boolean");
+        assertThat(starttls.defaultValue()).isNull();
+
+        PluginConfigField port = schema.fields().stream()
+                .filter(field -> "smtpPort".equals(field.key()))
+                .findFirst().orElseThrow();
+        assertThat(port.required()).isTrue();
+        assertThat(port.min()).isEqualTo(1.0);
+        assertThat(port.max()).isEqualTo(65535.0);
+
+        assertThat(schema.fields().stream()
+                .filter(field -> field.required())
+                .map(PluginConfigField::key))
+                .containsExactly("smtpHost", "smtpPort", "fromAddress");
+    }
+
+    @Test
+    void parsesAllBundledPluginSchemas() throws Exception {
+        for (String pluginId : new String[]{
+                "system_plugin_oidc", "system_plugin_password",
+                "system_plugin_saml", "system_plugin_email_code"}) {
+            PluginConfigSchema schema = parse(
+                    "META-INF/authentication-plugin/" + pluginId + "/schema.json", pluginId);
+            assertThat(schema.pluginId()).isEqualTo(pluginId);
+        }
+    }
+
+    @Test
     void rejectsPluginIdMismatch() {
         assertThatThrownBy(() -> parse("schemas/valid-schema.json", "other_plugin"))
                 .isInstanceOf(IllegalArgumentException.class)

@@ -39,7 +39,7 @@ class JdbcAuthenticationPluginInstanceRepositoryTest {
         assertThat(oidc.getUserFieldMapping()).isEqualTo("username");
         assertThat(repository.findByAuthenticationPluginInstanceUuid("auth_uuid_oidc")).isPresent();
         assertThat(repository.findAll()).extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
-                .containsExactly("password", "oidc", "email-code");
+                .containsExactly("password", "oidc", "email-code", "saml");
     }
 
     @Test
@@ -59,10 +59,10 @@ class JdbcAuthenticationPluginInstanceRepositoryTest {
         repository.updateEnabled("password", false);
 
         assertThat(repository.findAll()).extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
-                .containsExactly("oidc", "email-code");
+                .containsExactly("oidc", "email-code", "saml");
         assertThat(repository.findAllIncludingDisabled())
                 .extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
-                .containsExactly("password", "oidc", "email-code");
+                .containsExactly("password", "oidc", "email-code", "saml");
         assertThat(repository.findByAuthenticationPluginInstanceId("password").orElseThrow().isEnabled()).isFalse();
     }
 
