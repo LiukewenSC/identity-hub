@@ -8,7 +8,7 @@ package com.cu.sso.server.controller.dto;
  */
 public class LoginDataResponse {
 
-    /** OAuth2 客户端 ID；当前接口固定返回 demo_app。 */
+    /** 默认应用的 applicationKey；未配置默认应用时为 null。 */
     private String clientId;
 
     public LoginDataResponse() {

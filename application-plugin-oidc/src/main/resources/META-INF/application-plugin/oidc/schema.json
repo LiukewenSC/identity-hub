@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "oidc",
+  "title": "OIDC 应用配置",
+  "description": "OIDC 客户端凭据、回调地址与 scope",
+  "fields": [
+    {
+      "key": "clientSecret",
+      "label": "Client Secret",
+      "type": "text",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "redirectUris",
+      "label": "Redirect URIs",
+      "type": "string-list",
+      "required": true,
+      "itemPlaceholder": "http://localhost:8080/login/oauth2/code/demo-oidc"
+    },
+    {
+      "key": "scopes",
+      "label": "Scopes",
+      "type": "string-list",
+      "required": false,
+      "default": ["openid", "profile", "email"],
+      "itemPlaceholder": "openid"
+    }
+  ]
+}

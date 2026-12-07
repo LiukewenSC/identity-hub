@@ -1,0 +1,32 @@
+package com.cu.sso.application.oidc;
+
+import java.util.Map;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * OIDC JWKS 端点：只发布 id_token 签名公钥。
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
+@RestController
+public class OidcJwksController {
+
+    /** 签名密钥服务。 */
+    private final OidcKeyService keyService;
+
+    public OidcJwksController(OidcKeyService keyService) {
+        this.keyService = keyService;
+    }
+
+    /** 返回公钥 JWKS。 */
+    @GetMapping("/application/oidc/jwks")
+    public ResponseEntity<Map<String, Object>> jwks() {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(keyService.publicJwks());
+    }
+}

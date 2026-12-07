@@ -1,0 +1,56 @@
+package com.cu.sso.application.oauth2.support;
+
+import com.cu.sso.application.core.host.ApplicationUserDirectory;
+import com.cu.sso.application.core.model.ApplicationUserView;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * OAuth2/OIDC userinfo 共享逻辑：校验 Bearer token 并生成用户声明。
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
+public class OAuth2UserInfoService {
+
+    /** 授权码/token 私有状态支持。 */
+    private final OAuth2ProtocolSupport protocolSupport;
+
+    /** 应用插件用户目录。 */
+    private final ApplicationUserDirectory applicationUserDirectory;
+
+    public OAuth2UserInfoService(OAuth2ProtocolSupport protocolSupport,
+                                 ApplicationUserDirectory applicationUserDirectory) {
+        this.protocolSupport = protocolSupport;
+        this.applicationUserDirectory = applicationUserDirectory;
+    }
+
+    /** 查询用户声明；token 缺失、过期或用户不存在时返回 401。 */
+    public Map<String, Object> userInfo(String applicationPluginId, String authorizationHeader) {
+        String token = bearerToken(authorizationHeader);
+        if (token == null) {
+            throw new OAuth2EndpointException("invalid_token", "Missing or invalid Bearer token", 401);
+        }
+        OAuth2AccessToken accessToken = protocolSupport.findValidAccessToken(token, applicationPluginId)
+                .orElseThrow(() -> new OAuth2EndpointException(
+                        "invalid_token", "Access token not found or expired", 401));
+        ApplicationUserView user = applicationUserDirectory.findByUuid(accessToken.getUdAccountUuid())
+                .orElseThrow(() -> new OAuth2EndpointException("invalid_token", "User not found", 401));
+
+        Map<String, Object> claims = new LinkedHashMap<>();
+        claims.put("sub", user.getUuid());
+        claims.put("preferred_username", user.getUsername());
+        claims.put("name", user.getDisplayName());
+        claims.put("email", user.getEmail());
+        claims.put("phone_number", user.getPhone());
+        return claims;
+    }
+
+    private String bearerToken(String authorizationHeader) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            return null;
+        }
+        String token = authorizationHeader.substring(7).trim();
+        return token.isEmpty() ? null : token;
+    }
+}

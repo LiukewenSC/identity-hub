@@ -1,11 +1,11 @@
 package com.cu.sso.server.model;
 
+import com.cu.sso.application.core.model.KeyValue;
 import java.util.List;
 
 /**
- * SP 发起 SSO 时的原始请求载荷：由 SecuritySSOFilter 构造，
- * 经 SpCodeCipher 加密为 sp_code 传给登录页；init_login_state 解密后
- * 以 JSON 持久化到登录态，登录完成时据此生成回跳指令（CSRD）。
+ * 应用发起 SSO 时的授权上下文载荷：由通用应用授权入口按插件解析结果构造，
+ * 以 JSON 持久化到登录态，登录完成时交给应用插件生成回跳指令（CSRD）。
  *
  * @author kewen
  * @since 2026-09-25

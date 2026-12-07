@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS oauth_code (
   expires_at INTEGER NOT NULL
 );
 
--- 5. OAuth2 应用配置
+-- 5. OAuth2 应用配置（旧表，保留以兼容已有数据库；新流程不再读取）
 CREATE TABLE IF NOT EXISTS oauth_application (
   application_id TEXT PRIMARY KEY,
   application_name TEXT NOT NULL,
@@ -74,6 +74,20 @@ CREATE TABLE IF NOT EXISTS oauth_application (
   client_secret TEXT NOT NULL,
   redirect_uri TEXT NOT NULL,
   created_at INTEGER NOT NULL
+);
+
+-- 5.1 通用应用注册表：application_plugin_id + application_key 定位应用，
+-- application_plugin_attributes 由对应应用插件解释，宿主不解析协议字段。
+CREATE TABLE IF NOT EXISTS application (
+  application_id TEXT PRIMARY KEY,
+  application_name TEXT NOT NULL,
+  application_plugin_id TEXT NOT NULL,
+  application_key TEXT NOT NULL,
+  application_plugin_attributes TEXT NOT NULL DEFAULT '{}',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  is_default INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  UNIQUE (application_plugin_id, application_key)
 );
 
 -- 6. 认证源实例配置

@@ -1,0 +1,72 @@
+package com.cu.sso.application.oauth2.support;
+
+import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
+import com.cu.sso.application.core.model.ApplicationPluginException;
+import java.util.ArrayList;
+import java.util.List;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * 解析 OAuth2/OIDC 应用的 application_plugin_attributes。
+ * 解析失败只返回协议中立的配置错误，不回显 attributes 内容。
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
+public class OAuth2ApplicationConfigParser {
+
+    /** JSON 处理器。 */
+    private final ObjectMapper objectMapper;
+
+    public OAuth2ApplicationConfigParser(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+    }
+
+    /** 解析应用私有配置。 */
+    public OAuth2ApplicationConfig parse(ApplicationInstanceView application) {
+        try {
+            JsonNode root = objectMapper.readTree(application.getAttributes());
+            if (root == null || !root.isObject()) {
+                throw invalidConfig();
+            }
+            String clientSecret = text(root, "clientSecret");
+            if (clientSecret == null || clientSecret.isBlank()) {
+                throw invalidConfig();
+            }
+            return new OAuth2ApplicationConfig(
+                    clientSecret,
+                    strings(root.get("redirectUris")),
+                    strings(root.get("scopes")));
+        } catch (JacksonException e) {
+            throw invalidConfig();
+        }
+    }
+
+    private ApplicationPluginException invalidConfig() {
+        return new ApplicationPluginException(
+                ApplicationPluginErrorCode.INVALID_APPLICATION_CONFIG,
+                "invalid_client",
+                "Invalid application configuration");
+    }
+
+    private String text(JsonNode root, String field) {
+        JsonNode node = root.get(field);
+        return node != null && node.isString() ? node.asString() : null;
+    }
+
+    private List<String> strings(JsonNode node) {
+        if (node == null || !node.isArray()) {
+            return List.of();
+        }
+        List<String> values = new ArrayList<>();
+        for (JsonNode item : node) {
+            if (item.isString() && !item.asString().isBlank()) {
+                values.add(item.asString());
+            }
+        }
+        return List.copyOf(values);
+    }
+}

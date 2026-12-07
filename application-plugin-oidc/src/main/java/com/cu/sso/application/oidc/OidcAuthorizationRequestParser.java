@@ -1,0 +1,85 @@
+package com.cu.sso.application.oidc;
+
+import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ApplicationInstanceView;
+import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
+import com.cu.sso.application.core.model.ApplicationPluginException;
+import com.cu.sso.application.core.model.KeyValue;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * OIDC 授权请求解析：校验 response_type、openid scope、nonce 与登记回调地址。
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
+public class OidcAuthorizationRequestParser {
+
+    /** OIDC 应用配置解析器。 */
+    private final OidcApplicationConfigParser configParser;
+
+    public OidcAuthorizationRequestParser(OidcApplicationConfigParser configParser) {
+        this.configParser = configParser;
+    }
+
+    /** 校验并返回宿主可持久化的授权上下文。 */
+    public ApplicationAuthorizeRequest parse(ApplicationInstanceView application, Map<String, String> parameters) {
+        OidcApplicationConfig config = configParser.parse(application);
+
+        String responseType = parameters.get("response_type");
+        if (!"code".equals(responseType)) {
+            throw new ApplicationPluginException(
+                    ApplicationPluginErrorCode.UNSUPPORTED_RESPONSE_TYPE,
+                    "unsupported_response_type",
+                    "Only response_type=code is supported");
+        }
+
+        String clientId = parameters.get("client_id");
+        if (clientId == null || !clientId.equals(application.getApplicationKey())) {
+            throw new ApplicationPluginException(
+                    ApplicationPluginErrorCode.INVALID_AUTHORIZATION_REQUEST,
+                    "invalid_request",
+                    "Invalid client_id");
+        }
+
+        String redirectUri = parameters.get("redirect_uri");
+        if (redirectUri == null || redirectUri.isBlank()) {
+            throw new ApplicationPluginException(
+                    ApplicationPluginErrorCode.INVALID_REDIRECT_URI,
+                    "invalid_request",
+                    "redirect_uri is required");
+        }
+        if (!config.isRedirectUriRegistered(redirectUri)) {
+            throw new ApplicationPluginException(
+                    ApplicationPluginErrorCode.INVALID_REDIRECT_URI,
+                    "invalid_request",
+                    "redirect_uri is not registered");
+        }
+
+        String scope = parameters.get("scope");
+        if (!OidcApplicationConfig.containsOpenId(scope)) {
+            throw new ApplicationPluginException(
+                    ApplicationPluginErrorCode.INVALID_AUTHORIZATION_REQUEST,
+                    "invalid_scope",
+                    "openid scope is required");
+        }
+
+        String nonce = parameters.get("nonce");
+        if (nonce == null || nonce.isBlank()) {
+            throw new ApplicationPluginException(
+                    ApplicationPluginErrorCode.INVALID_AUTHORIZATION_REQUEST,
+                    "invalid_request",
+                    "nonce is required");
+        }
+
+        return new ApplicationAuthorizeRequest(redirectUri, "GET", toKeyValues(parameters));
+    }
+
+    private List<KeyValue> toKeyValues(Map<String, String> parameters) {
+        List<KeyValue> values = new ArrayList<>();
+        parameters.forEach((key, value) -> values.add(new KeyValue(key, value)));
+        return values;
+    }
+}

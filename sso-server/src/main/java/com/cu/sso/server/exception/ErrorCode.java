@@ -25,6 +25,8 @@ public enum ErrorCode {
     STAGE_NOT_ALLOWED("STAGE_NOT_ALLOWED", "Current stage does not allow this operation"),
     /** 目标应用不存在。 */
     APP_NOT_FOUND("APP_NOT_FOUND", "Application not found"),
+    /** 应用实例引用的应用插件未注册。 */
+    APPLICATION_PLUGIN_NOT_FOUND("APPLICATION_PLUGIN_NOT_FOUND", "Application plugin not found"),
     /** 认证源不存在。 */
     AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND("AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND", "Authentication plugin instance not found"),
     /** 认证源已停用。 */

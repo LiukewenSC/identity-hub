@@ -1,0 +1,125 @@
+package com.cu.sso.server.application;
+
+import com.cu.sso.application.oauth2.support.OAuth2EndpointException;
+import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
+import com.cu.sso.application.oauth2.support.OAuth2UserInfoService;
+import com.cu.sso.server.controller.dto.FetchResultResponse;
+import com.cu.sso.server.model.LoginStage;
+import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.repository.AuthTraceRepository;
+import com.cu.sso.server.repository.LoginStateRepository;
+import com.cu.sso.server.service.BeginAuthResult;
+import com.cu.sso.server.service.LoginInitResult;
+import com.cu.sso.server.service.LoginService;
+import jakarta.servlet.http.Cookie;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * 应用插件全链路集成测试：通用授权入口 → 登录态 → fetch_result → CSRD → token → userinfo。
+ */
+@SpringBootTest
+class ApplicationPluginIntegrationTest {
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) throws Exception {
+        Path database = Files.createTempFile("application-plugin-integration", ".db");
+        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
+        registry.add("spring.sql.init.mode", () -> "always");
+    }
+
+    @Autowired
+    ApplicationAuthorizationService authorizationService;
+    @Autowired
+    LoginService loginService;
+    @Autowired
+    LoginStateRepository loginStateRepository;
+    @Autowired
+    AuthTraceRepository authTraceRepository;
+    @Autowired
+    OAuth2TokenEndpointService tokenEndpointService;
+    @Autowired
+    OAuth2UserInfoService userInfoService;
+
+    @Test
+    void completesOAuth2ApplicationFlowEndToEnd() throws Exception {
+        MockHttpServletRequest authorizeRequest = new MockHttpServletRequest("GET", "/application/oauth2/authorize");
+        authorizeRequest.setServerName("localhost");
+        authorizeRequest.setServerPort(9001);
+        authorizeRequest.addParameter("client_id", "demo_app");
+        authorizeRequest.addParameter("redirect_uri", "/sp/callback");
+        authorizeRequest.addParameter("response_type", "code");
+        authorizeRequest.addParameter("state", "test-state");
+        authorizeRequest.addParameter("scope", "openid");
+        MockHttpServletResponse authorizeResponse = new MockHttpServletResponse();
+
+        authorizationService.authorize("oauth2", authorizeRequest, authorizeResponse);
+
+        String redirect = authorizeResponse.getRedirectedUrl();
+        assertThat(redirect).contains("/frontend/login/#/login?loginStateId=LS_");
+        String loginStateId = redirect.substring(redirect.indexOf("loginStateId=") + "loginStateId=".length());
+
+        Cookie bindingCookie = cookie(authorizeResponse, "idaas_login_flow");
+        assertThat(bindingCookie).isNotNull();
+        LoginState loginState = loginStateRepository.findById(loginStateId).orElseThrow();
+
+        MockHttpServletRequest loginRequest = new MockHttpServletRequest("GET", "/api/open/v2.0/public/login/list_first_authns");
+        loginRequest.setCookies(bindingCookie);
+        loginService.listFirstAuthns(loginState);
+
+        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
+        authTraceRepository.updateAuthResult(
+                begin.getTraceId(), "admin", "usr_admin_001", "Administrator", null, true);
+
+        MockHttpServletResponse finishResponse = new MockHttpServletResponse();
+        loginService.finishFirstAuth(loginState, begin.getTraceId(), loginRequest, finishResponse);
+        LoginState completed = loginStateRepository.findById(loginStateId).orElseThrow();
+        assertThat(completed.getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
+
+        FetchResultResponse fetch = loginService.fetchResult(
+                completed, new MockHttpServletRequest(), new MockHttpServletResponse());
+        assertThat(fetch.getCrossSiteRedirectDirective().getAction()).isEqualTo("/sp/callback");
+        String code = fetch.getCrossSiteRedirectDirective().getParameters().stream()
+                .filter(parameter -> "code".equals(parameter.getKey()))
+                .findFirst().orElseThrow().getValue();
+
+        Map<String, String> tokenParams = new HashMap<>();
+        tokenParams.put("grant_type", "authorization_code");
+        tokenParams.put("code", code);
+        tokenParams.put("client_id", "demo_app");
+        tokenParams.put("client_secret", "demo_secret");
+        tokenParams.put("redirect_uri", "/sp/callback");
+        var token = tokenEndpointService.exchange("oauth2", tokenParams, null);
+
+        Map<String, Object> claims = userInfoService.userInfo(
+                "oauth2", "Bearer " + token.accessToken().getToken());
+        assertThat(claims.get("sub")).isEqualTo("usr_admin_001");
+        assertThat(claims.get("preferred_username")).isEqualTo("admin");
+        assertThat(claims.get("email")).isEqualTo("admin@example.com");
+
+        assertThatThrownBy(() -> tokenEndpointService.exchange("oauth2", tokenParams, null))
+                .isInstanceOf(OAuth2EndpointException.class)
+                .hasMessageContaining("Invalid or expired authorization code");
+    }
+
+    private Cookie cookie(MockHttpServletResponse response, String name) {
+        for (Cookie cookie : response.getCookies()) {
+            if (name.equals(cookie.getName())) {
+                return cookie;
+            }
+        }
+        return null;
+    }
+}

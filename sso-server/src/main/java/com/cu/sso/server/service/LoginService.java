@@ -1,5 +1,7 @@
 package com.cu.sso.server.service;
 
+import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ApplicationInstanceView;
 import com.cu.sso.server.controller.dto.FetchResultResponse;
 import com.cu.sso.server.controller.dto.FinishAuthResult;
 import com.cu.sso.server.controller.dto.LogoutResponse;
@@ -19,6 +21,12 @@ public interface LoginService {
 
     /** 创建登录态；携带 sp_code 时解析目标应用与回跳载荷，命中已有会话时直接推进状态机。 */
     LoginInitResult initLoginState(String spCode, HttpServletRequest request, HttpServletResponse response);
+
+    /** 由通用应用授权入口创建登录态：应用与授权参数已由应用插件解析完成。 */
+    LoginInitResult initLoginState(ApplicationInstanceView application,
+                                   ApplicationAuthorizeRequest authorizeRequest,
+                                   HttpServletRequest request,
+                                   HttpServletResponse response);
 
     /** 返回当前登录步骤快照（只读）。 */
     LoginSteps querySteps(LoginState loginState);

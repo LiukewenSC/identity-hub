@@ -1,6 +1,6 @@
 package com.cu.sso.server.controller.dto;
 
-import com.cu.sso.server.model.CrossSiteRedirectDirective;
+import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
 
 /**
  * 获取登录结果的响应：携带跨站跳转指令。
