@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "system_plugin_sms_code",
+  "title": "短信验证码配置",
+  "description": "发送通道与一次性验证码参数；mock 通道仅用于本地开发",
+  "fields": [
+    {
+      "key": "provider",
+      "label": "Send Provider",
+      "type": "select",
+      "required": true,
+      "default": "mock",
+      "help": "mock 仅把验证码写入 data/sms-outbox/，不会真正发送短信",
+      "options": [
+        {
+          "value": "mock",
+          "label": "Mock (local development only)"
+        }
+      ]
+    },
+    {
+      "key": "phoneRegion",
+      "label": "Phone Region",
+      "type": "select",
+      "required": false,
+      "default": "CN",
+      "options": [
+        {
+          "value": "CN",
+          "label": "中国大陆 (11 位手机号)"
+        }
+      ]
+    },
+    {
+      "key": "codeLength",
+      "label": "Code Length",
+      "type": "number",
+      "required": false,
+      "default": 6,
+      "min": 4,
+      "max": 10
+    },
+    {
+      "key": "codeTtlSeconds",
+      "label": "Code TTL (seconds)",
+      "type": "number",
+      "required": false,
+      "default": 300,
+      "min": 30,
+      "max": 3600
+    },
+    {
+      "key": "resendIntervalSeconds",
+      "label": "Trace Resend Interval (seconds)",
+      "type": "number",
+      "required": false,
+      "default": 60,
+      "min": 0,
+      "max": 3600
+    },
+    {
+      "key": "phoneResendIntervalSeconds",
+      "label": "Phone Resend Interval (seconds)",
+      "type": "number",
+      "required": false,
+      "default": 60,
+      "min": 0,
+      "max": 3600
+    },
+    {
+      "key": "maxPerPhonePerDay",
+      "label": "Max Sends per Phone per Day",
+      "type": "number",
+      "required": false,
+      "default": 5,
+      "min": 1,
+      "max": 100
+    },
+    {
+      "key": "dailySendLimit",
+      "label": "Instance Daily Send Limit",
+      "type": "number",
+      "required": false,
+      "default": 50,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "key": "maxAttempts",
+      "label": "Max Attempts",
+      "type": "number",
+      "required": false,
+      "default": 5,
+      "min": 1,
+      "max": 10
+    },
+    {
+      "key": "messageTemplate",
+      "label": "Message Template",
+      "type": "textarea",
+      "required": false,
+      "default": "Your login verification code is {code}. It expires in {minutes} minutes.",
+      "help": "必须包含 {code}；可包含 {minutes}。真实模板短信通道会改用预审核模板"
+    }
+  ]
+}

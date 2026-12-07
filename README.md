@@ -52,6 +52,16 @@ java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar
 
 OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRET` → `data/oidc-client-secret.txt`。两者都不存在时，`DataInitializer` 打印告警并跳过注入。
 
+### 手机号唯一约束与已有数据库
+
+短信验证码按手机号定位本地账号，`user-directory` 启动时会为 `ud_account.phone` 创建部分唯一索引。已有数据库升级前先检查重复手机号：
+
+```bash
+sqlite3 data/login-demo.db "SELECT phone, COUNT(*) FROM ud_account WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*) > 1;"
+```
+
+有结果时先合并或清理重复账号，再启动服务；否则唯一索引创建会失败。全新数据库无需处理。
+
 ## 认证源管理
 
 管理面入口：`/frontend/admin/`。管理接口统一挂在 `/api/admin/v1/**`，由 `X-Admin-Token` 保护。
@@ -134,7 +144,7 @@ SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `au
 登录流程：
 
 1. 登录页选择 Email Code Login，`begin_first_auth` 创建 `PENDING` trace 并返回 `#/email-code` 页面。
-2. 用户提交邮箱，前端调用 `POST /api/bff/v2.0/public/authenticate/email-code/send_verification_code`；宿主校验 trace 但不消费，插件按邮箱定位本地账号并通过 SMTP 发送 6 位验证码。
+2. 用户提交邮箱（请求体字段 `destination`），前端调用 `POST /api/bff/v2.0/public/authenticate/email-code/send_verification_code`；宿主校验 trace 但不消费，插件按邮箱定位本地账号并通过 SMTP 发送 6 位验证码。
 3. 用户提交验证码，前端调用 `POST /api/bff/v2.0/public/authenticate/email-code/validate_verification_code`；插件一次性消费验证码并返回身份，宿主回填 trace。
 4. 前端继续调用既有 `finish_first_auth` 与 `fetch_result`，会话仍由原状态机建立。
 
@@ -155,6 +165,42 @@ SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `au
 | `resendIntervalSeconds` | 否 | `60` | 同一 trace 重发冷却 |
 | `maxAttempts` | 否 | `5` | 错误尝试上限 |
 | `smtpTimeoutMillis` | 否 | `5000` | SMTP 连接/读取/写入超时 |
+
+## 短信验证码插件
+
+插件实现、mock 取码方式与真实通道开发步骤见 `authentication-plugin-sms-code/README.md`。
+
+插件标识 `system_plugin_sms_code`，默认实例 `sms-code`，INLINE 第一步认证。插件按手机号定位本地账号，发送一次性验证码，校验成功后复用既有 `finish_first_auth` / `fetch_result` 流程。
+
+当前只实现 mock 发送通道：验证码明文写入 `data/sms-outbox/` 下的一次性文件，不打印到日志、不放进响应、不写入数据库。该目录已加入 `.gitignore`，只用于本地联调，测试完成后可删除。
+
+本地联调账号：`kewen`，手机号 `13900000003`。登录流程：
+
+1. 登录页选择 SMS Code Login，`begin_first_auth` 返回 `#/sms-code` 页面。
+2. 输入手机号（请求体字段 `destination`），前端调用 `POST /api/bff/v2.0/public/authenticate/sms-code/send_verification_code`；宿主校验 trace 后由插件生成验证码并写入 `data/sms-outbox/`。
+3. 打开最新文件读取 `code=...`，提交验证码，前端调用 `POST /api/bff/v2.0/public/authenticate/sms-code/validate_verification_code`。
+4. 校验成功后继续调用 `finish_first_auth` 与 `fetch_result`，会话仍由原状态机建立。
+
+两个验证码端点（`send_verification_code` / `validate_verification_code`）统一使用 `destination` 承载目标地址：邮箱表单传邮箱，短信表单传手机号。旧的 `email` 字段已移除，后端与前端必须同版本发布。
+
+手机号支持带空格、连字符、括号与 `+86`/`86` 前缀，服务端统一规范化为 11 位；非空手机号在用户目录中必须唯一。
+
+配置字段：
+
+| 字段 | 必填 | 默认值 | 说明 |
+|---|---|---|---|
+| `provider` | 是 | `mock` | 发送通道；当前仅 `mock`，真实通道后续扩展 |
+| `phoneRegion` | 否 | `CN` | 当前仅中国大陆 11 位手机号 |
+| `codeLength` | 否 | `6` | 4-10 位数字 |
+| `codeTtlSeconds` | 否 | `300` | 验证码有效期 |
+| `resendIntervalSeconds` | 否 | `60` | 同一 trace 重发冷却 |
+| `phoneResendIntervalSeconds` | 否 | `60` | 同一手机号重发冷却 |
+| `maxPerPhonePerDay` | 否 | `5` | 单手机号每日发送上限 |
+| `dailySendLimit` | 否 | `50` | 实例全局每日发送上限 |
+| `maxAttempts` | 否 | `5` | 错误尝试上限 |
+| `messageTemplate` | 否 | 内置英文模板 | 必须包含 `{code}`，可含 `{minutes}` |
+
+每日限额按 UTC 天统计。真实短信提供商后续只需实现 `SmsCodeSender` 并补充 provider 字段与密钥配置，认证流程、前端页面、轨迹消费和会话建立均不需要修改。
 
 ## 新增一个认证源插件模块
 

@@ -67,6 +67,12 @@ public enum ErrorCode {
     EMAIL_SEND_FAILED("EMAIL_SEND_FAILED", "Failed to send verification email"),
     /** 邮箱地址格式非法。 */
     INVALID_EMAIL_ADDRESS("INVALID_EMAIL_ADDRESS", "Invalid email address"),
+    /** 手机号格式非法。 */
+    INVALID_PHONE_NUMBER("INVALID_PHONE_NUMBER", "Invalid phone number"),
+    /** 短信发送失败。 */
+    SMS_SEND_FAILED("SMS_SEND_FAILED", "Failed to send verification SMS"),
+    /** 短信发送限额耗尽。 */
+    SMS_SEND_LIMIT_EXCEEDED("SMS_SEND_LIMIT_EXCEEDED", "SMS send limit exceeded"),
     /** 应用权限校验未通过；当前应用权限校验尚未实现，全仓无引用，属预留错误码。 */
     APPLICATION_PERMISSION_DENIED("APPLICATION_PERMISSION_DENIED", "Application permission denied"),
     /** CSRF 令牌缺失或与服务端不一致。 */

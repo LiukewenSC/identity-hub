@@ -34,7 +34,16 @@ public enum PluginErrorCode {
     EMAIL_SEND_FAILED("EMAIL_SEND_FAILED"),
 
     /** 邮箱地址格式非法。 */
-    INVALID_EMAIL_ADDRESS("INVALID_EMAIL_ADDRESS");
+    INVALID_EMAIL_ADDRESS("INVALID_EMAIL_ADDRESS"),
+
+    /** 手机号格式非法。 */
+    INVALID_PHONE_NUMBER("INVALID_PHONE_NUMBER"),
+
+    /** 短信发送失败。 */
+    SMS_SEND_FAILED("SMS_SEND_FAILED"),
+
+    /** 短信发送限额耗尽。 */
+    SMS_SEND_LIMIT_EXCEEDED("SMS_SEND_LIMIT_EXCEEDED");
 
     /** 未显式指定对外错误码时的默认取值。 */
     private final String defaultCode;

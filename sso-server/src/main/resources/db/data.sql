@@ -41,5 +41,17 @@ SELECT
   'username'
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-v1');
 
+-- 短信验证码默认实例：使用独立 seed key，已有数据库也能插入；删除后重启不复活。
+INSERT OR IGNORE INTO authentication_plugin_instance
+  (authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id, name, security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
+SELECT
+  'auth_uuid_sms_code', 'sms-code', 'system_plugin_sms_code', 'SMS Code Login', 5, 1, 5,
+  '{"provider":"mock","phoneRegion":"CN","codeLength":6,"codeTtlSeconds":300,"resendIntervalSeconds":60,"phoneResendIntervalSeconds":60,"maxPerPhonePerDay":5,"dailySendLimit":50,"maxAttempts":5,"messageTemplate":"Your login verification code is {code}. It expires in {minutes} minutes."}',
+  'phone'
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-sms-v1');
+
 INSERT OR IGNORE INTO seed_state (seed_key, applied_at)
 VALUES ('auth-instances-v1', strftime('%s','now'));
+
+INSERT OR IGNORE INTO seed_state (seed_key, applied_at)
+VALUES ('auth-instances-sms-v1', strftime('%s','now'));
