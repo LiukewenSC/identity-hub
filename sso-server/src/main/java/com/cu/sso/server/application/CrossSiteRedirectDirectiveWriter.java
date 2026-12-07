@@ -17,11 +17,13 @@ import org.springframework.web.util.UriComponentsBuilder;
  * @author kewen
  * @since 2026-12-07
  */
-@Component
 public class CrossSiteRedirectDirectiveWriter {
 
-    /** 按 CSRD 的 method 写回浏览器响应。 */
-    public void write(HttpServletResponse response, CrossSiteRedirectDirective csrd) throws IOException {
+    /**
+     * 按 CSRD 的 method 写回浏览器响应：GET 直接 302，POST 输出自动提交表单。
+     * 空 action 视为无效指令，避免把用户送到未知地址。
+     */
+    public static void write(HttpServletResponse response, CrossSiteRedirectDirective csrd) throws IOException {
         if (csrd == null || csrd.getAction() == null || csrd.getAction().isBlank()) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid cross-site redirect directive");
             return;
@@ -38,7 +40,8 @@ public class CrossSiteRedirectDirectiveWriter {
         response.getWriter().write(renderPostForm(csrd));
     }
 
-    private void writeGet(HttpServletResponse response, CrossSiteRedirectDirective csrd) throws IOException {
+    /** 拼接 query 参数并 302 到 SP 回调地址。 */
+    private static void writeGet(HttpServletResponse response, CrossSiteRedirectDirective csrd) throws IOException {
         UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(csrd.getAction());
         List<KeyValue> parameters = csrd.getParameters();
         if (parameters != null) {
@@ -51,7 +54,8 @@ public class CrossSiteRedirectDirectiveWriter {
         response.sendRedirect(builder.build().encode().toUriString());
     }
 
-    private String renderPostForm(CrossSiteRedirectDirective csrd) {
+    /** 渲染自动提交的隐藏表单，供 POST 绑定协议使用。 */
+    private static String renderPostForm(CrossSiteRedirectDirective csrd) {
         StringBuilder html = new StringBuilder(256);
         html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>Redirecting</title></head><body>");
         html.append("<form id=\"csrd-form\" method=\"post\" action=\"")
@@ -73,7 +77,8 @@ public class CrossSiteRedirectDirectiveWriter {
         return html.toString();
     }
 
-    private boolean hasValue(KeyValue parameter) {
+    /** 过滤空参数，与前端 handleCsrdRedirect 的行为保持一致。 */
+    private static boolean hasValue(KeyValue parameter) {
         return parameter != null
                 && parameter.getKey() != null
                 && !parameter.getKey().isBlank()

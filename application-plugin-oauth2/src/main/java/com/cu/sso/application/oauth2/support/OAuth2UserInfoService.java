@@ -46,6 +46,7 @@ public class OAuth2UserInfoService {
         return claims;
     }
 
+    /** 从 Authorization 头提取 Bearer token；格式不符返回 null。 */
     private String bearerToken(String authorizationHeader) {
         if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
             return null;

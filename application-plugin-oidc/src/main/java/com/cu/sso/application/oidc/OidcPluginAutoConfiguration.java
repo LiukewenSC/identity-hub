@@ -92,6 +92,7 @@ public class OidcPluginAutoConfiguration {
         return new OidcDiscoveryController();
     }
 
+    /** 读取整数型宿主参数；缺失或非法时回退默认值。 */
     private int intSetting(ApplicationPluginBootstrap bootstrap, String key, int defaultValue) {
         try {
             return Integer.parseInt(bootstrap.setting(key, String.valueOf(defaultValue)));

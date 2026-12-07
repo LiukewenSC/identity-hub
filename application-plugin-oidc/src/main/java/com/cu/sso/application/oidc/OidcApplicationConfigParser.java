@@ -19,6 +19,7 @@ public class OidcApplicationConfigParser {
         this.oauth2ConfigParser = oauth2ConfigParser;
     }
 
+    /** 解析 OIDC 应用配置，复用 OAuth2 的 clientSecret/redirectUris/scopes 语义。 */
     public OidcApplicationConfig parse(ApplicationInstanceView application) {
         return new OidcApplicationConfig(oauth2ConfigParser.parse(application));
     }

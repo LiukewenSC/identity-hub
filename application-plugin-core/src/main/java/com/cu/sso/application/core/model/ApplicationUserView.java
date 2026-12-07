@@ -32,22 +32,27 @@ public final class ApplicationUserView {
         this.phone = phone;
     }
 
+    /** 返回用户 UUID。 */
     public String getUuid() {
         return uuid;
     }
 
+    /** 返回登录用户名。 */
     public String getUsername() {
         return username;
     }
 
+    /** 返回显示名。 */
     public String getDisplayName() {
         return displayName;
     }
 
+    /** 返回邮箱。 */
     public String getEmail() {
         return email;
     }
 
+    /** 返回手机号。 */
     public String getPhone() {
         return phone;
     }

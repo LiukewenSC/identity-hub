@@ -38,22 +38,27 @@ public final class ApplicationInstanceView {
         this.attributes = attributes;
     }
 
+    /** 返回应用标识。 */
     public String getApplicationId() {
         return applicationId;
     }
 
+    /** 返回应用展示名称。 */
     public String getApplicationName() {
         return applicationName;
     }
 
+    /** 返回应用绑定的插件标识。 */
     public String getApplicationPluginId() {
         return applicationPluginId;
     }
 
+    /** 返回应用键（OAuth2/OIDC 为 client_id，SAML 为 entityID）。 */
     public String getApplicationKey() {
         return applicationKey;
     }
 
+    /** 返回插件私有配置 JSON 原文。 */
     public String getAttributes() {
         return attributes;
     }

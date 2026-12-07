@@ -24,6 +24,7 @@ public class DefaultApplicationUserDirectory implements ApplicationUserDirectory
         this.userDirectory = userDirectory;
     }
 
+    /** 按用户 UUID 查询账号并映射为插件中立视图。 */
     @Override
     public Optional<ApplicationUserView> findByUuid(String uuid) {
         if (uuid == null || uuid.isBlank()) {
@@ -33,6 +34,7 @@ public class DefaultApplicationUserDirectory implements ApplicationUserDirectory
                 .map(this::toView);
     }
 
+    /** 只保留生成用户声明需要的身份字段，不暴露账号状态与凭据。 */
     private ApplicationUserView toView(UserAccountView account) {
         return new ApplicationUserView(
                 account.getUuid(),

@@ -26,7 +26,10 @@ public class OidcUserInfoController {
         this.userInfoService = userInfoService;
     }
 
-    /** 返回用户声明。 */
+    /**
+     * 返回用户声明。
+     * sub 必须与同一登录签发的 id_token 一致，供 SP 校验身份。
+     */
     @GetMapping("/application/oidc/userinfo")
     public ResponseEntity<?> userinfo(
             @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
@@ -39,6 +42,7 @@ public class OidcUserInfoController {
         }
     }
 
+    /** 把契约异常转换为 userinfo 错误体，不回显 access token。 */
     private ResponseEntity<Map<String, String>> error(OAuth2EndpointException exception) {
         Map<String, String> body = new LinkedHashMap<>();
         body.put("error", exception.getError());

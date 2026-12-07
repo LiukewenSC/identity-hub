@@ -40,11 +40,13 @@ public class OAuth2TokenEndpointService {
     public TokenExchangeResult exchange(String applicationPluginId,
                                         Map<String, String> parameters,
                                         String authorizationHeader) {
+        // 1. 只接受授权码模式。
         String grantType = parameters.get("grant_type");
         if (!"authorization_code".equals(grantType)) {
             throw new OAuth2EndpointException("unsupported_grant_type", "Only authorization_code is supported", 400);
         }
 
+        // 2. 客户端凭据支持表单与 HTTP Basic 两种形式。
         String clientId = parameters.get("client_id");
         String clientSecret = parameters.get("client_secret");
         String[] basic = OAuth2RequestParameters.basicCredentials(authorizationHeader);
@@ -60,6 +62,7 @@ public class OAuth2TokenEndpointService {
             throw new OAuth2EndpointException("invalid_client", "client_id and client_secret are required", 400);
         }
 
+        // 3. 先认证客户端，避免未授权请求消耗合法用户尚未使用的授权码。
         ApplicationInstanceView application = applicationRegistry
                 .findByPluginIdAndKey(applicationPluginId, clientId)
                 .orElseThrow(() -> new OAuth2EndpointException("invalid_client", "Unknown client_id", 400));
@@ -68,6 +71,7 @@ public class OAuth2TokenEndpointService {
             throw new OAuth2EndpointException("invalid_client", "Invalid client_secret", 400);
         }
 
+        // 4. 消费一次性授权码；事务由本方法所在服务边界覆盖。
         String codeValue = parameters.get("code");
         if (codeValue == null || codeValue.isBlank()) {
             throw new OAuth2EndpointException("invalid_grant", "Authorization code is required", 400);
@@ -77,6 +81,7 @@ public class OAuth2TokenEndpointService {
             throw new OAuth2EndpointException("invalid_grant", "Invalid or expired authorization code", 400);
         }
 
+        // 5. 校验授权码与当前插件、客户端、回跳地址的绑定关系。
         OAuth2AuthorizationCode code = codeOpt.get();
         if (!applicationPluginId.equals(code.getApplicationPluginId())) {
             throw new OAuth2EndpointException("invalid_grant", "Code was issued by a different application plugin", 400);
@@ -89,6 +94,7 @@ public class OAuth2TokenEndpointService {
             throw new OAuth2EndpointException("invalid_grant", "redirect_uri mismatch", 400);
         }
 
+        // 6. 签发 access token，并保留授权码中的用户与客户端用于 userinfo。
         OAuth2AccessToken accessToken = protocolSupport.issueAccessToken(
                 applicationPluginId, clientId, code.getUdAccountUuid(), null);
         return new TokenExchangeResult(code, accessToken);

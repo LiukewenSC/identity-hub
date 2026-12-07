@@ -32,6 +32,7 @@ public final class ApplicationPluginBootstrap {
         this.settings = settings == null ? Map.of() : Map.copyOf(settings);
     }
 
+    /** 返回宿主共享数据源；插件必须经 JdbcTemplate/DataSourceUtils 使用它。 */
     public DataSource dataSource() {
         return dataSource;
     }

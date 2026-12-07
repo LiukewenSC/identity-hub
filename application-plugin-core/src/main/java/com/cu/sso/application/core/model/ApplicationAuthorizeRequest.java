@@ -29,14 +29,17 @@ public final class ApplicationAuthorizeRequest {
         this.parameters = parameters == null ? List.of() : List.copyOf(parameters);
     }
 
+    /** 返回 SP 回跳地址。 */
     public String getRedirectUri() {
         return redirectUri;
     }
 
+    /** 返回回跳 HTTP 方法。 */
     public String getHttpMethod() {
         return httpMethod;
     }
 
+    /** 返回完整授权参数。 */
     public List<KeyValue> getParameters() {
         return parameters;
     }

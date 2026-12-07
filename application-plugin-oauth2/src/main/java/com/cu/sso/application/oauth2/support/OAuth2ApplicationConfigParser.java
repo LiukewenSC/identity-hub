@@ -45,6 +45,7 @@ public class OAuth2ApplicationConfigParser {
         }
     }
 
+    /** 构造不回显 attributes 内容的配置错误。 */
     private ApplicationPluginException invalidConfig() {
         return new ApplicationPluginException(
                 ApplicationPluginErrorCode.INVALID_APPLICATION_CONFIG,
@@ -52,11 +53,13 @@ public class OAuth2ApplicationConfigParser {
                 "Invalid application configuration");
     }
 
+    /** 读取字符串字段；缺失或类型不符返回 null。 */
     private String text(JsonNode root, String field) {
         JsonNode node = root.get(field);
         return node != null && node.isString() ? node.asString() : null;
     }
 
+    /** 读取字符串数组字段，过滤空值。 */
     private List<String> strings(JsonNode node) {
         if (node == null || !node.isArray()) {
             return List.of();

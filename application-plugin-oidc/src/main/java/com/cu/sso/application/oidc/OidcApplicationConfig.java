@@ -18,18 +18,22 @@ public final class OidcApplicationConfig {
         this.oauth2Config = oauth2Config;
     }
 
+    /** 返回客户端密钥。 */
     public String getClientSecret() {
         return oauth2Config.getClientSecret();
     }
 
+    /** 返回已登记的回调地址。 */
     public List<String> getRedirectUris() {
         return oauth2Config.getRedirectUris();
     }
 
+    /** 返回允许的 scope。 */
     public List<String> getScopes() {
         return oauth2Config.getScopes();
     }
 
+    /** 判断回调地址是否已登记。 */
     public boolean isRedirectUriRegistered(String redirectUri) {
         return oauth2Config.isRedirectUriRegistered(redirectUri);
     }

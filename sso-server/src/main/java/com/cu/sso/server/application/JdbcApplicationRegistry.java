@@ -25,6 +25,7 @@ public class JdbcApplicationRegistry implements ApplicationRegistry {
         this.jdbcClient = jdbcClient;
     }
 
+    /** 按应用标识查询启用应用；空白或停用返回空。 */
     @Override
     public Optional<ApplicationInstanceView> findByApplicationId(String applicationId) {
         if (applicationId == null || applicationId.isBlank()) {
@@ -39,6 +40,7 @@ public class JdbcApplicationRegistry implements ApplicationRegistry {
                 .optional();
     }
 
+    /** 按插件标识 + 应用键查询启用应用，避免不同插件复用同一 client_id 时串用。 */
     @Override
     public Optional<ApplicationInstanceView> findByPluginIdAndKey(String applicationPluginId, String applicationKey) {
         if (applicationPluginId == null || applicationPluginId.isBlank()
@@ -57,6 +59,7 @@ public class JdbcApplicationRegistry implements ApplicationRegistry {
                 .optional();
     }
 
+    /** 返回唯一默认应用；多个默认值时按创建时间取最早的一条。 */
     @Override
     public Optional<ApplicationInstanceView> findDefault() {
         return jdbcClient.sql("""

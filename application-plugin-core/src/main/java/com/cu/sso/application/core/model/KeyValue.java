@@ -22,18 +22,22 @@ public class KeyValue {
         this.value = value;
     }
 
+    /** 返回参数名。 */
     public String getKey() {
         return key;
     }
 
+    /** 设置参数名。 */
     public void setKey(String key) {
         this.key = key;
     }
 
+    /** 返回参数值。 */
     public String getValue() {
         return value;
     }
 
+    /** 设置参数值。 */
     public void setValue(String value) {
         this.value = value;
     }

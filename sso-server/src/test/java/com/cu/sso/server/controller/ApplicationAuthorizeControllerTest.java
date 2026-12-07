@@ -10,7 +10,6 @@ import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
 import com.cu.sso.application.core.model.KeyValue;
 import com.cu.sso.server.application.ApplicationAuthorizationService;
 import com.cu.sso.server.application.ApplicationSessionViewFactory;
-import com.cu.sso.server.application.CrossSiteRedirectDirectiveWriter;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
 import com.cu.sso.server.model.LoginSteps;
@@ -64,7 +63,7 @@ class ApplicationAuthorizeControllerTest {
 
         ApplicationAuthorizationService service = new ApplicationAuthorizationService(
                 pluginRegistry, applicationRegistry, loginService, loginStateRepository,
-                sessionViewFactory, new CrossSiteRedirectDirectiveWriter());
+                sessionViewFactory);
         mockMvc = MockMvcBuilders.standaloneSetup(new ApplicationAuthorizeController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

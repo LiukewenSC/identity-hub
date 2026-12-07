@@ -50,6 +50,7 @@ public class ApplicationSessionViewFactory {
                 parameters);
     }
 
+    /** 解析登录态中持久化的授权上下文；缺失表示直接登录。 */
     private SpCodePayload parsePayload(String json) {
         if (json == null || json.isBlank()) {
             return null;

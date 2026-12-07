@@ -48,30 +48,37 @@ public final class ApplicationSessionView {
         this.parameters = parameters == null ? List.of() : List.copyOf(parameters);
     }
 
+    /** 返回本次登录所属应用。 */
     public ApplicationInstanceView getApplication() {
         return application;
     }
 
+    /** 返回宿主登录态标识。 */
     public String getLoginStateId() {
         return loginStateId;
     }
 
+    /** 返回登录用户 UUID。 */
     public String getUdAccountUuid() {
         return udAccountUuid;
     }
 
+    /** 返回宿主登录会话标识。 */
     public String getBindSessionId() {
         return bindSessionId;
     }
 
+    /** 返回 SP 回跳地址。 */
     public String getRedirectUri() {
         return redirectUri;
     }
 
+    /** 返回回跳 HTTP 方法。 */
     public String getHttpMethod() {
         return httpMethod;
     }
 
+    /** 返回发起授权时保存的完整参数。 */
     public List<KeyValue> getParameters() {
         return parameters;
     }

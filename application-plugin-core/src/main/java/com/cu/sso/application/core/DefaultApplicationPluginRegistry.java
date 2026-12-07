@@ -22,6 +22,7 @@ public class DefaultApplicationPluginRegistry implements ApplicationPluginRegist
         plugins.forEach(this::register);
     }
 
+    /** 按插件标识查找注册插件；空白标识直接返回空。 */
     @Override
     public Optional<ApplicationPlugin> findByApplicationPluginId(String applicationPluginId) {
         if (applicationPluginId == null || applicationPluginId.isBlank()) {
@@ -30,11 +31,13 @@ public class DefaultApplicationPluginRegistry implements ApplicationPluginRegist
         return Optional.ofNullable(pluginsByApplicationPluginId.get(applicationPluginId));
     }
 
+    /** 返回当前已注册插件的只读快照。 */
     @Override
     public List<ApplicationPlugin> getAllPlugins() {
         return List.copyOf(pluginsByApplicationPluginId.values());
     }
 
+    /** 注册或覆盖同 applicationPluginId 的插件。 */
     @Override
     public void register(ApplicationPlugin plugin) {
         // applicationPluginId 是应用实例到插件实现的关联键，同一 ID 后注册的实例会覆盖前者。

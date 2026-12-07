@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class OAuth2AuthorizationAliasController {
 
-    /** 旧路径转发到通用入口。 */
+    /** 旧路径转发到通用入口，并原样保留 query 参数。 */
     @GetMapping("/oauth/authorize")
     public void authorize(HttpServletRequest request, HttpServletResponse response) throws IOException {
         String query = request.getQueryString();

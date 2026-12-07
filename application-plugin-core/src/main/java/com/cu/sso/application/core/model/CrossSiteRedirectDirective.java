@@ -26,34 +26,42 @@ public class CrossSiteRedirectDirective {
     public CrossSiteRedirectDirective() {
     }
 
+    /** 返回跳转目标地址。 */
     public String getAction() {
         return action;
     }
 
+    /** 设置跳转目标地址。 */
     public void setAction(String action) {
         this.action = action;
     }
 
+    /** 返回跳转方法 GET/POST。 */
     public String getMethod() {
         return method;
     }
 
+    /** 设置跳转方法。 */
     public void setMethod(String method) {
         this.method = method;
     }
 
+    /** 返回 GET query 参数。 */
     public List<KeyValue> getParameters() {
         return parameters;
     }
 
+    /** 设置 GET query 参数。 */
     public void setParameters(List<KeyValue> parameters) {
         this.parameters = parameters;
     }
 
+    /** 返回 POST 表单参数。 */
     public List<KeyValue> getPostParameters() {
         return postParameters;
     }
 
+    /** 设置 POST 表单参数。 */
     public void setPostParameters(List<KeyValue> postParameters) {
         this.postParameters = postParameters;
     }

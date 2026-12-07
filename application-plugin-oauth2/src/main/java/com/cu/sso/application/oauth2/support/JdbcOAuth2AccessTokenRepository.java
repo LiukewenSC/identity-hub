@@ -21,6 +21,7 @@ public class JdbcOAuth2AccessTokenRepository implements OAuth2AccessTokenReposit
         this.jdbcClient = jdbcClient;
     }
 
+    /** 写入 access token 记录。 */
     @Override
     public void save(OAuth2AccessToken token) {
         jdbcClient.sql("""
@@ -39,6 +40,7 @@ public class JdbcOAuth2AccessTokenRepository implements OAuth2AccessTokenReposit
                 .update();
     }
 
+    /** 按插件标识查询未过期 token，隔离不同应用插件的令牌。 */
     @Override
     public Optional<OAuth2AccessToken> findValid(String token, String applicationPluginId) {
         long now = Instant.now().getEpochSecond();
@@ -55,6 +57,7 @@ public class JdbcOAuth2AccessTokenRepository implements OAuth2AccessTokenReposit
                 .optional();
     }
 
+    /** 把 access token 表行映射为插件模型。 */
     private OAuth2AccessToken mapRow(ResultSet rs) throws SQLException {
         OAuth2AccessToken token = new OAuth2AccessToken();
         token.setToken(rs.getString("token"));

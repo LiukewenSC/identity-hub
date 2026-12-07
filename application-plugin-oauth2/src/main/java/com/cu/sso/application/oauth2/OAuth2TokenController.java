@@ -34,7 +34,10 @@ public class OAuth2TokenController {
         this.protocolSupport = protocolSupport;
     }
 
-    /** 使用 authorization_code 兑换 access token。 */
+    /**
+     * 使用 authorization_code 兑换 access token。
+     * 兼容 /oauth/token 与插件新路径，成功返回标准 OAuth2 token 字段。
+     */
     @PostMapping({"/oauth/token", "/application/oauth2/token"})
     public ResponseEntity<?> token(HttpServletRequest request,
                                    @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
@@ -56,6 +59,7 @@ public class OAuth2TokenController {
         }
     }
 
+    /** 把契约异常转换为 OAuth2 标准错误体，不回显协议材料。 */
     private ResponseEntity<Map<String, String>> error(OAuth2EndpointException exception) {
         Map<String, String> body = new LinkedHashMap<>();
         body.put("error", exception.getError());

@@ -21,10 +21,12 @@ public class OAuth2EndpointException extends RuntimeException {
         this.status = status;
     }
 
+    /** 返回 OAuth2 标准 error 取值。 */
     public String getError() {
         return error;
     }
 
+    /** 返回对外 HTTP 状态码。 */
     public int getStatus() {
         return status;
     }

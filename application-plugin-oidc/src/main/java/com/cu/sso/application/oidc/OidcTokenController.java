@@ -28,7 +28,10 @@ public class OidcTokenController {
         this.tokenService = tokenService;
     }
 
-    /** 使用 authorization_code 兑换 token。 */
+    /**
+     * 使用 authorization_code 兑换 access token 与 id_token。
+     * 失败按 OAuth2 标准返回 error/error_description。
+     */
     @PostMapping("/application/oidc/token")
     public ResponseEntity<?> token(HttpServletRequest request,
                                    @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
@@ -53,6 +56,7 @@ public class OidcTokenController {
         }
     }
 
+    /** 把契约异常转换为 OAuth2 标准错误体，不回显授权码、nonce 或密钥。 */
     private ResponseEntity<Map<String, String>> error(OAuth2EndpointException exception) {
         Map<String, String> body = new LinkedHashMap<>();
         body.put("error", exception.getError());

@@ -19,7 +19,10 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @RestController
 public class OidcDiscoveryController {
 
-    /** 返回 OpenID Provider 元数据。 */
+    /**
+     * 返回 OpenID Provider 元数据。
+     * issuer 从当前请求 base URL 派生，必须与 SP 的 issuer-uri 精确一致。
+     */
     @GetMapping("/.well-known/openid-configuration")
     public ResponseEntity<Map<String, Object>> discovery() {
         String issuer = ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();

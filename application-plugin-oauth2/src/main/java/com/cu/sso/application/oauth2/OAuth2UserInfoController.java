@@ -26,7 +26,10 @@ public class OAuth2UserInfoController {
         this.userInfoService = userInfoService;
     }
 
-    /** 使用 Bearer access token 返回用户声明。 */
+    /**
+     * 使用 Bearer access token 返回用户声明。
+     * 兼容 /oidc/userinfo 与插件新路径，失败统一返回 invalid_token。
+     */
     @GetMapping({"/oidc/userinfo", "/application/oauth2/userinfo"})
     public ResponseEntity<?> userinfo(
             @RequestHeader(value = "Authorization", required = false) String authorizationHeader) {
@@ -39,6 +42,7 @@ public class OAuth2UserInfoController {
         }
     }
 
+    /** 把契约异常转换为 userinfo 错误体，不回显 access token。 */
     private ResponseEntity<Map<String, String>> error(OAuth2EndpointException exception) {
         Map<String, String> body = new LinkedHashMap<>();
         body.put("error", exception.getError());

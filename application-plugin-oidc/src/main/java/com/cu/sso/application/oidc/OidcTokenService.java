@@ -56,17 +56,21 @@ public class OidcTokenService {
                                 Map<String, String> parameters,
                                 String authorizationHeader,
                                 String issuer) {
+        // 1. 复用 OAuth2 服务完成客户端认证、授权码消费与 access token 签发。
         OAuth2TokenEndpointService.TokenExchangeResult result = tokenEndpointService.exchange(
                 applicationPluginId, parameters, authorizationHeader);
 
+        // 2. 从授权码协议数据中取回授权请求携带的 nonce。
         String nonce = nonce(result.authorizationCode().getProtocolData());
         String clientId = result.accessToken().getClientId();
         String userUuid = result.accessToken().getUdAccountUuid();
 
+        // 3. 生成可选声明；userinfo 仍是 sample 映射本地账号的主要来源。
         Map<String, Object> extraClaims = new LinkedHashMap<>();
         applicationUserDirectory.findByUuid(userUuid)
                 .ifPresent(user -> extraClaims.put("preferred_username", user.getUsername()));
 
+        // 4. 用 RS256 签发 id_token，iss/aud/sub/nonce 必须与 SP 请求一致。
         String idToken = keyService.signIdToken(
                 issuer, userUuid, clientId, nonce, idTokenTtlSeconds, extraClaims);
 
@@ -76,6 +80,7 @@ public class OidcTokenService {
                 idToken);
     }
 
+    /** 读取授权码协议数据中的 nonce；缺失或格式非法按 invalid_grant 拒绝。 */
     private String nonce(String protocolData) {
         try {
             JsonNode root = objectMapper.readTree(protocolData);

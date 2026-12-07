@@ -46,21 +46,29 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
         this.objectMapper = objectMapper;
     }
 
+    /** 返回插件标识 oauth2。 */
     @Override
     public String applicationPluginId() {
         return PLUGIN_ID;
     }
 
+    /** 返回登录页/管理面展示名称。 */
     @Override
     public String displayName() {
         return "OAuth2";
     }
 
+    /**
+     * 校验 OAuth2 授权参数：只允许 response_type=code，client_id 必须匹配应用键，
+     * redirect_uri 必须已登记。通过后把完整参数交给宿主持久化。
+     */
     @Override
     public ApplicationAuthorizeRequest parseAuthorizationRequest(
             ApplicationInstanceView application, Map<String, String> parameters) {
+        // 1. 读取插件私有配置，不把 clientSecret/回调地址交给宿主解释。
         OAuth2ApplicationConfig config = configParser.parse(application);
 
+        // 2. 只支持授权码模式。
         String responseType = parameters.get("response_type");
         if (!"code".equals(responseType)) {
             throw new ApplicationPluginException(
@@ -69,6 +77,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
                     "Only response_type=code is supported");
         }
 
+        // 3. client_id 必须与宿主解析出的应用键一致。
         String clientId = parameters.get("client_id");
         if (clientId == null || !clientId.equals(application.getApplicationKey())) {
             throw new ApplicationPluginException(
@@ -77,6 +86,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
                     "Invalid client_id");
         }
 
+        // 4. 回调地址必须在该应用的登记列表中。
         String redirectUri = parameters.get("redirect_uri");
         if (redirectUri == null || redirectUri.isBlank()) {
             throw new ApplicationPluginException(
@@ -94,8 +104,13 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
         return new ApplicationAuthorizeRequest(redirectUri, "GET", toKeyValues(parameters));
     }
 
+    /**
+     * 登录完成：签发一次性授权码并生成 GET CSRD。
+     * 直接登录没有 SP 回跳地址时回退到内置静态 SP 的 /sp/callback。
+     */
     @Override
     public CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session) {
+        // 1. 读取应用配置，并决定回跳目标；直接登录回退到内置静态 SP。
         ApplicationInstanceView application = session.getApplication();
         OAuth2ApplicationConfig config = configParser.parse(application);
 
@@ -103,6 +118,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
         String state = session.parameter("state");
         String scope = hasText(session.parameter("scope")) ? session.parameter("scope") : config.scopeString();
 
+        // 2. 签发一次性授权码，授权码记录同时绑定客户端、用户、回跳地址与会话。
         String code = protocolSupport.issueAuthorizationCode(
                 PLUGIN_ID,
                 application.getApplicationKey(),
@@ -112,6 +128,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
                 session.getBindSessionId(),
                 protocolData(scope));
 
+        // 3. 生成 GET CSRD：把 code 与 state 作为 query 参数送回 SP。
         CrossSiteRedirectDirective csrd = new CrossSiteRedirectDirective();
         csrd.setAction(redirectUri);
         csrd.setMethod("GET");
@@ -125,12 +142,14 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
         return csrd;
     }
 
+    /** 把请求参数 Map 转为保持顺序的键值列表。 */
     private List<KeyValue> toKeyValues(Map<String, String> parameters) {
         List<KeyValue> values = new ArrayList<>();
         parameters.forEach((key, value) -> values.add(new KeyValue(key, value)));
         return values;
     }
 
+    /** 把 OAuth2 私有 scope 写入授权码的 protocol_data。 */
     private String protocolData(String scope) {
         try {
             return objectMapper.writeValueAsString(Map.of("scope", scope == null ? "" : scope));
@@ -139,6 +158,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
         }
     }
 
+    /** 判断字符串是否有实际内容。 */
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
     }

@@ -22,7 +22,7 @@ public class OidcJwksController {
         this.keyService = keyService;
     }
 
-    /** 返回公钥 JWKS。 */
+    /** 返回当前 id_token 签名公钥的 JWKS，仅包含公钥参数。 */
     @GetMapping("/application/oidc/jwks")
     public ResponseEntity<Map<String, Object>> jwks() {
         return ResponseEntity.ok()

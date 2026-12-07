@@ -26,14 +26,17 @@ public final class OAuth2ApplicationConfig {
         this.scopes = scopes == null ? List.of() : List.copyOf(scopes);
     }
 
+    /** 返回客户端密钥。 */
     public String getClientSecret() {
         return clientSecret;
     }
 
+    /** 返回已登记的回调地址。 */
     public List<String> getRedirectUris() {
         return redirectUris;
     }
 
+    /** 返回允许的 scope。 */
     public List<String> getScopes() {
         return scopes;
     }

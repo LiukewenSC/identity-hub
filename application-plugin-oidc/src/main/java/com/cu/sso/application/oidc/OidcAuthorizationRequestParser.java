@@ -77,6 +77,7 @@ public class OidcAuthorizationRequestParser {
         return new ApplicationAuthorizeRequest(redirectUri, "GET", toKeyValues(parameters));
     }
 
+    /** 把请求参数 Map 转为保持顺序的键值列表，确保 nonce/scope 不丢失。 */
     private List<KeyValue> toKeyValues(Map<String, String> parameters) {
         List<KeyValue> values = new ArrayList<>();
         parameters.forEach((key, value) -> values.add(new KeyValue(key, value)));

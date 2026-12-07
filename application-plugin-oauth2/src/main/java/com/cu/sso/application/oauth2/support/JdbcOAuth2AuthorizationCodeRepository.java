@@ -23,6 +23,7 @@ public class JdbcOAuth2AuthorizationCodeRepository implements OAuth2Authorizatio
         this.jdbcClient = jdbcClient;
     }
 
+    /** 写入授权码记录，供 token 端点一次性消费。 */
     @Override
     public void save(OAuth2AuthorizationCode code) {
         jdbcClient.sql("""
@@ -46,6 +47,7 @@ public class JdbcOAuth2AuthorizationCodeRepository implements OAuth2Authorizatio
                 .update();
     }
 
+    /** 查询未过期授权码并立即删除；调用方事务保证原子性。 */
     @Override
     public Optional<OAuth2AuthorizationCode> consume(String code) {
         long now = Instant.now().getEpochSecond();
@@ -66,6 +68,7 @@ public class JdbcOAuth2AuthorizationCodeRepository implements OAuth2Authorizatio
         return result;
     }
 
+    /** 把授权码表行映射为插件模型。 */
     private OAuth2AuthorizationCode mapRow(ResultSet rs) throws SQLException {
         OAuth2AuthorizationCode code = new OAuth2AuthorizationCode();
         code.setCode(rs.getString("code"));

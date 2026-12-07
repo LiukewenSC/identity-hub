@@ -49,24 +49,32 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
         this.objectMapper = objectMapper;
     }
 
+    /** 返回插件标识 oidc。 */
     @Override
     public String applicationPluginId() {
         return PLUGIN_ID;
     }
 
+    /** 返回登录页/管理面展示名称。 */
     @Override
     public String displayName() {
         return "OIDC";
     }
 
+    /** 交给 OIDC 专用解析器校验 response_type、openid scope、nonce 与回调地址。 */
     @Override
     public ApplicationAuthorizeRequest parseAuthorizationRequest(
             ApplicationInstanceView application, Map<String, String> parameters) {
         return authorizationRequestParser.parse(application, parameters);
     }
 
+    /**
+     * 登录完成：把 nonce/scope 与授权码一起落库，再生成 GET CSRD 把 code/state 送回 SP。
+     * nonce 必须在 token 端点原样写入 id_token，因此不能在这一步丢弃。
+     */
     @Override
     public CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session) {
+        // 1. 读取应用配置并校验 OIDC 必需上下文。
         ApplicationInstanceView application = session.getApplication();
         OidcApplicationConfig config = configParser.parse(application);
 
@@ -92,6 +100,7 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
             scope = String.join(" ", config.getScopes());
         }
 
+        // 2. 签发授权码，protocol_data 中保存 nonce/scope 供 token 端点使用。
         String code = protocolSupport.issueAuthorizationCode(
                 PLUGIN_ID,
                 application.getApplicationKey(),
@@ -101,6 +110,7 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
                 session.getBindSessionId(),
                 protocolData(nonce, scope));
 
+        // 3. 生成 GET CSRD：code 与 state 回到 SP 的登记回调地址。
         CrossSiteRedirectDirective csrd = new CrossSiteRedirectDirective();
         csrd.setAction(redirectUri);
         csrd.setMethod("GET");
@@ -114,6 +124,7 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
         return csrd;
     }
 
+    /** 序列化 nonce/scope 插件私有协议数据。 */
     private String protocolData(String nonce, String scope) {
         try {
             return objectMapper.writeValueAsString(Map.of(
