@@ -22,6 +22,9 @@ import java.util.List;
 /**
  * 认证源管理接口：插件目录、列表、创建、详情、修改、启用/禁用和删除。
  * 所有请求由 AdminTokenFilter 保护，响应不返回原始 attributes 或密钥值。
+ *
+ * @author kewen
+ * @since 2026-12-07
  */
 @RestController
 @RequestMapping("/api/admin/v1")

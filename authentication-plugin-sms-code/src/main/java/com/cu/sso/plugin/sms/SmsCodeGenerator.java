@@ -20,7 +20,13 @@ public class SmsCodeGenerator {
         this.secureRandom = secureRandom;
     }
 
-    /** 生成指定长度的数字验证码，允许前导零。 */
+    /**
+     * 生成指定长度的数字验证码，允许前导零。
+     *
+     * @param length 验证码长度，必须为正数
+     * @return 指定长度的数字验证码
+     * @throws IllegalArgumentException 长度不大于零时抛出
+     */
     public String generate(int length) {
         if (length <= 0) {
             throw new IllegalArgumentException("Verification code length must be positive");

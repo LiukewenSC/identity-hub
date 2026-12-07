@@ -58,6 +58,13 @@ public final class SmsCodePluginConfig {
         this.messageTemplate = messageTemplate;
     }
 
+    /**
+     * 从实例 attributes JSON 解析配置。
+     *
+     * @param json 实例私有配置 JSON
+     * @return 解析后的配置
+     * @throws AuthenticationPluginException 配置缺失、格式非法或模板缺少 {code} 时抛出
+     */
     public static SmsCodePluginConfig fromJson(String json) {
         try {
             JsonNode node = OBJECT_MAPPER.readTree(json);

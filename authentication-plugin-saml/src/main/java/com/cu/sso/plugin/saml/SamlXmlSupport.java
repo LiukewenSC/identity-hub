@@ -53,7 +53,11 @@ public final class SamlXmlSupport {
         }
     }
 
-    /** 把 OpenSAML 对象序列化为带 XML 声明的字符串。 */
+    /**
+     * 把 OpenSAML 对象序列化为带 XML 声明的字符串。
+     *
+     * @throws IllegalStateException 序列化失败时抛出
+     */
     public static String marshallToString(XMLObject xmlObject) {
         try {
             MarshallerFactory marshallerFactory = XMLObjectProviderRegistrySupport.getMarshallerFactory();

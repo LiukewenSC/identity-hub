@@ -1,0 +1,126 @@
+package com.cu.sso.server.application;
+
+import com.cu.sso.application.core.ApplicationPlugin;
+import com.cu.sso.application.core.ApplicationPluginRegistry;
+import com.cu.sso.application.core.host.ApplicationRegistry;
+import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
+import com.cu.sso.application.core.model.ApplicationSessionView;
+import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
+import com.cu.sso.server.exception.BusinessException;
+import com.cu.sso.server.exception.ErrorCode;
+import com.cu.sso.server.model.LoginStage;
+import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.repository.LoginStateRepository;
+import com.cu.sso.server.service.LoginInitResult;
+import com.cu.sso.server.service.LoginService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 通用应用授权编排：按插件标识分发授权请求，创建登录态，
+ * 并在已有登录会话时直接调用插件生成 CSRD。
+ *
+ * <p>本类只认识应用插件契约，不认识 client_id、response_type、nonce 等协议字段。</p>
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
+@Service
+public class ApplicationAuthorizationService {
+
+    /** 应用插件注册表。 */
+    private final ApplicationPluginRegistry applicationPluginRegistry;
+
+    /** 通用应用注册表。 */
+    private final ApplicationRegistry applicationRegistry;
+
+    /** 登录流程服务。 */
+    private final LoginService loginService;
+
+    /** 登录态仓储。 */
+    private final LoginStateRepository loginStateRepository;
+
+    /** 登录会话视图工厂。 */
+    private final ApplicationSessionViewFactory sessionViewFactory;
+
+
+    public ApplicationAuthorizationService(ApplicationPluginRegistry applicationPluginRegistry,
+                                           ApplicationRegistry applicationRegistry,
+                                           LoginService loginService,
+                                           LoginStateRepository loginStateRepository,
+                                           ApplicationSessionViewFactory sessionViewFactory) {
+        this.applicationPluginRegistry = applicationPluginRegistry;
+        this.applicationRegistry = applicationRegistry;
+        this.loginService = loginService;
+        this.loginStateRepository = loginStateRepository;
+        this.sessionViewFactory = sessionViewFactory;
+    }
+
+    /**
+     * 处理一次应用授权请求：插件解析应用与参数，宿主创建登录态；
+     * 若状态机已推进到 LOGIN_COMPLETE，则直接生成 CSRD 并把登录态置为 FINISHED。
+     *
+     * @throws IOException 写回浏览器响应失败时抛出
+     */
+    @Transactional
+    public void authorize(String applicationPluginId,
+                          HttpServletRequest request,
+                          HttpServletResponse response) throws IOException {
+        // 1. 读取 query/form 参数；宿主不解释任何协议字段。
+        Map<String, String> parameters = requestParameters(request);
+
+        // 2. 按路径中的插件标识取插件，未注册直接拒绝。
+        ApplicationPlugin plugin = applicationPluginRegistry.findByApplicationPluginId(applicationPluginId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_PLUGIN_NOT_FOUND,
+                        "Application plugin not found: " + applicationPluginId));
+
+        // 3. 由插件描述如何从请求中定位应用（OAuth2/OIDC 用 client_id）。
+        ApplicationPluginInstanceView application = plugin.resolveApplication(applicationRegistry, parameters)
+                .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND,
+                        "Application not found for plugin: " + applicationPluginId));
+
+        // 4. 插件校验 response_type/redirect_uri/nonce 等协议参数。
+        ApplicationAuthorizeRequest authorizeRequest = plugin.parseAuthorizationRequest(application, parameters);
+
+        // 5. 宿主创建登录态；已有会话时状态机会直接推进到 LOGIN_COMPLETE。
+        LoginInitResult initResult = loginService.initLoginState(application, authorizeRequest, request, response);
+
+        // 6. 未完成认证时回到登录页，由前端继续驱动认证源。
+        if (!LoginStage.isComplete(initResult.getCurrentSteps().getStage())) {
+            response.sendRedirect("/frontend/login/#/login?loginStateId=" + initResult.getLoginStateId());
+            return;
+        }
+
+        // 7. 已有会话快速路径：重新加载登录态与应用，确保应用未被停用或删除。
+        LoginState loginState = loginStateRepository.findById(initResult.getLoginStateId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_LOGIN_STATE));
+        ApplicationPluginInstanceView currentApplication = applicationRegistry
+                .findByApplicationPluginInstanceId(loginState.getApplicationPluginInstanceId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND));
+
+        // 8. 插件签发协议凭据并生成 CSRD；登录态一次性结束，失败则整体回滚。
+        ApplicationSessionView sessionView = sessionViewFactory.from(loginState, currentApplication);
+        CrossSiteRedirectDirective csrd = plugin.finishAuthorization(sessionView);
+        loginState.setStage(LoginStage.FINISHED);
+        loginStateRepository.update(loginState);
+        CrossSiteRedirectDirectiveWriter.write(response, csrd);
+    }
+
+    /** 读取 query 与 form 参数，同名参数取第一个值。 */
+    private Map<String, String> requestParameters(HttpServletRequest request) {
+        Map<String, String> parameters = new LinkedHashMap<>();
+        for (Map.Entry<String, String[]> entry : request.getParameterMap().entrySet()) {
+            String[] values = entry.getValue();
+            if (values != null && values.length > 0 && values[0] != null) {
+                parameters.put(entry.getKey(), values[0]);
+            }
+        }
+        return parameters;
+    }
+}

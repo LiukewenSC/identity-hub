@@ -1,0 +1,100 @@
+package com.cu.sso.application.oidc;
+
+import com.cu.sso.application.core.host.ApplicationUserDirectory;
+import com.cu.sso.application.oauth2.support.OAuth2EndpointException;
+import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
+import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * OIDC token 服务：复用 OAuth2 的客户端认证与授权码消费，
+ * 读取协议数据中的 nonce 并签发 RS256 id_token。
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
+public class OidcTokenService {
+
+    /** OAuth2 token 共享服务。 */
+    private final OAuth2TokenEndpointService tokenEndpointService;
+
+    /** 授权码/token 私有状态支持。 */
+    private final OAuth2ProtocolSupport protocolSupport;
+
+    /** id_token 签名服务。 */
+    private final OidcKeyService keyService;
+
+    /** 用户目录，用于补充 preferred_username。 */
+    private final ApplicationUserDirectory applicationUserDirectory;
+
+    /** JSON 处理器，用于读取 protocol_data。 */
+    private final ObjectMapper objectMapper;
+
+    /** id_token 有效期（秒）。 */
+    private final long idTokenTtlSeconds;
+
+    public OidcTokenService(OAuth2TokenEndpointService tokenEndpointService,
+                            OAuth2ProtocolSupport protocolSupport,
+                            OidcKeyService keyService,
+                            ApplicationUserDirectory applicationUserDirectory,
+                            ObjectMapper objectMapper,
+                            long idTokenTtlSeconds) {
+        this.tokenEndpointService = tokenEndpointService;
+        this.protocolSupport = protocolSupport;
+        this.keyService = keyService;
+        this.applicationUserDirectory = applicationUserDirectory;
+        this.objectMapper = objectMapper;
+        this.idTokenTtlSeconds = idTokenTtlSeconds;
+    }
+
+    /** 兑换授权码并返回 access token 与 id_token。 */
+    public TokenResult exchange(String applicationPluginId,
+                                Map<String, String> parameters,
+                                String authorizationHeader,
+                                String issuer) {
+        // 1. 复用 OAuth2 服务完成客户端认证、授权码消费与 access token 签发。
+        OAuth2TokenEndpointService.TokenExchangeResult result = tokenEndpointService.exchange(
+                applicationPluginId, parameters, authorizationHeader);
+
+        // 2. 从授权码协议数据中取回授权请求携带的 nonce。
+        String nonce = nonce(result.authorizationCode().getProtocolData());
+        String clientId = result.accessToken().getClientId();
+        String userUuid = result.accessToken().getUdAccountUuid();
+
+        // 3. 生成可选声明；userinfo 仍是 sample 映射本地账号的主要来源。
+        Map<String, Object> extraClaims = new LinkedHashMap<>();
+        applicationUserDirectory.findByUuid(userUuid)
+                .ifPresent(user -> extraClaims.put("preferred_username", user.getUsername()));
+
+        // 4. 用 RS256 签发 id_token，iss/aud/sub/nonce 必须与 SP 请求一致。
+        String idToken = keyService.signIdToken(
+                issuer, userUuid, clientId, nonce, idTokenTtlSeconds, extraClaims);
+
+        return new TokenResult(
+                result.accessToken().getToken(),
+                protocolSupport.getAccessTokenTtlSeconds(),
+                idToken);
+    }
+
+    /** 读取授权码协议数据中的 nonce；缺失或格式非法按 invalid_grant 拒绝。 */
+    private String nonce(String protocolData) {
+        try {
+            JsonNode root = objectMapper.readTree(protocolData);
+            JsonNode nonce = root.get("nonce");
+            if (nonce == null || !nonce.isString() || nonce.asString().isBlank()) {
+                throw new OAuth2EndpointException("invalid_grant", "Missing OIDC nonce", 400);
+            }
+            return nonce.asString();
+        } catch (JacksonException e) {
+            throw new OAuth2EndpointException("invalid_grant", "Invalid OIDC protocol data", 400);
+        }
+    }
+
+    /** token 响应所需字段。 */
+    public record TokenResult(String accessToken, long expiresIn, String idToken) {
+    }
+}

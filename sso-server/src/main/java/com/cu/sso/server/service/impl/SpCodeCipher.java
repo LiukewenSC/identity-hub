@@ -42,7 +42,11 @@ public class SpCodeCipher {
     /** 安全随机数生成器，用于生成每次加密的 IV。 */
     private final SecureRandom secureRandom = new SecureRandom();
 
-    /** 校验 sp-code-secret 必须为 32 字节，然后构造 AES 密钥。 */
+    /**
+     * 校验 sp-code-secret 必须为 32 字节，然后构造 AES 密钥。
+     *
+     * @throws IllegalArgumentException 密钥长度不是 32 字节时抛出
+     */
     public SpCodeCipher(AppProperties appProperties, ObjectMapper objectMapper) {
         byte[] keyBytes = appProperties.getSpCodeSecret().getBytes(StandardCharsets.UTF_8);
         if (keyBytes.length != 32) {
@@ -52,7 +56,11 @@ public class SpCodeCipher {
         this.objectMapper = objectMapper;
     }
 
-    /** 把载荷序列化为 JSON 后加密，返回 IV + 密文的 Base64URL 字符串。 */
+    /**
+     * 把载荷序列化为 JSON 后加密，返回 IV + 密文的 Base64URL 字符串。
+     *
+     * @throws RuntimeException JSON 序列化或加密失败时抛出
+     */
     public String encrypt(SpCodePayload payload) {
         try {
             String json = objectMapper.writeValueAsString(payload);
@@ -82,7 +90,11 @@ public class SpCodeCipher {
         }
     }
 
-    /** 解密 sp_code 并反序列化为载荷；解密失败或内容被篡改时抛出 IllegalArgumentException。 */
+    /**
+     * 解密 sp_code 并反序列化为载荷；解密失败或内容被篡改时抛出 IllegalArgumentException。
+     *
+     * @throws IllegalArgumentException spCode 非法、解密失败或内容被篡改时抛出
+     */
     public SpCodePayload decrypt(String spCode) {
         try {
             byte[] combined = Base64.getUrlDecoder().decode(spCode);

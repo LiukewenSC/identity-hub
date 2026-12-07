@@ -110,11 +110,11 @@ async function bootstrap() {
     loadingText.value = 'Getting CSRF token…'
     await initPortal().catch(() => { /* 非致命：Cookie 可能已存在 */ })
 
-    // 2. 获取登录配置（clientId）
+    // 2. 获取默认应用展示名称
     loadingText.value = 'Loading configuration…'
     const loginDataRes = await getLoginData().catch(() => null)
-    if (loginDataRes?.data?.data?.clientId) {
-      appName.value = loginDataRes.data.data.clientId
+    if (loginDataRes?.data?.data?.applicationName) {
+      appName.value = loginDataRes.data.data.applicationName
     }
 
     // 3. 解析 loginStateId：URL 参数 > sessionStorage > 新建登录态

@@ -34,6 +34,13 @@ public final class OidcPluginConfig {
         this.scopes = List.copyOf(scopes);
     }
 
+    /**
+     * 解析并校验认证源实例配置。
+     *
+     * @param json 实例 attributes 中的 JSON 配置
+     * @return 校验后的不可变配置
+     * @throws AuthenticationPluginException 必填字段缺失或格式非法时抛出
+     */
     public static OidcPluginConfig fromJson(String json) {
         try {
             JsonNode node = OBJECT_MAPPER.readTree(json);

@@ -1,0 +1,20 @@
+# identity-hub
+
+统一身份认证中枢（Java 21、Spring Boot 4.1、Maven 多模块）：可插拔认证源、可插拔应用协议、登录流程编排、SSO 会话与授权码下发。
+
+## 构建与校验
+
+- 全量构建（含注释校验）：`mvn -q verify`
+- 单模块测试：`mvn -pl <module> test -Dtest=<类名>`
+- 单模块注释校验：`mvn -pl <module> checkstyle:check`
+
+## 工程约束
+
+- **模块边界**：认证插件只依赖 `authentication-plugin-core`，应用插件只依赖 `application-plugin-core`，插件不得引用宿主类型；宿主只做通用结构校验与流程编排，不解释 OIDC / SAML 等协议语义。
+- **注释**：所有类型（类、接口、枚举、record）必须有类级 Javadoc，带 `@author kewen`、`@since yyyy-MM-dd`；public / protected 方法必须有 Javadoc，用 `@param`、`@return`、`@throws` 说明业务语义。完整规则见 `conventions/代码注释规范.md`。
+- **核心链路**：认证编排、状态机迁移、轨迹核验、令牌与凭证、协议回调、加解密、权限判定等，必须在关键判断处用中文行内注释解释「为什么」。测试类需有类级注释，测试方法由方法名自解释。
+- **安全**：授权码、令牌、密钥、验证码、SMTP 密码等敏感信息不得出现在响应、异常消息或日志中。
+
+## 变更流程
+
+- 行为变更通过 OpenSpec 管理：已发布契约在 `openspec/specs/`，进行中的变更在 `openspec/changes/`。

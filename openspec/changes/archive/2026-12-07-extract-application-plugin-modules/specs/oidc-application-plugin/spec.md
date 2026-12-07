@@ -1,0 +1,155 @@
+# Spec Delta
+
+## Purpose
+
+定义 OIDC 应用作为独立应用插件时的 discovery、JWKS、授权码、`id_token`、token、userinfo 与真实 SP 联调行为，使 identity-hub 可以作为标准 OIDC Provider 被外部 SP 接入。
+
+## ADDED Requirements
+
+### Requirement: OIDC Discovery 必须发布稳定 issuer 与端点
+
+系统 SHALL 提供 `GET /.well-known/openid-configuration`。文档 MUST 包含与 SP 配置完全一致的 `issuer`，以及 `authorization_endpoint`、`token_endpoint`、`jwks_uri`、`userinfo_endpoint`、`response_types_supported`、`subject_types_supported`、`id_token_signing_alg_values_supported`、`scopes_supported`、`grant_types_supported` 与 `token_endpoint_auth_methods_supported`。授权端点 MUST 指向主模块的通用应用授权入口。
+
+#### Scenario: SP 启动时拉取 Discovery
+
+- **WHEN** OIDC SP 使用 `http://localhost:9001` 作为 issuer 拉取 discovery
+- **THEN** 系统 MUST 返回合法 JSON
+- **AND** `issuer` MUST 精确等于 `http://localhost:9001`
+- **AND** 文档中的 token、JWKS 与 userinfo 地址 MUST 可访问
+
+#### Scenario: Discovery 声明授权端点
+
+- **WHEN** SP 读取 discovery 的 `authorization_endpoint`
+- **THEN** 该地址 MUST 指向 `/application/oidc/authorize`
+- **AND** SP 携带 OIDC 参数访问该地址时 MUST 进入通用应用授权流程
+
+### Requirement: OIDC 授权请求必须校验 response_type、openid scope、nonce 与回调地址
+
+系统 SHALL 只接受 Authorization Code 模式。授权请求 MUST 包含 `response_type=code`、`client_id`、已登记的 `redirect_uri`、包含 `openid` 的 `scope` 与 `nonce`。任一条件不满足时 MUST 拒绝授权，且 MUST NOT 创建登录态或签发授权码。
+
+#### Scenario: 合法 OIDC 授权请求
+
+- **WHEN** SP 携带 `response_type=code`、`scope=openid profile email`、`state`、`nonce` 与已登记回调地址发起授权
+- **THEN** 系统 MUST 创建绑定该 OIDC 应用的登录态
+- **AND** MUST 保留 `state`、`scope` 与 `nonce` 供登录完成使用
+
+#### Scenario: 缺少 openid scope
+
+- **WHEN** 授权请求的 `scope` 不包含 `openid`
+- **THEN** 系统 MUST 拒绝该请求
+- **AND** MUST NOT 签发 `id_token`
+
+#### Scenario: 缺少 nonce
+
+- **WHEN** OIDC 授权请求没有携带 `nonce`
+- **THEN** 系统 MUST 拒绝该请求
+- **AND** MUST NOT 创建登录态
+
+#### Scenario: 回调地址未登记
+
+- **WHEN** 授权请求的 `redirect_uri` 不在该 OIDC 应用的登记列表中
+- **THEN** 系统 MUST 拒绝该请求
+- **AND** MUST NOT 创建登录态或签发授权码
+
+### Requirement: OIDC 授权码必须绑定 nonce、scope、客户端与用户
+
+系统 SHALL 为每次 OIDC 登录完成签发一次性授权码，并设置短有效期。授权码 MUST 绑定客户端 ID、用户 UUID、回跳地址、`state`、`scope` 与 `nonce`。授权码 MUST 在首次成功兑换后被消费，过期或重放 MUST 返回 `invalid_grant`。
+
+#### Scenario: 合法兑换 OIDC 授权码
+
+- **WHEN** SP 使用有效授权码、匹配的客户端凭据与回跳地址请求 token
+- **THEN** 系统 MUST 消费该授权码
+- **AND** MUST 使用签发时保存的 `nonce` 与 `scope` 生成 `id_token`
+
+#### Scenario: 重放已消费的授权码
+
+- **WHEN** SP 尝试再次使用已经兑换过的 OIDC 授权码
+- **THEN** 系统 MUST 返回 `invalid_grant`
+- **AND** MUST NOT 再次签发 token 或 `id_token`
+
+#### Scenario: 授权码过期
+
+- **WHEN** SP 在授权码有效期之后发起 token 兑换
+- **THEN** 系统 MUST 返回 `invalid_grant`
+- **AND** MUST NOT 返回任何令牌
+
+### Requirement: OIDC Token 端点必须签发 access_token 与 id_token
+
+系统 SHALL 提供 OIDC token 端点，支持 `grant_type=authorization_code` 与 `client_secret_basic` / `client_secret_post` 客户端认证。成功响应 MUST 包含 `access_token`、`token_type=Bearer`、`expires_in` 与 `id_token`。`id_token` MUST 使用 RS256 签名，并包含 `iss`、`sub`、`aud`、`exp`、`iat` 与请求中的 `nonce`；`aud` MUST 等于客户端 ID，`sub` MUST 等于登录用户 UUID。
+
+#### Scenario: 成功兑换返回可验签的 id_token
+
+- **WHEN** SP 使用有效授权码与客户端凭据请求 token
+- **THEN** 响应 MUST 包含 access token 与 RS256 `id_token`
+- **AND** SP MUST 能使用 discovery 指向的 JWKS 验证 `id_token` 签名
+- **AND** `id_token` 的 `nonce` MUST 与授权请求一致
+
+#### Scenario: 客户端密钥错误
+
+- **WHEN** token 请求使用错误的客户端密钥
+- **THEN** 系统 MUST 返回 `invalid_client`
+- **AND** MUST NOT 消费授权码或签发 `id_token`
+
+#### Scenario: 不支持的授权类型
+
+- **WHEN** token 请求使用 `authorization_code` 之外的 `grant_type`
+- **THEN** 系统 MUST 返回 `unsupported_grant_type`
+- **AND** MUST NOT 返回任何令牌
+
+### Requirement: JWKS 必须发布当前签名公钥
+
+系统 SHALL 提供 JWKS 端点，发布当前 `id_token` 签名公钥。公钥 MUST 包含 `kty=RSA`、`use=sig`、`kid` 与 `alg=RS256`，且 MUST NOT 包含私钥材料。`id_token` 的 `kid` MUST 与 JWKS 中的公钥一致。
+
+#### Scenario: SP 通过 JWKS 验签
+
+- **WHEN** SP 拉取 discovery 中的 JWKS 地址
+- **THEN** 响应 MUST 包含可用于验证 `id_token` 的 RSA 公钥
+- **AND** MUST NOT 返回私钥参数
+
+#### Scenario: 密钥标识匹配
+
+- **WHEN** SP 使用 JWKS 验证 `id_token`
+- **THEN** `id_token` 头部的 `kid` MUST 对应 JWKS 中的一个公钥
+- **AND** 签名 MUST 验证通过
+
+### Requirement: OIDC Userinfo 必须与 id_token 的 sub 一致
+
+系统 SHALL 提供 userinfo 端点，使用 Bearer access token 返回用户声明。响应 MUST 至少包含 `sub`、`preferred_username`、`name`、`email` 与 `phone_number`，且 `sub` MUST 与同一登录签发的 `id_token` 一致。缺失、无效或过期 token MUST 返回 401 与 `invalid_token`。
+
+#### Scenario: 合法 token 查询 userinfo
+
+- **WHEN** SP 使用有效 Bearer access token 请求 userinfo
+- **THEN** 系统 MUST 返回 `sub`、`preferred_username`、`name`、`email` 与 `phone_number`
+- **AND** `sub` MUST 与 `id_token` 中的 `sub` 一致
+
+#### Scenario: 无效 access token
+
+- **WHEN** userinfo 请求使用不存在、已过期或属于其他客户端的 token
+- **THEN** 系统 MUST 返回 401 与 `invalid_token`
+- **AND** MUST NOT 返回用户声明
+
+### Requirement: OIDC 应用必须能与真实 SP 完成登录
+
+系统 SHALL 能作为 OIDC Provider 与 `login-boot-sample` 完成真实登录。identity-hub MUST 在 `http://localhost:9001` 提供 discovery 与 OIDC 端点；sample MUST 使用该 issuer 与登记的回调地址完成启动、授权、token、`id_token` 验证、userinfo 与本地用户映射。
+
+#### Scenario: sample 完成 OIDC 登录
+
+- **WHEN** identity-hub 已启动，sample 使用 `http://localhost:9001` 作为 issuer 启动并访问 OIDC 登录入口
+- **THEN** sample MUST 能拉取 discovery 并跳转到 identity-hub 登录页
+- **AND** 使用 `admin / admin123` 完成登录后 MUST 回到 sample 并建立本地会话
+- **AND** sample 的 `/api/me` MUST 返回 `admin`
+
+#### Scenario: 已登录用户再次进入 OIDC 应用
+
+- **WHEN** identity-hub 已有有效登录会话，用户再次从 sample 发起 OIDC 登录
+- **THEN** 系统 MUST 复用会话并直接签发授权码
+- **AND** sample MUST 无需再次输入密码即可完成登录
+
+### Requirement: OIDC 敏感材料不得泄露
+
+系统 MUST NOT 在响应体、错误信息或应用日志中输出 `id_token`、access token、`client_secret`、授权码、`nonce` 或 `state`。错误描述 MUST 只包含归一化原因，不得回显请求中的协议材料。
+
+#### Scenario: OIDC 失败日志检查
+
+- **WHEN** OIDC 授权、token 兑换或 userinfo 查询因任意原因失败
+- **THEN** 应用日志 MUST NOT 包含本次 `id_token`、access token、`client_secret`、授权码、`nonce` 或 `state`

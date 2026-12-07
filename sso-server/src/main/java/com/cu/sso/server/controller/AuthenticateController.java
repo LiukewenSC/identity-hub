@@ -50,6 +50,8 @@ public class AuthenticateController {
     /**
      * 内联插件密码校验：按路径中的认证源找到插件，用请求体中的凭据认证。
      * 认证源以路径变量为准，body 中的 authenticationPluginInstanceId 未被读取。
+     *
+     * @throws BusinessException 认证源不存在/未启用，或插件不是内联认证插件时抛出
      */
     @PostMapping("/{authenticationPluginInstanceId}/validate_password")
     public ApiResult<AuthResult> validatePassword(
@@ -63,13 +65,12 @@ public class AuthenticateController {
             throw new BusinessException(ErrorCode.PLUGIN_TYPE_MISMATCH);
         }
 
-        // traceId 关联 begin_first_auth 创建的轨迹；clientId 原样交给插件处理。
+        // traceId 关联 begin_first_auth 创建的轨迹；认证请求只携带内联认证所需字段。
         AuthRequest authRequest = new AuthRequest(
                 request.getTraceId(),
                 PluginParamsConverter.toAuthenticationPluginInstanceView(auth),
                 request.getUsername(),
-                request.getPassword(),
-                request.getClientId()
+                request.getPassword()
         );
 
         // 轨迹核验、凭据校验与轨迹回填由宿主在同一事务内编排。
@@ -84,6 +85,8 @@ public class AuthenticateController {
     /**
      * 发送验证码：按路径中的认证源找到验证码插件，校验轨迹后由插件发送。
      * 该端点不消费轨迹，也不建立登录会话。
+     *
+     * @throws BusinessException 认证源不存在/未启用，或插件不是验证码插件时抛出
      */
     @PostMapping("/{authenticationPluginInstanceId}/send_verification_code")
     public ApiResult<SendVerificationCodeResponse> sendVerificationCode(
@@ -103,6 +106,8 @@ public class AuthenticateController {
     /**
      * 校验验证码：宿主核验轨迹后交给插件校验，成功后回填轨迹。
      * 该端点只回填认证结果，登录会话仍由 finish_first_auth 建立。
+     *
+     * @throws BusinessException 认证源不存在/未启用，或插件不是验证码插件时抛出
      */
     @PostMapping("/{authenticationPluginInstanceId}/validate_verification_code")
     public ApiResult<AuthResult> validateVerificationCode(

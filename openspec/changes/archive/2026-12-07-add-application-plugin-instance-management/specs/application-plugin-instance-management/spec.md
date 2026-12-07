@@ -1,0 +1,252 @@
+# Spec Delta
+
+## Purpose
+
+提供应用插件实例的管理能力：发现已加载插件、按插件声明的 schema 配置实例、查询列表与详情、修改、启用/禁用、设置默认应用和删除，并在受信管理面保护密钥。
+
+## ADDED Requirements
+
+### Requirement: 管理接口必须受静态令牌保护
+
+系统 SHALL 要求所有 `/api/admin/**` 请求携带配置的 `X-Admin-Token`。令牌 MUST 从服务端配置或环境变量读取，MUST NOT 出现在前端构建产物、响应体或日志中。未配置令牌时，管理接口 MUST 整体禁用且不得影响公开授权接口。
+
+#### Scenario: 缺失或错误的管理令牌
+- **WHEN** 请求 `/api/admin/v1/application-plugin-instances` 未携带或携带错误的 `X-Admin-Token`
+- **THEN** 系统 MUST 返回 401
+- **AND** MUST NOT 返回任何应用实例或插件配置数据
+
+#### Scenario: 未配置管理令牌
+- **WHEN** 服务端未配置管理令牌并收到管理请求
+- **THEN** 系统 MUST 返回 503
+- **AND** 公开授权接口 MUST 保持可用
+
+#### Scenario: 公开接口不受影响
+- **WHEN** 管理令牌缺失或错误
+- **THEN** `/application/{applicationPluginId}/authorize` 等公开接口 MUST NOT 被禁用
+
+### Requirement: 管理面必须暴露已加载应用插件的配置目录
+
+系统 SHALL 返回当前进程已加载的应用插件及其配置 schema。每个插件项 MUST 包含插件标识、展示名称、schema 状态和 schema 内容。schema 缺失或非法时，系统 MUST 保留该插件但标记其配置描述不可用，MUST NOT 让公开授权启动失败。
+
+#### Scenario: 列出 OAuth2 与 OIDC 插件
+- **WHEN** 管理员请求应用插件目录
+- **THEN** 响应 MUST 包含 `oauth2` 与 `oidc` 插件
+- **AND** 两者的 schema 状态 MUST 为可用
+- **AND** schema 内容 MUST 包含各自声明的字段
+
+#### Scenario: 插件 schema 缺失
+- **WHEN** 某个已加载应用插件没有可读取的 schema
+- **THEN** 管理目录 MUST 保留该插件并标记 schema 不可用
+- **AND** 公开授权 MUST 继续工作
+
+### Requirement: 应用实例列表必须包含禁用实例且不泄露配置
+
+系统 SHALL 在管理列表中返回全部应用实例，包括已禁用实例，并按名称和实例标识稳定排序。列表项 MUST 包含实例标识、插件标识、实例键、名称、插件展示名称、插件是否可用、启用状态和默认标记。列表 MUST NOT 返回插件私有配置值、密钥或原始 `application_plugin_attributes`。
+
+#### Scenario: 禁用实例出现在管理列表
+- **WHEN** 一个应用实例被禁用后管理员请求列表
+- **THEN** 该实例 MUST 仍然出现
+- **AND** 其启用状态 MUST 显示为禁用
+
+#### Scenario: 列表不返回配置值
+- **WHEN** 管理员请求应用实例列表
+- **THEN** 响应 MUST NOT 包含 `configValues`、`secretStates`、`application_plugin_attributes` 或任何密钥值
+
+### Requirement: 创建应用实例必须校验宿主字段和插件 schema
+
+系统 SHALL 在创建应用实例时校验实例标识、插件标识、实例键、名称、启用状态、默认标记和插件配置值。实例标识 MUST 全局唯一且符合 URL 安全格式；实例 UUID MUST 由服务端生成。插件标识 MUST 对应当前已加载插件。实例键 MUST 非空白、长度不超过 255，且在同一插件下唯一。插件配置值 MUST 按该插件的 schema 校验；未知字段、类型错误和缺少必填字段 MUST 被拒绝。创建为默认应用的实例 MUST 同时处于启用状态。
+
+#### Scenario: 创建合法 OAuth2 应用实例
+- **WHEN** 管理员提交唯一实例标识、实例键、名称和符合 schema 的插件配置
+- **THEN** 系统 MUST 创建实例并返回字段级详情
+- **AND** 实例键 MUST 作为宿主字段返回，而不是出现在插件配置值中
+
+#### Scenario: 实例标识重复
+- **WHEN** 创建请求使用已存在的实例标识
+- **THEN** 系统 MUST 拒绝创建
+- **AND** MUST NOT 改变已有实例
+
+#### Scenario: 同一插件内实例键重复
+- **WHEN** 创建请求使用同一插件下已存在的实例键
+- **THEN** 系统 MUST 拒绝创建
+- **AND** MUST NOT 写入新实例
+
+#### Scenario: 不同插件复用相同实例键
+- **WHEN** 两个不同插件分别使用相同的实例键
+- **THEN** 系统 MUST 允许创建
+- **AND** 两者 MUST 能按插件标识独立解析
+
+#### Scenario: 插件配置不符合 schema
+- **WHEN** 创建请求包含未知配置字段、类型错误或缺少必填字段
+- **THEN** 系统 MUST 拒绝创建
+- **AND** 错误消息 MUST 只包含字段键和错误类型，不包含提交值
+
+#### Scenario: 默认实例必须启用
+- **WHEN** 创建请求把停用实例标记为默认应用
+- **THEN** 系统 MUST 拒绝创建
+- **AND** MUST NOT 清除现有默认应用
+
+### Requirement: 应用实例详情必须返回字段级配置视图
+
+系统 SHALL 在管理详情中按插件 schema 返回字段级配置视图。非密钥字段 MUST 返回其值；密钥字段 MUST 只返回已配置或未配置状态。详情 MUST NOT 返回原始 `application_plugin_attributes`，MUST NOT 返回 schema 未声明的存储字段。
+
+#### Scenario: 密钥只返回配置状态
+- **WHEN** 管理员请求一个已配置 `clientSecret` 的应用实例详情
+- **THEN** 响应 MUST 在 `secretStates` 中标记该密钥已配置
+- **AND** MUST NOT 在 `configValues` 中返回密钥值
+
+#### Scenario: 未声明字段不返回
+- **WHEN** 实例的 attributes 中存在 schema 未声明的历史字段
+- **THEN** 详情 MUST NOT 返回该字段
+- **AND** 该字段 MUST 继续保留在存储中
+
+### Requirement: 修改应用实例必须保持实例身份和实例键不可变
+
+系统 SHALL 允许修改实例名称和插件配置值。实例标识、插件标识和实例键在创建后 MUST NOT 被修改；启用状态和默认标记 MUST 通过独立操作修改。
+
+#### Scenario: 修改名称和插件配置
+- **WHEN** 管理员提交新的名称和符合 schema 的插件配置
+- **THEN** 系统 MUST 更新实例并返回新的字段级详情
+
+#### Scenario: 尝试修改实例身份或实例键
+- **WHEN** 修改请求携带与当前值不同的实例标识、插件标识或实例键
+- **THEN** 系统 MUST 拒绝修改
+- **AND** MUST NOT 改变已存储的实例
+
+### Requirement: 密钥更新必须支持保留、替换和显式清除
+
+系统 SHALL 将密钥字段视为只写字段。更新时，密钥字段缺失或为空字符串 MUST 保留原值；非空字符串 MUST 替换原值；显式 `null` MUST 清除原值。必填密钥被清除时，系统 MUST 拒绝更新并保留原值。
+
+#### Scenario: 空字符串保留密钥
+- **WHEN** 更新请求的密钥字段缺失或为空字符串
+- **THEN** 系统 MUST 保留已存储的密钥
+
+#### Scenario: 新值替换密钥
+- **WHEN** 更新请求的密钥字段为非空字符串
+- **THEN** 系统 MUST 用新值替换原密钥
+- **AND** 详情 MUST 只返回已配置状态
+
+#### Scenario: 显式清除可选密钥
+- **WHEN** 更新请求把可选密钥设置为 `null`
+- **THEN** 系统 MUST 清除该密钥
+- **AND** 详情 MUST 将该密钥标记为未配置
+
+#### Scenario: 拒绝清除必填密钥
+- **WHEN** 更新请求把必填密钥设置为 `null`
+- **THEN** 系统 MUST 拒绝更新
+- **AND** MUST 保留原密钥
+
+### Requirement: 修改必须按插件 schema 重新校验配置
+
+系统 SHALL 在每次更新时按插件 schema 重新校验非密钥配置值，并按提交值整体替换非密钥字段。缺少必填字段、类型错误或包含 schema 未声明的字段时，系统 MUST 拒绝更新且 MUST NOT 改变已存储的配置。
+
+#### Scenario: 合法更新替换非密钥字段
+- **WHEN** 管理员提交完整的非密钥配置值
+- **THEN** 系统 MUST 用提交值替换已存储的非密钥字段
+- **AND** 未提交的可选非密钥字段 MUST 被移除
+
+#### Scenario: 非法更新不改变存储
+- **WHEN** 更新请求缺少必填字段、类型错误或包含未知字段
+- **THEN** 系统 MUST 拒绝更新
+- **AND** 已存储的配置 MUST 保持不变
+
+### Requirement: 启用和禁用必须立即影响公开授权面
+
+系统 SHALL 在禁用应用实例后立即将其从公开应用解析中移除，并拒绝以该实例发起授权或完成回调。重新启用后，实例 MUST 立即恢复可解析。
+
+#### Scenario: 禁用后发起授权
+- **WHEN** 应用实例被禁用后客户端使用其实例键发起授权
+- **THEN** 系统 MUST 拒绝授权
+- **AND** MUST NOT 创建登录态或签发协议凭据
+
+#### Scenario: 重新启用后恢复授权
+- **WHEN** 应用实例被重新启用
+- **THEN** 客户端 MUST 能再次使用其实例键发起授权
+
+### Requirement: 默认应用必须通过独立操作设置且最多一个
+
+系统 SHALL 通过独立操作设置或清除默认应用。设置为默认时，系统 MUST 清除原默认标记并只保留一个默认实例；设置默认 MUST 要求实例已启用。清除默认、禁用默认实例或删除默认实例可以发生，但直接登录随后 MUST 明确失败。
+
+#### Scenario: 切换默认应用
+- **WHEN** 管理员把另一个已启用实例设为默认
+- **THEN** 系统 MUST 清除旧默认标记
+- **AND** 后续直接登录 MUST 使用新默认应用
+
+#### Scenario: 拒绝把停用实例设为默认
+- **WHEN** 管理员尝试把已停用实例设为默认
+- **THEN** 系统 MUST 拒绝该操作
+- **AND** 原默认应用 MUST 保持不变
+
+#### Scenario: 删除默认应用后直接登录失败
+- **WHEN** 管理员删除当前默认应用后用户直接打开登录页
+- **THEN** 系统 MUST 返回明确的默认应用不可用错误
+- **AND** MUST NOT 静默选择其他应用
+
+### Requirement: 删除应用实例必须是永久删除
+
+系统 SHALL 在删除应用实例时永久移除实例记录。删除后，实例 MUST 不出现在管理列表或公开解析中，MUST NOT 再被用于发起授权或完成回调。删除种子实例后，后续启动 MUST NOT 因种子脚本重新插入该实例。
+
+#### Scenario: 删除后不再可用
+- **WHEN** 管理员删除一个应用实例
+- **THEN** 管理列表和公开解析 MUST 不再返回该实例
+- **AND** 使用其实例键发起授权 MUST 失败
+
+#### Scenario: 删除种子实例后重启
+- **WHEN** 管理员删除一个由种子创建的应用实例并重启服务
+- **THEN** 该实例 MUST NOT 被种子脚本重新插入
+- **AND** 其他种子实例 MUST 保持原状
+
+### Requirement: 管理面必须按插件 schema 渲染配置表单
+
+系统 SHALL 在管理页按插件 schema 渲染插件配置字段，并将宿主字段与插件字段分区展示。schema 为空的插件 MUST 只展示宿主字段。遇到不支持的字段类型时，管理页 MUST 显示明确的不可用提示，MUST NOT 静默丢弃该字段。
+
+#### Scenario: OAuth2 表单渲染 schema 字段
+- **WHEN** 管理员创建或修改 OAuth2 应用实例
+- **THEN** 表单 MUST 展示 `clientSecret`、`redirectUris` 和 `scopes` 字段
+- **AND** 实例键与名称 MUST 在宿主字段区展示
+
+#### Scenario: 不支持的字段类型
+- **WHEN** 插件 schema 包含管理页不支持的字段类型
+- **THEN** 管理页 MUST 显示明确的不可用提示
+- **AND** MUST NOT 静默省略该字段
+
+### Requirement: 管理能力不得改变公开授权契约
+
+系统 SHALL 保持现有公开授权接口的行为不变：公开解析仍只返回已启用且插件可用的实例，授权入口和回调仍按实例校验启用状态和插件标识。管理能力的新增 MUST NOT 让公开响应包含配置值、密钥或禁用实例。
+
+#### Scenario: 管理列表与公开解析分离
+- **WHEN** 管理列表返回禁用实例
+- **THEN** 公开授权解析 MUST NOT 返回该实例
+- **AND** 公开响应 MUST NOT 包含配置值或密钥
+
+#### Scenario: 管理操作后公开授权仍可用
+- **WHEN** 管理员完成一次创建、修改或启停操作
+- **THEN** 已启用实例的公开授权闭环 MUST 保持可用
+
+### Requirement: 内置可配置应用插件必须提供可加载的配置 schema
+
+系统 SHALL 为所有带插件私有配置的内置应用插件提供 `schema.json`，使管理面能够读取字段描述并执行创建、详情和更新校验。管理插件目录 MUST 将 OAuth2 与 OIDC 插件标记为 schema 可用；schema 缺失或非法时 MUST 保持降级行为，不得阻断公开授权。
+
+#### Scenario: 内置应用插件 schema 可用
+- **WHEN** 管理员请求应用插件目录
+- **THEN** OAuth2 与 OIDC 的 schema 状态 MUST 为可用
+- **AND** schema MUST 与插件当前的配置字段一致
+
+#### Scenario: schema 缺失时降级
+- **WHEN** 某个应用插件没有可用的 schema
+- **THEN** 管理面 MUST 将该插件的配置描述标记为不可用
+- **AND** 公开授权与登录 MUST 保持可用
+
+### Requirement: 管理表单必须保留未显式设置的布尔默认值
+
+管理表单 SHALL 区分“用户显式选择 false”和“用户未操作”。当 schema 布尔字段没有声明默认值且用户未操作时，表单 MUST NOT 提交该字段；当 schema 声明了默认值或用户显式切换控件时，表单 MUST 提交对应的布尔值。该规则 MUST NOT 改变后端对已存储布尔值的读取。
+
+#### Scenario: 未操作的布尔字段不提交
+- **WHEN** schema 布尔字段没有默认值且用户未操作
+- **THEN** 表单 MUST NOT 提交该字段
+- **AND** 后端 MUST 按未提供处理
+
+#### Scenario: 显式选择 false 会提交
+- **WHEN** 用户显式把布尔字段切换为 false
+- **THEN** 表单 MUST 提交 `false`
+- **AND** 后端 MUST 保存该布尔值

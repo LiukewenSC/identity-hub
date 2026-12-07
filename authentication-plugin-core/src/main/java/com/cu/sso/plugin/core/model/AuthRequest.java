@@ -20,19 +20,15 @@ public class AuthRequest {
     /** 明文密码，仅在内存中传递。 */
     private String password;
 
-    /** 发起登录的 OAuth2 客户端 ID；当前无插件读取，属预留字段。 */
-    private String clientId;
-
     public AuthRequest() {
     }
 
     public AuthRequest(String traceId, AuthenticationPluginInstanceView authenticationPluginInstanceView,
-                       String username, String password, String clientId) {
+                       String username, String password) {
         this.traceId = traceId;
         this.authenticationPluginInstanceView = authenticationPluginInstanceView;
         this.username = username;
         this.password = password;
-        this.clientId = clientId;
     }
 
     public String getTraceId() {
@@ -66,13 +62,5 @@ public class AuthRequest {
 
     public void setPassword(String password) {
         this.password = password;
-    }
-
-    public String getClientId() {
-        return clientId;
-    }
-
-    public void setClientId(String clientId) {
-        this.clientId = clientId;
     }
 }

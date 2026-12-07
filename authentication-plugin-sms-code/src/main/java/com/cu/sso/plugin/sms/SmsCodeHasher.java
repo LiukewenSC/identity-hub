@@ -25,7 +25,14 @@ public class SmsCodeHasher {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(salt);
     }
 
-    /** 计算 SHA-256(salt || ":" || code) 的小写十六进制摘要。 */
+    /**
+     * 计算 SHA-256(salt || ":" || code) 的小写十六进制摘要。
+     *
+     * @param salt 随机盐
+     * @param code 验证码明文
+     * @return 小写十六进制摘要
+     * @throws IllegalStateException 运行时缺少 SHA-256 算法时抛出
+     */
     public String hash(String salt, String code) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

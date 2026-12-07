@@ -1,5 +1,13 @@
 package com.cu.sso.server.service.impl;
 
+import com.cu.sso.application.core.ApplicationPlugin;
+import com.cu.sso.application.core.ApplicationPluginRegistry;
+import com.cu.sso.application.core.host.ApplicationRegistry;
+import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
+import com.cu.sso.application.core.model.ApplicationSessionView;
+import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
+import com.cu.sso.server.application.ApplicationSessionViewFactory;
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.controller.dto.FetchResultResponse;
 import com.cu.sso.server.controller.dto.FinishAuthResult;
@@ -9,7 +17,6 @@ import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.*;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
-import com.cu.sso.server.application.ApplicationPluginRegistry;
 import com.cu.sso.server.plugin.PluginParamsConverter;
 import com.cu.sso.server.repository.*;
 import com.cu.sso.user.directory.UserAccountView;
@@ -63,8 +70,11 @@ public class LoginServiceImpl implements LoginService {
     /** 用户身份目录。 */
     private final UserDirectory userDirectory;
 
-    /** OAuth2 应用仓储。 */
-    private final OAuthApplicationRepository oAuthApplicationRepository;
+    /** 通用应用注册表。 */
+    private final ApplicationRegistry applicationRegistry;
+
+    /** 应用插件会话视图工厂。 */
+    private final ApplicationSessionViewFactory sessionViewFactory;
 
     /** 认证插件实例仓储。 */
     private final AuthenticationPluginInstanceRepository instanceRepository;
@@ -92,7 +102,8 @@ public class LoginServiceImpl implements LoginService {
                             LoginSessionRepository loginSessionRepository,
                             ApplicationPluginRegistry applicationPluginRegistry,
                             UserDirectory userDirectory,
-                            OAuthApplicationRepository oAuthApplicationRepository,
+                            ApplicationRegistry applicationRegistry,
+                            ApplicationSessionViewFactory sessionViewFactory,
                             AuthenticationPluginInstanceRepository instanceRepository,
                             PluginRegistry pluginRegistry,
                             SpCodeCipher spCodeCipher,
@@ -105,7 +116,8 @@ public class LoginServiceImpl implements LoginService {
         this.loginSessionRepository = loginSessionRepository;
         this.applicationPluginRegistry = applicationPluginRegistry;
         this.userDirectory = userDirectory;
-        this.oAuthApplicationRepository = oAuthApplicationRepository;
+        this.applicationRegistry = applicationRegistry;
+        this.sessionViewFactory = sessionViewFactory;
         this.instanceRepository = instanceRepository;
         this.pluginRegistry = pluginRegistry;
         this.spCodeCipher = spCodeCipher;
@@ -116,31 +128,50 @@ public class LoginServiceImpl implements LoginService {
     }
 
     /**
-     * 创建登录态：携带 sp_code 时解密并解析目标应用、缓存回跳载荷，否则使用默认应用 demo_app；
-     * 命中已有登录会话时绑定会话并直接推进状态机。
+     * 创建登录态：携带 sp_code 时解密并解析目标应用、缓存回跳载荷；
+     * 未携带时使用默认应用。命中已有登录会话时绑定会话并直接推进状态机。
      */
     @Override
     public LoginInitResult initLoginState(String spCode, HttpServletRequest request, HttpServletResponse response) {
-        String applicationId;
-        String applicationName;
-        String spCodePayloadJson = null;
-
         if (spCode != null && !spCode.isBlank()) {
             // 带 sp_code 表示由某个 SP 发起登录：先验明载荷，再按 applicationId 找目标应用。
             SpCodePayload payload = spCodeCipher.decrypt(spCode);
-            spCodePayloadJson = toJson(payload);
-            OAuthApplication app = oAuthApplicationRepository.findByApplicationId(payload.getApplicationId())
+            ApplicationPluginInstanceView application = applicationRegistry
+                    .findByApplicationPluginInstanceId(payload.getApplicationPluginInstanceId())
                     .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND,
-                            "Application not found: " + payload.getApplicationId()));
-            applicationId = app.getApplicationId();
-            applicationName = app.getApplicationName();
-        } else {
-            // 未带 sp_code 的普通登录使用种子数据中的 demo_app，仍以 clientId 查找应用。
-            OAuthApplication defaultApp = oAuthApplicationRepository.findByClientId("demo_app")
-                    .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND, "Default application not found"));
-            applicationId = defaultApp.getApplicationId();
-            applicationName = defaultApp.getApplicationName();
+                            "Application not found: " + payload.getApplicationPluginInstanceId()));
+            return createLoginState(application, payload, request, response);
         }
+
+        ApplicationPluginInstanceView defaultApplication = applicationRegistry.findDefault()
+                .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND, "Default application not found"));
+        return createLoginState(defaultApplication, null, request, response);
+    }
+
+    /**
+     * 由通用应用授权入口创建登录态：应用与授权参数已由应用插件解析完成，
+     * 宿主只负责持久化回跳上下文与推进已有会话。
+     */
+    @Override
+    public LoginInitResult initLoginState(ApplicationPluginInstanceView application,
+                                          ApplicationAuthorizeRequest authorizeRequest,
+                                          HttpServletRequest request,
+                                          HttpServletResponse response) {
+        SpCodePayload payload = new SpCodePayload();
+        payload.setSpRedirectUrl(authorizeRequest.getRedirectUri());
+        payload.setApplicationPluginInstanceId(application.getApplicationPluginInstanceId());
+        payload.setHttpMethod(authorizeRequest.getHttpMethod());
+        payload.setParameters(authorizeRequest.getParameters());
+        payload.setPostParameters(List.of());
+        return createLoginState(application, payload, request, response);
+    }
+
+    /** 以插件已解析的应用与回跳载荷创建登录态，并处理已有会话复用。 */
+    private LoginInitResult createLoginState(ApplicationPluginInstanceView application,
+                                             SpCodePayload payload,
+                                             HttpServletRequest request,
+                                             HttpServletResponse response) {
+        String spCodePayloadJson = payload == null ? null : toJson(payload);
 
         // 登录态只保存流程开始时间与过期时间；后续阶段推进不会自动延长有效期。
         long now = Instant.now().getEpochSecond();
@@ -148,8 +179,8 @@ public class LoginServiceImpl implements LoginService {
         loginState.setLoginStateId("LS_" + UUID.randomUUID().toString().replace("-", ""));
         loginState.setStage(LoginStage.WAIT_STEP1_AUTHN);
         loginState.setLoginFlow("sso");
-        loginState.setApplicationId(applicationId);
-        loginState.setApplicationName(applicationName);
+        loginState.setApplicationPluginInstanceId(application.getApplicationPluginInstanceId());
+        loginState.setApplicationName(application.getName());
         loginState.setSpCodePayload(spCodePayloadJson);
         loginState.setCheckApplicationPermission(true);
         loginState.setCreatedAt(now);
@@ -376,43 +407,26 @@ public class LoginServiceImpl implements LoginService {
         return new FinishAuthResult(LoginSteps.fromLoginState(loginState), false, false, null);
     }
 
-    /** 仅 LOGIN_COMPLETE 阶段可用：解析 spCodePayload 还原回跳地址与 state，生成 CSRD，并把登录态置为 FINISHED。 */
+    /** 仅 LOGIN_COMPLETE 阶段可用：按目标应用插件生成 CSRD，并把登录态置为 FINISHED。 */
     @Override
+    @Transactional
     public FetchResultResponse fetchResult(LoginState loginState,
                                            HttpServletRequest request, HttpServletResponse response) {
         if (loginState.getStage() != LoginStage.LOGIN_COMPLETE) {
             throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "fetch_result requires LOGIN_COMPLETE");
         }
 
-        // 普通登录没有 SP 载荷，redirectUri 与 state 都保持 null，由应用插件决定默认回跳。
-        SpCodePayload spPayload = null;
-        if (loginState.getSpCodePayload() != null && !loginState.getSpCodePayload().isBlank()) {
-            try {
-                spPayload = objectMapper.readValue(loginState.getSpCodePayload(), SpCodePayload.class);
-            } catch (JacksonException e) {
-                throw new BusinessException(ErrorCode.INVALID_SP_CODE, "Failed to parse spCodePayload");
-            }
-        }
+        // 按登录态记录的应用解析所属插件；应用在登录期间被停用时不允许继续签发协议凭据。
+        ApplicationPluginInstanceView application = applicationRegistry
+                .findByApplicationPluginInstanceId(loginState.getApplicationPluginInstanceId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND));
+        ApplicationPlugin plugin = applicationPluginRegistry
+                .findByApplicationPluginId(application.getApplicationPluginId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_PLUGIN_NOT_FOUND,
+                        "Application plugin not found: " + application.getApplicationPluginId()));
 
-        // 从 SP 原始请求还原回跳地址，并从参数列表中找第一个 state。
-        String redirectUri = null;
-        String state = null;
-
-        if (spPayload != null) {
-            redirectUri = spPayload.getSpRedirectUrl();
-            if (spPayload.getParameters() != null) {
-                for (KeyValue kv : spPayload.getParameters()) {
-                    if ("state".equals(kv.getKey())) {
-                        state = kv.getValue();
-                        break;
-                    }
-                }
-            }
-        }
-
-        // 应用插件把登录态转换为跨站重定向指令；OAuth2 实现会在此签发一次性授权码。
-        CrossSiteRedirectDirective csrd = applicationPluginRegistry.getDefaultPlugin()
-                .generateCsrd(loginState, loginState.getUdAccountUuid(), redirectUri, state);
+        ApplicationSessionView sessionView = sessionViewFactory.from(loginState, application);
+        CrossSiteRedirectDirective csrd = plugin.finishAuthorization(sessionView);
 
         // 先生成结果再结束登录态，确保终态只在成功取得 CSRD 后落库。
         loginState.setStage(LoginStage.FINISHED);

@@ -16,8 +16,8 @@ public class LoginSteps {
     /** 登录流程类型，当前固定为 sso。 */
     private String loginFlow;
 
-    /** 目标应用 ID。 */
-    private String applicationId;
+    /** 目标应用插件实例 ID。 */
+    private String applicationPluginInstanceId;
 
     /** 目标应用名称，用于登录页展示。 */
     private String applicationName;
@@ -37,7 +37,7 @@ public class LoginSteps {
         LoginSteps steps = new LoginSteps();
         steps.setStage(state.getStage());
         steps.setLoginFlow(state.getLoginFlow());
-        steps.setApplicationId(state.getApplicationId());
+        steps.setApplicationPluginInstanceId(state.getApplicationPluginInstanceId());
         steps.setApplicationName(state.getApplicationName());
         steps.setBindSessionId(state.getBindSessionId());
         steps.setRequireSetPasswordReason(state.getRequireSetPasswordReason());
@@ -60,12 +60,12 @@ public class LoginSteps {
         this.loginFlow = loginFlow;
     }
 
-    public String getApplicationId() {
-        return applicationId;
+    public String getApplicationPluginInstanceId() {
+        return applicationPluginInstanceId;
     }
 
-    public void setApplicationId(String applicationId) {
-        this.applicationId = applicationId;
+    public void setApplicationPluginInstanceId(String applicationPluginInstanceId) {
+        this.applicationPluginInstanceId = applicationPluginInstanceId;
     }
 
     public String getApplicationName() {

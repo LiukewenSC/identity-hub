@@ -40,6 +40,18 @@ public class SmsCodePluginAutoConfiguration {
         return new JdbcSmsCodeChallengeRepository(bootstrap.dataSource());
     }
 
+    /**
+     * 创建短信验证码插件并初始化私有挑战表。
+     *
+     * @param userDirectory 用户目录
+     * @param challengeRepository 挑战仓储
+     * @param codeGenerator 验证码生成器
+     * @param codeHasher 验证码哈希器
+     * @param smsCodeSender 发送通道
+     * @param phoneNumberNormalizer 手机号规范化器
+     * @param bootstrap 宿主引导上下文
+     * @return 已初始化的短信验证码插件
+     */
     @Bean
     public SmsCodePlugin smsCodePlugin(UserDirectory userDirectory,
                                        SmsCodeChallengeRepository challengeRepository,

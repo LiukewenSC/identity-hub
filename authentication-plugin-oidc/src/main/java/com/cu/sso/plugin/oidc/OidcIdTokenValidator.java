@@ -29,7 +29,11 @@ public class OidcIdTokenValidator {
         this.jwksClient = jwksClient;
     }
 
-    /** 校验 ID Token，全部通过后返回其声明集合。 */
+    /**
+     * 校验 ID Token，全部通过后返回其声明集合。
+     *
+     * @throws AuthenticationPluginException 签名或声明校验失败时抛出
+     */
     public JWTClaimsSet validate(OidcPluginConfig config, String idToken, String expectedNonce) {
         try {
             SignedJWT jwt = SignedJWT.parse(idToken);

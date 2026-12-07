@@ -17,9 +17,6 @@ public class ValidatePasswordRequest {
     /** 明文密码。 */
     private String password;
 
-    /** 发起登录的 OAuth2 客户端 ID；透传给插件，当前无插件读取。 */
-    private String clientId;
-
     /** 认证源业务标识；当前接口以路径变量为准，该字段未被读取。 */
     private String authenticationPluginInstanceId;
 
@@ -48,14 +45,6 @@ public class ValidatePasswordRequest {
 
     public void setPassword(String password) {
         this.password = password;
-    }
-
-    public String getClientId() {
-        return clientId;
-    }
-
-    public void setClientId(String clientId) {
-        this.clientId = clientId;
     }
 
     public String getAuthenticationPluginInstanceId() {

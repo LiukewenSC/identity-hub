@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "oauth2",
+  "title": "OAuth2 应用配置",
+  "description": "OAuth2 客户端凭据与回调地址",
+  "fields": [
+    {
+      "key": "clientSecret",
+      "label": "Client Secret",
+      "type": "text",
+      "required": true,
+      "secret": true
+    },
+    {
+      "key": "redirectUris",
+      "label": "Redirect URIs",
+      "type": "string-list",
+      "required": true,
+      "itemPlaceholder": "/sp/callback"
+    },
+    {
+      "key": "scopes",
+      "label": "Scopes",
+      "type": "string-list",
+      "required": false,
+      "default": ["openid"],
+      "itemPlaceholder": "openid"
+    }
+  ]
+}

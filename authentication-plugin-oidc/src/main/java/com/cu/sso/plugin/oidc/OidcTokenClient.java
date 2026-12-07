@@ -31,7 +31,11 @@ public class OidcTokenClient {
         this.restClient = restClient;
     }
 
-    /** 使用授权码、精确 redirect_uri 与 PKCE verifier 交换令牌，并拒绝错误响应。 */
+    /**
+     * 使用授权码、精确 redirect_uri 与 PKCE verifier 交换令牌，并拒绝错误响应。
+     *
+     * @throws AuthenticationPluginException 令牌端点返回错误或响应缺少 id_token 时抛出
+     */
     public OidcTokenResponse exchangeCode(OidcPluginConfig config, String code, String codeVerifier) {
         String tokenEndpoint = discoveryClient.getDocument(config).getTokenEndpoint();
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();

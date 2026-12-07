@@ -15,6 +15,13 @@ public class SamlProtocolContextService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Base64.Encoder URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
 
+    /**
+     * 为一次登录创建 SAML 协议上下文，RelayState 与 AuthnRequest ID 均来自加密随机源。
+     *
+     * @param traceId    宿主认证轨迹 ID
+     * @param ttlSeconds 上下文有效期（秒）
+     * @return 待持久化的协议上下文
+     */
     public SamlAuthContext createContext(String traceId, long ttlSeconds) {
         long now = Instant.now().getEpochSecond();
         SamlAuthContext context = new SamlAuthContext();

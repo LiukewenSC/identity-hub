@@ -22,6 +22,13 @@ import java.util.Optional;
  */
 public class SamlIdentityExtractor {
 
+    /**
+     * 读取断言中的 NameID，作为本地账号映射的协议主体。
+     *
+     * @param assertion 已通过签名与协议校验的断言
+     * @return 非空的 NameID 值
+     * @throws AuthenticationPluginException NameID 缺失或为空白时抛出
+     */
     public String extractNameId(Assertion assertion) {
         Subject subject = assertion.getSubject();
         if (subject == null || subject.getNameID() == null
@@ -56,6 +63,15 @@ public class SamlIdentityExtractor {
         return null;
     }
 
+    /**
+     * 把 NameID 解析为本地账号；映射关系由宿主统一维护，插件不做兜底注册。
+     *
+     * @param instanceView 当前认证源实例视图
+     * @param nameId       断言携带的协议主体
+     * @param resolver     宿主提供的本地账号解析器
+     * @return 认证产出的本地账号引用
+     * @throws AuthenticationPluginException 本地账号不存在或不可用时抛出
+     */
     public AuthenticatedPrincipal resolveLocalUser(AuthenticationPluginInstanceView instanceView,
                                                    String nameId,
                                                    ExternalIdentityResolver resolver) {

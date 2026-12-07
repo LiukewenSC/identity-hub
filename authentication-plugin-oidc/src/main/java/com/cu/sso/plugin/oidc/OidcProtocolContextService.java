@@ -36,7 +36,11 @@ public class OidcProtocolContextService {
         return context;
     }
 
-    /** 按 RFC 7636 计算 PKCE S256 challenge。 */
+    /**
+     * 按 RFC 7636 计算 PKCE S256 challenge。
+     *
+     * @throws IllegalStateException 运行环境不提供 SHA-256 时抛出
+     */
     public String codeChallenge(String codeVerifier) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")

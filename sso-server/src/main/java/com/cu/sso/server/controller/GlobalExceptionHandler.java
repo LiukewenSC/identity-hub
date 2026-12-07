@@ -1,5 +1,6 @@
 package com.cu.sso.server.controller;
 
+import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
@@ -52,6 +53,17 @@ public class GlobalExceptionHandler {
         ErrorCode mapped = AuthenticationCompletionService.resolveErrorCode(e.getWireCode());
         log.warn("Authentication plugin error: {}", mapped.getCode());
         return ApiResult.error(mapped.getCode(), mapped.getMessage());
+    }
+
+    /**
+     * 应用插件契约异常 -> 400，按插件给出的对外错误码归一。
+     * 只记录错误码，不记录异常消息，避免协议材料进入日志。
+     */
+    @ExceptionHandler(ApplicationPluginException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResult<Void> handleApplicationPluginException(ApplicationPluginException e) {
+        log.warn("Application plugin error: {}", e.getWireCode());
+        return ApiResult.error(e.getWireCode(), e.getMessage());
     }
 
     /** 非法参数 -> 400，code 固定为 BAD_REQUEST。 */

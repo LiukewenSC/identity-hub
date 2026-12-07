@@ -28,6 +28,15 @@ public class SamlResponseValidator {
     /** 允许的 IdP 与 SP 时钟偏差（秒）。 */
     private static final long CLOCK_SKEW_SECONDS = 60;
 
+    /**
+     * 校验响应状态、Issuer、Audience、Destination、InResponseTo 与时间窗口，并返回唯一断言。
+     *
+     * @param response  已解析的 SAML Response
+     * @param config    当前认证源实例配置
+     * @param requestId 发起登录时生成的 AuthnRequest ID
+     * @return 通过协议校验的断言
+     * @throws AuthenticationPluginException 任一协议约束不满足时抛出
+     */
     public Assertion validate(Response response, SamlPluginConfig config, String requestId) {
         requireSuccessStatus(response);
         requireIssuer(response.getIssuer() == null ? null : response.getIssuer().getValue(),

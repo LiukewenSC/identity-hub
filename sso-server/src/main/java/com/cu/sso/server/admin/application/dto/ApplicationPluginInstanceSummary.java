@@ -1,0 +1,15 @@
+package com.cu.sso.server.admin.application.dto;
+
+/**
+ * 管理面应用实例列表项，不包含任何插件私有配置值或密钥。
+ */
+public record ApplicationPluginInstanceSummary(
+        String applicationPluginInstanceId,
+        String applicationPluginId,
+        String applicationPluginInstanceKey,
+        String name,
+        String pluginDisplayName,
+        boolean pluginAvailable,
+        boolean enabled,
+        boolean defaultApplication) {
+}

@@ -15,7 +15,7 @@ import java.io.IOException;
 /**
  * CSRF 校验过滤器：非安全方法且未豁免的请求，必须携带与 cookie 一致的
  * __csrf_token 查询参数，否则返回 403 JSON。过滤器顺序为 20
- * （在 SecuritySSOFilter 之后执行）。
+ * （在请求体缓存过滤器之后执行）。
  *
  * @author kewen
  * @since 2026-09-25
@@ -40,8 +40,9 @@ public class CsrfFilter extends OncePerRequestFilter {
             return true;
         }
         String path = request.getRequestURI();
-        // 跳过 token 端点（外部客户端调用）
-        if ("/oauth/token".equals(path)) {
+        // 跳过 token 端点（外部客户端调用）：兼容路径与插件路径
+        if ("/oauth/token".equals(path)
+                || (path.startsWith("/application/") && path.endsWith("/token"))) {
             return true;
         }
         // 跳过插件认证端点
