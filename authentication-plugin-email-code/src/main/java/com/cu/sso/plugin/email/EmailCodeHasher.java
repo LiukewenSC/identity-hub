@@ -25,7 +25,11 @@ public class EmailCodeHasher {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(salt);
     }
 
-    /** 计算 SHA-256(salt || ":" || code) 的小写十六进制摘要。 */
+    /**
+     * 计算 SHA-256(salt || ":" || code) 的小写十六进制摘要。
+     *
+     * @throws IllegalStateException 运行环境不提供 SHA-256 时抛出
+     */
     public String hash(String salt, String code) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");

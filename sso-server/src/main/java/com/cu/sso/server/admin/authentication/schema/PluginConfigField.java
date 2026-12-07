@@ -4,6 +4,9 @@ import java.util.List;
 
 /**
  * 插件私有配置字段的描述。宿主只按类型渲染和校验，不解释协议语义。
+ *
+ * @author kewen
+ * @since 2026-12-07
  */
 public record PluginConfigField(
         String key,

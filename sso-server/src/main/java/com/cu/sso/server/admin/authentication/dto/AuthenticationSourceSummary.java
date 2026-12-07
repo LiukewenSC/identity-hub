@@ -2,6 +2,9 @@ package com.cu.sso.server.admin.authentication.dto;
 
 /**
  * 管理面认证源列表项，不包含任何插件私有配置值。
+ *
+ * @author kewen
+ * @since 2026-12-07
  */
 public record AuthenticationSourceSummary(
         String authenticationPluginInstanceId,

@@ -44,6 +44,13 @@ public final class SamlPluginConfig {
         this.displayNameAttribute = displayNameAttribute;
     }
 
+    /**
+     * 解析并校验认证源实例配置。
+     *
+     * @param json 实例 attributes 中的 JSON 配置
+     * @return 校验后的不可变配置
+     * @throws AuthenticationPluginException 必填字段缺失、证书非法或格式错误时抛出
+     */
     public static SamlPluginConfig fromJson(String json) {
         try {
             if (json == null || json.isBlank()) {

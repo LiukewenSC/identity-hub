@@ -25,7 +25,11 @@ public class ApplicationAuthorizeController {
         this.applicationAuthorizationService = applicationAuthorizationService;
     }
 
-    /** 支持 GET 与 POST，以覆盖 OAuth2/OIDC 与未来 SAML 的授权入口。 */
+    /**
+     * 支持 GET 与 POST，以覆盖 OAuth2/OIDC 与未来 SAML 的授权入口。
+     *
+     * @throws IOException 写回重定向或自动提交表单失败时抛出
+     */
     @RequestMapping(value = "/application/{applicationPluginId}/authorize",
             method = {RequestMethod.GET, RequestMethod.POST})
     public void authorize(@PathVariable String applicationPluginId,

@@ -24,7 +24,11 @@ public class OidcAuthorizationRequestParser {
         this.configParser = configParser;
     }
 
-    /** 校验并返回宿主可持久化的授权上下文。 */
+    /**
+     * 校验并返回宿主可持久化的授权上下文。
+     *
+     * @throws ApplicationPluginException 响应类型、client_id 或回跳地址不合法时抛出
+     */
     public ApplicationAuthorizeRequest parse(ApplicationInstanceView application, Map<String, String> parameters) {
         OidcApplicationConfig config = configParser.parse(application);
 

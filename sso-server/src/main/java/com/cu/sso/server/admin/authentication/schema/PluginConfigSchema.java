@@ -4,6 +4,9 @@ import java.util.List;
 
 /**
  * 插件声明的配置 schema。
+ *
+ * @author kewen
+ * @since 2026-12-07
  */
 public record PluginConfigSchema(
         int schemaVersion,

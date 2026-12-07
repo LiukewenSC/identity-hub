@@ -19,6 +19,11 @@ public final class SamlOpenSamlBootstrap {
     private SamlOpenSamlBootstrap() {
     }
 
+    /**
+     * 幂等地完成 OpenSAML 全局初始化，供宿主启动与测试复用。
+     *
+     * @throws IllegalStateException OpenSAML 初始化失败时抛出
+     */
     public static void initialize() {
         if (INITIALIZED.get()) {
             return;

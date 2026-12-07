@@ -50,6 +50,7 @@ public class SamlPluginAutoConfiguration {
         return new JdbcSamlAuthContextRepository(bootstrap.dataSource());
     }
 
+    /** 组装 SAML 插件，并把宿主共享上下文注入插件实例。 */
     @Bean
     public SamlPlugin samlPlugin(SamlAuthContextRepository contextRepository,
                                  SamlProtocolContextService contextService,

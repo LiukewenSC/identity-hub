@@ -37,7 +37,11 @@ public class OidcJwksClient {
         this.restClient = restClient;
     }
 
-    /** 返回 kid 对应的 RSA 公钥，缓存未命中时刷新该 jwks_uri 的密钥集。 */
+    /**
+     * 返回 kid 对应的 RSA 公钥，缓存未命中时刷新该 jwks_uri 的密钥集。
+     *
+     * @throws AuthenticationPluginException 密钥集不可用或不存在匹配的 RSA 公钥时抛出
+     */
     public RSAKey getRsaKey(OidcPluginConfig config, String keyId) {
         String jwksUri = discoveryClient.getDocument(config).getJwksUri();
         JWKSet current = cachedByJwksUri.computeIfAbsent(jwksUri, this::load);

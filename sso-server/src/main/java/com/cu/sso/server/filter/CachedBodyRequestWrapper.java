@@ -22,7 +22,11 @@ public class CachedBodyRequestWrapper extends HttpServletRequestWrapper {
     /** 构造时缓存的原始请求体字节。 */
     private final byte[] cachedBody;
 
-    /** 读取并缓存原始请求体。 */
+    /**
+     * 读取并缓存原始请求体。
+     *
+     * @throws IOException 读取请求体失败时抛出
+     */
     public CachedBodyRequestWrapper(HttpServletRequest request) throws IOException {
         super(request);
         this.cachedBody = request.getInputStream().readAllBytes();

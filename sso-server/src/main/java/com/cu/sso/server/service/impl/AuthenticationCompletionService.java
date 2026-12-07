@@ -115,7 +115,11 @@ public class AuthenticationCompletionService {
         return result;
     }
 
-    /** 定位轨迹并完成归属核验，供内联与跳转型认证共用。 */
+    /**
+     * 定位轨迹并完成归属核验，供内联与跳转型认证共用。
+     *
+     * @throws BusinessException 轨迹不存在、已过期/已消费，或归属不匹配时抛出
+     */
     public AuthTrace loadVerifiableTrace(String traceId, String authenticationPluginId,
                                          AuthenticationPluginInstance auth) {
         AuthTrace trace = authTraceRepository.findById(traceId)
@@ -129,7 +133,11 @@ public class AuthenticationCompletionService {
         return trace;
     }
 
-    /** 把插件返回的身份写入认证轨迹；写入失败视为认证失败。 */
+    /**
+     * 把插件返回的身份写入认证轨迹；写入失败视为认证失败。
+     *
+     * @throws BusinessException 轨迹回填未命中时抛出
+     */
     public void recordAuthenticated(String traceId, AuthResult result) {
         int updated = authTraceRepository.updateAuthResult(traceId, result.getUsername(),
                 result.getUserUuid(), result.getDisplayName(), result.getExternalSubject(), true);

@@ -31,7 +31,11 @@ public class LoginResultController {
         this.loginService = loginService;
     }
 
-    /** 获取登录结果：仅 LOGIN_COMPLETE 阶段可用；返回 CSRD 并把登录态置为 FINISHED。 */
+    /**
+     * 获取登录结果：仅 LOGIN_COMPLETE 阶段可用；返回 CSRD 并把登录态置为 FINISHED。
+     *
+     * @throws BusinessException 登录态尚未完成或已被消费时抛出
+     */
     @PostMapping("/fetch_result")
     public ApiResult<FetchResultResponse> fetchResult(
             @LoginStateParam LoginState loginState,

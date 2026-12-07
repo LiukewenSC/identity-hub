@@ -58,7 +58,11 @@ public class OidcKeyService {
         return keyId;
     }
 
-    /** 签发 RS256 id_token。 */
+    /**
+     * 签发 RS256 id_token。
+     *
+     * @throws IllegalStateException JWT 签名失败时抛出
+     */
     public String signIdToken(String issuer,
                               String subject,
                               String audience,

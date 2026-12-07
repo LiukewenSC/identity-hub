@@ -35,6 +35,8 @@ public class OAuth2TokenEndpointService {
     /**
      * 执行 authorization_code 兑换。先认证客户端，再消费授权码，
      * 失败时不消耗合法客户端尚未使用的授权码。
+     *
+     * @throws OAuth2EndpointException 授权类型、客户端凭据或授权码校验失败时抛出
      */
     @Transactional
     public TokenExchangeResult exchange(String applicationPluginId,

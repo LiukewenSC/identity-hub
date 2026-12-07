@@ -36,6 +36,9 @@ import java.util.regex.Pattern;
 /**
  * 认证源管理服务：插件目录、认证源 CRUD、启用/禁用，以及 schema 驱动的配置校验。
  * 宿主只做通用结构校验，不解释 OIDC/SAML 等协议语义。
+ *
+ * @author kewen
+ * @since 2026-12-07
  */
 @Service
 public class AuthenticationSourceAdminService {
@@ -102,6 +105,8 @@ public class AuthenticationSourceAdminService {
      * 创建认证源实例。
      * 流程：校验宿主字段 → 确认插件已加载且 schema 可用 → 按 schema 校验插件配置
      * → 生成 UUID 落库 → 重新读取并返回字段级详情。
+     *
+     * @throws BusinessException 字段非法、实例已存在或插件配置校验失败时抛出
      */
     @Transactional
     public AuthenticationSourceDetail create(CreateAuthenticationSourceRequest request) {
@@ -148,6 +153,8 @@ public class AuthenticationSourceAdminService {
      * 修改认证源实例。
      * 实例 ID 与插件 ID 创建后不可变；启用状态走独立端点。
      * 插件配置在 schema 可用时做“保留未知 key + 密钥 keep/replace/clear”的合并。
+     *
+     * @throws BusinessException 实例不存在、身份字段被修改或配置校验失败时抛出
      */
     @Transactional
     public AuthenticationSourceDetail update(String instanceId, UpdateAuthenticationSourceRequest request) {
@@ -194,6 +201,8 @@ public class AuthenticationSourceAdminService {
 
     /**
      * 只切换启用状态，避免把配置修改和启停混在同一次更新里。
+     *
+     * @throws BusinessException enabled 缺失或实例不存在时抛出
      */
     @Transactional
     public AuthenticationSourceSummary setEnabled(String instanceId, Boolean enabled) {

@@ -35,6 +35,7 @@ public class EmailCodePluginAutoConfiguration {
         return new JdbcEmailCodeChallengeRepository(bootstrap.dataSource());
     }
 
+    /** 组装邮箱验证码插件，并把宿主共享上下文注入插件实例。 */
     @Bean
     public EmailCodePlugin emailCodePlugin(UserDirectory userDirectory,
                                            EmailCodeChallengeRepository challengeRepository,

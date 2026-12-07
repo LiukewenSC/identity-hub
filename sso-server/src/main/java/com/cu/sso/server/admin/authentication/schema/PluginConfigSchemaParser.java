@@ -11,6 +11,9 @@ import java.util.regex.PatternSyntaxException;
 
 /**
  * 解析并校验插件 schema。只校验通用字段结构，不解释任何协议语义。
+ *
+ * @author kewen
+ * @since 2026-12-07
  */
 public final class PluginConfigSchemaParser {
 

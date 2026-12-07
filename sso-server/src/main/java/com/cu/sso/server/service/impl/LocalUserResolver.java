@@ -45,7 +45,11 @@ public class LocalUserResolver implements ExternalIdentityResolver {
                         account.getUuid(), account.getUsername(), account.getDisplayName()));
     }
 
-    /** 按白名单字段解析本地账号；非法配置拒绝认证，未命中返回空。 */
+    /**
+     * 按白名单字段解析本地账号；非法配置拒绝认证，未命中返回空。
+     *
+     * @throws BusinessException 用户字段映射不在白名单时抛出
+     */
     public Optional<UserAccountView> find(String sub, String userFieldMapping) {
         if (sub == null || sub.isBlank() || userFieldMapping == null) {
             return Optional.empty();

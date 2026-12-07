@@ -22,6 +22,8 @@ public class CrossSiteRedirectDirectiveWriter {
     /**
      * 按 CSRD 的 method 写回浏览器响应：GET 直接 302，POST 输出自动提交表单。
      * 空 action 视为无效指令，避免把用户送到未知地址。
+     *
+     * @throws IOException 写回响应失败时抛出
      */
     public static void write(HttpServletResponse response, CrossSiteRedirectDirective csrd) throws IOException {
         if (csrd == null || csrd.getAction() == null || csrd.getAction().isBlank()) {

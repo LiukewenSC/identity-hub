@@ -65,6 +65,8 @@ public class ApplicationAuthorizationService {
     /**
      * 处理一次应用授权请求：插件解析应用与参数，宿主创建登录态；
      * 若状态机已推进到 LOGIN_COMPLETE，则直接生成 CSRD 并把登录态置为 FINISHED。
+     *
+     * @throws IOException 写回浏览器响应失败时抛出
      */
     @Transactional
     public void authorize(String applicationPluginId,

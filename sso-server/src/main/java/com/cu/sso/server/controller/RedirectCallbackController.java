@@ -59,7 +59,11 @@ public class RedirectCallbackController {
         this.completionService = completionService;
     }
 
-    /** 接收 GET 协议回调，例如 OIDC 授权码响应。 */
+    /**
+     * 接收 GET 协议回调，例如 OIDC 授权码响应。
+     *
+     * @throws IOException 写回回调响应失败时抛出
+     */
     @GetMapping("/{authenticationPluginInstanceId}/callback")
     public void callback(@PathVariable String authenticationPluginInstanceId,
                          @RequestParam Map<String, String> parameters,
@@ -68,7 +72,11 @@ public class RedirectCallbackController {
         handleCallback(authenticationPluginInstanceId, parameters, request, response);
     }
 
-    /** 接收 POST 协议回调，例如 SAML HTTP-POST binding。 */
+    /**
+     * 接收 POST 协议回调，例如 SAML HTTP-POST binding。
+     *
+     * @throws IOException 写回回调响应失败时抛出
+     */
     @PostMapping("/{authenticationPluginInstanceId}/callback")
     public void callbackPost(@PathVariable String authenticationPluginInstanceId,
                              @RequestParam Map<String, String> parameters,

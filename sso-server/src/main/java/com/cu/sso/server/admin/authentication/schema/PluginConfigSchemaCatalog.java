@@ -16,6 +16,9 @@ import java.util.Map;
 /**
  * 启动时加载并校验所有已注册插件的配置 schema，缓存加载结果供管理面查询。
  * schema 缺失或非法只标记状态，不阻断应用启动和公开登录。
+ *
+ * @author kewen
+ * @since 2026-12-07
  */
 @Component
 public class PluginConfigSchemaCatalog {

@@ -25,7 +25,11 @@ public class OAuth2UserInfoService {
         this.applicationUserDirectory = applicationUserDirectory;
     }
 
-    /** 查询用户声明；token 缺失、过期或用户不存在时返回 401。 */
+    /**
+     * 查询用户声明；token 缺失、过期或用户不存在时返回 401。
+     *
+     * @throws OAuth2EndpointException token 无效或对应用户不存在时抛出
+     */
     public Map<String, Object> userInfo(String applicationPluginId, String authorizationHeader) {
         String token = bearerToken(authorizationHeader);
         if (token == null) {

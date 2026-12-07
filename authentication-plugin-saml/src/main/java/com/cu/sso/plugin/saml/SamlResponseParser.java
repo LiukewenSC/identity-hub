@@ -16,6 +16,13 @@ import org.w3c.dom.Element;
  */
 public class SamlResponseParser {
 
+    /**
+     * 把外部 IdP 回传的 SAMLResponse 解析为 OpenSAML 对象。
+     *
+     * @param samlResponse POST 表单中的 Base64 编码响应
+     * @return 反序列化后的 SAML Response
+     * @throws AuthenticationPluginException 响应为空、XML 非法或结构不是 SAMLResponse 时抛出
+     */
     public Response parse(String samlResponse) {
         if (samlResponse == null || samlResponse.isBlank()) {
             throw invalidResponse();

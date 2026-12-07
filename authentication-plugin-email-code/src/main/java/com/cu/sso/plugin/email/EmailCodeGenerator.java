@@ -20,7 +20,11 @@ public class EmailCodeGenerator {
         this.secureRandom = secureRandom;
     }
 
-    /** 生成指定长度的数字验证码，允许前导零。 */
+    /**
+     * 生成指定长度的数字验证码，允许前导零。
+     *
+     * @throws IllegalArgumentException 长度不是正数时抛出
+     */
     public String generate(int length) {
         if (length <= 0) {
             throw new IllegalArgumentException("Verification code length must be positive");
