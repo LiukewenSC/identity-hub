@@ -29,7 +29,7 @@ class ApplicationSeedTest {
         runScripts(dataSource, "db/schema.sql", "db/data.sql");
         runScripts(dataSource, "db/data.sql");
 
-        assertThat(count(jdbcClient)).isEqualTo(3);
+        assertThat(count(jdbcClient)).isEqualTo(4);
         assertThat(jdbcClient.sql("""
                         SELECT application_plugin_id || ':' || application_key
                         FROM application
@@ -53,6 +53,13 @@ class ApplicationSeedTest {
                         """)
                 .query(String.class)
                 .single()).isEqualTo("oidc");
+        assertThat(jdbcClient.sql("""
+                        SELECT application_plugin_id
+                        FROM application
+                        WHERE application_key = 'identity-hub-oauth2-demo'
+                        """)
+                .query(String.class)
+                .single()).isEqualTo("oauth2");
     }
 
     private void runScripts(DriverManagerDataSource dataSource, String... locations) {

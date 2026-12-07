@@ -28,6 +28,16 @@ VALUES
    '{"clientSecret":"identity-hub-oidc-secret","redirectUris":["http://localhost:8080/login/oauth2/code/identity-hub-oidc"],"scopes":["openid","profile","email"]}',
    1, 0, strftime('%s','now'));
 
+-- 通用应用注册表种子：identity-hub OAuth2 联调专用应用。
+-- login-boot-sample 中新增的 identity-hub-oauth2 客户端只用于测试本仓库，不影响原有 demo-oauth2*/demo-oidc 配置。
+INSERT OR IGNORE INTO application
+  (application_id, application_name, application_plugin_id, application_key,
+   application_plugin_attributes, enabled, is_default, created_at)
+VALUES
+  ('app_identity_hub_oauth2', 'Identity Hub OAuth2 Sample', 'oauth2', 'identity-hub-oauth2-demo',
+   '{"clientSecret":"identity-hub-oauth2-secret","redirectUris":["http://localhost:8080/login/oauth2/code/identity-hub-oauth2"],"scopes":["read"]}',
+   1, 0, strftime('%s','now'));
+
 -- 认证源实例：只播一次；删除种子实例后，重启不会被 data.sql 复活
 INSERT OR IGNORE INTO authentication_plugin_instance
   (authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id, name, security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
