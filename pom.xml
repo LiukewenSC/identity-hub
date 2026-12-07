@@ -29,6 +29,7 @@
         <module>authentication-plugin-oidc</module>
         <module>authentication-plugin-password</module>
         <module>authentication-plugin-saml</module>
+        <module>authentication-plugin-email-code</module>
         <module>sso-server</module>
     </modules>
 

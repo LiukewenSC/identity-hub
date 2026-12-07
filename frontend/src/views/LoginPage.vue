@@ -202,28 +202,18 @@ async function onSelectInstance(src) {
   try {
     const res = await beginFirstAuth(loginStateId.value, src.authenticationPluginInstanceId)
     const data = res.data?.data || res.data
-    // 记录当前标签页发起的 trace，回调页与密码页据此拒绝串流程。
+    // 记录当前标签页发起的 trace，回调页与内联表单页据此拒绝串流程。
     saveAuthTraceId(data.traceId)
 
-    if (src.authType === 'INLINE') {
-      // INLINE：进入密码或其他内联认证表单
-      router.push({
-        path: '/password',
-        query: {
-          traceId: data.traceId,
-          authenticationPluginInstanceId: src.authenticationPluginInstanceId,
-          authType: src.authType
-        }
-      })
-    } else {
-      // REDIRECT：跳转外部 IdP
-      if (!data.locationURL) {
-        throw new Error('Redirect authentication did not return a location URL')
-      }
+    // 入口页由插件决定：密码插件返回 /password，邮箱插件返回 /email-code。
+    if (!data.locationURL) {
+      throw new Error('Authentication did not return an entry location URL')
+    }
+    if (src.authType === 'REDIRECT') {
       bindOidcState(data.locationURL)
       bindSamlRelayState(data.locationURL)
-      window.location.href = data.locationURL
     }
+    window.location.href = data.locationURL
   } catch (err) {
     error.value = err.response?.data?.message || 'Failed to begin authentication'
   }

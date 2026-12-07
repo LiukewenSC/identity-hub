@@ -55,6 +55,18 @@ public enum ErrorCode {
     USER_IS_ARCHIVED("USER_IS_ARCHIVED", "User is archived"),
     /** 密码错误。 */
     USER_ERROR_PASSWORD("USER_ERROR_PASSWORD", "Incorrect password"),
+    /** 验证码错误。 */
+    VERIFICATION_CODE_INVALID("VERIFICATION_CODE_INVALID", "Invalid verification code"),
+    /** 验证码已过期。 */
+    VERIFICATION_CODE_EXPIRED("VERIFICATION_CODE_EXPIRED", "Verification code expired"),
+    /** 验证码错误尝试次数超限。 */
+    VERIFICATION_CODE_ATTEMPTS_EXCEEDED("VERIFICATION_CODE_ATTEMPTS_EXCEEDED", "Too many verification attempts"),
+    /** 验证码重发过于频繁。 */
+    VERIFICATION_CODE_RESEND_TOO_SOON("VERIFICATION_CODE_RESEND_TOO_SOON", "Verification code sent too recently"),
+    /** 验证码邮件发送失败。 */
+    EMAIL_SEND_FAILED("EMAIL_SEND_FAILED", "Failed to send verification email"),
+    /** 邮箱地址格式非法。 */
+    INVALID_EMAIL_ADDRESS("INVALID_EMAIL_ADDRESS", "Invalid email address"),
     /** 应用权限校验未通过；当前应用权限校验尚未实现，全仓无引用，属预留错误码。 */
     APPLICATION_PERMISSION_DENIED("APPLICATION_PERMISSION_DENIED", "Application permission denied"),
     /** CSRF 令牌缺失或与服务端不一致。 */

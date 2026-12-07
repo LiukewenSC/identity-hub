@@ -36,6 +36,7 @@ function isInline(src) {
 function iconClass(src) {
   if (src.authenticationPluginInstanceId === 'password' || src.authenticationPluginId === 'system_plugin_password') return 'password'
   if (src.authenticationPluginInstanceId === 'oidc' || src.authenticationPluginId === 'system_plugin_oidc') return 'oidc'
+  if (src.authenticationPluginId === 'system_plugin_email_code') return 'email'
   return 'external'
 }
 
@@ -43,6 +44,7 @@ function iconClass(src) {
 function iconEmoji(src) {
   if (src.authenticationPluginInstanceId === 'password' || src.authenticationPluginId === 'system_plugin_password') return '🔑'
   if (src.authenticationPluginInstanceId === 'oidc' || src.authenticationPluginId === 'system_plugin_oidc') return '🌐'
+  if (src.authenticationPluginId === 'system_plugin_email_code') return '✉️'
   if (src.authType === 'SMS') return '📱'
   if (src.authType === 'EMAIL_CODE') return '✉️'
   if (src.authType === 'WEBAUTHN') return '🛡️'

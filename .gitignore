@@ -37,6 +37,7 @@ data/*.db
 data/*.db-wal
 data/*.db-shm
 data/oidc-client-secret.txt
+data/email-code-config.json
 
 # Frontend
 frontend/dist/

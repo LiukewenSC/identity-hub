@@ -2,10 +2,12 @@ package com.cu.sso.server.service.impl;
 
 import com.cu.sso.plugin.core.InlineAuthenticationPlugin;
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
+import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
 import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthTrace;
@@ -70,6 +72,40 @@ public class AuthenticationCompletionService {
                                      AuthRequest request) {
         AuthTrace trace = loadVerifiableTrace(request.getTraceId(), plugin.authenticationPluginId(), auth);
         AuthResult result = plugin.authenticate(request, PluginParamsConverter.toTraceView(trace));
+        if (!result.isSuccess()) {
+            return result;
+        }
+        recordAuthenticated(trace.getTraceId(), result);
+        result.setTraceId(trace.getTraceId());
+        result.setLoginStateId(trace.getLoginStateId());
+        return result;
+    }
+
+    /**
+     * 请求发送验证码：宿主核验轨迹后交给插件发送，不消费轨迹、不回填身份。
+     * 该方法刻意不包事务，避免 SMTP 慢调用长期持有 SQLite 写事务。
+     */
+    public int requestVerificationCode(VerificationCodeAuthenticationPlugin plugin,
+                                       AuthenticationPluginInstance auth,
+                                       String traceId, String destination) {
+        AuthTrace trace = loadVerifiableTrace(traceId, plugin.authenticationPluginId(), auth);
+        VerificationCodeRequest request = new VerificationCodeRequest(
+                PluginParamsConverter.toAuthenticationPluginInstanceView(auth), destination, null);
+        return plugin.sendCode(request, PluginParamsConverter.toTraceView(trace));
+    }
+
+    /**
+     * 完成一次验证码校验：宿主核验轨迹后交给插件校验，成功后在同一事务内回填轨迹。
+     * 插件私有挑战状态的消费因此与轨迹回填一起提交或回滚。
+     */
+    @Transactional
+    public AuthResult completeVerificationCode(VerificationCodeAuthenticationPlugin plugin,
+                                               AuthenticationPluginInstance auth,
+                                               String traceId, String destination, String code) {
+        AuthTrace trace = loadVerifiableTrace(traceId, plugin.authenticationPluginId(), auth);
+        VerificationCodeRequest request = new VerificationCodeRequest(
+                PluginParamsConverter.toAuthenticationPluginInstanceView(auth), destination, code);
+        AuthResult result = plugin.verifyCode(request, PluginParamsConverter.toTraceView(trace));
         if (!result.isSuccess()) {
             return result;
         }

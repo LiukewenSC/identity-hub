@@ -10,7 +10,8 @@ identity-hub (聚合父工程, packaging=pom)
 ├── authentication-plugin-core     认证源插件契约，纯 Java，零 Spring、零 JDBC
 ├── authentication-plugin-oidc     OIDC 认证源插件
 ├── authentication-plugin-password 密码认证源插件
-└── authentication-plugin-saml     SAML 2.0 认证源插件
+├── authentication-plugin-saml     SAML 2.0 认证源插件
+└── authentication-plugin-email-code 邮箱验证码认证源插件
 ```
 
 依赖方向单向：插件模块与主模块都只依赖 `authentication-plugin-core`；插件模块不引用主模块的任何类型。主模块依赖插件模块，仅仅为了把它们的 Bean 带进容器。
@@ -30,6 +31,7 @@ identity-hub (聚合父工程, packaging=pom)
 | `spring-boot-autoconfigure`、`spring-jdbc`、`spring-web` | `authentication-plugin-oidc` | 装配、访问宿主数据源、协议 HTTP |
 | `spring-boot-autoconfigure`、`spring-jdbc`、`spring-web` | `authentication-plugin-saml` | 装配、访问宿主数据源、Redirect binding URL |
 | `spring-boot-autoconfigure` | `authentication-plugin-password` | 仅装配 |
+| `spring-boot-starter-mail` | `authentication-plugin-email-code` | 标准 SMTP 验证码邮件发送 |
 | `spring-boot-maven-plugin` | 只在 `sso-server` | 只有主模块需要可执行 jar |
 
 ## 构建与运行
@@ -67,10 +69,41 @@ SAML 2.0 认证源插件标识为 `system_plugin_saml`。实例的全部私有�
 - 浏览器绑定 Cookie 为 `saml_relay_state`，前端代码在 `frontend/src/views/LoginPage.vue`，修改后需要重新执行 `npm run build`。
 - 本地联调步骤见 `docs/SAML本地联调.md`；自动联调脚本为 `scripts/saml-live-e2e.ps1`。
 
+邮箱验证码 SMTP 配置：复制 `data/email-code-config.example.json` 为 `data/email-code-config.json` 并填写真实 SMTP 参数。该文件已被 `.gitignore` 忽略；`DataInitializer` 仅在种子实例尚未配置 `smtpHost` 时注入，后续控制台写入的配置不会被覆盖。
+
+## 邮箱验证码插件
+
+种子实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第一步认证）。
+
+登录流程：
+
+1. 登录页选择 Email Code Login，`begin_first_auth` 创建 `PENDING` trace 并返回 `#/email-code` 页面。
+2. 用户提交邮箱，前端调用 `POST /api/bff/v2.0/public/authenticate/email-code/send_verification_code`；宿主校验 trace 但不消费，插件按邮箱定位本地账号并通过 SMTP 发送 6 位验证码。
+3. 用户提交验证码，前端调用 `POST /api/bff/v2.0/public/authenticate/email-code/validate_verification_code`；插件一次性消费验证码并返回身份，宿主回填 trace。
+4. 前端继续调用既有 `finish_first_auth` 与 `fetch_result`，会话仍由原状态机建立。
+
+配置字段：
+
+| 字段 | 必填 | 默认值 | 说明 |
+|---|---|---|---|
+| `smtpHost` | 是 | - | SMTP 主机 |
+| `smtpPort` | 是 | - | SMTP 端口，465/587/1025 等 |
+| `smtpSsl` | 否 | `false` | 465 常见配置 |
+| `smtpStarttls` | 否 | `!smtpSsl` | 587 常见配置；不能与 `smtpSsl` 同时为 true |
+| `smtpUsername` / `smtpPassword` | 否 | 空 | 本地无认证 SMTP 可留空；二者必须同时配置 |
+| `fromAddress` | 是 | - | 发件人邮箱 |
+| `fromName` | 否 | `Identity Hub` | 发件人显示名 |
+| `subject` | 否 | `Identity Hub login code` | 邮件主题 |
+| `codeLength` | 否 | `6` | 4-10 位数字 |
+| `codeTtlSeconds` | 否 | `300` | 验证码有效期 |
+| `resendIntervalSeconds` | 否 | `60` | 同一 trace 重发冷却 |
+| `maxAttempts` | 否 | `5` | 错误尝试上限 |
+| `smtpTimeoutMillis` | 否 | `5000` | SMTP 连接/读取/写入超时 |
+
 ## 新增一个认证源插件模块
 
 1. 新建 Maven 模块，父工程指向 `identity-hub`，依赖只声明 `authentication-plugin-core` 加协议自身所需的库。
-2. 实现 `com.cu.sso.plugin.core.AuthenticationPlugin` 的分支接口：内联表单实现 `InlineAuthenticationPlugin`，跳转外部 IdP 实现 `RedirectAuthenticationPlugin`（必须实现 `resolveTraceId` 与 `evaluateCallback` 两个阶段）。
+2. 实现 `com.cu.sso.plugin.core.AuthenticationPlugin` 的分支接口：内联表单实现 `InlineAuthenticationPlugin`，跳转外部 IdP 实现 `RedirectAuthenticationPlugin`（必须实现 `resolveTraceId` 与 `evaluateCallback` 两个阶段），邮箱/短信/通知等验证码方式实现 `VerificationCodeAuthenticationPlugin`（发送与校验两阶段）。
 3. 需要宿主能力时依赖契约而不是主模块：本地账号解析用 `UserDirectory`，凭据校验用 `PasswordValidationService`，数据源与宿主参数从 `initialize(PluginBootstrap)` 拿。
 4. 插件自己的表在 `initialize()` 里用宿主 `DataSource` 建（`CREATE TABLE IF NOT EXISTS`），不要往主模块 `schema.sql` 加内容。
 5. 用 `@AutoConfiguration` 声明 Bean 并在 `@Bean` 方法里调用 `plugin.initialize(bootstrap)`，然后注册到 `src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`。
@@ -83,7 +116,7 @@ SAML 2.0 认证源插件标识为 `system_plugin_saml`。实例的全部私有�
 - 不得读写 `auth_trace`。认证轨迹的核验与回填由宿主的 `AuthenticationCompletionService` 独占。
 - 不得自建数据库连接池，不得裸调 `DataSource.getConnection()`。必须经 `JdbcTemplate` / `DataSourceUtils` 取连接，否则插件的写入会脱离宿主事务，出现"协议上下文已消费但轨迹未认证成功"。
 - 失败一律抛 `AuthenticationPluginException`（携带 `PluginErrorCode` 与对外错误码），不要抛宿主异常类型。
-- 不得把授权码、令牌、`client_secret`、`state`、`nonce`、`code_verifier` 写进响应、异常消息或日志。
+- 不得把授权码、令牌、`client_secret`、`state`、`nonce`、`code_verifier`、验证码明文、SMTP 密码写进响应、异常消息或日志。
 
 ## 相关文档
 

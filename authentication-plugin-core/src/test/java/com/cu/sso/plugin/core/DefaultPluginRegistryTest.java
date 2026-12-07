@@ -1,7 +1,11 @@
 package com.cu.sso.plugin.core;
 
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
+import com.cu.sso.plugin.core.model.AuthResult;
+import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
+import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -30,6 +34,17 @@ class DefaultPluginRegistryTest {
     }
 
     @Test
+    void indexesVerificationCodePluginsAsInline() {
+        VerificationCodeStubPlugin email = new VerificationCodeStubPlugin("system_plugin_email_code");
+        PluginRegistry registry = new DefaultPluginRegistry(List.of(email));
+
+        AuthenticationPlugin found = registry.findByAuthenticationPluginId("system_plugin_email_code").orElseThrow();
+
+        assertSame(email, found);
+        assertEquals(AuthType.INLINE, found.authType());
+    }
+
+    @Test
     void dynamicRegistrationOverridesSamePluginId() {
         PluginRegistry registry = new DefaultPluginRegistry(
                 List.of(new StubPlugin("system_plugin_oidc", AuthType.REDIRECT)));
@@ -39,6 +54,41 @@ class DefaultPluginRegistryTest {
 
         assertEquals(1, registry.getAllPlugins().size());
         assertSame(replacement, registry.findByAuthenticationPluginId("system_plugin_oidc").orElseThrow());
+    }
+
+    /** 最小验证码插件实现，用于验证默认 INLINE 类型与注册行为。 */
+    private static final class VerificationCodeStubPlugin implements VerificationCodeAuthenticationPlugin {
+
+        private final String pluginId;
+
+        private VerificationCodeStubPlugin(String pluginId) {
+            this.pluginId = pluginId;
+        }
+
+        @Override
+        public String authenticationPluginId() {
+            return pluginId;
+        }
+
+        @Override
+        public String displayName() {
+            return pluginId;
+        }
+
+        @Override
+        public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
+            return "/verification-code/" + traceId;
+        }
+
+        @Override
+        public int sendCode(VerificationCodeRequest request, AuthTraceView trace) {
+            return 60;
+        }
+
+        @Override
+        public AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace) {
+            return AuthResult.failure(PluginErrorCode.AUTHENTICATION_FAILED, "not used in registry test");
+        }
     }
 
     /** 最小插件实现，用于验证注册行为本身。 */

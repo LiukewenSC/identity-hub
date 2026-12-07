@@ -16,5 +16,11 @@ INSERT OR IGNORE INTO authentication_plugin_instance
   (authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id, name, security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
 VALUES
   ('auth_uuid_oidc', 'oidc', 'system_plugin_oidc', 'OIDC Login', 5, 1, 2,
-   '{"issuer":"http://localhost:9010","clientId":"login-plugins-demo","clientSecret":"","redirectUri":"http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback","scopes":["openid","profile","email"]}',
+   '{"issuer":"http://localhost:9010","clientId":"login-plugins-demo","clientSecret":"local-dev-secret","redirectUri":"http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback","scopes":["openid","profile","email"]}',
    'username');
+
+-- 邮箱验证码实例；SMTP 密钥由 DataInitializer 从 data/email-code-config.json 注入。
+INSERT OR IGNORE INTO authentication_plugin_instance
+  (authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id, name, security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
+VALUES
+  ('auth_uuid_email_code', 'email-code', 'system_plugin_email_code', 'Email Code Login', 5, 1, 3, '{}', 'email');

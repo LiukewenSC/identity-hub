@@ -39,7 +39,7 @@ class JdbcAuthenticationPluginInstanceRepositoryTest {
         assertThat(oidc.getUserFieldMapping()).isEqualTo("username");
         assertThat(repository.findByAuthenticationPluginInstanceUuid("auth_uuid_oidc")).isPresent();
         assertThat(repository.findAll()).extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
-                .containsExactly("password", "oidc");
+                .containsExactly("password", "oidc", "email-code");
     }
 
     @Test
