@@ -6,8 +6,9 @@ import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
-import com.cu.sso.server.repository.AuthTraceRepository;
+import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
+import com.cu.sso.server.store.AuthTraceStore;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -37,7 +38,7 @@ class AuthenticateControllerVerificationCodeTest {
 
     private AuthenticationPluginInstanceRepository instanceRepository;
     private PluginRegistry pluginRegistry;
-    private AuthTraceRepository traceRepository;
+    private AuthTraceStore traceStore;
     private VerificationCodeAuthenticationPlugin emailPlugin;
     private MockMvc mockMvc;
 
@@ -45,7 +46,7 @@ class AuthenticateControllerVerificationCodeTest {
     void setUp() {
         instanceRepository = mock(AuthenticationPluginInstanceRepository.class);
         pluginRegistry = mock(PluginRegistry.class);
-        traceRepository = mock(AuthTraceRepository.class);
+        traceStore = mock(AuthTraceStore.class);
         emailPlugin = mock(VerificationCodeAuthenticationPlugin.class);
 
         when(instanceRepository.findByAuthenticationPluginInstanceId("email-code"))
@@ -56,14 +57,14 @@ class AuthenticateControllerVerificationCodeTest {
 
         mockMvc = MockMvcBuilders.standaloneSetup(new AuthenticateController(
                         pluginRegistry, instanceRepository,
-                        new AuthenticationCompletionService(traceRepository)))
+                        new AuthenticationCompletionService(traceStore)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
 
     @Test
     void sendsCodeWithoutConsumingTrace() throws Exception {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(trace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(trace())));
         when(emailPlugin.sendCode(any(), any())).thenReturn(60);
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/send_verification_code")
@@ -74,14 +75,12 @@ class AuthenticateControllerVerificationCodeTest {
                 .andExpect(jsonPath("$.data.resendAfterSeconds").value(60));
 
         verify(emailPlugin).sendCode(any(), any());
-        verify(traceRepository, never()).consumeTrace(any());
-        verify(traceRepository, never()).updateAuthResult(any(), any(), anyLong(), any(), any(),
-                org.mockito.ArgumentMatchers.anyBoolean());
+        verify(traceStore, never()).replace(any(), anyString());
     }
 
     @Test
     void rejectsExpiredTraceBeforeSending() throws Exception {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.empty());
+        when(traceStore.findById("trace-1")).thenReturn(Optional.empty());
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/send_verification_code")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -129,6 +128,10 @@ class AuthenticateControllerVerificationCodeTest {
                         .content("{\"traceId\":\"trace-1\",\"destination\":\"user@example.com\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_PLUGIN_INSTANCE_DISABLED"));
+    }
+
+    private CacheEntry<AuthTrace> entry(AuthTrace trace) {
+        return new CacheEntry<>(trace, "rev");
     }
 
     private AuthTrace trace() {

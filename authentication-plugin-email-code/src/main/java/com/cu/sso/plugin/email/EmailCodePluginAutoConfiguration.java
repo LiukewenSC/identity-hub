@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Bean;
 
 /**
  * 邮箱验证码插件的自动装配：宿主只需添加本模块依赖即可获得插件，
- * 数据源与轨迹有效期统一从 {@link PluginBootstrap} 获取。
+ * 缓存与轨迹有效期统一从 {@link PluginBootstrap} 获取。
  *
  * @author kewen
  * @since 2026-12-07
@@ -31,19 +31,20 @@ public class EmailCodePluginAutoConfiguration {
     }
 
     @Bean
-    public EmailCodeChallengeRepository emailCodeChallengeRepository(PluginBootstrap bootstrap) {
-        return new JdbcEmailCodeChallengeRepository(bootstrap.dataSource());
+    public EmailCodeChallengeStore emailCodeChallengeStore(PluginBootstrap bootstrap) {
+        return new CacheEmailCodeChallengeStore(
+                bootstrap.cacheFor("system_plugin_email_code", "v1"));
     }
 
     /** 组装邮箱验证码插件，并把宿主共享上下文注入插件实例。 */
     @Bean
     public EmailCodePlugin emailCodePlugin(UserDirectory userDirectory,
-                                           EmailCodeChallengeRepository challengeRepository,
+                                           EmailCodeChallengeStore challengeStore,
                                            EmailCodeGenerator codeGenerator,
                                            EmailCodeHasher codeHasher,
                                            EmailCodeSender emailCodeSender,
                                            PluginBootstrap bootstrap) {
-        EmailCodePlugin plugin = new EmailCodePlugin(userDirectory, challengeRepository,
+        EmailCodePlugin plugin = new EmailCodePlugin(userDirectory, challengeStore,
                 codeGenerator, codeHasher, emailCodeSender);
         plugin.initialize(bootstrap);
         return plugin;

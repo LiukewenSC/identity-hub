@@ -8,7 +8,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 
 /**
- * 验证码哈希工具：数据库只保存随机盐与 SHA-256(salt || ":" || code)，
+ * 验证码哈希工具：缓存只保存随机盐与 SHA-256(salt || ":" || code)，
  * 比较时使用常量时间方法，避免按字节短路。
  *
  * @author kewen

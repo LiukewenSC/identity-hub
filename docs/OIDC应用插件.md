@@ -65,5 +65,5 @@ application_plugin_attributes =
 
 - 签名密钥在进程内生成，重启后旧 `id_token` 失效；演示环境接受，后续可通过 `ApplicationPluginBootstrap.setting` 指向本地密钥文件。
 - 当前不实现 refresh token、RP-Initiated Logout、动态客户端注册与强制 PKCE。
-- 授权码、`nonce`、access token 保存在 `application_authorization_code` / `application_access_token` 插件私有表；`fetch_result` 与 token 端点使用宿主同一 DataSource 与事务边界。
+- 授权码、`nonce`、access token 保存在应用插件 scoped cache；授权码用 `getAndDelete` 一次性消费，不依赖数据库事务。
 - 敏感材料（授权码、令牌、`client_secret`、`nonce`、`state`）不得进入应用日志或错误响应。

@@ -4,12 +4,14 @@ import com.cu.sso.application.saml.SamlIdpKeyService;
 import com.cu.sso.application.saml.SamlOpenSamlBootstrap;
 import com.cu.sso.application.saml.SamlXmlSupport;
 import com.cu.sso.server.controller.dto.FetchResultResponse;
+import com.cu.sso.server.TestAuthTraces;
+import com.cu.sso.server.TestLoginStates;
 import com.cu.sso.server.model.LoginStage;
-import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.repository.AuthTraceRepository;
-import com.cu.sso.server.repository.LoginStateRepository;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.LoginService;
+import com.cu.sso.server.store.AuthTraceStore;
+import com.cu.sso.server.store.LoginStateStore;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -67,9 +69,9 @@ class SamlApplicationIntegrationTest {
     @Autowired
     LoginService loginService;
     @Autowired
-    LoginStateRepository loginStateRepository;
+    LoginStateStore loginStateStore;
     @Autowired
-    AuthTraceRepository authTraceRepository;
+    AuthTraceStore authTraceStore;
     @Autowired
     SamlIdpKeyService keyService;
 
@@ -95,9 +97,9 @@ class SamlApplicationIntegrationTest {
         String loginStateId = loginStateId(authorizeResponse);
         Cookie bindingCookie = cookie(authorizeResponse, "idaas_login_flow");
         assertThat(bindingCookie).isNotNull();
-        LoginState loginState = loginStateRepository.findById(loginStateId).orElseThrow();
+        LoginStateContext context = TestLoginStates.context(loginStateStore, loginStateId);
 
-        completePasswordLogin(loginState, bindingCookie);
+        completePasswordLogin(context, bindingCookie);
         FetchResultResponse fetch = fetchResult(loginStateId);
 
         assertThat(fetch.getCrossSiteRedirectDirective().getAction()).isEqualTo(ACS);
@@ -130,9 +132,9 @@ class SamlApplicationIntegrationTest {
         String loginStateId = loginStateId(authorizeResponse);
         Cookie bindingCookie = cookie(authorizeResponse, "idaas_login_flow");
         assertThat(bindingCookie).isNotNull();
-        LoginState loginState = loginStateRepository.findById(loginStateId).orElseThrow();
+        LoginStateContext context = TestLoginStates.context(loginStateStore, loginStateId);
 
-        completePasswordLogin(loginState, bindingCookie);
+        completePasswordLogin(context, bindingCookie);
         FetchResultResponse fetch = fetchResult(loginStateId);
 
         Response response = parseResponse(postParameter(fetch, "SAMLResponse"));
@@ -143,27 +145,29 @@ class SamlApplicationIntegrationTest {
         verifySignature(assertion);
     }
 
-    private void completePasswordLogin(LoginState loginState, Cookie bindingCookie) {
-        loginService.listFirstAuthns(loginState);
-        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
-        authTraceRepository.updateAuthResult(
-                begin.getTraceId(), "admin", 1L, "Administrator", null, true);
+    private void completePasswordLogin(LoginStateContext context, Cookie bindingCookie) {
+        loginService.listFirstAuthns(context);
+        LoginStateContext refreshed = TestLoginStates.context(
+                loginStateStore, context.state().getLoginStateId());
+        BeginAuthResult begin = loginService.beginFirstAuth(refreshed, "password", null);
+        TestAuthTraces.markAuthenticated(
+                authTraceStore, begin.getTraceId(), "admin", 1L, "Administrator", null);
 
         MockHttpServletRequest loginRequest = new MockHttpServletRequest(
                 "GET", "/api/open/v2.0/public/login/finish_first_auth");
         loginRequest.setCookies(bindingCookie);
-        loginService.finishFirstAuth(loginState, begin.getTraceId(), loginRequest,
+        loginService.finishFirstAuth(refreshed, begin.getTraceId(), loginRequest,
                 new MockHttpServletResponse());
     }
 
     private FetchResultResponse fetchResult(String loginStateId) throws Exception {
-        LoginState completed = loginStateRepository.findById(loginStateId).orElseThrow();
-        assertThat(completed.getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
+        LoginStateContext context = TestLoginStates.context(loginStateStore, loginStateId);
+        assertThat(context.state().getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/fetch_result");
         request.setServerName("localhost");
         request.setServerPort(9001);
         return withRequestContext(request, () -> loginService.fetchResult(
-                completed, request, new MockHttpServletResponse()));
+                context, request, new MockHttpServletResponse()));
     }
 
     private String encodedAuthnRequest(String requestId) {

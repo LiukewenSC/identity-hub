@@ -1,17 +1,16 @@
 package com.cu.sso.server.service.impl;
 
 import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.store.LoginBindingStore;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 
@@ -30,53 +29,58 @@ public class LoginStateBindingService {
     /** 生成不可预测的绑定令牌。 */
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
-    /** JDBC 客户端，直接操作登录态绑定表。 */
-    private final JdbcClient jdbcClient;
+    /** 绑定哈希缓存。 */
+    private final LoginBindingStore bindingStore;
 
-    public LoginStateBindingService(JdbcClient jdbcClient) {
-        this.jdbcClient = jdbcClient;
+    public LoginStateBindingService(LoginBindingStore bindingStore) {
+        this.bindingStore = bindingStore;
     }
 
-    /** 为登录态生成绑定令牌，保存 SHA-256 哈希并下发 HttpOnly Cookie。 */
+    /**
+     * 为登录态生成绑定令牌，保存 SHA-256 哈希并下发 HttpOnly Cookie。
+     *
+     * @param loginState 登录态
+     * @param response HTTP 响应
+     */
     public void bind(LoginState loginState, HttpServletResponse response) {
         byte[] tokenBytes = new byte[32];
         SECURE_RANDOM.nextBytes(tokenBytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes);
-        long now = Instant.now().getEpochSecond();
-        jdbcClient.sql("""
-                INSERT INTO login_state_binding
-                    (login_state_id, binding_token_hash, created_at, expires_at)
-                VALUES (:loginStateId, :tokenHash, :createdAt, :expiresAt)
-                """)
-                .param("loginStateId", loginState.getLoginStateId())
-                .param("tokenHash", hash(token))
-                .param("createdAt", now)
-                .param("expiresAt", loginState.getExpiresAt())
-                .update();
+        bindingStore.save(loginState.getLoginStateId(), hash(token), loginState.getExpiresAt());
         writeCookie(response, token, -1);
     }
 
-    /** 校验请求 Cookie 是否对应当前登录态且绑定尚未过期。 */
+    /**
+     * 校验请求 Cookie 是否对应当前登录态且绑定尚未过期。
+     *
+     * @param loginState 登录态
+     * @param request HTTP 请求
+     * @return 匹配且未过期返回 true
+     */
     public boolean verify(LoginState loginState, HttpServletRequest request) {
         String token = readCookie(request);
         if (token == null) {
             return false;
         }
-        long now = Instant.now().getEpochSecond();
-        return jdbcClient.sql("""
-                SELECT COUNT(*) FROM login_state_binding
-                WHERE login_state_id = :loginStateId
-                  AND binding_token_hash = :tokenHash
-                  AND expires_at > :now
-                """)
-                .param("loginStateId", loginState.getLoginStateId())
-                .param("tokenHash", hash(token))
-                .param("now", now)
-                .query(Integer.class)
-                .single() == 1;
+        return bindingStore.matches(loginState.getLoginStateId(), hash(token));
     }
 
-    /** 清除登录态绑定 Cookie。 */
+    /**
+     * 清除绑定 Cookie，并删除对应的绑定哈希。
+     *
+     * @param loginState 登录态
+     * @param response HTTP 响应
+     */
+    public void clear(LoginState loginState, HttpServletResponse response) {
+        bindingStore.delete(loginState.getLoginStateId());
+        clear(response);
+    }
+
+    /**
+     * 清除绑定 Cookie。
+     *
+     * @param response HTTP 响应
+     */
     public void clear(HttpServletResponse response) {
         writeCookie(response, "", 0);
     }
@@ -106,7 +110,7 @@ public class LoginStateBindingService {
         return null;
     }
 
-    /** 计算绑定令牌的 SHA-256 十六进制摘要，数据库不保存原始令牌。 */
+    /** 计算绑定令牌的 SHA-256 十六进制摘要，缓存不保存原始令牌。 */
     private String hash(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")

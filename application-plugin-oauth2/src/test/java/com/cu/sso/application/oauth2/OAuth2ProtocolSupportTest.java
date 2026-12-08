@@ -1,28 +1,27 @@
 package com.cu.sso.application.oauth2;
 
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import com.cu.sso.core.cache.MapCache;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 验证授权码一次性消费、过期与 access token 插件隔离。
+ * 验证授权码一次性消费、过期、并发消费与 access token 插件隔离。
+ *
+ * @author kewen
+ * @since 2026-12-07
  */
 class OAuth2ProtocolSupportTest {
 
-    @TempDir
-    Path tempDir;
-
     @Test
-    void consumesAuthorizationCodeOnlyOnce() throws Exception {
+    void consumesAuthorizationCodeOnlyOnce() {
         OAuth2ProtocolSupport support = support(300, 3600);
         String code = support.issueAuthorizationCode("oauth2", "client", 1L, "/callback",
                 "state", "session", "{\"scope\":\"openid\"}");
@@ -32,7 +31,7 @@ class OAuth2ProtocolSupportTest {
     }
 
     @Test
-    void rejectsExpiredAuthorizationCode() throws Exception {
+    void rejectsExpiredAuthorizationCode() {
         OAuth2ProtocolSupport support = support(-1, 3600);
         String code = support.issueAuthorizationCode("oauth2", "client", 1L, "/callback",
                 "state", "session", "{}");
@@ -41,7 +40,29 @@ class OAuth2ProtocolSupportTest {
     }
 
     @Test
-    void findsAccessTokenOnlyForItsPlugin() throws Exception {
+    void concurrentConsumersOnlyOneWins() throws Exception {
+        OAuth2ProtocolSupport support = support(300, 3600);
+        String code = support.issueAuthorizationCode("oauth2", "client", 1L, "/callback",
+                "state", "session", "{}");
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
+            List<Callable<Boolean>> tasks = new ArrayList<>();
+            for (int i = 0; i < 16; i++) {
+                tasks.add(() -> support.consumeAuthorizationCode(code).isPresent());
+            }
+            List<Future<Boolean>> results = executor.invokeAll(tasks);
+            long winners = 0;
+            for (Future<Boolean> result : results) {
+                if (result.get()) {
+                    winners++;
+                }
+            }
+            assertThat(winners).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void findsAccessTokenOnlyForItsPlugin() {
         OAuth2ProtocolSupport support = support(300, 3600);
         var token = support.issueAccessToken("oauth2", "client", 1L, "openid");
 
@@ -50,38 +71,14 @@ class OAuth2ProtocolSupportTest {
     }
 
     @Test
-    void rejectsExpiredAccessToken() throws Exception {
+    void rejectsExpiredAccessToken() {
         OAuth2ProtocolSupport support = support(300, -1);
         var token = support.issueAccessToken("oauth2", "client", 1L, "openid");
 
         assertThat(support.findValidAccessToken(token.getToken(), "oauth2")).isEmpty();
     }
 
-    @Test
-    void authorizationCodeRollsBackWithHostTransaction() throws Exception {
-        Path database = Files.createTempFile(tempDir, "oauth2-rollback", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        OAuth2ProtocolSupport support = new OAuth2ProtocolSupport(dataSource, 300, 3600);
-        TransactionTemplate transactionTemplate = new TransactionTemplate(
-                new DataSourceTransactionManager(dataSource));
-
-        assertThatThrownBy(() -> transactionTemplate.execute(status -> {
-            support.issueAuthorizationCode("oauth2", "client", 1L, "/callback",
-                    "state", "session", "{}");
-            throw new IllegalStateException("host update failed");
-        })).isInstanceOf(IllegalStateException.class);
-
-        assertThat(JdbcClient.create(dataSource)
-                .sql("SELECT COUNT(*) FROM application_authorization_code")
-                .query(Integer.class)
-                .single()).isZero();
-    }
-
-    private OAuth2ProtocolSupport support(int codeTtl, int tokenTtl) throws Exception {
-        Path database = Files.createTempFile(tempDir, "oauth2-support", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        return new OAuth2ProtocolSupport(dataSource, codeTtl, tokenTtl);
+    private OAuth2ProtocolSupport support(int codeTtl, int tokenTtl) {
+        return new OAuth2ProtocolSupport(new MapCache(), codeTtl, tokenTtl);
     }
 }

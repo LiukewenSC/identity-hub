@@ -33,9 +33,9 @@ class OidcPluginSensitiveDataTest {
         appender.start();
         root.addAppender(appender);
         try {
-            OidcAuthContextRepository contextRepository = mock(OidcAuthContextRepository.class);
-            when(contextRepository.findByState("sensitive-state")).thenReturn(java.util.Optional.empty());
-            OidcPlugin plugin = new OidcPlugin(contextRepository,
+            OidcAuthContextStore contextStore = mock(OidcAuthContextStore.class);
+            when(contextStore.findByState("sensitive-state")).thenReturn(java.util.Optional.empty());
+            OidcPlugin plugin = new OidcPlugin(contextStore,
                     mock(OidcProtocolContextService.class), mock(OidcAuthorizationUrlBuilder.class),
                     mock(OidcTokenClient.class), mock(OidcIdTokenValidator.class),
                     mock(ExternalIdentityResolver.class));

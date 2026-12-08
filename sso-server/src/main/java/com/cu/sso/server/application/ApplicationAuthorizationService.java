@@ -7,20 +7,20 @@ import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
+import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.repository.LoginStateRepository;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
+import com.cu.sso.server.store.LoginStateStore;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 通用应用授权编排：按插件标识分发授权请求，创建登录态，
@@ -43,8 +43,8 @@ public class ApplicationAuthorizationService {
     /** 登录流程服务。 */
     private final LoginService loginService;
 
-    /** 登录态仓储。 */
-    private final LoginStateRepository loginStateRepository;
+    /** 登录态缓存 Store。 */
+    private final LoginStateStore loginStateStore;
 
     /** 登录会话视图工厂。 */
     private final ApplicationSessionViewFactory sessionViewFactory;
@@ -53,12 +53,12 @@ public class ApplicationAuthorizationService {
     public ApplicationAuthorizationService(ApplicationPluginRegistry applicationPluginRegistry,
                                            ApplicationRegistry applicationRegistry,
                                            LoginService loginService,
-                                           LoginStateRepository loginStateRepository,
+                                           LoginStateStore loginStateStore,
                                            ApplicationSessionViewFactory sessionViewFactory) {
         this.applicationPluginRegistry = applicationPluginRegistry;
         this.applicationRegistry = applicationRegistry;
         this.loginService = loginService;
-        this.loginStateRepository = loginStateRepository;
+        this.loginStateStore = loginStateStore;
         this.sessionViewFactory = sessionViewFactory;
     }
 
@@ -67,8 +67,8 @@ public class ApplicationAuthorizationService {
      * 若状态机已推进到 LOGIN_COMPLETE，则直接生成 CSRD 并把登录态置为 FINISHED。
      *
      * @throws IOException 写回浏览器响应失败时抛出
+     * @throws BusinessException 应用未注册、授权参数非法或登录态 CAS 失败时抛出
      */
-    @Transactional
     public void authorize(String applicationPluginId,
                           HttpServletRequest request,
                           HttpServletResponse response) throws IOException {
@@ -98,17 +98,20 @@ public class ApplicationAuthorizationService {
         }
 
         // 7. 已有会话快速路径：重新加载登录态与应用，确保应用未被停用或删除。
-        LoginState loginState = loginStateRepository.findById(initResult.getLoginStateId())
+        CacheEntry<LoginState> entry = loginStateStore.findById(initResult.getLoginStateId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_LOGIN_STATE));
+        LoginState loginState = entry.value();
         ApplicationPluginInstanceView currentApplication = applicationRegistry
                 .findByApplicationPluginInstanceId(loginState.getApplicationPluginInstanceId())
                 .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND));
 
-        // 8. 插件签发协议凭据并生成 CSRD；登录态一次性结束，失败则整体回滚。
+        // 8. 插件签发协议凭据并生成 CSRD；登录态以 CAS 一次性结束。
         ApplicationSessionView sessionView = sessionViewFactory.from(loginState, currentApplication);
         CrossSiteRedirectDirective csrd = plugin.finishAuthorization(sessionView);
         loginState.setStage(LoginStage.FINISHED);
-        loginStateRepository.update(loginState);
+        if (!loginStateStore.replace(loginState, entry.revision())) {
+            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+        }
         CrossSiteRedirectDirectiveWriter.write(response, csrd);
     }
 

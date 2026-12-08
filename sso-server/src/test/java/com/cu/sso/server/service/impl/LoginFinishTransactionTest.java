@@ -1,24 +1,21 @@
 package com.cu.sso.server.service.impl;
 
+import com.cu.sso.server.TestAuthTraces;
+import com.cu.sso.server.TestLoginStates;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.model.LoginStage;
-import com.cu.sso.server.repository.AuthTraceRepository;
-import com.cu.sso.server.repository.LoginSessionRepository;
-import com.cu.sso.server.repository.LoginStateRepository;
-import com.cu.sso.server.repository.impl.JdbcLoginStateRepository;
 import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
+import com.cu.sso.server.store.AuthTraceStore;
+import com.cu.sso.server.store.LoginSessionStore;
+import com.cu.sso.server.store.LoginStateStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -27,19 +24,25 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import jakarta.servlet.http.Cookie;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 验证登录完成流程的账号校验、事务回滚、Cookie 延迟与 stage CAS。
+ * 验证登录完成流程的账号校验、单键 CAS、authEpoch、Cookie 延迟与 fail-closed。
  *
  * @author kewen
  * @since 2026-12-05
  */
 @SpringBootTest
-@Import(LoginFinishTransactionTest.TransactionTestConfiguration.class)
 class LoginFinishTransactionTest {
 
     @DynamicPropertySource
@@ -52,19 +55,16 @@ class LoginFinishTransactionTest {
     @Autowired
     LoginService loginService;
     @Autowired
-    LoginStateRepository loginStateRepository;
+    LoginStateStore loginStateStore;
     @Autowired
-    AuthTraceRepository authTraceRepository;
+    AuthTraceStore authTraceStore;
     @Autowired
-    LoginSessionRepository loginSessionRepository;
+    LoginSessionStore loginSessionStore;
     @Autowired
     JdbcClient jdbcClient;
-    @Autowired
-    FailingLoginStateRepository failingLoginStateRepository;
 
     @BeforeEach
-    void resetFailure() {
-        failingLoginStateRepository.failOnUpdate = false;
+    void resetAccount() {
         jdbcClient.sql("UPDATE ud_user SET enabled=1, locked=0, archived=0 WHERE employee_no='E0001'")
                 .update();
     }
@@ -80,11 +80,11 @@ class LoginFinishTransactionTest {
     void disabledSourceIsRejectedByBeginFirstAuth() {
         LoginInitResult init = loginService.initLoginState(null,
                 new MockHttpServletRequest(), new MockHttpServletResponse());
-        LoginState loginState = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
+        LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
         jdbcClient.sql("UPDATE authentication_plugin_instance SET enabled=0 WHERE authentication_plugin_instance_id='password'")
                 .update();
 
-        assertThatThrownBy(() -> loginService.beginFirstAuth(loginState, "password", null))
+        assertThatThrownBy(() -> loginService.beginFirstAuth(context, "password", null))
                 .isInstanceOf(BusinessException.class)
                 .satisfies(error -> assertThat(((BusinessException) error).getCode())
                         .isEqualTo("AUTHENTICATION_PLUGIN_INSTANCE_DISABLED"));
@@ -97,106 +97,129 @@ class LoginFinishTransactionTest {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         assertThatThrownBy(() -> loginService.finishFirstAuth(
-                flow.loginState, flow.traceId, new MockHttpServletRequest(), response))
+                flow.context(), flow.traceId(), new MockHttpServletRequest(), response))
                 .isInstanceOf(BusinessException.class);
 
-        assertThat(authTraceRepository.findById(flow.traceId).orElseThrow().getStatus().name())
+        assertThat(authTraceStore.findById(flow.traceId()).orElseThrow().value().getStatus().name())
                 .isEqualTo("AUTHENTICATED");
-        assertThat(loginStateRepository.findById(flow.loginState.getLoginStateId()).orElseThrow().getStage())
+        assertThat(TestLoginStates.state(loginStateStore, flow.context().state().getLoginStateId()).getStage())
                 .isEqualTo(LoginStage.WAIT_STEP1_AUTHN);
         assertThat(response.getHeader("Set-Cookie")).isNull();
     }
 
     @Test
-    void failureAfterConsumeRollsBackTraceSessionAndCookie() {
+    void staleLoginStateRevisionFailsWithoutCookie() {
         PreparedFlow flow = prepareAuthenticatedFlow();
-        failingLoginStateRepository.failOnUpdate = true;
+        String loginStateId = flow.context().state().getLoginStateId();
+
+        // 写入同内容但新的 revision，使 finish 携带的 context 变成过期快照。
+        LoginState cached = TestLoginStates.state(loginStateStore, loginStateId);
+        loginStateStore.save(cached);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         assertThatThrownBy(() -> loginService.finishFirstAuth(
-                flow.loginState, flow.traceId, new MockHttpServletRequest(), response))
-                .isInstanceOf(RuntimeException.class);
+                flow.context(), flow.traceId(), new MockHttpServletRequest(), response))
+                .isInstanceOf(BusinessException.class);
 
-        assertThat(authTraceRepository.findById(flow.traceId).orElseThrow().getStatus().name())
+        // CAS 失败不删除轨迹，也不向客户端下发会话 Cookie；残留会话只能靠 TTL 清理。
+        assertThat(authTraceStore.findById(flow.traceId()).orElseThrow().value().getStatus().name())
                 .isEqualTo("AUTHENTICATED");
-        assertThat(loginStateRepository.findById(flow.loginState.getLoginStateId()).orElseThrow().getStage())
-                .isEqualTo(LoginStage.WAIT_STEP1_AUTHN);
-        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM login_session").query(Integer.class).single()).isZero();
         assertThat(response.getHeader("Set-Cookie")).isNull();
     }
 
     @Test
-    void stageUpdateRejectsStaleSnapshot() {
+    void oldAuthEpochTraceIsRejected() {
         PreparedFlow flow = prepareAuthenticatedFlow();
-        loginService.finishFirstAuth(flow.loginState, flow.traceId,
-                new MockHttpServletRequest(), new MockHttpServletResponse());
-        LoginState finished = loginStateRepository.findById(flow.loginState.getLoginStateId()).orElseThrow();
+        String loginStateId = flow.context().state().getLoginStateId();
 
-        assertThat(loginStateRepository.updateIfStage(finished, LoginStage.WAIT_STEP1_AUTHN)).isZero();
+        LoginState cached = TestLoginStates.state(loginStateStore, loginStateId);
+        cached.setAuthEpoch(cached.getAuthEpoch() + 1);
+        loginStateStore.save(cached);
+        LoginStateContext fresh = TestLoginStates.context(loginStateStore, loginStateId);
+
+        assertThatThrownBy(() -> loginService.finishFirstAuth(
+                fresh, flow.traceId(), new MockHttpServletRequest(), new MockHttpServletResponse()))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("LOGIN_TRACE_ID_EXPIRED"));
+    }
+
+    @Test
+    void successfulFinishAdvancesStageAndInvalidatesOldRevision() {
+        PreparedFlow flow = prepareAuthenticatedFlow();
+        String loginStateId = flow.context().state().getLoginStateId();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        loginService.finishFirstAuth(flow.context(), flow.traceId(),
+                new MockHttpServletRequest(), response);
+
+        LoginStateContext finished = TestLoginStates.context(loginStateStore, loginStateId);
+        assertThat(finished.state().getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
+        assertThat(loginStateStore.replace(finished.state(), flow.context().revision())).isFalse();
+        assertThat(response.getCookie("idaas_login_session")).isNotNull();
+    }
+
+    @Test
+    void flowStateTablesDoNotExistInDatabase() {
+        List<String> tables = jdbcClient.sql("SELECT name FROM sqlite_master WHERE type = 'table'")
+                .query(String.class)
+                .list();
+
+        // 登录流程状态只存在于缓存，数据库只保留用户、认证源与应用等业务表。
+        assertThat(tables).doesNotContain(
+                "login_state", "login_state_binding", "auth_trace", "login_session");
+    }
+
+    @Test
+    void concurrentLoginsFinishAndFetchWithoutStateMixups() throws Exception {
+        int concurrency = 50;
+        try (ExecutorService executor = Executors.newFixedThreadPool(16)) {
+            List<Callable<Void>> tasks = new ArrayList<>();
+            for (int i = 0; i < concurrency; i++) {
+                tasks.add(() -> {
+                    LoginInitResult init = loginService.initLoginState(null,
+                            new MockHttpServletRequest(), new MockHttpServletResponse());
+                    LoginStateContext context = TestLoginStates.context(
+                            loginStateStore, init.getLoginStateId());
+                    loginService.listFirstAuthns(context);
+                    context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
+                    BeginAuthResult begin = loginService.beginFirstAuth(context, "password", null);
+                    TestAuthTraces.markAuthenticated(authTraceStore, begin.getTraceId(),
+                            "admin", 1L, "Administrator", null);
+
+                    MockHttpServletResponse finishResponse = new MockHttpServletResponse();
+                    loginService.finishFirstAuth(context, begin.getTraceId(),
+                            new MockHttpServletRequest(), finishResponse);
+                    Cookie sessionCookie = finishResponse.getCookie("idaas_login_session");
+
+                    LoginStateContext finished = TestLoginStates.context(
+                            loginStateStore, init.getLoginStateId());
+                    MockHttpServletRequest fetchRequest = new MockHttpServletRequest();
+                    fetchRequest.setCookies(new Cookie("idaas_login_session", sessionCookie.getValue()));
+                    loginService.fetchResult(finished, fetchRequest, new MockHttpServletResponse());
+                    return null;
+                });
+            }
+            List<Future<Void>> results = executor.invokeAll(tasks, 120, TimeUnit.SECONDS);
+            for (Future<Void> result : results) {
+                result.get();
+            }
+        }
     }
 
     private PreparedFlow prepareAuthenticatedFlow() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         LoginInitResult init = loginService.initLoginState(null, request, response);
-        LoginState loginState = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
-        loginService.listFirstAuthns(loginState);
-        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
-        authTraceRepository.updateAuthResult(
-                begin.getTraceId(), "admin", 1L, "Administrator", null, true);
-        return new PreparedFlow(loginState, begin.getTraceId());
+        LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
+        loginService.listFirstAuthns(context);
+        context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
+        BeginAuthResult begin = loginService.beginFirstAuth(context, "password", null);
+        TestAuthTraces.markAuthenticated(
+                authTraceStore, begin.getTraceId(), "admin", 1L, "Administrator", null);
+        return new PreparedFlow(context, begin.getTraceId());
     }
 
-    private record PreparedFlow(LoginState loginState, String traceId) {
-    }
-
-    @TestConfiguration
-    static class TransactionTestConfiguration {
-        @Bean
-        @Primary
-        FailingLoginStateRepository failingLoginStateRepository(JdbcLoginStateRepository delegate) {
-            return new FailingLoginStateRepository(delegate);
-        }
-    }
-
-    static class FailingLoginStateRepository implements LoginStateRepository {
-
-        private final JdbcLoginStateRepository delegate;
-        private boolean failOnUpdate;
-
-        FailingLoginStateRepository(JdbcLoginStateRepository delegate) {
-            this.delegate = delegate;
-        }
-
-        @Override
-        public void save(LoginState state) {
-            delegate.save(state);
-        }
-
-        @Override
-        public Optional<LoginState> findById(String loginStateId) {
-            return delegate.findById(loginStateId);
-        }
-
-        @Override
-        public void update(LoginState state) {
-            if (failOnUpdate) {
-                throw new IllegalStateException("forced login state update failure");
-            }
-            delegate.update(state);
-        }
-
-        @Override
-        public int updateIfStage(LoginState state, LoginStage expectedStage) {
-            if (failOnUpdate) {
-                throw new IllegalStateException("forced login state update failure");
-            }
-            return delegate.updateIfStage(state, expectedStage);
-        }
-
-        @Override
-        public void deleteById(String loginStateId) {
-            delegate.deleteById(loginStateId);
-        }
+    private record PreparedFlow(LoginStateContext context, String traceId) {
     }
 }

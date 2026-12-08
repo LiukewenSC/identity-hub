@@ -28,7 +28,7 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
     private static final String PLUGIN_ID = "system_plugin_saml";
     private static final String CALLBACK_COOKIE_NAME = "saml_relay_state";
 
-    private final SamlAuthContextRepository contextRepository;
+    private final SamlAuthContextStore contextStore;
     private final SamlProtocolContextService contextService;
     private final SamlAuthnRequestBuilder requestBuilder;
     private final SamlResponseParser responseParser;
@@ -39,7 +39,7 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
 
     private int traceTtlSeconds = FALLBACK_TRACE_TTL_SECONDS;
 
-    public SamlPlugin(SamlAuthContextRepository contextRepository,
+    public SamlPlugin(SamlAuthContextStore contextStore,
                       SamlProtocolContextService contextService,
                       SamlAuthnRequestBuilder requestBuilder,
                       SamlResponseParser responseParser,
@@ -47,7 +47,7 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
                       SamlResponseValidator responseValidator,
                       SamlIdentityExtractor identityExtractor,
                       ExternalIdentityResolver externalIdentityResolver) {
-        this.contextRepository = contextRepository;
+        this.contextStore = contextStore;
         this.contextService = contextService;
         this.requestBuilder = requestBuilder;
         this.responseParser = responseParser;
@@ -63,7 +63,6 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
         if (bootstrap != null && bootstrap.traceTtlSeconds() > 0) {
             this.traceTtlSeconds = bootstrap.traceTtlSeconds();
         }
-        contextRepository.initializeSchema();
     }
 
     @Override
@@ -80,7 +79,7 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
     public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
         SamlPluginConfig config = SamlPluginConfig.fromJson(instanceView.getAttributes());
         SamlAuthContext context = contextService.createContext(traceId, traceTtlSeconds);
-        contextRepository.save(context);
+        contextStore.save(context);
         return requestBuilder.build(config, context);
     }
 
@@ -117,8 +116,8 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
             displayName = principal.getDisplayName();
         }
 
-        // 上下文一次性消费：与宿主轨迹回填同处宿主事务，失败一并回滚。
-        if (contextRepository.consumeByState(relayState) != 1) {
+        // 上下文一次性消费：缓存 getAndDelete 原子完成，不依赖数据库事务回滚。
+        if (contextStore.consumeByState(relayState) != 1) {
             throw invalidState();
         }
 
@@ -153,7 +152,7 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
     }
 
     private SamlAuthContext findContext(String relayState) {
-        return contextRepository.findByState(relayState).orElseThrow(this::invalidState);
+        return contextStore.findByState(relayState).orElseThrow(this::invalidState);
     }
 
     private AuthenticationPluginException invalidState() {

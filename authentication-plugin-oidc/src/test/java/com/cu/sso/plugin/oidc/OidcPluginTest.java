@@ -33,7 +33,7 @@ class OidcPluginTest {
 
     private static final String ISSUER = "http://localhost:9010";
 
-    private final OidcAuthContextRepository contextRepository = mock(OidcAuthContextRepository.class);
+    private final OidcAuthContextStore contextStore = mock(OidcAuthContextStore.class);
     private final OidcProtocolContextService protocolContextService = mock(OidcProtocolContextService.class);
     private final OidcAuthorizationUrlBuilder authorizationUrlBuilder = mock(OidcAuthorizationUrlBuilder.class);
     private final OidcTokenClient tokenClient = mock(OidcTokenClient.class);
@@ -44,14 +44,9 @@ class OidcPluginTest {
 
     @BeforeEach
     void setUp() {
-        plugin = new OidcPlugin(contextRepository, protocolContextService, authorizationUrlBuilder,
+        plugin = new OidcPlugin(contextStore, protocolContextService, authorizationUrlBuilder,
                 tokenClient, idTokenValidator, externalIdentityResolver);
         plugin.initialize(new PluginBootstrap(null, 3600, Map.of()));
-    }
-
-    @Test
-    void initializesPrivateSchemaOnHostDataSource() {
-        verify(contextRepository).initializeSchema();
     }
 
     @Test
@@ -64,15 +59,15 @@ class OidcPluginTest {
 
         assertThat(plugin.buildAuthUrl(auth, "trace-1", null))
                 .isEqualTo("http://localhost:9010/oauth2/authorize");
-        verify(contextRepository).save(context);
+        verify(contextStore).save(context);
     }
 
     @Test
     void resolvesTraceIdWithoutConsumingContext() {
-        when(contextRepository.findByState("state-1")).thenReturn(Optional.of(context()));
+        when(contextStore.findByState("state-1")).thenReturn(Optional.of(context()));
 
         assertThat(plugin.resolveTraceId(request(Map.of("state", "state-1")))).contains("trace-1");
-        verify(contextRepository, never()).consumeByState(any());
+        verify(contextStore, never()).consumeByState(any());
     }
 
     @Test
@@ -84,8 +79,8 @@ class OidcPluginTest {
                 .subject("admin")
                 .claim("name", "Administrator")
                 .build();
-        when(contextRepository.findByState("state-1")).thenReturn(Optional.of(context));
-        when(contextRepository.consumeByState("state-1")).thenReturn(1);
+        when(contextStore.findByState("state-1")).thenReturn(Optional.of(context));
+        when(contextStore.consumeByState("state-1")).thenReturn(1);
         when(tokenClient.exchangeCode(any(OidcPluginConfig.class), eq("code-1"), eq("verifier-1")))
                 .thenReturn(tokenResponse);
         when(idTokenValidator.validate(any(OidcPluginConfig.class), eq("id-token"), eq("nonce-1")))
@@ -104,12 +99,12 @@ class OidcPluginTest {
         // traceId 与 loginStateId 由宿主回填，插件不再回显。
         assertThat(result.getTraceId()).isNull();
         assertThat(result.getLoginStateId()).isNull();
-        verify(contextRepository).consumeByState("state-1");
+        verify(contextStore).consumeByState("state-1");
     }
 
     @Test
     void rejectsUnknownStateWithoutExchangingCode() {
-        when(contextRepository.findByState("bad-state")).thenReturn(Optional.empty());
+        when(contextStore.findByState("bad-state")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> plugin.evaluateCallback(
                 request(Map.of("state", "bad-state", "code", "code-1")), traceView()))
@@ -124,12 +119,12 @@ class OidcPluginTest {
 
         assertThatThrownBy(() -> plugin.evaluateCallback(request, traceView()))
                 .isInstanceOf(AuthenticationPluginException.class);
-        verify(contextRepository, never()).findByState(any());
+        verify(contextStore, never()).findByState(any());
     }
 
     @Test
     void mapsIdpErrorToFailureWithoutExchangingCode() {
-        when(contextRepository.findByState("state-1")).thenReturn(Optional.of(context()));
+        when(contextStore.findByState("state-1")).thenReturn(Optional.of(context()));
 
         AuthResult result = plugin.evaluateCallback(
                 request(Map.of("state", "state-1", "error", "access_denied")), traceView());
@@ -140,7 +135,7 @@ class OidcPluginTest {
 
     @Test
     void rejectsContextBelongingToAnotherTrace() {
-        when(contextRepository.findByState("state-1")).thenReturn(Optional.of(context()));
+        when(contextStore.findByState("state-1")).thenReturn(Optional.of(context()));
 
         AuthTraceView otherTrace = new AuthTraceView("trace-2", "login-1", "oidc",
                 "auth_uuid_oidc", null, 0L, Long.MAX_VALUE);

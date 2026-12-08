@@ -9,14 +9,11 @@ import com.cu.sso.application.core.model.KeyValue;
 import com.cu.sso.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.sso.application.oauth2.support.OAuth2AuthorizationCode;
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import com.cu.sso.core.cache.MapCache;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,19 +24,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class OidcApplicationPluginTest {
 
-    @TempDir
-    Path tempDir;
-
     private OidcApplicationPlugin plugin;
     private OAuth2ProtocolSupport protocolSupport;
     private ApplicationPluginInstanceView application;
 
     @BeforeEach
-    void setUp() throws Exception {
-        Path database = Files.createTempFile(tempDir, "oidc-plugin", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        protocolSupport = new OAuth2ProtocolSupport(dataSource, 300, 3600);
+    void setUp() {
+        protocolSupport = new OAuth2ProtocolSupport(new MapCache(), 300, 3600);
         ObjectMapper objectMapper = new ObjectMapper();
         OAuth2ApplicationConfigParser oauth2Parser = new OAuth2ApplicationConfigParser(objectMapper);
         OidcApplicationConfigParser configParser = new OidcApplicationConfigParser(oauth2Parser);

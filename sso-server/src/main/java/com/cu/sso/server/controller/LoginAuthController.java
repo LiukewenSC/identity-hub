@@ -5,7 +5,7 @@ import com.cu.sso.server.controller.dto.FinishAuthResult;
 import com.cu.sso.server.controller.dto.ListAuthResponse;
 import com.cu.sso.server.filter.CachedBodyRequestWrapper;
 import com.cu.sso.server.model.ApiResult;
-import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.resolver.LoginStateParam;
 import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.ListAuthResult;
@@ -40,32 +40,32 @@ public class LoginAuthController {
 
     /** 列出当前登录态可用的第一步认证源（仅 WAIT_STEP1_AUTHN 阶段）。 */
     @GetMapping("/list_first_authns")
-    public ApiResult<ListAuthResponse> listFirstAuthns(@LoginStateParam LoginState loginState) {
+    public ApiResult<ListAuthResponse> listFirstAuthns(@LoginStateParam LoginStateContext context) {
         // 参数解析器已加载并校验登录态，服务层再检查阶段、筛选插件并写入认证源白名单。
-        ListAuthResult result = loginService.listFirstAuthns(loginState);
+        ListAuthResult result = loginService.listFirstAuthns(context);
         return ApiResult.ok(new ListAuthResponse(result.getAppSecurityLevel(), result.getItems()));
     }
 
     /** 发起第一步认证：校验认证源后创建轨迹，返回认证入口 URL 与 traceId。 */
     @GetMapping("/begin_first_auth")
     public ApiResult<BeginAuthResponse> beginFirstAuth(
-            @LoginStateParam LoginState loginState,
+            @LoginStateParam LoginStateContext context,
             @RequestParam String authenticationPluginInstanceId,
             @RequestParam(required = false) String redirectUri) {
         // authenticationPluginInstanceId 用于选择认证源，redirectUri 交由插件处理；控制器不承载业务校验。
-        BeginAuthResult result = loginService.beginFirstAuth(loginState, authenticationPluginInstanceId, redirectUri);
+        BeginAuthResult result = loginService.beginFirstAuth(context, authenticationPluginInstanceId, redirectUri);
         return ApiResult.ok(new BeginAuthResponse(result.getLocationURL(), result.getTraceId()));
     }
 
-    /** 完成第一步认证：traceId 从缓存请求体提取，消费轨迹并推进状态机。 */
+    /** 完成第一步认证：traceId 从缓存请求体提取，校验轨迹并推进状态机。 */
     @PostMapping("/finish_first_auth")
     public ApiResult<FinishAuthResult> finishFirstAuth(
-            @LoginStateParam LoginState loginState,
+            @LoginStateParam LoginStateContext context,
             HttpServletRequest request, HttpServletResponse response) {
         // 不通过 @RequestBody 绑定 DTO，避免过滤器已缓存的请求体被提前消耗。
         String traceId = extractTraceIdFromBody(request);
-        // 服务层消费 trace 后可能写会话 cookie，因此必须透传当前响应。
-        FinishAuthResult result = loginService.finishFirstAuth(loginState, traceId, request, response);
+        // 登录态 CAS 成功后可能写会话 cookie，因此必须透传当前响应。
+        FinishAuthResult result = loginService.finishFirstAuth(context, traceId, request, response);
         return ApiResult.ok(result);
     }
 

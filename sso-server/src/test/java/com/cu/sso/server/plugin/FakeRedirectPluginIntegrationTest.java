@@ -8,11 +8,13 @@ import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.plugin.core.model.AuthType;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
-import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.repository.AuthTraceRepository;
+import com.cu.sso.server.TestAuthTraces;
+import com.cu.sso.server.TestLoginStates;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
-import com.cu.sso.server.repository.LoginStateRepository;
 import com.cu.sso.server.service.BeginAuthResult;
+import com.cu.sso.server.store.AuthTraceStore;
+import com.cu.sso.server.store.LoginStateStore;
 import com.cu.sso.server.service.ListAuthResult;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
@@ -55,11 +57,11 @@ class FakeRedirectPluginIntegrationTest {
     @Autowired
     LoginService loginService;
     @Autowired
-    LoginStateRepository loginStateRepository;
+    LoginStateStore loginStateStore;
     @Autowired
     AuthenticationPluginInstanceRepository instanceRepository;
     @Autowired
-    AuthTraceRepository authTraceRepository;
+    AuthTraceStore authTraceStore;
     @Autowired
     JdbcClient jdbcClient;
     @Autowired
@@ -78,54 +80,50 @@ class FakeRedirectPluginIntegrationTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         LoginInitResult init = loginService.initLoginState(null, request, response);
-        LoginState loginState = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
+        LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
-        ListAuthResult sources = loginService.listFirstAuthns(loginState);
+        ListAuthResult sources = loginService.listFirstAuthns(context);
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("fake_redirect");
             assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_fake_redirect");
             assertThat(item.getAuthType()).isEqualTo(AuthType.REDIRECT.name());
         });
+        context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
-        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "fake_redirect", null);
+        BeginAuthResult begin = loginService.beginFirstAuth(context, "fake_redirect", null);
         AuthenticationPluginInstance fakeRedirectAuth = instanceRepository.findByAuthenticationPluginInstanceId("fake_redirect").orElseThrow();
         RedirectCallbackRequest callbackRequest = new RedirectCallbackRequest(
                 PluginParamsConverter.toAuthenticationPluginInstanceView(fakeRedirectAuth),
                 Map.of("result", "ok", "traceId", begin.getTraceId()), Map.of());
         AuthTraceView traceView = fakePlugin.resolveTraceId(callbackRequest)
                 .map(traceId -> PluginParamsConverter.toTraceView(
-                        authTraceRepository.findById(traceId).orElseThrow()))
+                        authTraceStore.findById(traceId).orElseThrow().value()))
                 .orElseThrow();
         fakePlugin.evaluateCallback(callbackRequest, traceView);
+        TestAuthTraces.markAuthenticated(
+                authTraceStore, begin.getTraceId(), "admin", 1L, "Administrator", null);
 
-        AuthTrace trace = authTraceRepository.findById(begin.getTraceId()).orElseThrow();
+        var trace = authTraceStore.findById(begin.getTraceId()).orElseThrow().value();
         assertThat(trace.isAuthSuccess()).isTrue();
         assertThat(trace.getUserId()).isEqualTo(1L);
 
-        loginService.finishFirstAuth(loginState, begin.getTraceId(), request, response);
+        loginService.finishFirstAuth(context, begin.getTraceId(), request, response);
 
-        LoginState finished = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
+        var finished = TestLoginStates.state(loginStateStore, init.getLoginStateId());
         assertThat(finished.getStage().name()).isEqualTo("LOGIN_COMPLETE");
         assertThat(finished.getBindSessionId()).isNotBlank();
-        assertThat(authTraceRepository.findById(begin.getTraceId()).orElseThrow().getStatus().name())
-                .isEqualTo("CONSUMED");
+        assertThat(authTraceStore.findById(begin.getTraceId())).isEmpty();
     }
 
     @TestConfiguration
     static class FakePluginConfiguration {
         @Bean
-        FakeRedirectPlugin fakeRedirectPlugin(AuthTraceRepository authTraceRepository) {
-            return new FakeRedirectPlugin(authTraceRepository);
+        FakeRedirectPlugin fakeRedirectPlugin() {
+            return new FakeRedirectPlugin();
         }
     }
 
     static class FakeRedirectPlugin implements RedirectAuthenticationPlugin {
-
-        private final AuthTraceRepository authTraceRepository;
-
-        FakeRedirectPlugin(AuthTraceRepository authTraceRepository) {
-            this.authTraceRepository = authTraceRepository;
-        }
 
         @Override
         public String authenticationPluginId() {
@@ -150,8 +148,6 @@ class FakeRedirectPluginIntegrationTest {
 
         @Override
         public AuthResult evaluateCallback(RedirectCallbackRequest request, AuthTraceView trace) {
-            authTraceRepository.updateAuthResult(
-                    trace.getTraceId(), "admin", 1L, "Administrator", null, true);
             return AuthResult.success("admin", 1L, "E0001", "Administrator",
                     trace.getTraceId(), trace.getLoginStateId());
         }

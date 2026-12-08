@@ -10,12 +10,13 @@ import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
-import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.TestLoginStates;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.model.TraceStatus;
-import com.cu.sso.server.repository.AuthTraceRepository;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
-import com.cu.sso.server.repository.LoginStateRepository;
 import com.cu.sso.server.service.BeginAuthResult;
+import com.cu.sso.server.store.AuthTraceStore;
+import com.cu.sso.server.store.LoginStateStore;
 import com.cu.sso.server.service.ListAuthResult;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
@@ -58,11 +59,11 @@ class FakeVerificationCodePluginIntegrationTest {
     @Autowired
     LoginService loginService;
     @Autowired
-    LoginStateRepository loginStateRepository;
+    LoginStateStore loginStateStore;
     @Autowired
     AuthenticationPluginInstanceRepository instanceRepository;
     @Autowired
-    AuthTraceRepository authTraceRepository;
+    AuthTraceStore authTraceStore;
     @Autowired
     AuthenticationCompletionService completionService;
     @Autowired
@@ -77,23 +78,24 @@ class FakeVerificationCodePluginIntegrationTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         LoginInitResult init = loginService.initLoginState(null, request, response);
-        LoginState loginState = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
+        LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
-        ListAuthResult sources = loginService.listFirstAuthns(loginState);
+        ListAuthResult sources = loginService.listFirstAuthns(context);
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("fake_email_code");
             assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_fake_email_code");
             assertThat(item.getAuthType()).isEqualTo(AuthType.INLINE.name());
         });
+        context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
-        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "fake_email_code", null);
+        BeginAuthResult begin = loginService.beginFirstAuth(context, "fake_email_code", null);
         AuthenticationPluginInstance auth = instanceRepository
                 .findByAuthenticationPluginInstanceId("fake_email_code").orElseThrow();
 
         int resendAfterSeconds = completionService.requestVerificationCode(
                 fakePlugin, auth, begin.getTraceId(), "user@example.com");
         assertThat(resendAfterSeconds).isEqualTo(60);
-        AuthTrace pending = authTraceRepository.findById(begin.getTraceId()).orElseThrow();
+        AuthTrace pending = authTraceStore.findById(begin.getTraceId()).orElseThrow().value();
         assertThat(pending.getStatus()).isEqualTo(TraceStatus.PENDING);
         assertThat(pending.isAuthSuccess()).isFalse();
 
@@ -101,17 +103,16 @@ class FakeVerificationCodePluginIntegrationTest {
                 fakePlugin, auth, begin.getTraceId(),
                 AuthCredential.verificationCode("user@example.com", "123456"));
         assertThat(verified.isSuccess()).isTrue();
-        AuthTrace authenticated = authTraceRepository.findById(begin.getTraceId()).orElseThrow();
+        AuthTrace authenticated = authTraceStore.findById(begin.getTraceId()).orElseThrow().value();
         assertThat(authenticated.getStatus()).isEqualTo(TraceStatus.AUTHENTICATED);
         assertThat(authenticated.isAuthSuccess()).isTrue();
 
-        loginService.finishFirstAuth(loginState, begin.getTraceId(), request, response);
+        loginService.finishFirstAuth(context, begin.getTraceId(), request, response);
 
-        LoginState finished = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
+        var finished = TestLoginStates.state(loginStateStore, init.getLoginStateId());
         assertThat(finished.getStage().name()).isEqualTo("LOGIN_COMPLETE");
         assertThat(finished.getBindSessionId()).isNotBlank();
-        assertThat(authTraceRepository.findById(begin.getTraceId()).orElseThrow().getStatus())
-                .isEqualTo(TraceStatus.CONSUMED);
+        assertThat(authTraceStore.findById(begin.getTraceId())).isEmpty();
 
         assertThatThrownBy(() -> completionService.completeCredential(
                 fakePlugin, auth, begin.getTraceId(),

@@ -6,8 +6,9 @@ import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
-import com.cu.sso.server.repository.AuthTraceRepository;
+import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
+import com.cu.sso.server.store.AuthTraceStore;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.PluginRegistry;
@@ -24,7 +25,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -46,7 +47,7 @@ class RedirectCallbackControllerTest {
     private PluginRegistry pluginRegistry;
     private RedirectAuthenticationPlugin redirectPlugin;
     private AppProperties properties;
-    private AuthTraceRepository authTraceRepository;
+    private AuthTraceStore authTraceStore;
     private AuthenticationCompletionService completionService;
     private MockMvc mockMvc;
 
@@ -55,7 +56,7 @@ class RedirectCallbackControllerTest {
         instanceRepository = mock(AuthenticationPluginInstanceRepository.class);
         pluginRegistry = mock(PluginRegistry.class);
         redirectPlugin = mock(RedirectAuthenticationPlugin.class);
-        authTraceRepository = mock(AuthTraceRepository.class);
+        authTraceStore = mock(AuthTraceStore.class);
         properties = new AppProperties();
         properties.setFrontendBaseUrl("http://localhost:9001/frontend/login/");
         when(instanceRepository.findByAuthenticationPluginInstanceId("oidc")).thenReturn(Optional.of(instance()));
@@ -66,11 +67,10 @@ class RedirectCallbackControllerTest {
         // 两阶段契约：插件先解析轨迹标识，宿主核验后才把轨迹视图交给插件求值。
         when(redirectPlugin.resolveTraceId(any(RedirectCallbackRequest.class)))
                 .thenReturn(Optional.of("trace-1"));
-        when(authTraceRepository.findById("trace-1")).thenReturn(Optional.of(authTrace()));
+        when(authTraceStore.findById("trace-1")).thenReturn(Optional.of(new CacheEntry<>(authTrace(), "rev")));
         // 用真实编排服务包裹被 mock 的插件与仓储，保留两阶段的失败语义。
-        when(authTraceRepository.updateAuthResult(any(), any(), anyLong(), any(), any(),
-                org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(1);
-        completionService = new AuthenticationCompletionService(authTraceRepository);
+        when(authTraceStore.replace(any(), anyString())).thenReturn(true);
+        completionService = new AuthenticationCompletionService(authTraceStore);
         mockMvc = MockMvcBuilders.standaloneSetup(new RedirectCallbackController(
                 instanceRepository, pluginRegistry, properties, completionService)).build();
     }

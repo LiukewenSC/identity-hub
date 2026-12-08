@@ -1,7 +1,8 @@
 package com.cu.sso.server.plugin.impl;
 
 import com.cu.sso.server.model.AuthenticationPluginInstance;
-import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.TestLoginStates;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.plugin.oidc.OidcDiscoveryClient;
 import com.cu.sso.plugin.oidc.OidcDiscoveryDocument;
 import com.cu.sso.plugin.oidc.OidcIdTokenValidator;
@@ -11,8 +12,8 @@ import com.cu.sso.plugin.oidc.OidcTokenClient;
 import com.cu.sso.plugin.oidc.OidcTokenResponse;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
-import com.cu.sso.server.repository.LoginStateRepository;
 import com.cu.sso.server.service.BeginAuthResult;
+import com.cu.sso.server.store.LoginStateStore;
 import com.cu.sso.server.service.ListAuthResult;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
@@ -63,7 +64,7 @@ class OidcAuthenticationPluginInstanceTest {
     @Autowired
     LoginService loginService;
     @Autowired
-    LoginStateRepository loginStateRepository;
+    LoginStateStore loginStateStore;
     @Autowired
     AuthenticationPluginInstanceRepository instanceRepository;
     @Autowired
@@ -95,8 +96,9 @@ class OidcAuthenticationPluginInstanceTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         LoginInitResult init = loginService.initLoginState(null, request, response);
-        LoginState loginState = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
-        ListAuthResult sources = loginService.listFirstAuthns(loginState);
+        LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
+        ListAuthResult sources = loginService.listFirstAuthns(context);
+        context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_oidc");
@@ -109,13 +111,13 @@ class OidcAuthenticationPluginInstanceTest {
             assertThat(item.getName()).isEqualTo("OIDC Instance B");
         });
 
-        BeginAuthResult beginA = loginService.beginFirstAuth(loginState, "oidc", null);
+        BeginAuthResult beginA = loginService.beginFirstAuth(context, "oidc", null);
         String locationA = beginA.getLocationURL();
         assertThat(authorizationParameter(locationA, "client_id")).isEqualTo("login-plugins-demo");
         assertThat(authorizationParameter(locationA, "redirect_uri"))
                 .isEqualTo("http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback");
 
-        BeginAuthResult beginB = loginService.beginFirstAuth(loginState, "oidc_b", null);
+        BeginAuthResult beginB = loginService.beginFirstAuth(context, "oidc_b", null);
         String locationB = beginB.getLocationURL();
         assertThat(authorizationParameter(locationB, "client_id")).isEqualTo("instance-b-client");
         assertThat(authorizationParameter(locationB, "redirect_uri"))
@@ -123,11 +125,8 @@ class OidcAuthenticationPluginInstanceTest {
 
         AuthenticationPluginInstance authA = instanceRepository.findByAuthenticationPluginInstanceId("oidc").orElseThrow();
         AuthenticationPluginInstance authB = instanceRepository.findByAuthenticationPluginInstanceId("oidc_b").orElseThrow();
-        String traceIdA = beginA.getTraceId();
-        String traceIdB = beginB.getTraceId();
-
-        AuthResult resultA = handleCallback(authA, traceIdA);
-        AuthResult resultB = handleCallback(authB, traceIdB);
+        AuthResult resultA = handleCallback(authA, locationA);
+        AuthResult resultB = handleCallback(authB, locationB);
 
         assertThat(resultA.isSuccess()).isTrue();
         assertThat(resultA.getUsername()).isEqualTo("admin");
@@ -179,13 +178,8 @@ class OidcAuthenticationPluginInstanceTest {
         });
     }
 
-    private AuthResult handleCallback(AuthenticationPluginInstance auth, String traceId) {
-        String state = jdbcClient.sql("""
-                SELECT state FROM oidc_auth_context WHERE trace_id = :traceId
-                """)
-                .param("traceId", traceId)
-                .query(String.class)
-                .single();
+    private AuthResult handleCallback(AuthenticationPluginInstance auth, String locationUrl) {
+        String state = authorizationParameter(locationUrl, "state");
         // 走宿主编排服务：两阶段回调与轨迹回填的归属校验都在宿主一侧完成。
         return completionService.completeRedirect(oidcPlugin, auth,
                 Map.of("state", state, "code", "code-1"), Map.of("oidc_state", state));

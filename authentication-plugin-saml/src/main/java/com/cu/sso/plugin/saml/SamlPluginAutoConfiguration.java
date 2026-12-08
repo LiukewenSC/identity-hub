@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Bean;
 
 /**
  * SAML 认证源插件自动装配：宿主只增加本模块依赖即可获得插件。
- * 插件不引用宿主类型，数据源与运行时参数统一来自 PluginBootstrap。
+ * 插件不引用宿主类型，缓存与运行时参数统一来自 PluginBootstrap。
  *
  * @author kewen
  * @since 2026-12-07
@@ -46,13 +46,13 @@ public class SamlPluginAutoConfiguration {
     }
 
     @Bean
-    public SamlAuthContextRepository samlAuthContextRepository(PluginBootstrap bootstrap) {
-        return new JdbcSamlAuthContextRepository(bootstrap.dataSource());
+    public SamlAuthContextStore samlAuthContextStore(PluginBootstrap bootstrap) {
+        return new CacheSamlAuthContextStore(bootstrap.cacheFor("system_plugin_saml", "v1"));
     }
 
     /** 组装 SAML 插件，并把宿主共享上下文注入插件实例。 */
     @Bean
-    public SamlPlugin samlPlugin(SamlAuthContextRepository contextRepository,
+    public SamlPlugin samlPlugin(SamlAuthContextStore contextStore,
                                  SamlProtocolContextService contextService,
                                  SamlAuthnRequestBuilder requestBuilder,
                                  SamlResponseParser responseParser,
@@ -61,7 +61,7 @@ public class SamlPluginAutoConfiguration {
                                  SamlIdentityExtractor identityExtractor,
                                  ExternalIdentityResolver externalIdentityResolver,
                                  PluginBootstrap bootstrap) {
-        SamlPlugin plugin = new SamlPlugin(contextRepository, contextService, requestBuilder,
+        SamlPlugin plugin = new SamlPlugin(contextStore, contextService, requestBuilder,
                 responseParser, signatureValidator, responseValidator, identityExtractor,
                 externalIdentityResolver);
         plugin.initialize(bootstrap);

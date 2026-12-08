@@ -49,7 +49,7 @@ class PluginContractViewTest {
     @Test
     void bootstrapDeliversHostRuntimeHandles() {
         assertTrue(declaredNames(PluginBootstrap.class).containsAll(
-                List.of("dataSource", "traceTtlSeconds", "setting")));
+                List.of("dataSource", "traceTtlSeconds", "setting", "cacheFor")));
     }
 
     @Test

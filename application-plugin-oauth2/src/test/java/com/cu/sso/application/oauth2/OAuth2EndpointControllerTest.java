@@ -8,16 +8,13 @@ import com.cu.sso.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
 import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
 import com.cu.sso.application.oauth2.support.OAuth2UserInfoService;
+import com.cu.sso.core.cache.MapCache;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.ObjectMapper;
@@ -32,9 +29,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 class OAuth2EndpointControllerTest {
 
-    @TempDir
-    Path tempDir;
-
     private OAuth2ProtocolSupport protocolSupport;
     private OAuth2TokenEndpointService tokenService;
     private OAuth2UserInfoService userInfoService;
@@ -43,11 +37,8 @@ class OAuth2EndpointControllerTest {
     private MockMvc userInfoMvc;
 
     @BeforeEach
-    void setUp() throws Exception {
-        Path database = Files.createTempFile(tempDir, "oauth2-endpoint", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        protocolSupport = new OAuth2ProtocolSupport(dataSource, 300, 3600);
+    void setUp() {
+        protocolSupport = new OAuth2ProtocolSupport(new MapCache(), 300, 3600);
         application = new ApplicationPluginInstanceView("app_1", "client", "oauth2", "Demo App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"/callback\"],\"scopes\":[\"openid\"]}");
         ApplicationRegistry registry = new ApplicationRegistry() {

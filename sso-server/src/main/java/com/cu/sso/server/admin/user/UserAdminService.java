@@ -4,7 +4,7 @@ import com.cu.sso.server.admin.user.dto.CreateUserRequest;
 import com.cu.sso.server.admin.user.dto.UpdateUserRequest;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
-import com.cu.sso.server.repository.LoginSessionRepository;
+import com.cu.sso.server.store.LoginSessionStore;
 import com.cu.sso.user.directory.CreateUserCommand;
 import com.cu.sso.user.directory.UpdateUserCommand;
 import com.cu.sso.user.directory.UserDetail;
@@ -26,11 +26,11 @@ public class UserAdminService {
 
     private final UserManagement userManagement;
 
-    private final LoginSessionRepository loginSessionRepository;
+    private final LoginSessionStore loginSessionStore;
 
-    public UserAdminService(UserManagement userManagement, LoginSessionRepository loginSessionRepository) {
+    public UserAdminService(UserManagement userManagement, LoginSessionStore loginSessionStore) {
         this.userManagement = userManagement;
-        this.loginSessionRepository = loginSessionRepository;
+        this.loginSessionStore = loginSessionStore;
     }
 
     /** 分页查询用户。 */
@@ -98,37 +98,34 @@ public class UserAdminService {
         }
     }
 
-    /** 切换启用状态；禁用后立即删除该用户的登录会话。 */
+    /** 切换启用状态；禁用前先写入用户级撤销时间戳，避免旧会话继续可用。 */
     @Transactional
     public UserDetail setEnabled(long id, Boolean enabled) {
         requireFlag(enabled, "enabled");
-        UserDetail detail = call(() -> userManagement.setEnabled(id, enabled));
         if (!enabled) {
-            loginSessionRepository.deleteByUserId(id);
+            loginSessionStore.revokeAllForUser(id);
         }
-        return detail;
+        return call(() -> userManagement.setEnabled(id, enabled));
     }
 
-    /** 切换锁定状态；锁定后立即删除该用户的登录会话。 */
+    /** 切换锁定状态；锁定前先写入用户级撤销时间戳，避免旧会话继续可用。 */
     @Transactional
     public UserDetail setLocked(long id, Boolean locked) {
         requireFlag(locked, "locked");
-        UserDetail detail = call(() -> userManagement.setLocked(id, locked));
         if (locked) {
-            loginSessionRepository.deleteByUserId(id);
+            loginSessionStore.revokeAllForUser(id);
         }
-        return detail;
+        return call(() -> userManagement.setLocked(id, locked));
     }
 
-    /** 归档或恢复用户；归档后立即删除该用户的登录会话。 */
+    /** 归档或恢复用户；归档前先写入用户级撤销时间戳，避免旧会话继续可用。 */
     @Transactional
     public UserDetail setArchived(long id, Boolean archived) {
         requireFlag(archived, "archived");
-        UserDetail detail = call(() -> userManagement.setArchived(id, archived));
         if (archived) {
-            loginSessionRepository.deleteByUserId(id);
+            loginSessionStore.revokeAllForUser(id);
         }
-        return detail;
+        return call(() -> userManagement.setArchived(id, archived));
     }
 
     /**

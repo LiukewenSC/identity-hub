@@ -69,7 +69,7 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
     }
 
     /**
-     * 登录完成：把 nonce/scope 与授权码一起落库，再生成 GET CSRD 把 code/state 送回 SP。
+     * 登录完成：把 nonce/scope 与授权码一起写入 scoped cache，再生成 GET CSRD 把 code/state 送回 SP。
      * nonce 必须在 token 端点原样写入 id_token，因此不能在这一步丢弃。
      */
     @Override

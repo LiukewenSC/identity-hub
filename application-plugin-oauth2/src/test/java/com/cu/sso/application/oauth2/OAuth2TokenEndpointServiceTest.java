@@ -6,14 +6,11 @@ import com.cu.sso.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.sso.application.oauth2.support.OAuth2EndpointException;
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
 import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import com.cu.sso.core.cache.MapCache;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,20 +21,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class OAuth2TokenEndpointServiceTest {
 
-    @TempDir
-    Path tempDir;
-
     private OAuth2ProtocolSupport protocolSupport;
     private OAuth2TokenEndpointService tokenService;
     private ApplicationPluginInstanceView application;
     private boolean applicationEnabled = true;
 
     @BeforeEach
-    void setUp() throws Exception {
-        Path database = Files.createTempFile(tempDir, "oauth2-token-service", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        protocolSupport = new OAuth2ProtocolSupport(dataSource, 300, 3600);
+    void setUp() {
+        protocolSupport = new OAuth2ProtocolSupport(new MapCache(), 300, 3600);
         application = new ApplicationPluginInstanceView("app_1", "client", "oauth2", "Demo App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"/callback\"],\"scopes\":[\"openid\"]}");
         ApplicationRegistry registry = new ApplicationRegistry() {

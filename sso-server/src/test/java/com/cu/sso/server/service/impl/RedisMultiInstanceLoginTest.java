@@ -1,0 +1,119 @@
+package com.cu.sso.server.service.impl;
+
+import com.cu.sso.server.IdentityHubServerApp;
+import com.cu.sso.server.TestAuthTraces;
+import com.cu.sso.server.TestLoginStates;
+import com.cu.sso.server.controller.dto.FetchResultResponse;
+import com.cu.sso.server.model.LoginStateContext;
+import com.cu.sso.server.service.BeginAuthResult;
+import com.cu.sso.server.service.LoginInitResult;
+import com.cu.sso.server.service.LoginService;
+import com.cu.sso.server.store.AuthTraceStore;
+import com.cu.sso.server.store.LoginStateStore;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 本地 Redis 多实例登录测试：两个独立 Spring 上下文共享同一 Redis，
+ * 验证 create/finish/fetch 可以跨实例完成。
+ *
+ * @author kewen
+ * @since 2026-12-08
+ */
+@EnabledIf("localRedisAvailable")
+class RedisMultiInstanceLoginTest {
+
+    @TempDir
+    Path tempDir;
+
+    static boolean localRedisAvailable() {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress("localhost", 6379), 200);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    @Test
+    void finishesAndFetchesLoginAcrossTwoInstances() throws Exception {
+        String keyPrefix = "ih-multi-" + UUID.randomUUID();
+        try (ConfigurableApplicationContext first = start(keyPrefix);
+             ConfigurableApplicationContext second = start(keyPrefix)) {
+            LoginService loginA = first.getBean(LoginService.class);
+            LoginService loginB = second.getBean(LoginService.class);
+            LoginStateStore stateStoreA = first.getBean(LoginStateStore.class);
+            LoginStateStore stateStoreB = second.getBean(LoginStateStore.class);
+            AuthTraceStore traceStoreA = first.getBean(AuthTraceStore.class);
+
+            MockHttpServletResponse initResponse = new MockHttpServletResponse();
+            LoginInitResult init = loginA.initLoginState(null,
+                    new MockHttpServletRequest(), initResponse);
+            LoginStateContext context = TestLoginStates.context(stateStoreA, init.getLoginStateId());
+            loginA.listFirstAuthns(context);
+            context = TestLoginStates.context(stateStoreA, init.getLoginStateId());
+            BeginAuthResult begin = loginA.beginFirstAuth(context, "password", null);
+            TestAuthTraces.markAuthenticated(traceStoreA, begin.getTraceId(),
+                    "admin", 1L, "Administrator", null);
+
+            // 实例 B 从共享 Redis 读取同一登录态与轨迹，完成第一步认证并写入会话。
+            LoginStateContext contextB = TestLoginStates.context(
+                    stateStoreB, init.getLoginStateId());
+            MockHttpServletResponse finishResponse = new MockHttpServletResponse();
+            loginB.finishFirstAuth(contextB, begin.getTraceId(),
+                    new MockHttpServletRequest(), finishResponse);
+            Cookie sessionCookie = finishResponse.getCookie("idaas_login_session");
+            assertThat(sessionCookie).isNotNull();
+
+            // 实例 A 读取实例 B 写入的会话与登录态，完成 fetch。
+            LoginStateContext finished = TestLoginStates.context(
+                    stateStoreB, init.getLoginStateId());
+            MockHttpServletRequest fetchRequest = new MockHttpServletRequest();
+            fetchRequest.setCookies(new Cookie("idaas_login_session", sessionCookie.getValue()));
+            FetchResultResponse result = loginA.fetchResult(finished, fetchRequest,
+                    new MockHttpServletResponse());
+
+            assertThat(result).isNotNull();
+            assertThat(TestLoginStates.state(stateStoreA, init.getLoginStateId()).getStage().name())
+                    .isEqualTo("FINISHED");
+
+            StringRedisTemplate template = first.getBean(StringRedisTemplate.class);
+            Set<String> keys = template.keys(keyPrefix + ":*");
+            if (keys != null && !keys.isEmpty()) {
+                template.delete(keys);
+            }
+        }
+    }
+
+    private ConfigurableApplicationContext start(String keyPrefix) throws IOException {
+        Path database = Files.createTempFile(tempDir, "multi-instance", ".db");
+        return new SpringApplicationBuilder(IdentityHubServerApp.class)
+                .web(WebApplicationType.NONE)
+                .run("--spring.datasource.url=jdbc:sqlite:" + database.toAbsolutePath(),
+                        "--spring.sql.init.mode=always",
+                        "--identity-hub.cache.provider=redis",
+                        "--identity-hub.cache.key-prefix=" + keyPrefix,
+                        "--spring.data.redis.host=localhost",
+                        "--spring.data.redis.port=6379",
+                        "--spring.main.banner-mode=off",
+                        "--logging.level.root=WARN");
+    }
+}

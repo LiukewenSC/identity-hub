@@ -2,8 +2,8 @@ package com.cu.sso.server.controller;
 
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
-import com.cu.sso.server.repository.AuthTraceRepository;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
+import com.cu.sso.server.store.AuthTraceStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -24,7 +24,7 @@ class MockOidcRemovalTest {
     void legacyMockCallbackIsNoLongerMapped() throws Exception {
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AuthenticateController(
                 mock(PluginRegistry.class), mock(AuthenticationPluginInstanceRepository.class),
-                new AuthenticationCompletionService(mock(AuthTraceRepository.class)))).build();
+                new AuthenticationCompletionService(mock(AuthTraceStore.class)))).build();
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/mock_oidc/mock_oidc_login")
                         .contentType("application/json")

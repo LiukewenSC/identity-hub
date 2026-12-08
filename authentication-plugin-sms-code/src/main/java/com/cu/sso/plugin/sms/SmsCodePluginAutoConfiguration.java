@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Bean;
 
 /**
  * 短信验证码插件的自动装配：宿主只需添加本模块依赖即可获得插件，
- * 数据源与轨迹有效期统一从 {@link PluginBootstrap} 获取。
+ * 缓存与轨迹有效期统一从 {@link PluginBootstrap} 获取。
  *
  * @author kewen
  * @since 2026-12-07
@@ -36,15 +36,16 @@ public class SmsCodePluginAutoConfiguration {
     }
 
     @Bean
-    public SmsCodeChallengeRepository smsCodeChallengeRepository(PluginBootstrap bootstrap) {
-        return new JdbcSmsCodeChallengeRepository(bootstrap.dataSource());
+    public SmsCodeChallengeStore smsCodeChallengeStore(PluginBootstrap bootstrap) {
+        return new CacheSmsCodeChallengeStore(
+                bootstrap.cacheFor("system_plugin_sms_code", "v1"));
     }
 
     /**
-     * 创建短信验证码插件并初始化私有挑战表。
+     * 创建短信验证码插件并绑定 scoped cache 挑战 Store。
      *
      * @param userDirectory 用户目录
-     * @param challengeRepository 挑战仓储
+     * @param challengeStore 挑战 Store
      * @param codeGenerator 验证码生成器
      * @param codeHasher 验证码哈希器
      * @param smsCodeSender 发送通道
@@ -54,13 +55,13 @@ public class SmsCodePluginAutoConfiguration {
      */
     @Bean
     public SmsCodePlugin smsCodePlugin(UserDirectory userDirectory,
-                                       SmsCodeChallengeRepository challengeRepository,
+                                       SmsCodeChallengeStore challengeStore,
                                        SmsCodeGenerator codeGenerator,
                                        SmsCodeHasher codeHasher,
                                        SmsCodeSender smsCodeSender,
                                        PhoneNumberNormalizer phoneNumberNormalizer,
                                        PluginBootstrap bootstrap) {
-        SmsCodePlugin plugin = new SmsCodePlugin(userDirectory, challengeRepository,
+        SmsCodePlugin plugin = new SmsCodePlugin(userDirectory, challengeStore,
                 codeGenerator, codeHasher, smsCodeSender, phoneNumberNormalizer);
         plugin.initialize(bootstrap);
         return plugin;

@@ -42,6 +42,9 @@ public class AuthTrace {
     /** 认证匹配到的用户数字 ID。 */
     private Long userId;
 
+    /** 创建轨迹时的登录态认证轮次，用于 undo 后拒绝旧轨迹。 */
+    private int authEpoch;
+
     /** 认证是否成功。 */
     private boolean authSuccess;
 
@@ -140,6 +143,14 @@ public class AuthTrace {
 
     public void setUserId(Long userId) {
         this.userId = userId;
+    }
+
+    public int getAuthEpoch() {
+        return authEpoch;
+    }
+
+    public void setAuthEpoch(int authEpoch) {
+        this.authEpoch = authEpoch;
     }
 
     public boolean isAuthSuccess() {

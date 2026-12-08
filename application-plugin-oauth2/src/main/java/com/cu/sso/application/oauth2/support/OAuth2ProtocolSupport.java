@@ -1,27 +1,28 @@
 package com.cu.sso.application.oauth2.support;
 
+import com.cu.sso.core.cache.Cache;
+
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
-import javax.sql.DataSource;
-import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
  * OAuth2 授权码与 access token 的共享协议支持：OAuth2 与 OIDC 插件共用，
- * 通过宿主 DataSource 访问插件私有表。
+ * 短期协议状态写入宿主提供的 scoped cache，不进入业务数据库。
  *
- * <p>这些表由插件在启动时自建；宿主 schema.sql 不包含它们。</p>
+ * <p>授权码与 token 都带绝对 TTL；授权码消费使用缓存原子 {@code getAndDelete}，
+ * 不依赖数据库事务。</p>
  *
  * @author kewen
  * @since 2026-12-07
  */
 public class OAuth2ProtocolSupport {
 
-    /** 授权码仓储。 */
-    private final OAuth2AuthorizationCodeRepository authorizationCodeRepository;
+    /** 授权码 Store。 */
+    private final OAuth2AuthorizationCodeStore authorizationCodeStore;
 
-    /** access token 仓储。 */
-    private final OAuth2AccessTokenRepository accessTokenRepository;
+    /** access token Store。 */
+    private final OAuth2AccessTokenStore accessTokenStore;
 
     /** 授权码有效期（秒）。 */
     private final int authorizationCodeTtlSeconds;
@@ -29,15 +30,20 @@ public class OAuth2ProtocolSupport {
     /** access token 有效期（秒）。 */
     private final int accessTokenTtlSeconds;
 
-    public OAuth2ProtocolSupport(DataSource dataSource,
+    /**
+     * 构造协议支持。
+     *
+     * @param cache 绑定到 OAuth2 协议支持命名空间的缓存
+     * @param authorizationCodeTtlSeconds 授权码有效期（秒）
+     * @param accessTokenTtlSeconds access token 有效期（秒）
+     */
+    public OAuth2ProtocolSupport(Cache cache,
                                  int authorizationCodeTtlSeconds,
                                  int accessTokenTtlSeconds) {
-        JdbcClient jdbcClient = JdbcClient.create(dataSource);
-        this.authorizationCodeRepository = new JdbcOAuth2AuthorizationCodeRepository(jdbcClient);
-        this.accessTokenRepository = new JdbcOAuth2AccessTokenRepository(jdbcClient);
+        this.authorizationCodeStore = new CacheOAuth2AuthorizationCodeStore(cache);
+        this.accessTokenStore = new CacheOAuth2AccessTokenStore(cache);
         this.authorizationCodeTtlSeconds = authorizationCodeTtlSeconds;
         this.accessTokenTtlSeconds = accessTokenTtlSeconds;
-        initialize(jdbcClient);
     }
 
     /** 签发一次性授权码。 */
@@ -61,13 +67,13 @@ public class OAuth2ProtocolSupport {
         record.setProtocolData(protocolData == null || protocolData.isBlank() ? "{}" : protocolData);
         record.setCreatedAt(now);
         record.setExpiresAt(now + authorizationCodeTtlSeconds);
-        authorizationCodeRepository.save(record);
+        authorizationCodeStore.save(record);
         return code;
     }
 
     /** 消费授权码；不存在、过期或已被使用返回空。 */
     public Optional<OAuth2AuthorizationCode> consumeAuthorizationCode(String code) {
-        return authorizationCodeRepository.consume(code);
+        return authorizationCodeStore.consume(code);
     }
 
     /** 为已消费的授权码签发 access token。 */
@@ -85,13 +91,13 @@ public class OAuth2ProtocolSupport {
         record.setScope(scope);
         record.setCreatedAt(now);
         record.setExpiresAt(now + accessTokenTtlSeconds);
-        accessTokenRepository.save(record);
+        accessTokenStore.save(record);
         return record;
     }
 
     /** 查询未过期的 access token。 */
     public Optional<OAuth2AccessToken> findValidAccessToken(String token, String applicationPluginId) {
-        return accessTokenRepository.findValid(token, applicationPluginId);
+        return accessTokenStore.findValid(token, applicationPluginId);
     }
 
     public int getAuthorizationCodeTtlSeconds() {
@@ -100,42 +106,5 @@ public class OAuth2ProtocolSupport {
 
     public int getAccessTokenTtlSeconds() {
         return accessTokenTtlSeconds;
-    }
-
-    /** 建插件私有表；表不依赖宿主表，避免建表顺序耦合。 */
-    private void initialize(JdbcClient jdbcClient) {
-        jdbcClient.sql("""
-                CREATE TABLE IF NOT EXISTS application_authorization_code (
-                  code TEXT PRIMARY KEY,
-                  application_plugin_id TEXT NOT NULL,
-                  client_id TEXT NOT NULL,
-                  user_id INTEGER NOT NULL,
-                  redirect_uri TEXT NOT NULL,
-                  state TEXT,
-                  session_id TEXT,
-                  protocol_data TEXT NOT NULL DEFAULT '{}',
-                  created_at INTEGER NOT NULL,
-                  expires_at INTEGER NOT NULL
-                )
-                """).update();
-        jdbcClient.sql("""
-                CREATE INDEX IF NOT EXISTS idx_application_authorization_code_expires_at
-                  ON application_authorization_code(expires_at)
-                """).update();
-        jdbcClient.sql("""
-                CREATE TABLE IF NOT EXISTS application_access_token (
-                  token TEXT PRIMARY KEY,
-                  application_plugin_id TEXT NOT NULL,
-                  client_id TEXT NOT NULL,
-                  user_id INTEGER NOT NULL,
-                  scope TEXT,
-                  created_at INTEGER NOT NULL,
-                  expires_at INTEGER NOT NULL
-                )
-                """).update();
-        jdbcClient.sql("""
-                CREATE INDEX IF NOT EXISTS idx_application_access_token_expires_at
-                  ON application_access_token(expires_at)
-                """).update();
     }
 }

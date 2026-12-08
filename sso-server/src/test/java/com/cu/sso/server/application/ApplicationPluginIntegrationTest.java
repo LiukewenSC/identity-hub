@@ -5,13 +5,15 @@ import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
 import com.cu.sso.application.oauth2.support.OAuth2UserInfoService;
 import com.cu.sso.application.oidc.OidcTokenService;
 import com.cu.sso.server.controller.dto.FetchResultResponse;
+import com.cu.sso.server.TestAuthTraces;
+import com.cu.sso.server.TestLoginStates;
 import com.cu.sso.server.model.LoginStage;
-import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.repository.AuthTraceRepository;
-import com.cu.sso.server.repository.LoginStateRepository;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
+import com.cu.sso.server.store.AuthTraceStore;
+import com.cu.sso.server.store.LoginStateStore;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,9 +48,9 @@ class ApplicationPluginIntegrationTest {
     @Autowired
     LoginService loginService;
     @Autowired
-    LoginStateRepository loginStateRepository;
+    LoginStateStore loginStateStore;
     @Autowired
-    AuthTraceRepository authTraceRepository;
+    AuthTraceStore authTraceStore;
     @Autowired
     OAuth2TokenEndpointService tokenEndpointService;
     @Autowired
@@ -76,23 +78,25 @@ class ApplicationPluginIntegrationTest {
 
         Cookie bindingCookie = cookie(authorizeResponse, "idaas_login_flow");
         assertThat(bindingCookie).isNotNull();
-        LoginState loginState = loginStateRepository.findById(loginStateId).orElseThrow();
+        LoginStateContext context = TestLoginStates.context(loginStateStore, loginStateId);
 
         MockHttpServletRequest loginRequest = new MockHttpServletRequest("GET", "/api/open/v2.0/public/login/list_first_authns");
         loginRequest.setCookies(bindingCookie);
-        loginService.listFirstAuthns(loginState);
+        loginService.listFirstAuthns(context);
+        context = TestLoginStates.context(loginStateStore, loginStateId);
 
-        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
-        authTraceRepository.updateAuthResult(
-                begin.getTraceId(), "admin", 1L, "Administrator", null, true);
+        BeginAuthResult begin = loginService.beginFirstAuth(context, "password", null);
+        TestAuthTraces.markAuthenticated(
+                authTraceStore, begin.getTraceId(), "admin", 1L, "Administrator", null);
 
         MockHttpServletResponse finishResponse = new MockHttpServletResponse();
-        loginService.finishFirstAuth(loginState, begin.getTraceId(), loginRequest, finishResponse);
-        LoginState completed = loginStateRepository.findById(loginStateId).orElseThrow();
-        assertThat(completed.getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
+        loginService.finishFirstAuth(context, begin.getTraceId(), loginRequest, finishResponse);
+        assertThat(TestLoginStates.state(loginStateStore, loginStateId).getStage())
+                .isEqualTo(LoginStage.LOGIN_COMPLETE);
 
         FetchResultResponse fetch = loginService.fetchResult(
-                completed, new MockHttpServletRequest(), new MockHttpServletResponse());
+                TestLoginStates.context(loginStateStore, loginStateId),
+                new MockHttpServletRequest(), new MockHttpServletResponse());
         assertThat(fetch.getCrossSiteRedirectDirective().getAction()).isEqualTo("/sp/callback");
         String code = fetch.getCrossSiteRedirectDirective().getParameters().stream()
                 .filter(parameter -> "code".equals(parameter.getKey()))
@@ -141,23 +145,25 @@ class ApplicationPluginIntegrationTest {
 
         Cookie bindingCookie = cookie(authorizeResponse, "idaas_login_flow");
         assertThat(bindingCookie).isNotNull();
-        LoginState loginState = loginStateRepository.findById(loginStateId).orElseThrow();
+        LoginStateContext context = TestLoginStates.context(loginStateStore, loginStateId);
 
         MockHttpServletRequest loginRequest = new MockHttpServletRequest("GET", "/api/open/v2.0/public/login/list_first_authns");
         loginRequest.setCookies(bindingCookie);
-        loginService.listFirstAuthns(loginState);
+        loginService.listFirstAuthns(context);
+        context = TestLoginStates.context(loginStateStore, loginStateId);
 
-        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
-        authTraceRepository.updateAuthResult(
-                begin.getTraceId(), "admin", 1L, "Administrator", null, true);
+        BeginAuthResult begin = loginService.beginFirstAuth(context, "password", null);
+        TestAuthTraces.markAuthenticated(
+                authTraceStore, begin.getTraceId(), "admin", 1L, "Administrator", null);
 
         MockHttpServletResponse finishResponse = new MockHttpServletResponse();
-        loginService.finishFirstAuth(loginState, begin.getTraceId(), loginRequest, finishResponse);
-        LoginState completed = loginStateRepository.findById(loginStateId).orElseThrow();
-        assertThat(completed.getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
+        loginService.finishFirstAuth(context, begin.getTraceId(), loginRequest, finishResponse);
+        assertThat(TestLoginStates.state(loginStateStore, loginStateId).getStage())
+                .isEqualTo(LoginStage.LOGIN_COMPLETE);
 
         FetchResultResponse fetch = loginService.fetchResult(
-                completed, new MockHttpServletRequest(), new MockHttpServletResponse());
+                TestLoginStates.context(loginStateStore, loginStateId),
+                new MockHttpServletRequest(), new MockHttpServletResponse());
         assertThat(fetch.getCrossSiteRedirectDirective().getAction()).isEqualTo(redirectUri);
         String code = fetch.getCrossSiteRedirectDirective().getParameters().stream()
                 .filter(parameter -> "code".equals(parameter.getKey()))

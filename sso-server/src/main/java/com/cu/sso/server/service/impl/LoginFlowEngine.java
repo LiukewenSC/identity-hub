@@ -3,7 +3,7 @@ package com.cu.sso.server.service.impl;
 import com.cu.sso.server.model.LoginSession;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.repository.LoginSessionRepository;
+import com.cu.sso.server.store.LoginSessionStore;
 import com.cu.sso.user.directory.UserView;
 import com.cu.sso.user.directory.UserDirectory;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,7 +28,7 @@ public class LoginFlowEngine {
     private final LoginState loginState;
 
     /** 登录会话仓储，用于查询、更新与创建会话。 */
-    private final LoginSessionRepository loginSessionRepository;
+    private final LoginSessionStore loginSessionStore;
 
     /** 用户身份目录，用于补齐会话中的用户名。 */
     private final UserDirectory userDirectory;
@@ -43,12 +43,12 @@ public class LoginFlowEngine {
     private String sessionIdToWrite;
 
     public LoginFlowEngine(LoginState loginState,
-                           LoginSessionRepository loginSessionRepository,
+                           LoginSessionStore loginSessionStore,
                            UserDirectory userDirectory,
                            HttpServletRequest request,
                            int sessionTtlSeconds) {
         this.loginState = loginState;
-        this.loginSessionRepository = loginSessionRepository;
+        this.loginSessionStore = loginSessionStore;
         this.userDirectory = userDirectory;
         this.request = request;
         this.sessionTtlSeconds = sessionTtlSeconds;
@@ -130,7 +130,7 @@ public class LoginFlowEngine {
     private void initLoginSession() {
         // 优先复用登录态已绑定的会话，典型场景是携带有效 cookie 再次发起 SSO 登录。
         if (loginState.getBindSessionId() != null) {
-            Optional<LoginSession> existing = loginSessionRepository.findById(loginState.getBindSessionId());
+            Optional<LoginSession> existing = loginSessionStore.findById(loginState.getBindSessionId());
             if (existing.isPresent()) {
                 LoginSession session = existing.get();
                 // 复制已有认证源列表后再追加，避免直接修改仓储返回的列表对象。
@@ -144,7 +144,7 @@ public class LoginFlowEngine {
                 session.setLastLoginIp(getClientIp());
                 session.setTouchTime(Instant.now().getEpochSecond());
                 session.setExpiresAt(Instant.now().getEpochSecond() + sessionTtlSeconds);
-                loginSessionRepository.update(session);
+                loginSessionStore.update(session);
                 sessionIdToWrite = session.getSessionId();
                 return;
             }
@@ -183,7 +183,7 @@ public class LoginFlowEngine {
         session.setTouchTime(now);
         session.setCreatedAt(now);
         session.setExpiresAt(now + sessionTtlSeconds);
-        loginSessionRepository.save(session);
+        loginSessionStore.save(session);
 
         // 会话落库后才回写登录态绑定关系，并让浏览器持有新会话 cookie。
         loginState.setBindSessionId(sessionId);

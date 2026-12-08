@@ -27,11 +27,11 @@ public class OAuth2PluginAutoConfiguration {
         return new OAuth2ApplicationConfigParser(objectMapper);
     }
 
-    /** 授权码与 access token 私有状态；建表在此完成。 */
+    /** 授权码与 access token 私有状态；短期协议状态只写入 scoped cache。 */
     @Bean
     public OAuth2ProtocolSupport oauth2ProtocolSupport(ApplicationPluginBootstrap bootstrap) {
         return new OAuth2ProtocolSupport(
-                bootstrap.dataSource(),
+                bootstrap.cacheFor("app_plugin_oauth2", "v1"),
                 intSetting(bootstrap, "authorization-code-ttl-seconds", 300),
                 intSetting(bootstrap, "access-token-ttl-seconds", 3600));
     }

@@ -1,20 +1,21 @@
 package com.cu.sso.plugin.core.host;
 
+import com.cu.sso.core.cache.Cache;
+import com.cu.sso.core.cache.CacheFactory;
+
 import java.util.Map;
 import javax.sql.DataSource;
 
 /**
  * 宿主交给插件的运行时引导上下文。
  *
- * <p>插件通过 {@code dataSource()} 访问宿主数据源，并必须满足两条约束：</p>
+ * <p>短期流程状态通过 {@link #cacheFor(String, String)} 访问宿主提供的 scoped cache；
+ * 持久密钥等数据仍可通过 {@link #dataSource()} 读取，并必须遵守：</p>
  * <ul>
  *   <li>不得自建数据库连接池；</li>
  *   <li>不得裸调 {@code DataSource.getConnection()}，必须经 {@code JdbcTemplate}
  *       或 {@code DataSourceUtils} 取连接。</li>
  * </ul>
- * 原因是宿主把一次认证提交包在自己的事务边界内，而事务连接只对这些取连接方式可见；
- * 绕过它们会让插件的私有状态写入脱离宿主事务，出现"状态已消费但轨迹未认证成功"。
- * 插件对事务本身无需感知。
  *
  * @author kewen
  * @since 2026-12-06
@@ -30,10 +31,19 @@ public final class PluginBootstrap {
     /** 其余宿主参数的只读视图。 */
     private final Map<String, String> settings;
 
+    /** 缓存作用域工厂；未配置时为 null。 */
+    private final CacheFactory cacheFactory;
+
     public PluginBootstrap(DataSource dataSource, int traceTtlSeconds, Map<String, String> settings) {
+        this(dataSource, traceTtlSeconds, settings, null);
+    }
+
+    public PluginBootstrap(DataSource dataSource, int traceTtlSeconds, Map<String, String> settings,
+                           CacheFactory cacheFactory) {
         this.dataSource = dataSource;
         this.traceTtlSeconds = traceTtlSeconds;
         this.settings = settings == null ? Map.of() : Map.copyOf(settings);
+        this.cacheFactory = cacheFactory;
     }
 
     public DataSource dataSource() {
@@ -42,6 +52,21 @@ public final class PluginBootstrap {
 
     public int traceTtlSeconds() {
         return traceTtlSeconds;
+    }
+
+    /**
+     * 获取绑定到认证插件命名空间的缓存视图。
+     *
+     * @param pluginId 认证插件标识
+     * @param version 插件数据版本
+     * @return scoped cache
+     * @throws IllegalStateException 宿主未配置缓存时抛出
+     */
+    public Cache cacheFor(String pluginId, String version) {
+        if (cacheFactory == null) {
+            throw new IllegalStateException("Plugin cache is not configured");
+        }
+        return cacheFactory.scoped("authn-plugin", pluginId, version);
     }
 
     /** 读取宿主参数；未配置时返回默认值。 */

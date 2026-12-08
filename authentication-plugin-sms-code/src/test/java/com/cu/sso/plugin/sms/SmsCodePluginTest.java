@@ -68,7 +68,7 @@ class SmsCodePluginTest {
 
     private final MutableClock clock = new MutableClock(1000);
     private final FakeUserDirectory users = new FakeUserDirectory();
-    private final InMemoryChallengeRepository challenges = new InMemoryChallengeRepository();
+    private final InMemoryChallengeStore challenges = new InMemoryChallengeStore();
     private final CapturingSmsCodeSender sender = new CapturingSmsCodeSender();
     private final SmsCodeHasher hasher = new SmsCodeHasher();
     private final SmsCodePlugin plugin = new SmsCodePlugin(
@@ -490,20 +490,14 @@ class SmsCodePluginTest {
         }
     }
 
-    private static final class InMemoryChallengeRepository implements SmsCodeChallengeRepository {
+    private static final class InMemoryChallengeStore implements SmsCodeChallengeStore {
 
         private final Map<String, SmsCodeChallenge> challenges = new HashMap<>();
         private final List<SendRecord> sends = new ArrayList<>();
 
         @Override
-        public void initializeSchema() {
-        }
-
-        @Override
         public void saveOrReplace(SmsCodeChallenge challenge) {
             challenges.put(challenge.getTraceId(), challenge);
-            sends.add(new SendRecord(challenge.getAuthenticationPluginInstanceId(),
-                    challenge.getTraceId(), challenge.getPhone(), challenge.getLastSentAt()));
         }
 
         @Override
@@ -565,6 +559,11 @@ class SmsCodePluginTest {
                     .filter(record -> instanceId.equals(record.instanceId())
                             && record.sentAt() >= since)
                     .count();
+        }
+
+        @Override
+        public void recordSend(String instanceId, String phone, long now) {
+            sends.add(new SendRecord(instanceId, null, phone, now));
         }
 
         private record SendRecord(String instanceId, String traceId, String phone, long sentAt) {

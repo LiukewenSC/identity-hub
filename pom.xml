@@ -24,6 +24,7 @@
     </properties>
 
     <modules>
+        <module>identity-hub-core</module>
         <module>authentication-plugin-core</module>
         <module>notification-plugin-core</module>
         <module>notification-plugin-email</module>

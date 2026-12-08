@@ -13,6 +13,23 @@ spring:
 server:
   port: 9001
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    # 本地 memory provider 不探测 Redis；生产 profile 再开启。
+    redis:
+      enabled: false
+
+identity-hub:
+  cache:
+    provider: memory
+    key-prefix: ih
+    memory:
+      max-entries: 10000
+
 login-demo:
   sp-code-secret: "0123456789abcdef0123456789abcdef"
   login-state-ttl-seconds: 1800

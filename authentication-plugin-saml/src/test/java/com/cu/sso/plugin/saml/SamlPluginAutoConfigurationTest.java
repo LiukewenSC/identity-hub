@@ -1,32 +1,28 @@
 package com.cu.sso.plugin.saml;
 
+import com.cu.sso.core.cache.MapCacheFactory;
 import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.host.PluginBootstrap;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 验证 SAML 插件自动装配与 scoped cache 上下文 Store。
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
 class SamlPluginAutoConfigurationTest {
 
-    @TempDir
-    Path tempDir;
-
     @Test
-    void registersSamlPluginWithHostCallbacks() throws Exception {
-        Path database = Files.createTempFile(tempDir, "saml-auto-config", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource("jdbc:sqlite:" + database.toAbsolutePath());
-        JdbcClient.create(dataSource).sql("CREATE TABLE auth_trace (trace_id TEXT PRIMARY KEY)").update();
-        PluginBootstrap bootstrap = new PluginBootstrap(dataSource, 3600, Map.of());
+    void registersSamlPluginWithHostCallbacks() {
+        PluginBootstrap bootstrap = new PluginBootstrap(null, 3600, Map.of(), new MapCacheFactory());
 
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SamlPluginAutoConfiguration.class))

@@ -9,8 +9,9 @@ import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
-import com.cu.sso.server.repository.AuthTraceRepository;
+import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
+import com.cu.sso.server.store.AuthTraceStore;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import com.cu.sso.plugin.core.PluginRegistry;
 import jakarta.servlet.http.Cookie;
@@ -46,8 +47,8 @@ class OidcSensitiveDataTest {
                 .thenThrow(new AuthenticationPluginException(
                         PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_INVALID_ID_TOKEN"));
 
-        AuthTraceRepository traceRepository = mock(AuthTraceRepository.class);
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(pendingTrace()));
+        AuthTraceStore traceStore = mock(AuthTraceStore.class);
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(new CacheEntry<>(pendingTrace(), "rev")));
 
         AuthenticationPluginInstanceRepository instanceRepository = mock(AuthenticationPluginInstanceRepository.class);
         when(instanceRepository.findByAuthenticationPluginInstanceId("oidc"))
@@ -60,7 +61,7 @@ class OidcSensitiveDataTest {
         properties.setFrontendBaseUrl("http://localhost:9001/frontend/login/");
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new RedirectCallbackController(
                 instanceRepository, pluginRegistry, properties,
-                new AuthenticationCompletionService(traceRepository))).build();
+                new AuthenticationCompletionService(traceStore))).build();
 
         String location = mockMvc.perform(get("/api/bff/v2.0/public/authenticate/oidc/callback")
                         .cookie(new Cookie("oidc_state", "sensitive-state"))

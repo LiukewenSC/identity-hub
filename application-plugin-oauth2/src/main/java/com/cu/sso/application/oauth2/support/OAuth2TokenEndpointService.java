@@ -4,7 +4,6 @@ import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import java.util.Map;
 import java.util.Optional;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * OAuth2 token 端点共享逻辑：客户端认证、授权码消费、access token 签发。
@@ -38,7 +37,6 @@ public class OAuth2TokenEndpointService {
      *
      * @throws OAuth2EndpointException 授权类型、客户端凭据或授权码校验失败时抛出
      */
-    @Transactional
     public TokenExchangeResult exchange(String applicationPluginId,
                                         Map<String, String> parameters,
                                         String authorizationHeader) {
@@ -73,7 +71,7 @@ public class OAuth2TokenEndpointService {
             throw new OAuth2EndpointException("invalid_client", "Invalid client_secret", 400);
         }
 
-        // 4. 消费一次性授权码；事务由本方法所在服务边界覆盖。
+        // 4. 消费一次性授权码；缓存 getAndDelete 保证只有一个并发请求能成功。
         String codeValue = parameters.get("code");
         if (codeValue == null || codeValue.isBlank()) {
             throw new OAuth2EndpointException("invalid_grant", "Authorization code is required", 400);

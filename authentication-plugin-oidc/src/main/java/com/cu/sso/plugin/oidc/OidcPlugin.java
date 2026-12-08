@@ -17,7 +17,7 @@ import java.util.Optional;
 
 /**
  * 内置 OIDC 认证插件：按认证源实例配置完成授权码登录、回调校验和本地用户映射。
- * 插件只依赖认证契约模块：协议上下文由自己建表读写，认证轨迹的核验与回填归宿主。
+ * 插件只依赖认证契约模块：协议上下文由自己写入 scoped cache，认证轨迹的核验与回填归宿主。
  *
  * @author kewen
  * @since 2026-12-05
@@ -27,8 +27,8 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
     /** 宿主未交付有效期时的兜底值（秒）。 */
     private static final int FALLBACK_TRACE_TTL_SECONDS = 3600;
 
-    /** 插件私有协议上下文仓储，建表与一次性消费都在本插件内完成。 */
-    private final OidcAuthContextRepository oidcAuthContextRepository;
+    /** 插件私有协议上下文 Store，读写与一次性消费都在本插件内完成。 */
+    private final OidcAuthContextStore oidcAuthContextStore;
 
     /** 用于生成 state、nonce 与 PKCE 上下文的服务。 */
     private final OidcProtocolContextService protocolContextService;
@@ -48,13 +48,13 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
     /** 协议上下文有效期，与宿主认证轨迹有效期对齐。 */
     private int traceTtlSeconds = FALLBACK_TRACE_TTL_SECONDS;
 
-    public OidcPlugin(OidcAuthContextRepository oidcAuthContextRepository,
+    public OidcPlugin(OidcAuthContextStore oidcAuthContextStore,
                       OidcProtocolContextService protocolContextService,
                       OidcAuthorizationUrlBuilder authorizationUrlBuilder,
                       OidcTokenClient tokenClient,
                       OidcIdTokenValidator idTokenValidator,
                       ExternalIdentityResolver externalIdentityResolver) {
-        this.oidcAuthContextRepository = oidcAuthContextRepository;
+        this.oidcAuthContextStore = oidcAuthContextStore;
         this.protocolContextService = protocolContextService;
         this.authorizationUrlBuilder = authorizationUrlBuilder;
         this.tokenClient = tokenClient;
@@ -62,12 +62,11 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
         this.externalIdentityResolver = externalIdentityResolver;
     }
 
-    /** 宿主完成库表初始化后回调：建立插件私有上下文表并对齐轨迹有效期。 */
+    /** 宿主完成初始化后回调：对齐轨迹有效期；协议上下文由 scoped cache 承载。 */
     @Override
     public void initialize(PluginBootstrap bootstrap) {
         this.traceTtlSeconds = bootstrap.traceTtlSeconds() > 0
                 ? bootstrap.traceTtlSeconds() : FALLBACK_TRACE_TTL_SECONDS;
-        oidcAuthContextRepository.initializeSchema();
     }
 
     @Override
@@ -85,7 +84,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
     public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
         OidcPluginConfig config = OidcPluginConfig.fromJson(instanceView.getAttributes());
         OidcAuthContext context = protocolContextService.createContext(traceId, traceTtlSeconds);
-        oidcAuthContextRepository.save(context);
+        oidcAuthContextStore.save(context);
         return authorizationUrlBuilder.build(config, context);
     }
 
@@ -130,8 +129,8 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
             displayName = principal.getDisplayName();
         }
 
-        // 一次性消费协议上下文：与宿主的轨迹回填同处宿主事务，失败一并回滚。
-        if (oidcAuthContextRepository.consumeByState(state) != 1) {
+        // 一次性消费协议上下文：缓存 getAndDelete 原子完成，不依赖数据库事务回滚。
+        if (oidcAuthContextStore.consumeByState(state) != 1) {
             throw invalidState();
         }
 
@@ -169,7 +168,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
     }
 
     private OidcAuthContext findContext(String state) {
-        return oidcAuthContextRepository.findByState(state).orElseThrow(this::invalidState);
+        return oidcAuthContextStore.findByState(state).orElseThrow(this::invalidState);
     }
 
     private AuthenticationPluginException invalidState() {

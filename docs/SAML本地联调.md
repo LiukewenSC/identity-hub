@@ -142,5 +142,5 @@ IdP 重新生成证书后：
 
 - 插件只信任实例配置中的 IdP 证书，不信任断言内 KeyInfo。
 - SAMLResponse 解析禁用 DOCTYPE、外部实体和外部 DTD。
-- 认证轨迹由宿主独占核验与回填；插件只消费自己的 `saml_auth_context`。
+- 认证轨迹由宿主独占核验与回填；插件只消费自己的 scoped cache 协议上下文。
 - 日志与错误响应不输出 SAMLResponse、RelayState、NameID 或证书内容。

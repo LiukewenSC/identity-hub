@@ -33,6 +33,20 @@ class SamlIdpKeyServiceTest {
     }
 
     @Test
+    void certificateStaysStableAcrossRestartAndCacheLoss() {
+        Path database = tempDir.resolve("restart-key.db");
+        SamlIdpKeyService first = new SamlIdpKeyService(SamlTestSupport.sqlite(database));
+        String certificate = first.certificateBase64();
+        byte[] privateKey = first.key().privateKey().getEncoded();
+
+        // 模拟进程重启：内存缓存清空，但签名密钥仍从插件私有表恢复。
+        SamlIdpKeyService restarted = new SamlIdpKeyService(SamlTestSupport.sqlite(database));
+
+        assertThat(restarted.certificateBase64()).isEqualTo(certificate);
+        assertThat(restarted.key().privateKey().getEncoded()).isEqualTo(privateKey);
+    }
+
+    @Test
     void certificateIsCurrentlyValid() throws Exception {
         DataSource dataSource = SamlTestSupport.sqlite(tempDir.resolve("valid-key.db"));
         SamlIdpKeyService service = new SamlIdpKeyService(dataSource);

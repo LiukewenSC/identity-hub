@@ -9,13 +9,10 @@ import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
 import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import com.cu.sso.core.cache.MapCache;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.ObjectMapper;
@@ -28,19 +25,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  */
 class OidcSensitiveDataTest {
 
-    @TempDir
-    Path tempDir;
-
     @Test
     void failedTokenResponseAndLogsDoNotLeakProtocolMaterial() throws Exception {
         String secret = "super-secret";
         String nonce = "sensitive-nonce";
         String state = "sensitive-state";
 
-        Path database = Files.createTempFile(tempDir, "oidc-sensitive", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        OAuth2ProtocolSupport protocolSupport = new OAuth2ProtocolSupport(dataSource, 300, 3600);
+        OAuth2ProtocolSupport protocolSupport = new OAuth2ProtocolSupport(new MapCache(), 300, 3600);
         ApplicationPluginInstanceView application = new ApplicationPluginInstanceView("app", "client", "oidc", "OIDC",
                 "{\"clientSecret\":\"" + secret + "\",\"redirectUris\":[\"/callback\"],\"scopes\":[\"openid\"]}");
         ApplicationRegistry registry = registry(application);

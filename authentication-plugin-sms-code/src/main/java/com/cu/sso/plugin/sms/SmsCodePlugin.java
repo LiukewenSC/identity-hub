@@ -34,7 +34,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     private static final String USER_IS_ARCHIVED = "USER_IS_ARCHIVED";
 
     private final UserDirectory userDirectory;
-    private final SmsCodeChallengeRepository challengeRepository;
+    private final SmsCodeChallengeStore challengeStore;
     private final SmsCodeGenerator codeGenerator;
     private final SmsCodeHasher codeHasher;
     private final SmsCodeSender smsCodeSender;
@@ -44,24 +44,24 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     private int traceTtlSeconds = FALLBACK_TRACE_TTL_SECONDS;
 
     public SmsCodePlugin(UserDirectory userDirectory,
-                         SmsCodeChallengeRepository challengeRepository,
+                         SmsCodeChallengeStore challengeStore,
                          SmsCodeGenerator codeGenerator,
                          SmsCodeHasher codeHasher,
                          SmsCodeSender smsCodeSender,
                          PhoneNumberNormalizer phoneNumberNormalizer) {
-        this(userDirectory, challengeRepository, codeGenerator, codeHasher, smsCodeSender,
+        this(userDirectory, challengeStore, codeGenerator, codeHasher, smsCodeSender,
                 phoneNumberNormalizer, Clock.systemUTC());
     }
 
     public SmsCodePlugin(UserDirectory userDirectory,
-                         SmsCodeChallengeRepository challengeRepository,
+                         SmsCodeChallengeStore challengeStore,
                          SmsCodeGenerator codeGenerator,
                          SmsCodeHasher codeHasher,
                          SmsCodeSender smsCodeSender,
                          PhoneNumberNormalizer phoneNumberNormalizer,
                          Clock clock) {
         this.userDirectory = userDirectory;
-        this.challengeRepository = challengeRepository;
+        this.challengeStore = challengeStore;
         this.codeGenerator = codeGenerator;
         this.codeHasher = codeHasher;
         this.smsCodeSender = smsCodeSender;
@@ -73,7 +73,6 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     public void initialize(PluginBootstrap bootstrap) {
         this.traceTtlSeconds = bootstrap.traceTtlSeconds() > 0
                 ? bootstrap.traceTtlSeconds() : FALLBACK_TRACE_TTL_SECONDS;
-        challengeRepository.initializeSchema();
     }
 
     @Override
@@ -120,7 +119,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
         }
 
         long now = Instant.now(clock).getEpochSecond();
-        Optional<SmsCodeChallenge> existing = challengeRepository.findByTraceId(trace.getTraceId());
+        Optional<SmsCodeChallenge> existing = challengeStore.findByTraceId(trace.getTraceId());
         if (existing.isPresent()
                 && existing.get().getLastSentAt() + config.getResendIntervalSeconds() > now) {
             throw new AuthenticationPluginException(
@@ -128,7 +127,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
                     "VERIFICATION_CODE_RESEND_TOO_SOON");
         }
 
-        long latestSentAt = challengeRepository.latestSentAtByPhone(phone);
+        long latestSentAt = challengeStore.latestSentAtByPhone(phone);
         if (latestSentAt + config.getPhoneResendIntervalSeconds() > now) {
             throw new AuthenticationPluginException(
                     PluginErrorCode.VERIFICATION_CODE_RESEND_TOO_SOON,
@@ -137,9 +136,9 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
 
         long dayStart = (now / SECONDS_PER_DAY) * SECONDS_PER_DAY;
         String instanceId = trace.getAuthenticationPluginInstanceId();
-        if (challengeRepository.countByPhoneSince(instanceId, phone, dayStart)
+        if (challengeStore.countByPhoneSince(instanceId, phone, dayStart)
                 >= config.getMaxPerPhonePerDay()
-                || challengeRepository.countSince(instanceId, dayStart) >= config.getDailySendLimit()) {
+                || challengeStore.countSince(instanceId, dayStart) >= config.getDailySendLimit()) {
             throw new AuthenticationPluginException(
                     PluginErrorCode.SMS_SEND_LIMIT_EXCEEDED, "SMS_SEND_LIMIT_EXCEEDED");
         }
@@ -157,7 +156,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
         long codeExpiresAt = now + Math.min(config.getCodeTtlSeconds(), traceTtlSeconds);
         challenge.setExpiresAt(Math.min(codeExpiresAt, trace.getExpiresAt()));
         challenge.setLastSentAt(now);
-        challengeRepository.saveOrReplace(challenge);
+        challengeStore.saveOrReplace(challenge);
 
         try {
             smsCodeSender.send(config, new SmsCodeMessage(
@@ -165,12 +164,13 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
                     config.renderMessage(code)));
         } catch (RuntimeException e) {
             // 短信未发出时删除刚写入的挑战，避免用户拿到一个永远不会到达的验证码状态。
-            challengeRepository.deleteByTraceId(trace.getTraceId());
+            challengeStore.deleteByTraceId(trace.getTraceId());
             if (e instanceof AuthenticationPluginException pluginException) {
                 throw pluginException;
             }
             throw new AuthenticationPluginException(PluginErrorCode.SMS_SEND_FAILED, "SMS_SEND_FAILED");
         }
+        challengeStore.recordSend(instanceId, phone, now);
         return config.getResendIntervalSeconds();
     }
 
@@ -192,7 +192,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
             return invalidCode();
         }
 
-        Optional<SmsCodeChallenge> existing = challengeRepository.findByTraceId(trace.getTraceId());
+        Optional<SmsCodeChallenge> existing = challengeStore.findByTraceId(trace.getTraceId());
         if (existing.isEmpty()) {
             return invalidCode();
         }
@@ -210,11 +210,11 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
         }
 
         if (!phone.equals(challenge.getPhone())) {
-            challengeRepository.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
+            challengeStore.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
             return attemptsOrInvalid(trace.getTraceId(), config);
         }
         if (!codeHasher.matches(challenge.getCodeSalt(), code, challenge.getCodeHash())) {
-            challengeRepository.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
+            challengeStore.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
             return attemptsOrInvalid(trace.getTraceId(), config);
         }
 
@@ -228,7 +228,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
                     accountStatusWireCode(account), AUTHENTICATION_FAILED);
         }
 
-        if (challengeRepository.consume(trace.getTraceId(), now) != 1) {
+        if (challengeStore.consume(trace.getTraceId(), now) != 1) {
             return invalidCode();
         }
         AuthResult result = AuthResult.success(account.getUsername(), account.getId(),
@@ -238,7 +238,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     }
 
     private AuthResult attemptsOrInvalid(String traceId, SmsCodePluginConfig config) {
-        return challengeRepository.findByTraceId(traceId)
+        return challengeStore.findByTraceId(traceId)
                 .filter(challenge -> challenge.getAttempts() >= config.getMaxAttempts())
                 .map(challenge -> attemptsExceeded())
                 .orElseGet(this::invalidCode);

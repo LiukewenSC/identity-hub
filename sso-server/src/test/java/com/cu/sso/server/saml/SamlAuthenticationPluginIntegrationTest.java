@@ -6,11 +6,17 @@ import com.cu.sso.server.controller.dto.FetchResultResponse;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.LoginStage;
-import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.repository.AuthTraceRepository;
+import com.cu.sso.server.TestLoginStates;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
-import com.cu.sso.server.repository.LoginStateRepository;
 import com.cu.sso.server.service.BeginAuthResult;
+import com.cu.sso.plugin.saml.SamlAuthContext;
+import com.cu.sso.plugin.saml.SamlAuthContextStore;
+import com.cu.sso.server.store.AuthTraceStore;
+import com.cu.sso.server.store.LoginStateStore;
+import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import com.cu.sso.server.service.ListAuthResult;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
@@ -53,15 +59,17 @@ class SamlAuthenticationPluginIntegrationTest {
     @Autowired
     LoginService loginService;
     @Autowired
-    LoginStateRepository loginStateRepository;
+    LoginStateStore loginStateStore;
     @Autowired
     AuthenticationPluginInstanceRepository instanceRepository;
     @Autowired
-    AuthTraceRepository authTraceRepository;
+    AuthTraceStore authTraceStore;
     @Autowired
     AuthenticationCompletionService completionService;
     @Autowired
     SamlPlugin samlPlugin;
+    @Autowired
+    SamlAuthContextStore samlAuthContextStore;
     @Autowired
     JdbcClient jdbcClient;
 
@@ -78,23 +86,21 @@ class SamlAuthenticationPluginIntegrationTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         LoginInitResult init = loginService.initLoginState(null, request, response);
-        LoginState loginState = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
+        LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
-        ListAuthResult sources = loginService.listFirstAuthns(loginState);
+        ListAuthResult sources = loginService.listFirstAuthns(context);
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.getAuthenticationPluginId()).isEqualTo(SAML_PLUGIN_ID);
             assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("saml");
             assertThat(item.getAuthType()).isEqualTo("REDIRECT");
         });
+        context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
-        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "saml", null);
+        BeginAuthResult begin = loginService.beginFirstAuth(context, "saml", null);
         assertThat(begin.getLocationURL()).contains("SAMLRequest=").contains("RelayState=");
-        String relayState = jdbcClient.sql("""
-                SELECT state FROM saml_auth_context WHERE trace_id = :traceId
-                """).param("traceId", begin.getTraceId()).query(String.class).single();
-        String requestId = jdbcClient.sql("""
-                SELECT request_id FROM saml_auth_context WHERE trace_id = :traceId
-                """).param("traceId", begin.getTraceId()).query(String.class).single();
+        SamlAuthContext samlContext = samlContext(begin.getLocationURL());
+        String relayState = samlContext.getState();
+        String requestId = samlContext.getRequestId();
 
         String samlResponse = SamlTestResponseFactory.signedResponse(
                 idp, requestId, IDP_ENTITY_ID, SP_ENTITY_ID, ACS_URL, "admin", "Administrator");
@@ -109,18 +115,19 @@ class SamlAuthenticationPluginIntegrationTest {
         assertThat(result.getUsername()).isEqualTo("admin");
         assertThat(result.getUserId()).isEqualTo(1L);
         assertThat(result.getEmployeeNo()).isEqualTo("E0001");
-        AuthTrace trace = authTraceRepository.findById(begin.getTraceId()).orElseThrow();
+        AuthTrace trace = authTraceStore.findById(begin.getTraceId()).orElseThrow().value();
         assertThat(trace.isAuthSuccess()).isTrue();
         assertThat(trace.getUserId()).isEqualTo(1L);
 
-        loginService.finishFirstAuth(loginState, begin.getTraceId(), request, response);
-        LoginState finished = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
+        loginService.finishFirstAuth(context, begin.getTraceId(), request, response);
+        var finished = TestLoginStates.state(loginStateStore, init.getLoginStateId());
         assertThat(finished.getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
         assertThat(finished.getBindSessionId()).isNotBlank();
 
-        FetchResultResponse fetch = loginService.fetchResult(finished, request, response);
+        FetchResultResponse fetch = loginService.fetchResult(
+                TestLoginStates.context(loginStateStore, init.getLoginStateId()), request, response);
         assertThat(fetch.getCrossSiteRedirectDirective()).isNotNull();
-        assertThat(loginStateRepository.findById(init.getLoginStateId()).orElseThrow().getStage())
+        assertThat(TestLoginStates.state(loginStateStore, init.getLoginStateId()).getStage())
                 .isEqualTo(LoginStage.FINISHED);
     }
 
@@ -137,9 +144,9 @@ class SamlAuthenticationPluginIntegrationTest {
                         Map.of("RelayState", missingCookie.relayState(), "SAMLResponse", validForMissingCookie),
                         Map.of()))
                 .isInstanceOf(com.cu.sso.plugin.core.model.AuthenticationPluginException.class);
-        assertThat(authTraceRepository.findById(missingCookie.traceId()).orElseThrow().isAuthSuccess()).isFalse();
-        assertThat(loginStateRepository.findById(missingCookie.loginState().getLoginStateId())
-                .orElseThrow().getStage()).isEqualTo(LoginStage.WAIT_STEP1_AUTHN);
+        assertThat(authTraceStore.findById(missingCookie.traceId()).orElseThrow().value().isAuthSuccess()).isFalse();
+        assertThat(TestLoginStates.state(loginStateStore, missingCookie.context().state().getLoginStateId())
+                .getStage()).isEqualTo(LoginStage.WAIT_STEP1_AUTHN);
 
         SamlFlow tamperedFlow = beginFlow();
         String validForTamper = SamlTestResponseFactory.signedResponse(
@@ -153,7 +160,7 @@ class SamlAuthenticationPluginIntegrationTest {
                         Map.of("RelayState", tamperedFlow.relayState(), "SAMLResponse", tampered),
                         Map.of("saml_relay_state", tamperedFlow.relayState())))
                 .isInstanceOf(com.cu.sso.plugin.core.model.AuthenticationPluginException.class);
-        assertThat(authTraceRepository.findById(tamperedFlow.traceId()).orElseThrow().isAuthSuccess()).isFalse();
+        assertThat(authTraceStore.findById(tamperedFlow.traceId()).orElseThrow().value().isAuthSuccess()).isFalse();
 
         SamlFlow replayFlow = beginFlow();
         String validForReplay = SamlTestResponseFactory.signedResponse(
@@ -167,27 +174,41 @@ class SamlAuthenticationPluginIntegrationTest {
                         Map.of("RelayState", replayFlow.relayState(), "SAMLResponse", validForReplay),
                         Map.of("saml_relay_state", replayFlow.relayState())))
                 .isInstanceOf(com.cu.sso.plugin.core.model.AuthenticationPluginException.class);
-        assertThat(loginStateRepository.findById(replayFlow.loginState().getLoginStateId())
-                .orElseThrow().getStage()).isEqualTo(LoginStage.WAIT_STEP1_AUTHN);
+        assertThat(TestLoginStates.state(loginStateStore, replayFlow.context().state().getLoginStateId())
+                .getStage()).isEqualTo(LoginStage.WAIT_STEP1_AUTHN);
     }
 
     private SamlFlow beginFlow() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         LoginInitResult init = loginService.initLoginState(null, request, response);
-        LoginState loginState = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
-        loginService.listFirstAuthns(loginState);
-        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "saml", null);
-        String relayState = jdbcClient.sql("""
-                SELECT state FROM saml_auth_context WHERE trace_id = :traceId
-                """).param("traceId", begin.getTraceId()).query(String.class).single();
-        String requestId = jdbcClient.sql("""
-                SELECT request_id FROM saml_auth_context WHERE trace_id = :traceId
-                """).param("traceId", begin.getTraceId()).query(String.class).single();
-        return new SamlFlow(loginState, relayState, requestId, begin.getTraceId());
+        LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
+        loginService.listFirstAuthns(context);
+        context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
+        BeginAuthResult begin = loginService.beginFirstAuth(context, "saml", null);
+        SamlAuthContext samlContext = samlContext(begin.getLocationURL());
+        String relayState = samlContext.getState();
+        String requestId = samlContext.getRequestId();
+        return new SamlFlow(context, relayState, requestId, begin.getTraceId());
     }
 
-    private record SamlFlow(LoginState loginState, String relayState, String requestId, String traceId) {
+    private record SamlFlow(LoginStateContext context, String relayState, String requestId, String traceId) {
+    }
+
+    private SamlAuthContext samlContext(String locationUrl) {
+        String relayState = queryParam(locationUrl, "RelayState");
+        return samlAuthContextStore.findByState(relayState).orElseThrow();
+    }
+
+    private String queryParam(String url, String name) {
+        String query = URI.create(url).getRawQuery();
+        for (String pair : query.split("&")) {
+            int index = pair.indexOf('=');
+            if (index > 0 && pair.substring(0, index).equals(name)) {
+                return URLDecoder.decode(pair.substring(index + 1), StandardCharsets.UTF_8);
+            }
+        }
+        throw new IllegalArgumentException("Missing query parameter: " + name);
     }
 
     private void insertSamlInstance(SamlTestResponseFactory.TestIdentity idp) {

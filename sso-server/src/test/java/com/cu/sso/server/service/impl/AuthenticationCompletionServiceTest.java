@@ -9,12 +9,14 @@ import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.core.cache.CacheEntry;
+import com.cu.sso.core.cache.CacheException;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
-import com.cu.sso.server.repository.AuthTraceRepository;
+import com.cu.sso.server.store.AuthTraceStore;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +25,8 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -41,9 +44,9 @@ class AuthenticationCompletionServiceTest {
 
     private static final long FUTURE = 4102444800L;
 
-    private final AuthTraceRepository traceRepository = mock(AuthTraceRepository.class);
+    private final AuthTraceStore traceStore = mock(AuthTraceStore.class);
     private final AuthenticationCompletionService service =
-            new AuthenticationCompletionService(traceRepository);
+            new AuthenticationCompletionService(traceStore);
     private final RedirectAuthenticationPlugin redirectPlugin = mock(RedirectAuthenticationPlugin.class);
     private final CredentialAuthenticationPlugin credentialPlugin =
             mock(CredentialAuthenticationPlugin.class);
@@ -60,7 +63,7 @@ class AuthenticationCompletionServiceTest {
                 .extracting("code").isEqualTo(ErrorCode.LOGIN_TRACE_ID_EXPIRED.getCode());
         // 解析阶段允许调用插件，但协议求值与令牌交换必须在轨迹核验通过后才发生。
         verify(redirectPlugin, never()).evaluateCallback(any(), any());
-        verifyNoInteractions(traceRepository);
+        verifyNoInteractions(traceStore);
     }
 
     @Test
@@ -70,14 +73,13 @@ class AuthenticationCompletionServiceTest {
                 .thenReturn(Optional.of("trace-1"));
         AuthTrace consumed = trace();
         consumed.setStatus(TraceStatus.CONSUMED);
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(consumed));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(consumed)));
 
         assertThatThrownBy(() -> service.completeRedirect(redirectPlugin, auth(),
                 Map.of("state", "state-1"), Map.of())).isInstanceOf(BusinessException.class);
         // 已消费的轨迹不会再进入协议求值，也就不会向 IdP 交换令牌。
         verify(redirectPlugin, never()).evaluateCallback(any(), any());
-        verify(traceRepository, never()).updateAuthResult(any(), any(), anyLong(), any(), any(),
-                org.mockito.ArgumentMatchers.anyBoolean());
+        verify(traceStore, never()).replace(any(), anyString());
     }
 
     @Test
@@ -87,7 +89,7 @@ class AuthenticationCompletionServiceTest {
                 .thenReturn(Optional.of("trace-1"));
         AuthTrace expired = trace();
         expired.setExpiresAt(Instant.now().getEpochSecond() - 1);
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(expired));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(expired)));
 
         assertThatThrownBy(() -> service.completeRedirect(redirectPlugin, auth(),
                 Map.of("state", "state-1"), Map.of())).isInstanceOf(BusinessException.class);
@@ -99,7 +101,7 @@ class AuthenticationCompletionServiceTest {
         stubResolvableTrace();
         AuthTrace other = trace();
         other.setAuthenticationPluginId("system_plugin_other");
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(other));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(other)));
 
         assertThatThrownBy(() -> service.completeRedirect(redirectPlugin, auth(),
                 Map.of("state", "state-1"), Map.of())).isInstanceOf(BusinessException.class);
@@ -111,7 +113,7 @@ class AuthenticationCompletionServiceTest {
         stubResolvableTrace();
         AuthTrace other = trace();
         other.setAuthenticationPluginInstanceId("oidc_b");
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(other));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(other)));
 
         assertThatThrownBy(() -> service.completeRedirect(redirectPlugin, auth(),
                 Map.of("state", "state-1"), Map.of())).isInstanceOf(BusinessException.class);
@@ -123,17 +125,21 @@ class AuthenticationCompletionServiceTest {
         stubResolvableTrace();
         when(redirectPlugin.evaluateCallback(any(RedirectCallbackRequest.class), any()))
                 .thenReturn(principalResult());
-        when(traceRepository.updateAuthResult("trace-1", "admin", 1L,
-                "Administrator", "subject-admin", true)).thenReturn(1);
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(trace()));
+        when(traceStore.replace(any(), anyString())).thenReturn(true);
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(trace())));
 
         AuthResult result = service.completeRedirect(redirectPlugin, auth(),
                 Map.of("state", "state-1"), Map.of());
 
         assertThat(result.getTraceId()).isEqualTo("trace-1");
         assertThat(result.getLoginStateId()).isEqualTo("login-1");
-        verify(traceRepository).updateAuthResult("trace-1", "admin", 1L,
-                "Administrator", "subject-admin", true);
+        verify(traceStore).replace(argThat(trace ->
+                "admin".equals(trace.getUsername())
+                        && Long.valueOf(1L).equals(trace.getUserId())
+                        && "Administrator".equals(trace.getDisplayName())
+                        && "subject-admin".equals(trace.getOpenId())
+                        && trace.isAuthSuccess()
+                        && trace.getStatus() == TraceStatus.AUTHENTICATED), anyString());
     }
 
     @Test
@@ -142,7 +148,7 @@ class AuthenticationCompletionServiceTest {
         AuthTrace other = trace();
         other.setAuthenticationPluginId("system_plugin_oidc");
         other.setAuthenticationPluginInstanceId("oidc");
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(other));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(other)));
 
         assertThatThrownBy(() -> service.completeCredential(credentialPlugin, auth(),
                 "trace-1", AuthCredential.password("admin", "admin123")))
@@ -153,11 +159,10 @@ class AuthenticationCompletionServiceTest {
     @Test
     void completeCredentialRecordsAuthenticatedResult() {
         when(credentialPlugin.authenticationPluginId()).thenReturn("system_plugin_password");
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(passwordTrace())));
         when(credentialPlugin.authenticate(any(AuthCredentialRequest.class), any()))
                 .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator"));
-        when(traceRepository.updateAuthResult("trace-1", "admin", 1L,
-                "Administrator", null, true)).thenReturn(1);
+        when(traceStore.replace(any(), anyString())).thenReturn(true);
 
         AuthResult result = service.completeCredential(credentialPlugin, passwordAuth(),
                 "trace-1", AuthCredential.password("admin", "admin123"));
@@ -165,14 +170,18 @@ class AuthenticationCompletionServiceTest {
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getLoginStateId()).isEqualTo("login-1");
         verify(credentialPlugin).authenticate(any(AuthCredentialRequest.class), any());
-        verify(traceRepository).updateAuthResult("trace-1", "admin", 1L,
-                "Administrator", null, true);
+        verify(traceStore).replace(argThat(trace ->
+                "admin".equals(trace.getUsername())
+                        && Long.valueOf(1L).equals(trace.getUserId())
+                        && "Administrator".equals(trace.getDisplayName())
+                        && trace.getOpenId() == null
+                        && trace.isAuthSuccess()), anyString());
     }
 
     @Test
     void verificationCodeSendValidatesTraceWithoutRecordingIdentity() {
         when(verificationCodePlugin.authenticationPluginId()).thenReturn("system_plugin_email_code");
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(emailTrace())));
         when(verificationCodePlugin.sendCode(any(VerificationCodeRequest.class), any())).thenReturn(60);
 
         int resendAfterSeconds = service.requestVerificationCode(
@@ -183,15 +192,14 @@ class AuthenticationCompletionServiceTest {
                 org.mockito.ArgumentMatchers.argThat(request ->
                         "user@example.com".equals(request.getDestination()) && request.getCode() == null),
                 any());
-        verify(traceRepository, never()).updateAuthResult(any(), any(), anyLong(), any(), any(),
-                org.mockito.ArgumentMatchers.anyBoolean());
-        verify(traceRepository, never()).consumeTrace(any());
+        verify(traceStore, never()).replace(any(), anyString());
+
     }
 
     @Test
     void completeCredentialFailureDoesNotRecordIdentity() {
         when(credentialPlugin.authenticationPluginId()).thenReturn("system_plugin_password");
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(passwordTrace())));
         when(credentialPlugin.authenticate(any(AuthCredentialRequest.class), any()))
                 .thenReturn(AuthResult.failure(PluginErrorCode.VERIFICATION_CODE_INVALID, "Invalid code"));
 
@@ -200,8 +208,21 @@ class AuthenticationCompletionServiceTest {
 
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
-        verify(traceRepository, never()).updateAuthResult(any(), any(), anyLong(), any(), any(),
-                org.mockito.ArgumentMatchers.anyBoolean());
+        verify(traceStore, never()).replace(any(), anyString());
+    }
+
+    @Test
+    void pluginContextConsumeFailureLeavesTracePendingForRetry() {
+        stubResolvableTrace();
+        when(redirectPlugin.evaluateCallback(any(RedirectCallbackRequest.class), any()))
+                .thenThrow(new CacheException("cache unavailable"));
+
+        assertThatThrownBy(() -> service.completeRedirect(redirectPlugin, auth(),
+                Map.of("state", "state-1"), Map.of()))
+                .isInstanceOf(CacheException.class);
+
+        // 插件状态删除失败时轨迹仍为 PENDING；重放权威是宿主轨迹，用户可重新回调。
+        verify(traceStore, never()).replace(any(), anyString());
     }
 
     @Test
@@ -234,13 +255,17 @@ class AuthenticationCompletionServiceTest {
         when(redirectPlugin.authenticationPluginId()).thenReturn("system_plugin_oidc");
         when(redirectPlugin.resolveTraceId(any(RedirectCallbackRequest.class)))
                 .thenReturn(Optional.of("trace-1"));
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(trace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(trace())));
     }
 
     private AuthResult principalResult() {
         AuthResult result = AuthResult.success("admin", 1L, "E0001", "Administrator");
         result.setExternalSubject("subject-admin");
         return result;
+    }
+
+    private CacheEntry<AuthTrace> entry(AuthTrace trace) {
+        return new CacheEntry<>(trace, "rev");
     }
 
     private AuthTrace trace() {

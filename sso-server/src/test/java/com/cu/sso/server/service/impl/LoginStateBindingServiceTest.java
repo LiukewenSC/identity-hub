@@ -1,17 +1,14 @@
 package com.cu.sso.server.service.impl;
 
+import com.cu.sso.server.cache.CacheKeyFactory;
+import com.cu.sso.server.cache.InMemoryCache;
 import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.store.LoginBindingStore;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import tools.jackson.databind.ObjectMapper;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,25 +21,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class LoginStateBindingServiceTest {
 
-    @TempDir
-    Path tempDir;
-
     @Test
-    void bindsLoginStateToHttpOnlyBrowserCookie() throws Exception {
-        Path database = Files.createTempFile(tempDir, "login-binding", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        new ResourceDatabasePopulator(new ClassPathResource("db/schema.sql")).execute(dataSource);
-        JdbcClient jdbcClient = JdbcClient.create(dataSource);
-        long now = Instant.now().getEpochSecond();
-        jdbcClient.sql("""
-                INSERT INTO login_state (login_state_id, stage, created_at, expires_at)
-                VALUES ('LS_1', 'WAIT_STEP1_AUTHN', :now, :expiresAt)
-                """).param("now", now).param("expiresAt", now + 3600).update();
+    void bindsLoginStateToHttpOnlyBrowserCookie() {
+        InMemoryCache cache = new InMemoryCache(new ObjectMapper(), 1000);
+        LoginBindingStore bindingStore = new LoginBindingStore(cache, new CacheKeyFactory("ih"));
         LoginState loginState = new LoginState();
         loginState.setLoginStateId("LS_1");
-        loginState.setExpiresAt(now + 3600);
-        LoginStateBindingService service = new LoginStateBindingService(jdbcClient);
+        loginState.setExpiresAt(Instant.now().getEpochSecond() + 3600);
+        LoginStateBindingService service = new LoginStateBindingService(bindingStore);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         service.bind(loginState, response);
@@ -58,5 +44,9 @@ class LoginStateBindingServiceTest {
         MockHttpServletRequest otherBrowser = new MockHttpServletRequest();
         otherBrowser.setCookies(new jakarta.servlet.http.Cookie("idaas_login_flow", "other-token"));
         assertThat(service.verify(loginState, otherBrowser)).isFalse();
+
+        service.clear(loginState, new MockHttpServletResponse());
+        assertThat(service.verify(loginState, request)).isFalse();
+        cache.close();
     }
 }

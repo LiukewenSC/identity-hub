@@ -1,8 +1,9 @@
 package com.cu.sso.server.saml;
 
-import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.repository.LoginStateRepository;
+import com.cu.sso.server.TestLoginStates;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.service.ListAuthResult;
+import com.cu.sso.server.store.LoginStateStore;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,7 @@ class DefaultSamlSourceSeedTest {
     @Autowired
     LoginService loginService;
     @Autowired
-    LoginStateRepository loginStateRepository;
+    LoginStateStore loginStateStore;
     @Autowired
     ObjectMapper objectMapper;
 
@@ -44,9 +45,9 @@ class DefaultSamlSourceSeedTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
         LoginInitResult init = loginService.initLoginState(null, request, response);
-        LoginState loginState = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();
+        LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
-        ListAuthResult sources = loginService.listFirstAuthns(loginState);
+        ListAuthResult sources = loginService.listFirstAuthns(context);
 
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("saml");

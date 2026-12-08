@@ -3,7 +3,7 @@ package com.cu.sso.server.service.impl;
 import com.cu.sso.server.model.LoginSession;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.repository.LoginSessionRepository;
+import com.cu.sso.server.store.LoginSessionStore;
 import com.cu.sso.user.directory.UserDirectory;
 import com.cu.sso.user.directory.UserView;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,7 +27,7 @@ class LoginFlowEngineTest {
 
     @Test
     void createsSessionWithUsernameFromUserDirectory() {
-        LoginSessionRepository sessionRepository = mock(LoginSessionRepository.class);
+        LoginSessionStore sessionStore = mock(LoginSessionStore.class);
         UserDirectory userDirectory = mock(UserDirectory.class);
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);
@@ -41,13 +41,13 @@ class LoginFlowEngineTest {
         state.setStage(LoginStage.WAIT_STEP1_AUTHN);
         state.setUserId(1L);
         state.setExpiresAt(Long.MAX_VALUE);
-        LoginFlowEngine engine = new LoginFlowEngine(state, sessionRepository, userDirectory, request, 7200);
+        LoginFlowEngine engine = new LoginFlowEngine(state, sessionStore, userDirectory, request, 7200);
 
         LoginStage stage = engine.next(LoginStage.WAIT_STEP1_AUTHN);
 
         assertThat(stage).isEqualTo(LoginStage.LOGIN_COMPLETE);
         ArgumentCaptor<LoginSession> captor = ArgumentCaptor.forClass(LoginSession.class);
-        verify(sessionRepository).save(captor.capture());
+        verify(sessionStore).save(captor.capture());
         LoginSession session = captor.getValue();
         assertThat(session.getUsername()).isEqualTo("admin");
         assertThat(session.getUserId()).isEqualTo(1L);

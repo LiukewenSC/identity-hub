@@ -32,6 +32,9 @@ public class LoginState {
     /** 当前已认证用户的数字 ID；第一步认证成功后写入，undo 时清空。 */
     private Long userId;
 
+    /** 认证轮次：undo 时递增，用于使旧认证轨迹失效。 */
+    private int authEpoch;
+
     /** 本登录态允许的第一步认证源 UUID 白名单；list_first_authns 时写入。 */
     private List<String> requireStep1Authns;
 
@@ -122,6 +125,14 @@ public class LoginState {
 
     public void setUserId(Long userId) {
         this.userId = userId;
+    }
+
+    public int getAuthEpoch() {
+        return authEpoch;
+    }
+
+    public void setAuthEpoch(int authEpoch) {
+        this.authEpoch = authEpoch;
     }
 
     public List<String> getRequireStep1Authns() {

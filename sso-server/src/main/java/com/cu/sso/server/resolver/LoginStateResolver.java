@@ -1,16 +1,16 @@
 package com.cu.sso.server.resolver;
 
+import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.exception.LoginStateException;
 import com.cu.sso.server.filter.CachedBodyRequestWrapper;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.repository.LoginSessionRepository;
-import com.cu.sso.server.repository.LoginStateRepository;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.service.impl.LoginStateBindingService;
 import com.cu.sso.server.service.impl.SessionCookieManager;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import com.cu.sso.server.store.LoginSessionStore;
+import com.cu.sso.server.store.LoginStateStore;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.MethodParameter;
 import org.springframework.stereotype.Component;
@@ -18,6 +18,8 @@ import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 登录态参数解析器：从 GET 查询参数或 POST JSON body 中提取 loginStateId，
@@ -29,11 +31,11 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 @Component
 public class LoginStateResolver implements HandlerMethodArgumentResolver {
 
-    /** 登录态仓储。 */
-    private final LoginStateRepository loginStateRepository;
+    /** 登录态缓存 Store。 */
+    private final LoginStateStore loginStateStore;
 
-    /** 登录会话仓储，用于校验绑定会话仍然存在。 */
-    private final LoginSessionRepository loginSessionRepository;
+    /** 登录会话缓存 Store。 */
+    private final LoginSessionStore loginSessionStore;
 
     /** 会话 cookie 读写器，用于比对绑定会话。 */
     private final SessionCookieManager sessionCookieManager;
@@ -44,13 +46,13 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
     /** JSON 解析器，用于从请求体提取 loginStateId。 */
     private final ObjectMapper objectMapper;
 
-    public LoginStateResolver(LoginStateRepository loginStateRepository,
-                              LoginSessionRepository loginSessionRepository,
+    public LoginStateResolver(LoginStateStore loginStateStore,
+                              LoginSessionStore loginSessionStore,
                               SessionCookieManager sessionCookieManager,
                               LoginStateBindingService loginStateBindingService,
                               ObjectMapper objectMapper) {
-        this.loginStateRepository = loginStateRepository;
-        this.loginSessionRepository = loginSessionRepository;
+        this.loginStateStore = loginStateStore;
+        this.loginSessionStore = loginSessionStore;
         this.sessionCookieManager = sessionCookieManager;
         this.loginStateBindingService = loginStateBindingService;
         this.objectMapper = objectMapper;
@@ -87,9 +89,10 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
             throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE_FORMAT);
         }
 
-        // 3. 仓储查询同时过滤 expires_at，已过期与不存在都会按无效登录态处理。
-        LoginState loginState = loginStateRepository.findById(loginStateId)
+        // 3. 缓存读取同时按 TTL 过滤，已过期与不存在都会按无效登录态处理。
+        CacheEntry<LoginState> entry = loginStateStore.findById(loginStateId)
                 .orElseThrow(() -> new LoginStateException(ErrorCode.INVALID_LOGIN_STATE));
+        LoginState loginState = entry.value();
 
         // 4. FINISHED 表示结果已被消费，不能再次查询步骤或继续操作。
         if (LoginStage.isFinal(loginState.getStage())) {
@@ -108,14 +111,14 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
             if (cookieSessionId == null || !cookieSessionId.equals(loginState.getBindSessionId())) {
                 throw new LoginStateException(ErrorCode.SESSION_BINDING_MISMATCH);
             }
-            // 再查一次会话，防止 cookie 虽匹配但数据库中的会话已过期或被删除。
-            if (loginSessionRepository.findById(cookieSessionId).isEmpty()) {
+            // 再查一次会话，防止 cookie 虽匹配但缓存中的会话已过期、被删除或被用户撤销。
+            if (loginSessionStore.findById(cookieSessionId).isEmpty()) {
                 throw new LoginStateException(ErrorCode.SESSION_NOT_FOUND);
             }
         }
 
-        // 解析器返回完整聚合，由各服务方法自行校验当前阶段是否允许对应操作。
-        return loginState;
+        // 解析器返回完整聚合与 revision，由各服务方法自行校验阶段并做 CAS。
+        return new LoginStateContext(loginState, entry.revision());
     }
 
     /** 从缓存的 JSON 请求体中读取 loginStateId 字段；解析失败返回 null。 */

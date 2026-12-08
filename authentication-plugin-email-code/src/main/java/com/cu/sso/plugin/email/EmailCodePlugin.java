@@ -34,7 +34,7 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
     private static final String USER_IS_ARCHIVED = "USER_IS_ARCHIVED";
 
     private final UserDirectory userDirectory;
-    private final EmailCodeChallengeRepository challengeRepository;
+    private final EmailCodeChallengeStore challengeStore;
     private final EmailCodeGenerator codeGenerator;
     private final EmailCodeHasher codeHasher;
     private final EmailCodeSender emailCodeSender;
@@ -43,22 +43,22 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
     private int traceTtlSeconds = FALLBACK_TRACE_TTL_SECONDS;
 
     public EmailCodePlugin(UserDirectory userDirectory,
-                           EmailCodeChallengeRepository challengeRepository,
+                           EmailCodeChallengeStore challengeStore,
                            EmailCodeGenerator codeGenerator,
                            EmailCodeHasher codeHasher,
                            EmailCodeSender emailCodeSender) {
-        this(userDirectory, challengeRepository, codeGenerator, codeHasher, emailCodeSender,
+        this(userDirectory, challengeStore, codeGenerator, codeHasher, emailCodeSender,
                 Clock.systemUTC());
     }
 
     public EmailCodePlugin(UserDirectory userDirectory,
-                           EmailCodeChallengeRepository challengeRepository,
+                           EmailCodeChallengeStore challengeStore,
                            EmailCodeGenerator codeGenerator,
                            EmailCodeHasher codeHasher,
                            EmailCodeSender emailCodeSender,
                            Clock clock) {
         this.userDirectory = userDirectory;
-        this.challengeRepository = challengeRepository;
+        this.challengeStore = challengeStore;
         this.codeGenerator = codeGenerator;
         this.codeHasher = codeHasher;
         this.emailCodeSender = emailCodeSender;
@@ -69,7 +69,6 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
     public void initialize(PluginBootstrap bootstrap) {
         this.traceTtlSeconds = bootstrap.traceTtlSeconds() > 0
                 ? bootstrap.traceTtlSeconds() : FALLBACK_TRACE_TTL_SECONDS;
-        challengeRepository.initializeSchema();
     }
 
     @Override
@@ -120,7 +119,7 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         }
 
         long now = Instant.now(clock).getEpochSecond();
-        Optional<EmailCodeChallenge> existing = challengeRepository.findByTraceId(trace.getTraceId());
+        Optional<EmailCodeChallenge> existing = challengeStore.findByTraceId(trace.getTraceId());
         if (existing.isPresent()
                 && existing.get().getLastSentAt() + config.getResendIntervalSeconds() > now) {
             throw new AuthenticationPluginException(
@@ -139,13 +138,13 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         long codeExpiresAt = now + Math.min(config.getCodeTtlSeconds(), traceTtlSeconds);
         challenge.setExpiresAt(Math.min(codeExpiresAt, trace.getExpiresAt()));
         challenge.setLastSentAt(now);
-        challengeRepository.saveOrReplace(challenge);
+        challengeStore.saveOrReplace(challenge);
 
         try {
             emailCodeSender.send(config, new EmailCodeMessage(email, config.getSubject(), body(code, config)));
         } catch (RuntimeException e) {
             // 邮件未发出时删除刚写入的挑战，避免用户拿到一个永远不会到达的验证码状态。
-            challengeRepository.deleteByTraceId(trace.getTraceId());
+            challengeStore.deleteByTraceId(trace.getTraceId());
             if (e instanceof AuthenticationPluginException pluginException) {
                 throw pluginException;
             }
@@ -168,7 +167,7 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
             return invalidCode();
         }
 
-        Optional<EmailCodeChallenge> existing = challengeRepository.findByTraceId(trace.getTraceId());
+        Optional<EmailCodeChallenge> existing = challengeStore.findByTraceId(trace.getTraceId());
         if (existing.isEmpty()) {
             return invalidCode();
         }
@@ -186,11 +185,11 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         }
 
         if (!email.equals(challenge.getEmail())) {
-            challengeRepository.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
+            challengeStore.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
             return attemptsOrInvalid(trace.getTraceId(), config);
         }
         if (!codeHasher.matches(challenge.getCodeSalt(), code, challenge.getCodeHash())) {
-            challengeRepository.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
+            challengeStore.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
             return attemptsOrInvalid(trace.getTraceId(), config);
         }
 
@@ -204,7 +203,7 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
                     accountStatusWireCode(account), AUTHENTICATION_FAILED);
         }
 
-        if (challengeRepository.consume(trace.getTraceId(), now) != 1) {
+        if (challengeStore.consume(trace.getTraceId(), now) != 1) {
             return invalidCode();
         }
         AuthResult result = AuthResult.success(account.getUsername(), account.getId(),
@@ -214,7 +213,7 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
     }
 
     private AuthResult attemptsOrInvalid(String traceId, EmailCodePluginConfig config) {
-        return challengeRepository.findByTraceId(traceId)
+        return challengeStore.findByTraceId(traceId)
                 .filter(challenge -> challenge.getAttempts() >= config.getMaxAttempts())
                 .map(challenge -> attemptsExceeded())
                 .orElseGet(this::invalidCode);

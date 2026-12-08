@@ -7,7 +7,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 /**
- * 短信插件必须保持独立：不得引用主模块的领域实体、仓储、服务或异常类型。
+ * 短信插件必须保持独立：不得引用主模块的领域实体、服务或异常类型。
  *
  * @author kewen
  * @since 2026-12-07

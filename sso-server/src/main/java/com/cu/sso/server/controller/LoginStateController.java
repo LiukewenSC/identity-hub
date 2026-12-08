@@ -4,7 +4,7 @@ import com.cu.sso.server.controller.dto.InitLoginStateRequest;
 import com.cu.sso.server.controller.dto.InitLoginStateResponse;
 import com.cu.sso.server.controller.dto.QueryStepsResponse;
 import com.cu.sso.server.model.ApiResult;
-import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.model.LoginSteps;
 import com.cu.sso.server.resolver.LoginStateParam;
 import com.cu.sso.server.service.LoginInitResult;
@@ -45,14 +45,14 @@ public class LoginStateController {
 
     /** 查询当前登录步骤快照。 */
     @GetMapping("/query_steps")
-    public ApiResult<QueryStepsResponse> querySteps(@LoginStateParam LoginState loginState) {
-        return ApiResult.ok(new QueryStepsResponse(loginService.querySteps(loginState)));
+    public ApiResult<QueryStepsResponse> querySteps(@LoginStateParam LoginStateContext context) {
+        return ApiResult.ok(new QueryStepsResponse(loginService.querySteps(context)));
     }
 
     /** 撤销第一步认证：仅 WAIT_STEP2_AUTHN 阶段可用。 */
     @PostMapping("/undo_step1_authn")
-    public ApiResult<QueryStepsResponse> undoStep1Authn(@LoginStateParam LoginState loginState) {
-        LoginSteps steps = loginService.undoStep1Authn(loginState);
+    public ApiResult<QueryStepsResponse> undoStep1Authn(@LoginStateParam LoginStateContext context) {
+        LoginSteps steps = loginService.undoStep1Authn(context);
         return ApiResult.ok(new QueryStepsResponse(steps));
     }
 }

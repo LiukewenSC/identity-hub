@@ -5,7 +5,7 @@ import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.server.controller.dto.FetchResultResponse;
 import com.cu.sso.server.controller.dto.FinishAuthResult;
 import com.cu.sso.server.controller.dto.LogoutResponse;
-import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.model.LoginStateContext;
 import com.cu.sso.server.model.LoginSteps;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -29,23 +29,24 @@ public interface LoginService {
                                    HttpServletResponse response);
 
     /** 返回当前登录步骤快照（只读）。 */
-    LoginSteps querySteps(LoginState loginState);
+    LoginSteps querySteps(LoginStateContext context);
 
     /** 回退第一步认证：仅 WAIT_STEP2_AUTHN 阶段可用，清空已认证的中间字段并回到第一步。 */
-    LoginSteps undoStep1Authn(LoginState loginState);
+    LoginSteps undoStep1Authn(LoginStateContext context);
 
     /** 列出可用的第一步认证源：仅 WAIT_STEP1_AUTHN 阶段可用，同时写入本次登录的认证源白名单。 */
-    ListAuthResult listFirstAuthns(LoginState loginState);
+    ListAuthResult listFirstAuthns(LoginStateContext context);
 
     /** 发起第一步认证：仅 WAIT_STEP1_AUTHN 阶段可用；校验认证源后创建 PENDING 轨迹并返回入口 URL。 */
-    BeginAuthResult beginFirstAuth(LoginState loginState, String authenticationPluginInstanceId, String redirectUri);
+    BeginAuthResult beginFirstAuth(LoginStateContext context, String authenticationPluginInstanceId,
+                                   String redirectUri);
 
-    /** 完成第一步认证：仅 WAIT_STEP1_AUTHN 阶段可用；原子消费 trace、校验用户状态并推进状态机。 */
-    FinishAuthResult finishFirstAuth(LoginState loginState, String traceId,
+    /** 完成第一步认证：仅 WAIT_STEP1_AUTHN 阶段可用；校验 trace、推进状态机并以登录态 CAS 提交。 */
+    FinishAuthResult finishFirstAuth(LoginStateContext context, String traceId,
                                      HttpServletRequest request, HttpServletResponse response);
 
-    /** 获取登录结果：仅 LOGIN_COMPLETE 阶段可用；生成 CSRD 并把登录态置为 FINISHED（一次性消费）。 */
-    FetchResultResponse fetchResult(LoginState loginState,
+    /** 获取登录结果：仅 LOGIN_COMPLETE 阶段可用；生成 CSRD 并把登录态 CAS 置为 FINISHED。 */
+    FetchResultResponse fetchResult(LoginStateContext context,
                                     HttpServletRequest request, HttpServletResponse response);
 
     /** 登出：删除绑定的登录会话并清理会话 cookie。 */

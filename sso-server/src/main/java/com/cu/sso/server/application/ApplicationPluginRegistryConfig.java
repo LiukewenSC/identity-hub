@@ -4,6 +4,7 @@ import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
 import com.cu.sso.application.core.DefaultApplicationPluginRegistry;
 import com.cu.sso.application.core.host.ApplicationPluginBootstrap;
+import com.cu.sso.core.cache.CacheFactory;
 import com.cu.sso.server.config.AppProperties;
 import java.util.List;
 import java.util.Map;
@@ -28,13 +29,14 @@ public class ApplicationPluginRegistryConfig {
     }
 
     /**
-     * 交付给应用插件的运行时上下文。插件用同一个 DataSource 访问自己的私有表，
-     * 因此其写入被宿主事务覆盖。
+     * 交付给应用插件的运行时上下文。短期协议状态通过 scoped cache 读写，
+     * 只有持久密钥等数据才使用同一个 DataSource。
      */
     @Bean
-    public ApplicationPluginBootstrap applicationPluginBootstrap(DataSource dataSource, AppProperties appProperties) {
+    public ApplicationPluginBootstrap applicationPluginBootstrap(DataSource dataSource, AppProperties appProperties,
+                                                                 CacheFactory cacheFactory) {
         return new ApplicationPluginBootstrap(dataSource, Map.of(
                 "authorization-code-ttl-seconds", String.valueOf(appProperties.getOauthCodeTtlSeconds()),
-                "access-token-ttl-seconds", String.valueOf(appProperties.getAccessTokenTtlSeconds())));
+                "access-token-ttl-seconds", String.valueOf(appProperties.getAccessTokenTtlSeconds())), cacheFactory);
     }
 }

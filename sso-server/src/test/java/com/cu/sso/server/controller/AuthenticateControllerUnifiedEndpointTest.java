@@ -11,8 +11,9 @@ import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
-import com.cu.sso.server.repository.AuthTraceRepository;
+import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
+import com.cu.sso.server.store.AuthTraceStore;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -43,7 +44,7 @@ class AuthenticateControllerUnifiedEndpointTest {
 
     private AuthenticationPluginInstanceRepository instanceRepository;
     private PluginRegistry pluginRegistry;
-    private AuthTraceRepository traceRepository;
+    private AuthTraceStore traceStore;
     private InlineAuthenticationPlugin passwordPlugin;
     private VerificationCodeAuthenticationPlugin codePlugin;
     private AuthenticationPlugin unsupportedPlugin;
@@ -53,7 +54,7 @@ class AuthenticateControllerUnifiedEndpointTest {
     void setUp() {
         instanceRepository = mock(AuthenticationPluginInstanceRepository.class);
         pluginRegistry = mock(PluginRegistry.class);
-        traceRepository = mock(AuthTraceRepository.class);
+        traceStore = mock(AuthTraceStore.class);
         passwordPlugin = mock(InlineAuthenticationPlugin.class);
         codePlugin = mock(VerificationCodeAuthenticationPlugin.class);
         unsupportedPlugin = mock(AuthenticationPlugin.class);
@@ -78,7 +79,7 @@ class AuthenticateControllerUnifiedEndpointTest {
 
         mockMvc = MockMvcBuilders.standaloneSetup(new AuthenticateController(
                         pluginRegistry, instanceRepository,
-                        new AuthenticationCompletionService(traceRepository)))
+                        new AuthenticationCompletionService(traceStore)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }
@@ -122,7 +123,7 @@ class AuthenticateControllerUnifiedEndpointTest {
 
     @Test
     void rejectsVerificationCodeCredentialForPasswordPlugin() throws Exception {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(passwordTrace())));
         stubCredentialFailure(passwordPlugin);
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/password/authenticate")
@@ -138,7 +139,7 @@ class AuthenticateControllerUnifiedEndpointTest {
 
     @Test
     void rejectsPasswordCredentialForVerificationCodePlugin() throws Exception {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(emailTrace())));
         stubCredentialFailure(codePlugin);
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/authenticate")
@@ -153,7 +154,7 @@ class AuthenticateControllerUnifiedEndpointTest {
 
     @Test
     void rejectsMissingCredential() throws Exception {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(passwordTrace())));
         stubCredentialFailure(passwordPlugin);
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/password/authenticate")
@@ -167,7 +168,7 @@ class AuthenticateControllerUnifiedEndpointTest {
 
     @Test
     void rejectsUnknownCredentialType() throws Exception {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(passwordTrace())));
         stubCredentialFailure(passwordPlugin);
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/password/authenticate")
@@ -182,7 +183,7 @@ class AuthenticateControllerUnifiedEndpointTest {
 
     @Test
     void rejectsMissingPasswordFields() throws Exception {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(passwordTrace())));
         stubCredentialFailure(passwordPlugin);
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/password/authenticate")
@@ -197,7 +198,7 @@ class AuthenticateControllerUnifiedEndpointTest {
 
     @Test
     void rejectsMissingVerificationCodeFields() throws Exception {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(emailTrace())));
         stubCredentialFailure(codePlugin);
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/authenticate")
@@ -227,7 +228,7 @@ class AuthenticateControllerUnifiedEndpointTest {
 
     @Test
     void returnsPluginFailureWithoutRecordingIdentity() throws Exception {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(emailTrace())));
         when(codePlugin.authenticate(any(AuthCredentialRequest.class), any()))
                 .thenReturn(AuthResult.failure(
                         PluginErrorCode.VERIFICATION_CODE_INVALID, "Invalid code"));
@@ -243,8 +244,7 @@ class AuthenticateControllerUnifiedEndpointTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("VERIFICATION_CODE_INVALID"));
 
-        verify(traceRepository, never()).updateAuthResult(any(), any(), anyLong(), any(), any(),
-                org.mockito.ArgumentMatchers.anyBoolean());
+        verify(traceStore, never()).replace(any(), anyString());
     }
 
     @Test
@@ -270,7 +270,7 @@ class AuthenticateControllerUnifiedEndpointTest {
     void rejectsConsumedTraceOnReplay() throws Exception {
         AuthTrace consumed = emailTrace();
         consumed.setStatus(TraceStatus.CONSUMED);
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(consumed));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(consumed)));
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/authenticate")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -298,19 +298,21 @@ class AuthenticateControllerUnifiedEndpointTest {
     }
 
     private void stubPasswordSuccess() {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(passwordTrace())));
         when(passwordPlugin.authenticate(any(AuthCredentialRequest.class), any()))
                 .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator"));
-        when(traceRepository.updateAuthResult("trace-1", "admin", 1L,
-                "Administrator", null, true)).thenReturn(1);
+        when(traceStore.replace(any(), anyString())).thenReturn(true);
     }
 
     private void stubVerificationCodeSuccess() {
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(emailTrace())));
         when(codePlugin.authenticate(any(AuthCredentialRequest.class), any()))
                 .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator"));
-        when(traceRepository.updateAuthResult("trace-1", "admin", 1L,
-                "Administrator", null, true)).thenReturn(1);
+        when(traceStore.replace(any(), anyString())).thenReturn(true);
+    }
+
+    private CacheEntry<AuthTrace> entry(AuthTrace trace) {
+        return new CacheEntry<>(trace, "rev");
     }
 
     private AuthTrace passwordTrace() {

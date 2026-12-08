@@ -31,7 +31,7 @@ class SamlPluginTest {
     private static SamlTestSupport.TestIdentity idp;
     private static SamlTestSupport.TestIdentity idpB;
 
-    private final SamlAuthContextRepository contextRepository = mock(SamlAuthContextRepository.class);
+    private final SamlAuthContextStore contextStore = mock(SamlAuthContextStore.class);
     private final SamlProtocolContextService contextService = mock(SamlProtocolContextService.class);
     private final SamlAuthnRequestBuilder requestBuilder = mock(SamlAuthnRequestBuilder.class);
     private final SamlResponseParser responseParser = mock(SamlResponseParser.class);
@@ -51,7 +51,7 @@ class SamlPluginTest {
     @BeforeEach
     void setUp() {
         source = source("saml-instance");
-        plugin = new SamlPlugin(contextRepository, contextService, requestBuilder, responseParser,
+        plugin = new SamlPlugin(contextStore, contextService, requestBuilder, responseParser,
                 signatureValidator, responseValidator, identityExtractor, externalIdentityResolver);
         plugin.initialize(new PluginBootstrap(null, 3600, Map.of()));
     }
@@ -63,17 +63,17 @@ class SamlPluginTest {
         when(requestBuilder.build(any(SamlPluginConfig.class), eq(context))).thenReturn("http://idp/sso");
 
         assertThat(plugin.buildAuthUrl(source, "trace-1", null)).isEqualTo("http://idp/sso");
-        verify(contextRepository).save(context);
+        verify(contextStore).save(context);
     }
 
     @Test
     void resolveTraceIdIsReadOnlyAndRequiresBrowserCookie() {
-        when(contextRepository.findByState("relay-1")).thenReturn(Optional.of(context("trace-1", "relay-1")));
+        when(contextStore.findByState("relay-1")).thenReturn(Optional.of(context("trace-1", "relay-1")));
 
         assertThat(plugin.resolveTraceId(request(Map.of(
                 "RelayState", "relay-1", "SAMLResponse", "response"),
                 Map.of("saml_relay_state", "relay-1")))).contains("trace-1");
-        verify(contextRepository, never()).consumeByState(any());
+        verify(contextStore, never()).consumeByState(any());
     }
 
     @Test
@@ -84,12 +84,12 @@ class SamlPluginTest {
         assertThatThrownBy(() -> plugin.resolveTraceId(request(
                 Map.of("RelayState", "relay-1"), Map.of("saml_relay_state", "other"))))
                 .isInstanceOf(AuthenticationPluginException.class);
-        verify(contextRepository, never()).findByState(any());
+        verify(contextStore, never()).findByState(any());
     }
 
     @Test
     void resolveTraceIdRejectsExpiredContext() {
-        when(contextRepository.findByState("relay-1")).thenReturn(Optional.empty());
+        when(contextStore.findByState("relay-1")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> plugin.resolveTraceId(request(
                 Map.of("RelayState", "relay-1"), Map.of("saml_relay_state", "relay-1"))))
@@ -101,7 +101,7 @@ class SamlPluginTest {
         SamlAuthContext context = context("trace-1", "relay-1");
         Response response = mock(Response.class);
         Assertion assertion = mock(Assertion.class);
-        when(contextRepository.findByState("relay-1")).thenReturn(Optional.of(context));
+        when(contextStore.findByState("relay-1")).thenReturn(Optional.of(context));
         when(responseParser.parse("response")).thenReturn(response);
         when(responseValidator.validate(eq(response), any(SamlPluginConfig.class), eq("_request-1")))
                 .thenReturn(assertion);
@@ -109,7 +109,7 @@ class SamlPluginTest {
         when(identityExtractor.extractAttribute(assertion, "displayName")).thenReturn(null);
         when(identityExtractor.resolveLocalUser(source, "admin", externalIdentityResolver))
                 .thenReturn(new AuthenticatedPrincipal(1L, "E0001", "admin", "Administrator"));
-        when(contextRepository.consumeByState("relay-1")).thenReturn(1);
+        when(contextStore.consumeByState("relay-1")).thenReturn(1);
 
         AuthResult result = plugin.evaluateCallback(request(Map.of(
                 "RelayState", "relay-1", "SAMLResponse", "response"),
@@ -122,7 +122,7 @@ class SamlPluginTest {
         assertThat(result.getDisplayName()).isEqualTo("Administrator");
         assertThat(result.getExternalSubject()).isEqualTo("admin");
         verify(signatureValidator).validate(eq(response), any(SamlPluginConfig.class));
-        verify(contextRepository).consumeByState("relay-1");
+        verify(contextStore).consumeByState("relay-1");
     }
 
     @Test
@@ -130,7 +130,7 @@ class SamlPluginTest {
         SamlAuthContext context = context("trace-1", "relay-1");
         Response response = mock(Response.class);
         Assertion assertion = mock(Assertion.class);
-        when(contextRepository.findByState("relay-1")).thenReturn(Optional.of(context));
+        when(contextStore.findByState("relay-1")).thenReturn(Optional.of(context));
         when(responseParser.parse("response")).thenReturn(response);
         when(responseValidator.validate(eq(response), any(SamlPluginConfig.class), eq("_request-1")))
                 .thenReturn(assertion);
@@ -138,7 +138,7 @@ class SamlPluginTest {
         when(identityExtractor.extractAttribute(assertion, "displayName")).thenReturn("SAML Admin");
         when(identityExtractor.resolveLocalUser(source, "admin", externalIdentityResolver))
                 .thenReturn(new AuthenticatedPrincipal(1L, "E0001", "admin", "Administrator"));
-        when(contextRepository.consumeByState("relay-1")).thenReturn(1);
+        when(contextStore.consumeByState("relay-1")).thenReturn(1);
 
         AuthResult result = plugin.evaluateCallback(request(Map.of(
                 "RelayState", "relay-1", "SAMLResponse", "response"),
@@ -152,7 +152,7 @@ class SamlPluginTest {
         SamlAuthContext context = context("trace-1", "relay-1");
         Response response = mock(Response.class);
         Assertion assertion = mock(Assertion.class);
-        when(contextRepository.findByState("relay-1")).thenReturn(Optional.of(context));
+        when(contextStore.findByState("relay-1")).thenReturn(Optional.of(context));
         when(responseParser.parse("response")).thenReturn(response);
         when(responseValidator.validate(eq(response), any(SamlPluginConfig.class), eq("_request-1")))
                 .thenReturn(assertion);
@@ -160,7 +160,7 @@ class SamlPluginTest {
         when(identityExtractor.extractAttribute(assertion, "displayName")).thenReturn(null);
         when(identityExtractor.resolveLocalUser(source, "admin", externalIdentityResolver))
                 .thenReturn(new AuthenticatedPrincipal(1L, "E0001", "admin", "Administrator"));
-        when(contextRepository.consumeByState("relay-1")).thenReturn(0);
+        when(contextStore.consumeByState("relay-1")).thenReturn(0);
 
         assertThatThrownBy(() -> plugin.evaluateCallback(request(Map.of(
                 "RelayState", "relay-1", "SAMLResponse", "response"),
@@ -170,7 +170,7 @@ class SamlPluginTest {
 
     @Test
     void evaluateCallbackRejectsContextOfAnotherTraceBeforeParsing() {
-        when(contextRepository.findByState("relay-1")).thenReturn(Optional.of(context("trace-2", "relay-1")));
+        when(contextStore.findByState("relay-1")).thenReturn(Optional.of(context("trace-2", "relay-1")));
 
         assertThatThrownBy(() -> plugin.evaluateCallback(request(Map.of(
                 "RelayState", "relay-1", "SAMLResponse", "response"),
@@ -181,7 +181,7 @@ class SamlPluginTest {
 
     @Test
     void evaluateCallbackRejectsMissingResponseBeforeParsing() {
-        when(contextRepository.findByState("relay-1")).thenReturn(Optional.of(context("trace-1", "relay-1")));
+        when(contextStore.findByState("relay-1")).thenReturn(Optional.of(context("trace-1", "relay-1")));
 
         assertThatThrownBy(() -> plugin.evaluateCallback(request(Map.of(
                 "RelayState", "relay-1"), Map.of("saml_relay_state", "relay-1")), traceView("trace-1")))
@@ -217,12 +217,13 @@ class SamlPluginTest {
     }
 
     @Test
-    void evaluateCallbackWorksEndToEndWithRealProtocolComponents() {        InMemoryRepository repository = new InMemoryRepository();
+    void evaluateCallbackWorksEndToEndWithRealProtocolComponents() {
+        InMemoryStore store = new InMemoryStore();
         SamlAuthContext context = context("trace-1", "relay-1");
-        repository.save(context);
+        store.save(context);
         when(externalIdentityResolver.resolve(any(AuthenticationPluginInstanceView.class), eq("admin")))
                 .thenReturn(Optional.of(new AuthenticatedPrincipal(1L, "E0001", "admin", "Administrator")));
-        SamlPlugin realPlugin = new SamlPlugin(repository, new SamlProtocolContextService(),
+        SamlPlugin realPlugin = new SamlPlugin(store, new SamlProtocolContextService(),
                 new SamlAuthnRequestBuilder(), new SamlResponseParser(), new SamlSignatureValidator(),
                 new SamlResponseValidator(), new SamlIdentityExtractor(), externalIdentityResolver);
         realPlugin.initialize(new PluginBootstrap(null, 3600, Map.of()));
@@ -238,7 +239,7 @@ class SamlPluginTest {
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
         assertThat(result.getDisplayName()).isEqualTo("Administrator");
-        assertThat(repository.findByState("relay-1")).isEmpty();
+        assertThat(store.findByState("relay-1")).isEmpty();
 
         assertThatThrownBy(() -> realPlugin.evaluateCallback(request(Map.of(
                 "RelayState", "relay-1", "SAMLResponse", encoded),
@@ -282,13 +283,9 @@ class SamlPluginTest {
                 """.formatted(idpSsoUrl, spEntityId, certificateBase64));
     }
 
-    private static final class InMemoryRepository implements SamlAuthContextRepository {
+    private static final class InMemoryStore implements SamlAuthContextStore {
 
         private final java.util.Map<String, SamlAuthContext> contexts = new java.util.concurrent.ConcurrentHashMap<>();
-
-        @Override
-        public void initializeSchema() {
-        }
 
         @Override
         public void save(SamlAuthContext context) {
@@ -303,11 +300,6 @@ class SamlPluginTest {
         @Override
         public int consumeByState(String state) {
             return contexts.remove(state) == null ? 0 : 1;
-        }
-
-        @Override
-        public void deleteByTraceId(String traceId) {
-            contexts.values().removeIf(context -> context.getTraceId().equals(traceId));
         }
     }
 }

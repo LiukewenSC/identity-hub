@@ -11,9 +11,10 @@ import com.cu.sso.application.core.model.KeyValue;
 import com.cu.sso.server.application.ApplicationAuthorizationService;
 import com.cu.sso.server.application.ApplicationSessionViewFactory;
 import com.cu.sso.server.model.LoginStage;
+import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.model.LoginState;
 import com.cu.sso.server.model.LoginSteps;
-import com.cu.sso.server.repository.LoginStateRepository;
+import com.cu.sso.server.store.LoginStateStore;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,6 +28,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -44,7 +46,7 @@ class ApplicationAuthorizeControllerTest {
     private ApplicationPluginRegistry pluginRegistry;
     private ApplicationRegistry applicationRegistry;
     private LoginService loginService;
-    private LoginStateRepository loginStateRepository;
+    private LoginStateStore loginStateStore;
     private ApplicationSessionViewFactory sessionViewFactory;
     private ApplicationPlugin plugin;
     private ApplicationPluginInstanceView application;
@@ -55,14 +57,14 @@ class ApplicationAuthorizeControllerTest {
         pluginRegistry = mock(ApplicationPluginRegistry.class);
         applicationRegistry = mock(ApplicationRegistry.class);
         loginService = mock(LoginService.class);
-        loginStateRepository = mock(LoginStateRepository.class);
+        loginStateStore = mock(LoginStateStore.class);
         sessionViewFactory = mock(ApplicationSessionViewFactory.class);
         plugin = mock(ApplicationPlugin.class);
         application = new ApplicationPluginInstanceView("app_oidc", "client_50d901b5844247df", "oidc",
                 "OIDC App", "{}");
 
         ApplicationAuthorizationService service = new ApplicationAuthorizationService(
-                pluginRegistry, applicationRegistry, loginService, loginStateRepository,
+                pluginRegistry, applicationRegistry, loginService, loginStateStore,
                 sessionViewFactory);
         mockMvc = MockMvcBuilders.standaloneSetup(new ApplicationAuthorizeController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -124,7 +126,8 @@ class ApplicationAuthorizeControllerTest {
         when(loginService.initLoginState(eq(application), any(ApplicationAuthorizeRequest.class),
                 any(HttpServletRequest.class), any())).thenReturn(
                 new LoginInitResult("LS_1", LoginSteps.fromLoginState(state)));
-        when(loginStateRepository.findById("LS_1")).thenReturn(Optional.of(state));
+        when(loginStateStore.findById("LS_1")).thenReturn(Optional.of(new CacheEntry<>(state, "rev")));
+        when(loginStateStore.replace(any(), anyString())).thenReturn(true);
         when(applicationRegistry.findByApplicationPluginInstanceId("app_oidc")).thenReturn(Optional.of(application));
         when(sessionViewFactory.from(state, application))
                 .thenReturn(new ApplicationSessionView(application, "LS_1", 1L, "E0001", "SS_1",
@@ -139,7 +142,7 @@ class ApplicationAuthorizeControllerTest {
                 .andExpect(redirectedUrl("/callback?code=c1&state=s1"));
 
         assertThat(state.getStage()).isEqualTo(LoginStage.FINISHED);
-        verify(loginStateRepository).update(state);
+        verify(loginStateStore).replace(state, "rev");
     }
 
     private LoginState loginState(LoginStage stage) {

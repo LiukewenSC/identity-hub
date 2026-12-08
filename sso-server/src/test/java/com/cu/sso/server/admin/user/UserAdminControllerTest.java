@@ -1,7 +1,7 @@
 package com.cu.sso.server.admin.user;
 
 import com.cu.sso.server.controller.GlobalExceptionHandler;
-import com.cu.sso.server.repository.LoginSessionRepository;
+import com.cu.sso.server.store.LoginSessionStore;
 import com.cu.sso.user.directory.DepartmentAssignment;
 import com.cu.sso.user.directory.UserDetail;
 import com.cu.sso.user.directory.UserDirectoryException;
@@ -39,13 +39,13 @@ class UserAdminControllerTest {
 
     private final UserManagement userManagement = mock(UserManagement.class);
 
-    private final LoginSessionRepository loginSessionRepository = mock(LoginSessionRepository.class);
+    private final LoginSessionStore loginSessionStore = mock(LoginSessionStore.class);
 
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        UserAdminService service = new UserAdminService(userManagement, loginSessionRepository);
+        UserAdminService service = new UserAdminService(userManagement, loginSessionStore);
         mvc = MockMvcBuilders.standaloneSetup(new UserAdminController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -115,7 +115,7 @@ class UserAdminControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(1));
 
-        verify(loginSessionRepository).deleteByUserId(1L);
+        verify(loginSessionStore).revokeAllForUser(1L);
     }
 
     @Test
@@ -127,7 +127,7 @@ class UserAdminControllerTest {
                         .content("{\"enabled\":true}"))
                 .andExpect(status().isOk());
 
-        verify(loginSessionRepository, never()).deleteByUserId(1L);
+        verify(loginSessionStore, never()).revokeAllForUser(1L);
     }
 
     @Test

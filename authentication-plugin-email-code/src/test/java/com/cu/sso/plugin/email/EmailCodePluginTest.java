@@ -50,7 +50,7 @@ class EmailCodePluginTest {
 
     private final MutableClock clock = new MutableClock(1000);
     private final FakeUserDirectory users = new FakeUserDirectory();
-    private final InMemoryChallengeRepository challenges = new InMemoryChallengeRepository();
+    private final InMemoryChallengeStore challenges = new InMemoryChallengeStore();
     private final CapturingEmailCodeSender sender = new CapturingEmailCodeSender();
     private final EmailCodeHasher hasher = new EmailCodeHasher();
     private final EmailCodePlugin plugin = new EmailCodePlugin(
@@ -354,13 +354,9 @@ class EmailCodePluginTest {
         }
     }
 
-    private static final class InMemoryChallengeRepository implements EmailCodeChallengeRepository {
+    private static final class InMemoryChallengeStore implements EmailCodeChallengeStore {
 
         private final Map<String, EmailCodeChallenge> challenges = new HashMap<>();
-
-        @Override
-        public void initializeSchema() {
-        }
 
         @Override
         public void saveOrReplace(EmailCodeChallenge challenge) {

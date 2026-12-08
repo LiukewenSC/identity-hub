@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Bean;
 /**
  * OIDC 认证源插件的自动装配：宿主只需添加本模块依赖即可获得插件，
  * 不需要修改主模块源码、扫描范围或配置文件。
- * 数据源与宿主参数统一从契约模块的 PluginBootstrap 取，插件不引用任何宿主类型。
+ * 缓存与宿主参数统一从契约模块的 PluginBootstrap 取，插件不引用任何宿主类型。
  *
  * @author kewen
  * @since 2026-12-06
@@ -53,22 +53,22 @@ public class OidcPluginAutoConfiguration {
         return new OidcAuthorizationUrlBuilder(discoveryClient, contextService);
     }
 
-    /** 插件私有协议上下文仓储，复用宿主数据源以纳入宿主事务。 */
+    /** 插件私有协议上下文 Store，使用宿主提供的 scoped cache。 */
     @Bean
-    public OidcAuthContextRepository oidcAuthContextRepository(PluginBootstrap bootstrap) {
-        return new JdbcOidcAuthContextRepository(bootstrap.dataSource());
+    public OidcAuthContextStore oidcAuthContextStore(PluginBootstrap bootstrap) {
+        return new CacheOidcAuthContextStore(bootstrap.cacheFor("system_plugin_oidc", "v1"));
     }
 
     /** 装配 OIDC 插件并触发宿主初始化钩子。 */
     @Bean
-    public OidcPlugin oidcPlugin(OidcAuthContextRepository contextRepository,
+    public OidcPlugin oidcPlugin(OidcAuthContextStore contextStore,
                                  OidcProtocolContextService protocolContextService,
                                  OidcAuthorizationUrlBuilder authorizationUrlBuilder,
                                  OidcTokenClient tokenClient,
                                  OidcIdTokenValidator idTokenValidator,
                                  ExternalIdentityResolver externalIdentityResolver,
                                  PluginBootstrap bootstrap) {
-        OidcPlugin plugin = new OidcPlugin(contextRepository, protocolContextService,
+        OidcPlugin plugin = new OidcPlugin(contextStore, protocolContextService,
                 authorizationUrlBuilder, tokenClient, idTokenValidator, externalIdentityResolver);
         plugin.initialize(bootstrap);
         return plugin;
