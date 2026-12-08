@@ -1,0 +1,256 @@
+package com.cu.sso.server.application;
+
+import com.cu.sso.application.saml.SamlIdpKeyService;
+import com.cu.sso.application.saml.SamlOpenSamlBootstrap;
+import com.cu.sso.application.saml.SamlXmlSupport;
+import com.cu.sso.server.controller.dto.FetchResultResponse;
+import com.cu.sso.server.model.LoginStage;
+import com.cu.sso.server.model.LoginState;
+import com.cu.sso.server.repository.AuthTraceRepository;
+import com.cu.sso.server.repository.LoginStateRepository;
+import com.cu.sso.server.service.BeginAuthResult;
+import com.cu.sso.server.service.LoginService;
+import jakarta.servlet.http.Cookie;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Base64;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
+import org.opensaml.core.xml.io.Unmarshaller;
+import org.opensaml.saml.common.SAMLVersion;
+import org.opensaml.saml.common.xml.SAMLConstants;
+import org.opensaml.saml.saml2.core.Assertion;
+import org.opensaml.saml.saml2.core.AuthnRequest;
+import org.opensaml.saml.saml2.core.Issuer;
+import org.opensaml.saml.saml2.core.Response;
+import org.opensaml.saml.saml2.core.impl.AuthnRequestBuilder;
+import org.opensaml.saml.saml2.core.impl.IssuerBuilder;
+import org.opensaml.saml.security.impl.SAMLSignatureProfileValidator;
+import org.opensaml.security.x509.BasicX509Credential;
+import org.opensaml.xmlsec.signature.support.SignatureValidator;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.w3c.dom.Element;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * SAML 应用插件全链路集成测试：授权入口 → 登录态 → 登录完成 → SAMLResponse 签名校验。
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
+@SpringBootTest
+class SamlApplicationIntegrationTest {
+
+    private static final String SP_ENTITY_ID = "identity-hub-saml-sp";
+    private static final String ACS = "http://localhost:8080/login/saml2/sso/identity-hub-saml";
+    private static final String IDP_BASE_URL = "http://localhost:9001";
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) throws Exception {
+        Path database = Files.createTempFile("saml-application-integration", ".db");
+        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
+        registry.add("spring.sql.init.mode", () -> "always");
+    }
+
+    @Autowired
+    ApplicationAuthorizationService authorizationService;
+    @Autowired
+    LoginService loginService;
+    @Autowired
+    LoginStateRepository loginStateRepository;
+    @Autowired
+    AuthTraceRepository authTraceRepository;
+    @Autowired
+    SamlIdpKeyService keyService;
+
+    @AfterEach
+    void tearDown() {
+        RequestContextHolder.resetRequestAttributes();
+    }
+
+    @Test
+    void completesSpInitiatedSamlFlow() throws Exception {
+        String requestId = "_saml_request_1";
+        MockHttpServletRequest authorizeRequest = new MockHttpServletRequest(
+                "GET", "/application/saml/authorize");
+        authorizeRequest.setServerName("localhost");
+        authorizeRequest.setServerPort(9001);
+        authorizeRequest.addParameter("SAMLRequest", encodedAuthnRequest(requestId));
+        authorizeRequest.addParameter("RelayState", "relay-1");
+        MockHttpServletResponse authorizeResponse = new MockHttpServletResponse();
+
+        withRequestContext(authorizeRequest,
+                () -> authorizationService.authorize("saml", authorizeRequest, authorizeResponse));
+
+        String loginStateId = loginStateId(authorizeResponse);
+        Cookie bindingCookie = cookie(authorizeResponse, "idaas_login_flow");
+        assertThat(bindingCookie).isNotNull();
+        LoginState loginState = loginStateRepository.findById(loginStateId).orElseThrow();
+
+        completePasswordLogin(loginState, bindingCookie);
+        FetchResultResponse fetch = fetchResult(loginStateId);
+
+        assertThat(fetch.getCrossSiteRedirectDirective().getAction()).isEqualTo(ACS);
+        assertThat(fetch.getCrossSiteRedirectDirective().getMethod()).isEqualTo("POST");
+        String samlResponse = postParameter(fetch, "SAMLResponse");
+        assertThat(postParameter(fetch, "RelayState")).isEqualTo("relay-1");
+
+        Response response = parseResponse(samlResponse);
+        assertThat(response.getDestination()).isEqualTo(ACS);
+        assertThat(response.getInResponseTo()).isEqualTo(requestId);
+        Assertion assertion = response.getAssertions().get(0);
+        assertThat(assertion.getSubject().getNameID().getValue()).isEqualTo("admin");
+        assertThat(assertion.getConditions().getAudienceRestrictions().get(0)
+                .getAudiences().get(0).getURI()).isEqualTo(SP_ENTITY_ID);
+        verifySignature(assertion);
+    }
+
+    @Test
+    void completesIdpInitiatedSamlFlow() throws Exception {
+        MockHttpServletRequest authorizeRequest = new MockHttpServletRequest(
+                "GET", "/application/saml/authorize");
+        authorizeRequest.setServerName("localhost");
+        authorizeRequest.setServerPort(9001);
+        authorizeRequest.addParameter("sp", SP_ENTITY_ID);
+        MockHttpServletResponse authorizeResponse = new MockHttpServletResponse();
+
+        withRequestContext(authorizeRequest,
+                () -> authorizationService.authorize("saml", authorizeRequest, authorizeResponse));
+
+        String loginStateId = loginStateId(authorizeResponse);
+        Cookie bindingCookie = cookie(authorizeResponse, "idaas_login_flow");
+        assertThat(bindingCookie).isNotNull();
+        LoginState loginState = loginStateRepository.findById(loginStateId).orElseThrow();
+
+        completePasswordLogin(loginState, bindingCookie);
+        FetchResultResponse fetch = fetchResult(loginStateId);
+
+        Response response = parseResponse(postParameter(fetch, "SAMLResponse"));
+        assertThat(response.getDestination()).isEqualTo(ACS);
+        assertThat(response.getInResponseTo()).isNull();
+        Assertion assertion = response.getAssertions().get(0);
+        assertThat(assertion.getSubject().getNameID().getValue()).isEqualTo("admin");
+        verifySignature(assertion);
+    }
+
+    private void completePasswordLogin(LoginState loginState, Cookie bindingCookie) {
+        loginService.listFirstAuthns(loginState);
+        BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
+        authTraceRepository.updateAuthResult(
+                begin.getTraceId(), "admin", "usr_admin_001", "Administrator", null, true);
+
+        MockHttpServletRequest loginRequest = new MockHttpServletRequest(
+                "GET", "/api/open/v2.0/public/login/finish_first_auth");
+        loginRequest.setCookies(bindingCookie);
+        loginService.finishFirstAuth(loginState, begin.getTraceId(), loginRequest,
+                new MockHttpServletResponse());
+    }
+
+    private FetchResultResponse fetchResult(String loginStateId) throws Exception {
+        LoginState completed = loginStateRepository.findById(loginStateId).orElseThrow();
+        assertThat(completed.getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/fetch_result");
+        request.setServerName("localhost");
+        request.setServerPort(9001);
+        return withRequestContext(request, () -> loginService.fetchResult(
+                completed, request, new MockHttpServletResponse()));
+    }
+
+    private String encodedAuthnRequest(String requestId) {
+        SamlOpenSamlBootstrap.initialize();
+        AuthnRequest request = new AuthnRequestBuilder().buildObject();
+        request.setID(requestId);
+        request.setIssueInstant(Instant.now());
+        request.setVersion(SAMLVersion.VERSION_20);
+        request.setDestination(IDP_BASE_URL + "/application/saml/authorize");
+        request.setAssertionConsumerServiceURL(ACS);
+        request.setProtocolBinding(SAMLConstants.SAML2_POST_BINDING_URI);
+        Issuer issuer = new IssuerBuilder().buildObject();
+        issuer.setValue(SP_ENTITY_ID);
+        request.setIssuer(issuer);
+        return SamlXmlSupport.deflateAndBase64Encode(SamlXmlSupport.marshallToString(request));
+    }
+
+    private Response parseResponse(String samlResponse) {
+        Element element = SamlXmlSupport.parseSafely(
+                SamlXmlSupport.base64Decode(samlResponse)).getDocumentElement();
+        try {
+            Unmarshaller unmarshaller = XMLObjectProviderRegistrySupport.getUnmarshallerFactory()
+                    .getUnmarshaller(element);
+            return (Response) unmarshaller.unmarshall(element);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private void verifySignature(Assertion assertion) throws Exception {
+        new SAMLSignatureProfileValidator().validate(assertion.getSignature());
+        SignatureValidator.validate(assertion.getSignature(),
+                new BasicX509Credential(keyService.key().certificate()));
+    }
+
+    private String loginStateId(MockHttpServletResponse response) {
+        String redirect = response.getRedirectedUrl();
+        assertThat(redirect).contains("/frontend/login/#/login?loginStateId=LS_");
+        return redirect.substring(redirect.indexOf("loginStateId=") + "loginStateId=".length());
+    }
+
+    private Cookie cookie(MockHttpServletResponse response, String name) {
+        for (Cookie cookie : response.getCookies()) {
+            if (name.equals(cookie.getName())) {
+                return cookie;
+            }
+        }
+        return null;
+    }
+
+    private String postParameter(FetchResultResponse fetch, String key) {
+        return fetch.getCrossSiteRedirectDirective().getPostParameters().stream()
+                .filter(parameter -> key.equals(parameter.getKey()))
+                .map(parameter -> parameter.getValue())
+                .findFirst()
+                .orElse(null);
+    }
+
+    private <T> T withRequestContext(MockHttpServletRequest request, ThrowingSupplier<T> action)
+            throws Exception {
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            return action.get();
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    private void withRequestContext(MockHttpServletRequest request, ThrowingRunnable action)
+            throws Exception {
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            action.run();
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    /** 允许测试动作抛出受检异常。 */
+    @FunctionalInterface
+    private interface ThrowingSupplier<T> {
+        T get() throws Exception;
+    }
+
+    /** 允许测试动作抛出受检异常。 */
+    @FunctionalInterface
+    private interface ThrowingRunnable {
+        void run() throws Exception;
+    }
+}

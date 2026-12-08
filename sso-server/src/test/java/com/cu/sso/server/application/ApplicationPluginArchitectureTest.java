@@ -13,15 +13,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ApplicationPluginArchitectureTest {
 
     @Test
-    void loginServiceDoesNotDependOnOAuth2OrOidcImplementationTypes() {
+    void loginServiceDoesNotDependOnApplicationImplementationTypes() {
         assertNoImplementationDependency(LoginServiceImpl.class, ".oauth2");
         assertNoImplementationDependency(LoginServiceImpl.class, ".oidc");
+        assertNoImplementationDependency(LoginServiceImpl.class, ".saml");
     }
 
     @Test
     void applicationAuthorizationServiceDoesNotDependOnImplementationTypes() {
         assertNoImplementationDependency(ApplicationAuthorizationService.class, ".oauth2");
         assertNoImplementationDependency(ApplicationAuthorizationService.class, ".oidc");
+        assertNoImplementationDependency(ApplicationAuthorizationService.class, ".saml");
     }
 
     private void assertNoImplementationDependency(Class<?> type, String packageFragment) {

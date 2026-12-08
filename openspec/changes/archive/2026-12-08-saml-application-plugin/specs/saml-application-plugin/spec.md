@@ -1,0 +1,222 @@
+# Spec Delta
+
+## Purpose
+
+定义 identity-hub 作为 SAML 2.0 IdP 的应用插件能力：发布 IdP metadata，校验 SP 通过 HTTP-Redirect 发起的 AuthnRequest，登录完成后以 HTTP-POST 下发签名 SAMLResponse，并支持由 identity-hub 直接发起的 IdP-initiated 登录。
+
+## ADDED Requirements
+
+### Requirement: SAML 应用必须通过独立应用插件注册
+
+系统 SHALL 以应用插件标识 `saml` 提供 SAML IdP 能力。SAML 应用实例 MUST 以 SP entityID 作为 `applicationPluginInstanceKey`；宿主 MUST 只按插件标识与实例键做等值查找，MUST NOT 解释 `SAMLRequest`、`RelayState` 或断言字段。仅新增插件依赖与已启用应用实例 MUST 足以启用授权入口。
+
+#### Scenario: 已注册 SAML 应用发起授权
+
+- **WHEN** 请求访问 `/application/saml/authorize` 且携带的 SP entityID 对应一个已启用应用实例
+- **THEN** 系统 MUST 把请求交给 SAML 应用插件处理
+- **AND** MUST NOT 在宿主代码中解析 SAML 协议字段
+
+#### Scenario: 未注册的 SAML 应用
+
+- **WHEN** AuthnRequest 的 Issuer 没有对应已启用应用实例
+- **THEN** 系统 MUST 拒绝授权
+- **AND** MUST NOT 回退到默认应用或其他应用
+
+### Requirement: 应用配置必须描述 ACS、NameID 与签名策略
+
+每个 SAML 应用实例 MUST 提供 ACS 地址；MAY 配置 NameID 格式、NameID 属性来源、Audience 覆盖以及是否签名 Response。配置缺失或非法时 MUST 拒绝授权，MUST NOT 回显配置内容。
+
+#### Scenario: 合法配置
+
+- **WHEN** 应用实例配置了合法 ACS、NameID 格式与属性来源
+- **THEN** 系统 MUST 能据此校验 AuthnRequest 并生成断言
+
+#### Scenario: ACS 缺失或非法
+
+- **WHEN** 应用实例未配置 ACS 或 ACS 不是合法 URL
+- **THEN** 系统 MUST 拒绝授权
+- **AND** 错误响应 MUST NOT 包含应用配置原文
+
+#### Scenario: 请求中的 ACS 与登记值不一致
+
+- **WHEN** AuthnRequest 的 `AssertionConsumerServiceURL` 与应用实例登记的 ACS 不一致
+- **THEN** 系统 MUST 拒绝授权
+- **AND** MUST NOT 创建登录态
+
+### Requirement: IdP metadata 必须发布可被标准 SP 消费的端点与签名证书
+
+系统 SHALL 提供 `GET /application/saml/metadata`，返回 SAML 2.0 EntityDescriptor。文档 MUST 包含 entityID、IDPSSODescriptor、签名证书、HTTP-Redirect SingleSignOnService、NameIDFormat，并 MUST 显式声明 `WantAuthnRequestsSigned`。文档 MUST NOT 包含私钥材料；本次 MUST NOT 发布 SingleLogoutService。
+
+#### Scenario: SP 拉取 metadata
+
+- **WHEN** 标准 SP 访问 `/application/saml/metadata`
+- **THEN** 响应 MUST 是合法 SAML 2.0 metadata XML
+- **AND** `SingleSignOnService` MUST 指向 `/application/saml/authorize`
+- **AND** 签名证书 MUST 与断言签名密钥对应
+
+#### Scenario: metadata 不泄露私钥
+
+- **WHEN** 任何人访问 metadata
+- **THEN** 响应 MUST NOT 包含私钥、密钥库口令或对称密钥
+
+#### Scenario: 未发布 SLO
+
+- **WHEN** SP 解析 metadata
+- **THEN** 文档 MUST NOT 包含 SingleLogoutService
+- **AND** SP 的本地登出 MUST 不依赖 identity-hub 的 SLO 端点
+
+### Requirement: SP 发起的 AuthnRequest 必须通过 HTTP-Redirect 绑定校验
+
+系统 SHALL 只接受 HTTP-Redirect 绑定且未签名的 AuthnRequest。插件 MUST 解码 `SAMLRequest`，校验 Version、ID、IssueInstant、Destination、Issuer 与 ACS，并 MUST 原样保留 `RelayState` 供 Response 回传。任一校验失败 MUST 拒绝授权且 MUST NOT 创建登录态。
+
+#### Scenario: 合法 AuthnRequest
+
+- **WHEN** SP 通过 HTTP-Redirect 发送合法 AuthnRequest，Issuer 与 ACS 均对应已登记应用
+- **THEN** 系统 MUST 创建绑定该应用的登录态
+- **AND** MUST 保存 AuthnRequest ID 与 `RelayState` 供登录完成使用
+
+#### Scenario: Destination 不匹配
+
+- **WHEN** AuthnRequest 的 Destination 不是当前 identity-hub 的 SAML SSO 地址
+- **THEN** 系统 MUST 拒绝授权
+- **AND** MUST NOT 创建登录态
+
+#### Scenario: 过期或缺少 ID
+
+- **WHEN** AuthnRequest 缺少 ID，或 IssueInstant 超出允许的时间窗口
+- **THEN** 系统 MUST 拒绝授权
+- **AND** MUST NOT 创建登录态
+
+#### Scenario: 不支持的绑定
+
+- **WHEN** SP 以 HTTP-POST 或非 Redirect 方式提交 AuthnRequest
+- **THEN** 系统 MUST 拒绝该请求
+- **AND** MUST NOT 回退到其他绑定
+
+#### Scenario: 签名 AuthnRequest
+
+- **WHEN** AuthnRequest 携带 `Signature` 或 `SigAlg` 参数
+- **THEN** 系统 MUST 拒绝该请求
+- **AND** MUST NOT 创建登录态
+
+#### Scenario: 不支持的认证语义
+
+- **WHEN** AuthnRequest 要求强制重新认证、被动认证或非 HTTP-POST 响应绑定
+- **THEN** 系统 MUST 拒绝该请求
+- **AND** MUST NOT 创建登录态
+
+### Requirement: 登录完成必须下发签名 SAMLResponse
+
+登录完成时，插件 MUST 生成 SAMLResponse 并以 HTTP-POST 绑定回送登记 ACS。Response MUST 包含成功状态、Issuer、Destination、Subject NameID、Audience、条件时间窗口与认证语句；SP 发起时 MUST 回填 `InResponseTo`。Assertion MUST 使用 IdP 签名密钥签名；配置要求时 Response 也 MUST 签名。`RelayState` 存在时 MUST 原样回传。
+
+#### Scenario: SP 发起登录完成
+
+- **WHEN** 登录完成且本次流程来自 SP 发起的 AuthnRequest
+- **THEN** 系统 MUST 生成带 `InResponseTo` 的签名 SAMLResponse
+- **AND** MUST 以 POST 表单回送 ACS
+- **AND** 标准 SP MUST 能通过签名、Audience 与 `InResponseTo` 校验
+
+#### Scenario: IdP 发起登录完成
+
+- **WHEN** 登录完成且本次流程由 identity-hub 直接发起
+- **THEN** 系统 MUST 生成不含 `InResponseTo` 的签名 SAMLResponse
+- **AND** MUST 以 POST 表单回送登记 ACS
+
+#### Scenario: 应用在登录期间被停用
+
+- **WHEN** 登录完成时应用实例已被停用或删除
+- **THEN** 系统 MUST NOT 生成 SAMLResponse
+- **AND** MUST NOT 建立新的应用会话
+
+### Requirement: IdP 发起必须通过直接入口完成且不依赖 AuthnRequest
+
+系统 SHALL 支持 `GET /application/saml/authorize?sp=<SP entityID>` 作为 IdP 发起入口。该入口 MUST 按 SP entityID 解析已启用应用，MUST 使用应用登记的 ACS 作为回跳目标，MAY 接受可选 `RelayState`。缺少或未知 `sp` 参数时 MUST 拒绝。
+
+#### Scenario: IdP 直接发起
+
+- **WHEN** 浏览器访问携带已登记 `sp` 的 IdP 发起入口
+- **THEN** 系统 MUST 创建绑定该应用的登录态
+- **AND** 登录完成后 MUST 向该应用 ACS 下发未请求响应
+
+#### Scenario: 缺少 sp
+
+- **WHEN** 访问 IdP 发起入口但没有 `SAMLRequest` 也没有 `sp` 参数
+- **THEN** 系统 MUST 拒绝请求
+- **AND** MUST NOT 创建登录态
+
+#### Scenario: 未知 sp
+
+- **WHEN** `sp` 参数没有对应已启用应用实例
+- **THEN** 系统 MUST 拒绝请求
+- **AND** MUST NOT 使用默认应用代替
+
+### Requirement: 签名密钥必须持久化并可跨重启复用
+
+系统 SHALL 在首次启动时生成 RSA 2048 自签签名密钥与证书，并持久化到插件私有存储。后续启动 MUST 复用同一密钥；metadata 与断言签名 MUST 使用同一证书。私钥 MUST NOT 出现在响应、日志或 metadata 中。
+
+#### Scenario: 首次启动生成密钥
+
+- **WHEN** 插件首次在没有签名密钥的数据库上启动
+- **THEN** 系统 MUST 生成密钥与自签证书并持久化
+
+#### Scenario: 重启复用密钥
+
+- **WHEN** 插件在已有签名密钥的数据库上重启
+- **THEN** metadata 中的证书 MUST 保持不变
+
+#### Scenario: 私钥不外泄
+
+- **WHEN** 检查 metadata、错误响应与应用日志
+- **THEN** MUST NOT 出现私钥材料或密钥库口令
+
+### Requirement: NameID 与用户属性必须按配置映射
+
+系统 SHALL 支持 `unspecified`、`emailAddress`、`persistent` 与 `transient` NameID 格式。`unspecified` MUST 使用配置的属性来源（username、email、uuid 或 displayName）；`emailAddress` MUST 使用邮箱；`persistent` MUST 使用稳定用户 UUID；`transient` MUST 每次登录生成新的不可关联值。断言 MAY 包含标准 OID 用户属性。
+
+#### Scenario: 默认 username NameID
+
+- **WHEN** 应用配置 NameID 格式为 `unspecified`、属性来源为 `username`
+- **THEN** NameID MUST 等于登录用户名
+- **AND** 示例 SP MUST 能据此映射到本地用户
+
+#### Scenario: emailAddress NameID
+
+- **WHEN** 应用配置 NameID 格式为 `emailAddress`
+- **THEN** NameID MUST 等于用户邮箱
+
+#### Scenario: persistent NameID
+
+- **WHEN** 同一用户多次以 `persistent` 格式登录同一应用
+- **THEN** NameID MUST 保持稳定
+
+### Requirement: SP 接入必须通过真实标准 SP 验证
+
+系统 SHALL 能与 `login-boot-sample` 的 Spring Security SAML SP 完成真实登录。SP 只通过配置接入，不修改其 Java 代码。SP 发起与 IdP 发起两种流程 MUST 都能完成，且 SP 的 `/api/me` MUST 返回登录用户。
+
+#### Scenario: SP 发起联调成功
+
+- **WHEN** identity-hub 与示例 SP 均已启动，浏览器从示例 SP 的 SAML 入口发起登录并完成 identity-hub 登录
+- **THEN** 示例 SP MUST 通过签名、Audience、Destination 与 `InResponseTo` 校验
+- **AND** `/api/me` MUST 返回 `admin`
+
+#### Scenario: IdP 发起联调成功
+
+- **WHEN** identity-hub 已有登录会话，浏览器访问 IdP 发起入口
+- **THEN** 示例 SP MUST 接受未请求响应并建立会话
+- **AND** `/api/me` MUST 返回 `admin`
+
+### Requirement: 敏感协议材料不得泄露
+
+系统 MUST NOT 在错误消息或应用日志中输出 `SAMLRequest`、`SAMLResponse`、`RelayState`、断言内容、私钥或密钥库口令。错误消息 MUST 只包含归一化原因。
+
+#### Scenario: AuthnRequest 校验失败
+
+- **WHEN** AuthnRequest 因请求格式、ACS、Destination 或时间校验失败而被拒绝
+- **THEN** 错误响应 MUST NOT 回显 `SAMLRequest` 原文
+- **AND** 应用日志 MUST NOT 包含完整 `SAMLRequest` 或 `RelayState`
+
+#### Scenario: 登录完成失败
+
+- **WHEN** 生成 SAMLResponse 过程中发生配置或签名错误
+- **THEN** 响应 MUST NOT 包含 SAMLResponse 或断言内容
+- **AND** 日志 MUST 只记录归一化错误

@@ -30,7 +30,7 @@ class ApplicationSeedTest {
         runScripts(dataSource, "db/schema.sql", "db/data.sql");
         runScripts(dataSource, "db/data.sql");
 
-        assertThat(count(jdbcClient)).isEqualTo(4);
+        assertThat(count(jdbcClient)).isEqualTo(5);
         assertThat(jdbcClient.sql("""
                         SELECT application_plugin_id || ':' || application_plugin_instance_key
                         FROM application_plugin_instance
@@ -63,6 +63,23 @@ class ApplicationSeedTest {
                         """)
                 .query(String.class)
                 .single()).isEqualTo("oauth2");
+
+        assertThat(jdbcClient.sql("""
+                        SELECT application_plugin_instance_key
+                        FROM application_plugin_instance
+                        WHERE application_plugin_instance_id = 'identity-hub-saml-demo'
+                        """)
+                .query(String.class)
+                .single()).isEqualTo("identity-hub-saml-sp");
+        assertThat(jdbcClient.sql("""
+                        SELECT application_plugin_attributes
+                        FROM application_plugin_instance
+                        WHERE application_plugin_instance_id = 'identity-hub-saml-demo'
+                        """)
+                .query(String.class)
+                .single())
+                .contains("http://localhost:8080/login/saml2/sso/identity-hub-saml")
+                .contains("nameIdAttribute");
 
         assertThat(jdbcClient.sql("""
                         SELECT COUNT(*) FROM sqlite_master

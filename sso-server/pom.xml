@@ -48,6 +48,12 @@
 
         <dependency>
             <groupId>com.cu</groupId>
+            <artifactId>application-plugin-saml</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
             <artifactId>authentication-plugin-oidc</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -108,7 +114,6 @@
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcpkix-jdk18on</artifactId>
             <version>1.86</version>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 
