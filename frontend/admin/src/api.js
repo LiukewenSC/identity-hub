@@ -93,6 +93,48 @@ export function deleteApplicationPluginInstance(instanceId) {
   return http.delete(`/application-plugin-instances/${encodeURIComponent(instanceId)}`)
 }
 
+// ── 通知插件、通知源与默认通知源 ─────────────────────────────────
+
+export function listNotificationPlugins() {
+  return http.get('/notification-plugins')
+}
+
+export function listNotificationSources() {
+  return http.get('/notification-sources')
+}
+
+export function getNotificationSource(instanceId) {
+  return http.get(`/notification-sources/${encodeURIComponent(instanceId)}`)
+}
+
+export function createNotificationSource(payload) {
+  return http.post('/notification-sources', payload)
+}
+
+export function updateNotificationSource(instanceId, payload) {
+  return http.put(`/notification-sources/${encodeURIComponent(instanceId)}`, payload)
+}
+
+export function setNotificationSourceEnabled(instanceId, enabled) {
+  return http.patch(`/notification-sources/${encodeURIComponent(instanceId)}/enabled`, { enabled })
+}
+
+export function deleteNotificationSource(instanceId) {
+  return http.delete(`/notification-sources/${encodeURIComponent(instanceId)}`)
+}
+
+export function getNotificationSettings() {
+  return http.get('/notification-settings')
+}
+
+export function setDefaultNotificationPlugin(notificationPluginId) {
+  return http.put('/notification-settings/default-plugin', { notificationPluginId })
+}
+
+export function testNotificationSource(instanceId, payload) {
+  return http.post(`/notification-sources/${encodeURIComponent(instanceId)}/test`, payload)
+}
+
 export function errorMessage(error) {
   return error?.response?.data?.message || error?.message || '请求失败'
 }

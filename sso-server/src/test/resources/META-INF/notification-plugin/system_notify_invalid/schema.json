@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "another_notification_plugin",
+  "title": "Invalid test schema",
+  "fields": []
+}

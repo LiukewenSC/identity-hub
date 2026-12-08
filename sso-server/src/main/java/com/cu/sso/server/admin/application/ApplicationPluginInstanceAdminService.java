@@ -28,6 +28,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * 应用插件实例管理服务：插件目录、实例 CRUD、启用/禁用、默认应用与 schema 驱动的配置校验。
  * 宿主只做通用结构校验，不解释 OAuth2/OIDC/SAML 等协议语义。
+ * @author kewen
+ * @since 2026-12-07
  */
 @Service
 public class ApplicationPluginInstanceAdminService {
@@ -86,6 +88,8 @@ public class ApplicationPluginInstanceAdminService {
     /**
      * 创建应用实例：校验宿主字段 → 确认插件已加载且 schema 可用 → 按 schema 校验配置
      * → 生成 UUID 落库 → 重新读取并返回字段级详情。
+     *
+     * @throws BusinessException 请求为空、字段非法、实例已存在或配置不符合 schema 时抛出
      */
     @Transactional
     public ApplicationPluginInstanceDetail create(CreateApplicationPluginInstanceRequest request) {
@@ -138,6 +142,8 @@ public class ApplicationPluginInstanceAdminService {
 
     /**
      * 修改应用实例：实例标识、插件标识和实例键不可变；启用状态和默认标记走独立端点。
+     *
+     * @throws BusinessException 请求为空、字段非法或配置不符合 schema 时抛出
      */
     @Transactional
     public ApplicationPluginInstanceDetail update(String instanceId,
@@ -178,7 +184,11 @@ public class ApplicationPluginInstanceAdminService {
         return toDetail(load(instanceId));
     }
 
-    /** 只切换启用状态，避免把配置修改和启停混在同一次更新里。 */
+    /**
+     * 只切换启用状态，避免把配置修改和启停混在同一次更新里。
+     *
+     * @throws BusinessException enabled 缺失或实例不存在时抛出
+     */
     @Transactional
     public ApplicationPluginInstanceSummary setEnabled(String instanceId, Boolean enabled) {
         if (enabled == null) {
@@ -192,6 +202,8 @@ public class ApplicationPluginInstanceAdminService {
 
     /**
      * 设置或清除默认应用。设置为默认时先清除旧默认；停用实例不能设为默认。
+     *
+     * @throws BusinessException defaultApplication 缺失、实例不存在或实例已停用时抛出
      */
     @Transactional
     public ApplicationPluginInstanceSummary setDefault(String instanceId, Boolean defaultApplication) {

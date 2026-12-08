@@ -6,6 +6,8 @@ import java.util.Optional;
 
 /**
  * 应用插件实例仓储：管理面需要包含禁用实例，公开授权解析只返回启用实例。
+ * @author kewen
+ * @since 2026-12-07
  */
 public interface ApplicationPluginInstanceRepository {
 

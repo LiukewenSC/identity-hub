@@ -15,7 +15,7 @@ import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 验证应用插件 schema 目录按插件 ClassLoader 加载 OAuth2/OIDC schema，
+ * 验证应用插件 schema 目录按插件 ClassLoader 加载 OAuth2/OIDC/SAML schema，
  * 并把缺失或非法 schema 标记为不可用而不抛异常。
  */
 class ApplicationPluginConfigSchemaCatalogTest {
@@ -23,11 +23,12 @@ class ApplicationPluginConfigSchemaCatalogTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
-    void loadsBuiltInOAuth2AndOidcSchemas() {
+    void loadsBuiltInOAuth2OidcAndSamlSchemas() {
         ApplicationPluginConfigSchemaCatalog catalog = new ApplicationPluginConfigSchemaCatalog(
                 new DefaultApplicationPluginRegistry(List.of(
                         new TestApplicationPlugin("oauth2", "META-INF/application-plugin/oauth2/schema.json"),
-                        new TestApplicationPlugin("oidc", "META-INF/application-plugin/oidc/schema.json"))),
+                        new TestApplicationPlugin("oidc", "META-INF/application-plugin/oidc/schema.json"),
+                        new TestApplicationPlugin("saml", "META-INF/application-plugin/saml/schema.json"))),
                 objectMapper);
 
         assertThat(catalog.find("oauth2").status()).isEqualTo(PluginConfigSchemaStatus.OK);
@@ -38,6 +39,10 @@ class ApplicationPluginConfigSchemaCatalogTest {
         assertThat(catalog.find("oidc").schema().fields())
                 .extracting(field -> field.key())
                 .contains("clientSecret", "redirectUris", "scopes");
+        assertThat(catalog.find("saml").status()).isEqualTo(PluginConfigSchemaStatus.OK);
+        assertThat(catalog.find("saml").schema().fields())
+                .extracting(field -> field.key())
+                .contains("acsUrl", "nameIdFormat", "nameIdAttribute", "signResponse", "audience");
     }
 
     @Test

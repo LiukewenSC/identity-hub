@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "system_notify_sms",
+  "title": "短信通知配置",
+  "description": "v1 只提供 mock 发送通道；阿里/腾讯等真实 provider 后续扩展",
+  "fields": [
+    {
+      "key": "provider",
+      "label": "Send Provider",
+      "type": "select",
+      "required": true,
+      "default": "mock",
+      "help": "mock 仅把通知写入 data/notification-sms-outbox/，不会真正发送短信",
+      "options": [
+        {
+          "value": "mock",
+          "label": "Mock (local development only)"
+        }
+      ]
+    },
+    {
+      "key": "phoneRegion",
+      "label": "Phone Region",
+      "type": "select",
+      "required": false,
+      "default": "CN",
+      "options": [
+        {
+          "value": "CN",
+          "label": "中国大陆 (11 位手机号)"
+        }
+      ]
+    }
+  ]
+}

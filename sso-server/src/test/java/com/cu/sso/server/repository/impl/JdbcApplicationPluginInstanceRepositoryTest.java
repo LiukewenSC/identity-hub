@@ -29,11 +29,12 @@ class JdbcApplicationPluginInstanceRepositoryTest {
 
         assertThat(repository.findAllIncludingDisabled())
                 .extracting(ApplicationPluginInstance::getApplicationPluginInstanceId)
-                .containsExactly("demo-app", "demo-app-b", "identity-hub-oauth2-demo", "identity-hub-oidc-demo");
+                .containsExactly("demo-app", "demo-app-b", "identity-hub-oauth2-demo",
+                        "identity-hub-oidc-demo", "identity-hub-saml-demo");
 
         repository.updateEnabled("demo-app", false);
 
-        assertThat(repository.findAllIncludingDisabled()).hasSize(4);
+        assertThat(repository.findAllIncludingDisabled()).hasSize(5);
         assertThat(repository.findByApplicationPluginInstanceId("demo-app")).isEmpty();
         assertThat(repository.findByApplicationPluginInstanceIdIncludingDisabled("demo-app")).isPresent();
     }
@@ -104,7 +105,7 @@ class JdbcApplicationPluginInstanceRepositoryTest {
         repository.deleteByInstanceId("demo-app-b");
 
         assertThat(repository.findByApplicationPluginInstanceIdIncludingDisabled("demo-app-b")).isEmpty();
-        assertThat(repository.findAllIncludingDisabled()).hasSize(3);
+        assertThat(repository.findAllIncludingDisabled()).hasSize(4);
     }
 
     private JdbcApplicationPluginInstanceRepository repository() {

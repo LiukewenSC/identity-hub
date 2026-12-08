@@ -1,8 +1,10 @@
 package com.cu.sso.server.controller;
 
 import com.cu.sso.application.core.model.ApplicationPluginException;
+import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.server.exception.BusinessException;
+import com.cu.sso.server.notification.NotificationService;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.exception.LoginStateException;
@@ -66,6 +68,18 @@ public class GlobalExceptionHandler {
     public ApiResult<Void> handleApplicationPluginException(ApplicationPluginException e) {
         log.warn("Application plugin error: {}", e.getWireCode());
         return ApiResult.error(e.getWireCode(), e.getMessage());
+    }
+
+    /**
+     * 通知插件契约异常 -> 400，按插件给出的契约分类归一。
+     * 只记录错误码，不记录异常消息，避免收件人、正文或提供方原始错误进入日志。
+     */
+    @ExceptionHandler(NotificationPluginException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResult<Void> handleNotificationPluginException(NotificationPluginException e) {
+        ErrorCode mapped = NotificationService.resolveErrorCode(e.getErrorCode());
+        log.warn("Notification plugin error: {}", mapped.getCode());
+        return ApiResult.error(mapped.getCode(), mapped.getMessage());
     }
 
     /** 非法参数 -> 400，code 固定为 BAD_REQUEST。 */

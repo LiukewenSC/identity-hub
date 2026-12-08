@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "saml",
+  "title": "SAML 应用配置",
+  "description": "SAML SP 的 ACS、NameID 与断言签名配置",
+  "fields": [
+    {
+      "key": "acsUrl",
+      "label": "ACS URL",
+      "type": "url",
+      "required": true,
+      "placeholder": "http://localhost:8080/login/saml2/sso/identity-hub-saml",
+      "help": "SP 的断言消费服务地址，必须与 AuthnRequest 中登记的值精确一致"
+    },
+    {
+      "key": "nameIdFormat",
+      "label": "NameID Format",
+      "type": "select",
+      "required": true,
+      "default": "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+      "help": "SP 未在 NameIDPolicy 中指定格式时使用的默认格式",
+      "options": [
+        {
+          "value": "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
+          "label": "Unspecified"
+        },
+        {
+          "value": "urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress",
+          "label": "Email Address"
+        },
+        {
+          "value": "urn:oasis:names:tc:SAML:2.0:nameid-format:persistent",
+          "label": "Persistent"
+        },
+        {
+          "value": "urn:oasis:names:tc:SAML:2.0:nameid-format:transient",
+          "label": "Transient"
+        }
+      ]
+    },
+    {
+      "key": "nameIdAttribute",
+      "label": "NameID Attribute",
+      "type": "select",
+      "required": true,
+      "default": "username",
+      "help": "NameID 格式为 Unspecified 时使用的用户属性",
+      "options": [
+        {
+          "value": "username",
+          "label": "Username"
+        },
+        {
+          "value": "email",
+          "label": "Email"
+        },
+        {
+          "value": "uuid",
+          "label": "User UUID"
+        },
+        {
+          "value": "displayName",
+          "label": "Display Name"
+        }
+      ]
+    },
+    {
+      "key": "signResponse",
+      "label": "Sign Response",
+      "type": "boolean",
+      "required": false,
+      "default": false,
+      "help": "开启后除 Assertion 外同时对 Response 签名"
+    },
+    {
+      "key": "audience",
+      "label": "Audience",
+      "type": "text",
+      "required": false,
+      "placeholder": "identity-hub-saml-sp",
+      "help": "留空时使用应用实例 key（SP entityID）作为 Audience"
+    }
+  ]
+}

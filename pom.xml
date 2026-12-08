@@ -25,10 +25,14 @@
 
     <modules>
         <module>authentication-plugin-core</module>
+        <module>notification-plugin-core</module>
+        <module>notification-plugin-email</module>
+        <module>notification-plugin-sms</module>
         <module>user-directory</module>
         <module>application-plugin-core</module>
         <module>application-plugin-oauth2</module>
         <module>application-plugin-oidc</module>
+        <module>application-plugin-saml</module>
         <module>authentication-plugin-oidc</module>
         <module>authentication-plugin-password</module>
         <module>authentication-plugin-saml</module>

@@ -1,0 +1,57 @@
+package com.cu.sso.application.saml;
+
+import com.cu.sso.application.core.host.ApplicationPluginBootstrap;
+import com.cu.sso.application.core.host.ApplicationUserDirectory;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.context.annotation.Bean;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * SAML 应用插件自动装配：宿主只增加本模块依赖即可获得 metadata 端点、
+ * 通用授权入口的 SAML 插件实现与签名密钥服务。
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
+@AutoConfiguration
+public class SamlPluginAutoConfiguration {
+
+    /** 解析应用私有配置。 */
+    @Bean
+    public SamlApplicationConfigParser samlApplicationConfigParser(ObjectMapper objectMapper) {
+        return new SamlApplicationConfigParser(objectMapper);
+    }
+
+    /** IdP 签名密钥；构造时完成建表、加载或生成。 */
+    @Bean
+    public SamlIdpKeyService samlIdpKeyService(ApplicationPluginBootstrap bootstrap) {
+        return new SamlIdpKeyService(bootstrap.dataSource());
+    }
+
+    /** AuthnRequest 解析与校验。 */
+    @Bean
+    public SamlAuthnRequestParser samlAuthnRequestParser() {
+        return new SamlAuthnRequestParser();
+    }
+
+    /** SAMLResponse 构造与签名。 */
+    @Bean
+    public SamlResponseBuilder samlResponseBuilder(SamlIdpKeyService keyService) {
+        return new SamlResponseBuilder(keyService);
+    }
+
+    /** SAML 应用插件 SPI 实现。 */
+    @Bean
+    public SamlApplicationPlugin samlApplicationPlugin(SamlApplicationConfigParser configParser,
+                                                       SamlAuthnRequestParser authnRequestParser,
+                                                       SamlResponseBuilder responseBuilder,
+                                                       ApplicationUserDirectory userDirectory) {
+        return new SamlApplicationPlugin(configParser, authnRequestParser, responseBuilder, userDirectory);
+    }
+
+    /** IdP metadata 端点。 */
+    @Bean
+    public SamlMetadataController samlMetadataController(SamlIdpKeyService keyService) {
+        return new SamlMetadataController(keyService);
+    }
+}

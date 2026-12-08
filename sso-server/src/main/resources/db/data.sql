@@ -42,6 +42,20 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-
 INSERT OR IGNORE INTO seed_state (seed_key, applied_at)
 VALUES ('application-plugin-instances-v1', strftime('%s','now'));
 
+-- identity-hub SAML 联调专用应用：与 login-boot-sample 的 identity-hub-saml
+-- registration 的 sp-entity-id / ACS 保持一致。独立 seed key 保证已有数据库也能补种。
+INSERT OR IGNORE INTO application_plugin_instance
+  (application_plugin_instance_uuid, application_plugin_instance_id, application_plugin_id,
+   application_plugin_instance_key, name, enabled, is_default, application_plugin_attributes)
+SELECT
+  'app_uuid_identity_hub_saml', 'identity-hub-saml-demo', 'saml', 'identity-hub-saml-sp',
+  'Identity Hub SAML Sample', 1, 0,
+  '{"acsUrl":"http://localhost:8080/login/saml2/sso/identity-hub-saml","nameIdFormat":"urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified","nameIdAttribute":"username"}'
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-saml-v1');
+
+INSERT OR IGNORE INTO seed_state (seed_key, applied_at)
+VALUES ('application-plugin-instances-saml-v1', strftime('%s','now'));
+
 -- 认证源实例：只播一次；删除种子实例后，重启不会被 data.sql 复活
 INSERT OR IGNORE INTO authentication_plugin_instance
   (authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id, name, security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)

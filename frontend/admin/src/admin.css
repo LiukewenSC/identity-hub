@@ -178,6 +178,17 @@
   background: #fff;
 }
 
+.admin-btn-small.admin-btn-primary {
+  color: #fff;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.admin-btn-small.admin-btn-primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
 .admin-btn-danger {
   color: var(--color-danger);
 }
@@ -402,6 +413,32 @@
 .admin-badge-default {
   color: var(--color-primary);
   background: var(--color-primary-light);
+}
+
+.admin-group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.admin-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-group-title h3 {
+  margin: 0;
+}
+
+.admin-group-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 @media (max-width: 720px) {

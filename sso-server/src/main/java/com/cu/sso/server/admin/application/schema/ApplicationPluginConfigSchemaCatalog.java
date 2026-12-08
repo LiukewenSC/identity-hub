@@ -19,6 +19,8 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * 启动时加载并校验所有已注册应用插件的配置 schema，缓存结果供应用管理面查询。
  * schema 缺失或非法只标记状态，不阻断应用启动和公开授权。
+ * @author kewen
+ * @since 2026-12-07
  */
 @Component
 public class ApplicationPluginConfigSchemaCatalog {
