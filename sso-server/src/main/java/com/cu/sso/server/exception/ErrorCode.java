@@ -139,6 +139,10 @@ public enum ErrorCode {
     NOTIFICATION_DEFAULT_NOT_CONFIGURED("NOTIFICATION_DEFAULT_NOT_CONFIGURED", "Default notification source is not configured"),
     /** 通知发送失败。 */
     NOTIFICATION_SEND_FAILED("NOTIFICATION_SEND_FAILED", "Failed to send notification"),
+    /** 通知插件未实现请求的通知类别。 */
+    NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED("NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED", "Notification plugin does not support the requested category"),
+    /** 系统通知默认收件人未配置。 */
+    NOTIFICATION_SYSTEM_RECIPIENT_NOT_CONFIGURED("NOTIFICATION_SYSTEM_RECIPIENT_NOT_CONFIGURED", "System notification recipient is not configured"),
     /** 通知收件人格式非法。 */
     INVALID_NOTIFICATION_RECIPIENT("INVALID_NOTIFICATION_RECIPIENT", "Invalid notification recipient"),
     /** 服务内部错误。 */

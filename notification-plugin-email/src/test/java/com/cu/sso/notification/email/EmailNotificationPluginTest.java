@@ -1,16 +1,19 @@
 package com.cu.sso.notification.email;
 
+import com.cu.sso.notification.core.SystemNotificationPlugin;
+import com.cu.sso.notification.core.UserNotificationPlugin;
 import com.cu.sso.notification.core.model.NotificationErrorCode;
-import com.cu.sso.notification.core.model.NotificationMessage;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
+import com.cu.sso.notification.core.model.SystemNotificationMessage;
+import com.cu.sso.notification.core.model.UserNotificationMessage;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 验证邮件插件的收件人规范化、非法收件人拒绝和发送委托。
+ * 验证邮件插件的双能力声明、用户/系统收件人处理和发送委托。
  *
  * @author kewen
  * @since 2026-12-07
@@ -23,11 +26,11 @@ class EmailNotificationPluginTest {
             """;
 
     @Test
-    void normalizesRecipientAndDelegatesToSender() {
+    void normalizesUserRecipientAndDelegatesToSender() {
         CapturingSender sender = new CapturingSender();
         EmailNotificationPlugin plugin = new EmailNotificationPlugin(sender);
 
-        plugin.send(instance(), new NotificationMessage(" User@Example.com ", "Title", "Body"));
+        plugin.send(instance(), new UserNotificationMessage(" User@Example.com ", "Title", "Body"));
 
         assertThat(sender.message).isNotNull();
         assertThat(sender.message.recipient()).isEqualTo("user@example.com");
@@ -36,12 +39,12 @@ class EmailNotificationPluginTest {
     }
 
     @Test
-    void rejectsInvalidRecipientWithoutCallingSender() {
+    void rejectsInvalidUserRecipientWithoutCallingSender() {
         CapturingSender sender = new CapturingSender();
         EmailNotificationPlugin plugin = new EmailNotificationPlugin(sender);
 
         assertThatThrownBy(() -> plugin.send(instance(),
-                new NotificationMessage("not-an-email", "Title", "Body")))
+                new UserNotificationMessage("not-an-email", "Title", "Body")))
                 .isInstanceOf(NotificationPluginException.class)
                 .extracting(e -> ((NotificationPluginException) e).getErrorCode())
                 .isEqualTo(NotificationErrorCode.INVALID_RECIPIENT);
@@ -56,10 +59,59 @@ class EmailNotificationPluginTest {
                 "email-broken", "system_notify_email", "Broken", "{}");
 
         assertThatThrownBy(() -> plugin.send(instance,
-                new NotificationMessage("user@example.com", "Title", "Body")))
+                new UserNotificationMessage("user@example.com", "Title", "Body")))
                 .isInstanceOf(NotificationPluginException.class)
                 .extracting(e -> ((NotificationPluginException) e).getErrorCode())
                 .isEqualTo(NotificationErrorCode.INVALID_CONFIG);
+        assertThat(sender.message).isNull();
+    }
+
+    @Test
+    void declaresBothNotificationCapabilities() {
+        EmailNotificationPlugin plugin = new EmailNotificationPlugin(new CapturingSender());
+
+        assertThat(plugin).isInstanceOf(UserNotificationPlugin.class);
+        assertThat(plugin).isInstanceOf(SystemNotificationPlugin.class);
+        assertThat(plugin.requiresSystemRecipient()).isTrue();
+    }
+
+    @Test
+    void sendsSystemNotificationToConfiguredRecipient() {
+        CapturingSender sender = new CapturingSender();
+        EmailNotificationPlugin plugin = new EmailNotificationPlugin(sender);
+
+        plugin.send(instance(), new SystemNotificationMessage(
+                " Admin@Example.com ", "System Alert", "Body"));
+
+        assertThat(sender.message).isNotNull();
+        assertThat(sender.message.recipient()).isEqualTo("admin@example.com");
+        assertThat(sender.message.title()).isEqualTo("System Alert");
+        assertThat(sender.message.content()).isEqualTo("Body");
+    }
+
+    @Test
+    void rejectsBlankSystemRecipientAsInvalidConfig() {
+        CapturingSender sender = new CapturingSender();
+        EmailNotificationPlugin plugin = new EmailNotificationPlugin(sender);
+
+        assertThatThrownBy(() -> plugin.send(instance(),
+                new SystemNotificationMessage(" ", "System Alert", "Body")))
+                .isInstanceOf(NotificationPluginException.class)
+                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
+                .isEqualTo(NotificationErrorCode.INVALID_CONFIG);
+        assertThat(sender.message).isNull();
+    }
+
+    @Test
+    void rejectsInvalidSystemRecipientWithoutCallingSender() {
+        CapturingSender sender = new CapturingSender();
+        EmailNotificationPlugin plugin = new EmailNotificationPlugin(sender);
+
+        assertThatThrownBy(() -> plugin.send(instance(),
+                new SystemNotificationMessage("not-an-email", "System Alert", "Body")))
+                .isInstanceOf(NotificationPluginException.class)
+                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
+                .isEqualTo(NotificationErrorCode.INVALID_RECIPIENT);
         assertThat(sender.message).isNull();
     }
 
@@ -71,10 +123,10 @@ class EmailNotificationPluginTest {
     /** 记录最后一次发送的测试发送器。 */
     private static final class CapturingSender implements EmailNotificationSender {
 
-        private NotificationMessage message;
+        private UserNotificationMessage message;
 
         @Override
-        public void send(EmailNotificationConfig config, NotificationMessage message) {
+        public void send(EmailNotificationConfig config, UserNotificationMessage message) {
             this.message = message;
         }
     }

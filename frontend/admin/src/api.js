@@ -127,8 +127,12 @@ export function getNotificationSettings() {
   return http.get('/notification-settings')
 }
 
-export function setDefaultNotificationPlugin(notificationPluginId) {
-  return http.put('/notification-settings/default-plugin', { notificationPluginId })
+export function setDefaultUserNotificationPlugin(notificationPluginId) {
+  return http.put('/notification-settings/default-user-plugin', { notificationPluginId })
+}
+
+export function setDefaultSystemNotificationPlugin(notificationPluginId, recipient) {
+  return http.put('/notification-settings/default-system-plugin', { notificationPluginId, recipient })
 }
 
 export function testNotificationSource(instanceId, payload) {

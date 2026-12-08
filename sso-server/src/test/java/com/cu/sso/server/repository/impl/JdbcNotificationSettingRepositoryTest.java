@@ -13,7 +13,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 验证通知默认插件设置的写入、切换与清空。
+ * 验证用户默认插件、系统默认插件和系统收件人的写入、切换与清空。
  *
  * @author kewen
  * @since 2026-12-07
@@ -24,21 +24,59 @@ class JdbcNotificationSettingRepositoryTest {
     Path tempDir;
 
     @Test
-    void savesReadsSwitchesAndClearsDefaultPlugin() {
+    void savesReadsSwitchesAndClearsUserDefaultPlugin() {
         JdbcNotificationSettingRepository repository = repository();
 
-        assertThat(repository.findDefaultNotificationPluginId()).isEmpty();
+        assertThat(repository.findDefaultUserNotificationPluginId()).isEmpty();
 
-        repository.saveDefaultNotificationPluginId("system_notify_email");
-        assertThat(repository.findDefaultNotificationPluginId())
+        repository.saveDefaultUserNotificationPluginId("system_notify_email");
+        assertThat(repository.findDefaultUserNotificationPluginId())
                 .contains("system_notify_email");
 
-        repository.saveDefaultNotificationPluginId("system_notify_sms");
-        assertThat(repository.findDefaultNotificationPluginId())
+        repository.saveDefaultUserNotificationPluginId("system_notify_sms");
+        assertThat(repository.findDefaultUserNotificationPluginId())
                 .contains("system_notify_sms");
 
-        repository.clearDefaultNotificationPluginId();
-        assertThat(repository.findDefaultNotificationPluginId()).isEmpty();
+        repository.clearDefaultUserNotificationPluginId();
+        assertThat(repository.findDefaultUserNotificationPluginId()).isEmpty();
+    }
+
+    @Test
+    void savesReadsAndClearsSystemDefaultPluginAndRecipient() {
+        JdbcNotificationSettingRepository repository = repository();
+
+        repository.saveDefaultSystemNotificationPluginId("system_notify_email");
+        repository.saveDefaultSystemNotificationRecipient("admin@example.com");
+
+        assertThat(repository.findDefaultSystemNotificationPluginId())
+                .contains("system_notify_email");
+        assertThat(repository.findDefaultSystemNotificationRecipient())
+                .contains("admin@example.com");
+
+        repository.clearDefaultSystemNotificationRecipient();
+        assertThat(repository.findDefaultSystemNotificationRecipient()).isEmpty();
+        assertThat(repository.findDefaultSystemNotificationPluginId())
+                .contains("system_notify_email");
+
+        repository.clearSystemNotificationDefault();
+        assertThat(repository.findDefaultSystemNotificationPluginId()).isEmpty();
+        assertThat(repository.findDefaultSystemNotificationRecipient()).isEmpty();
+    }
+
+    @Test
+    void keepsUserAndSystemDefaultsIndependent() {
+        JdbcNotificationSettingRepository repository = repository();
+
+        repository.saveDefaultUserNotificationPluginId("system_notify_sms");
+        repository.saveDefaultSystemNotificationPluginId("system_notify_email");
+        repository.saveDefaultSystemNotificationRecipient("admin@example.com");
+
+        repository.clearSystemNotificationDefault();
+
+        assertThat(repository.findDefaultUserNotificationPluginId())
+                .contains("system_notify_sms");
+        assertThat(repository.findDefaultSystemNotificationPluginId()).isEmpty();
+        assertThat(repository.findDefaultSystemNotificationRecipient()).isEmpty();
     }
 
     private JdbcNotificationSettingRepository repository() {

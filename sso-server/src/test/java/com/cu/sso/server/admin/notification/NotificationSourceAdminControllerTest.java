@@ -67,8 +67,15 @@ class NotificationSourceAdminControllerTest {
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].notificationPluginId").value("system_notify_email"))
                 .andExpect(jsonPath("$.data[0].schemaStatus").value("OK"))
-                .andExpect(jsonPath("$.data[0].defaultPlugin").value(false))
-                .andExpect(jsonPath("$.data[1].notificationPluginId").value("system_notify_sms"));
+                .andExpect(jsonPath("$.data[0].supportedCategories[0]").value("USER"))
+                .andExpect(jsonPath("$.data[0].supportedCategories[1]").value("SYSTEM"))
+                .andExpect(jsonPath("$.data[0].requiresSystemRecipient").value(true))
+                .andExpect(jsonPath("$.data[0].defaultUserPlugin").value(false))
+                .andExpect(jsonPath("$.data[0].defaultSystemPlugin").value(false))
+                .andExpect(jsonPath("$.data[1].notificationPluginId").value("system_notify_sms"))
+                .andExpect(jsonPath("$.data[1].supportedCategories.length()").value(1))
+                .andExpect(jsonPath("$.data[1].supportedCategories[0]").value("USER"))
+                .andExpect(jsonPath("$.data[1].requiresSystemRecipient").value(false));
 
         context.mvc().perform(post(BASE + "/notification-sources")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -115,28 +122,86 @@ class NotificationSourceAdminControllerTest {
     }
 
     @Test
-    void setsAndClearsDefaultPlugin() throws Exception {
+    void setsAndClearsUserAndSystemDefaults() throws Exception {
         createEmail("email-primary", "Primary");
         context.mvc().perform(patch(BASE + "/notification-sources/email-primary/enabled")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"enabled\":true}"))
                 .andExpect(status().isOk());
 
-        context.mvc().perform(put(BASE + "/notification-settings/default-plugin")
+        context.mvc().perform(put(BASE + "/notification-settings/default-user-plugin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"notificationPluginId\":\"system_notify_email\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.defaultNotificationPluginId").value("system_notify_email"));
+                .andExpect(jsonPath("$.data.defaultUserNotificationPluginId").value("system_notify_email"))
+                .andExpect(jsonPath("$.data.defaultSystemNotificationPluginId").doesNotExist());
+
+        context.mvc().perform(put(BASE + "/notification-settings/default-system-plugin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"notificationPluginId":"system_notify_email",
+                                 "recipient":"admin@example.com"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.defaultSystemNotificationPluginId").value("system_notify_email"))
+                .andExpect(jsonPath("$.data.defaultSystemNotificationRecipient").value("admin@example.com"));
 
         context.mvc().perform(get(BASE + "/notification-settings"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.defaultNotificationPluginId").value("system_notify_email"));
+                .andExpect(jsonPath("$.data.defaultUserNotificationPluginId").value("system_notify_email"))
+                .andExpect(jsonPath("$.data.defaultSystemNotificationPluginId").value("system_notify_email"))
+                .andExpect(jsonPath("$.data.defaultSystemNotificationRecipient").value("admin@example.com"));
 
-        context.mvc().perform(put(BASE + "/notification-settings/default-plugin")
+        context.mvc().perform(put(BASE + "/notification-settings/default-user-plugin")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"notificationPluginId\":null}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.defaultNotificationPluginId").doesNotExist());
+                .andExpect(jsonPath("$.data.defaultUserNotificationPluginId").doesNotExist())
+                .andExpect(jsonPath("$.data.defaultSystemNotificationPluginId").value("system_notify_email"));
+
+        context.mvc().perform(put(BASE + "/notification-settings/default-system-plugin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"notificationPluginId\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.defaultSystemNotificationPluginId").doesNotExist())
+                .andExpect(jsonPath("$.data.defaultSystemNotificationRecipient").doesNotExist());
+    }
+
+    @Test
+    void rejectsSystemDefaultWithoutRequiredRecipient() throws Exception {
+        createEmail("email-primary", "Primary");
+        context.mvc().perform(patch(BASE + "/notification-sources/email-primary/enabled")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":true}"))
+                .andExpect(status().isOk());
+
+        context.mvc().perform(put(BASE + "/notification-settings/default-system-plugin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"notificationPluginId\":\"system_notify_email\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MISSING_PARAMS"));
+    }
+
+    @Test
+    void testsSystemNotificationWithExplicitCategoryAndRecipient() throws Exception {
+        createEmail("email-primary", "Primary");
+
+        context.mvc().perform(post(BASE + "/notification-sources/email-primary/test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"category":"SYSTEM","recipient":"admin@example.com",
+                                 "title":"Alert","content":"Body"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.notificationPluginInstanceId").value("email-primary"));
+
+        context.mvc().perform(post(BASE + "/notification-sources/email-primary/test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"recipient":"user@example.com","title":"Title","content":"Body"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MISSING_PARAMS"));
     }
 
     @Test

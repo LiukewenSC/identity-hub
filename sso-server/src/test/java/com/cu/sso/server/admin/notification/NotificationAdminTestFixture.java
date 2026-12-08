@@ -3,8 +3,11 @@ package com.cu.sso.server.admin.notification;
 import com.cu.sso.notification.core.DefaultNotificationPluginRegistry;
 import com.cu.sso.notification.core.NotificationPlugin;
 import com.cu.sso.notification.core.NotificationPluginRegistry;
-import com.cu.sso.notification.core.model.NotificationMessage;
+import com.cu.sso.notification.core.SystemNotificationPlugin;
+import com.cu.sso.notification.core.UserNotificationPlugin;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
+import com.cu.sso.notification.core.model.SystemNotificationMessage;
+import com.cu.sso.notification.core.model.UserNotificationMessage;
 import com.cu.sso.notification.email.EmailNotificationConfig;
 import com.cu.sso.notification.email.EmailNotificationPlugin;
 import com.cu.sso.notification.email.EmailNotificationSender;
@@ -146,10 +149,10 @@ public final class NotificationAdminTestFixture {
 
         EmailNotificationConfig lastConfig;
 
-        NotificationMessage lastMessage;
+        UserNotificationMessage lastMessage;
 
         @Override
-        public void send(EmailNotificationConfig config, NotificationMessage message) {
+        public void send(EmailNotificationConfig config, UserNotificationMessage message) {
             this.lastConfig = config;
             this.lastMessage = message;
         }
@@ -175,8 +178,7 @@ public final class NotificationAdminTestFixture {
     }
 
     /** 用于 schema 缺失/非法场景的最小插件。 */
-    public static final class TestPlugin implements NotificationPlugin {
-
+    public static final class TestPlugin implements UserNotificationPlugin {
         private final String pluginId;
 
         private final String schemaLocation;
@@ -202,8 +204,33 @@ public final class NotificationAdminTestFixture {
         }
 
         @Override
-        public void send(NotificationPluginInstanceView instance, NotificationMessage message) {
+        public void send(NotificationPluginInstanceView instance, UserNotificationMessage message) {
             // schema catalog 测试不执行发送。
+        }
+    }
+
+    /** 固定目的地系统通知插件测试替身，用于验证不需要系统收件人的默认源。 */
+    public static final class TestSystemPlugin implements SystemNotificationPlugin {
+
+        private final String pluginId;
+
+        public TestSystemPlugin(String pluginId) {
+            this.pluginId = pluginId;
+        }
+
+        @Override
+        public String notificationPluginId() {
+            return pluginId;
+        }
+
+        @Override
+        public String displayName() {
+            return pluginId;
+        }
+
+        @Override
+        public void send(NotificationPluginInstanceView instance, SystemNotificationMessage message) {
+            // 默认源测试不执行发送。
         }
     }
 }
