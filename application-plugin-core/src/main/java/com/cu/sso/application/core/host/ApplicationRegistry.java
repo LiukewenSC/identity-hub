@@ -6,6 +6,9 @@ import java.util.Optional;
 /**
  * 宿主提供的应用插件实例查询能力：插件通过该接口按插件标识与实例键解析目标应用。
  * 只返回已启用的实例；未命中返回空，宿主不得回退到默认应用。
+ *
+ * @author kewen
+ * @since 2026-12-07
  */
 public interface ApplicationRegistry {
 

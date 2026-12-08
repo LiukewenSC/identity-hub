@@ -19,6 +19,8 @@ import tools.jackson.databind.node.ObjectNode;
  *
  * <p>本类只认识 schema 声明的通用类型与约束，不解释 issuer、clientSecret、
  * redirectUris 等协议语义。字段错误只携带字段键与错误类型。</p>
+ * @author kewen
+ * @since 2026-12-07
  */
 @Component
 public class PluginConfigAttributesCodec {
@@ -132,7 +134,11 @@ public class PluginConfigAttributesCodec {
         return states;
     }
 
-    /** 解析已存储的 attributes；非对象或非法 JSON 抛出通用解析异常。 */
+    /**
+     * 解析已存储的 attributes；非对象或非法 JSON 抛出通用解析异常。
+     *
+     * @throws IllegalArgumentException 非对象或非法 JSON 时抛出
+     */
     public ObjectNode parseAttributes(String json) {
         if (json == null || json.isBlank()) {
             return objectMapper.createObjectNode();
@@ -150,7 +156,11 @@ public class PluginConfigAttributesCodec {
         }
     }
 
-    /** 序列化插件私有配置；失败只返回通用内部错误，不输出配置内容。 */
+    /**
+     * 序列化插件私有配置；失败只返回通用内部错误，不输出配置内容。
+     *
+     * @throws IllegalStateException 序列化失败时抛出
+     */
     public String serialize(ObjectNode attributes) {
         try {
             return objectMapper.writeValueAsString(attributes);

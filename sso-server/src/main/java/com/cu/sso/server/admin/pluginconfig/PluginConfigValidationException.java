@@ -2,6 +2,8 @@ package com.cu.sso.server.admin.pluginconfig;
 
 /**
  * 插件配置字段级校验错误：只携带字段键与错误类型，绝不携带提交值。
+ * @author kewen
+ * @since 2026-12-07
  */
 public class PluginConfigValidationException extends RuntimeException {
 

@@ -4,6 +4,8 @@ import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
 
 /**
  * 管理面应用插件目录项：插件元数据 + 配置 schema 加载状态。
+ * @author kewen
+ * @since 2026-12-07
  */
 public record ApplicationPluginCatalogItem(
         String applicationPluginId,
