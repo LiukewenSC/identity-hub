@@ -109,7 +109,7 @@ class OidcApplicationPluginTest {
         String code = csrd.getParameters().stream()
                 .filter(parameter -> "code".equals(parameter.getKey()))
                 .findFirst().orElseThrow().getValue();
-        OAuth2AuthorizationCode stored = protocolSupport.consumeAuthorizationCode(code).orElseThrow();
+        OAuth2AuthorizationCode stored = protocolSupport.findAuthorizationCode(code, "oidc").orElseThrow();
         assertThat(stored.getApplicationPluginId()).isEqualTo("oidc");
         assertThat(stored.getProtocolData()).contains("n1").contains("openid profile");
     }

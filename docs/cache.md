@@ -75,7 +75,7 @@ ih:authn-plugin:system_plugin_oidc:0:v1:state:<sha256(state)>
 ih:authn-plugin:system_plugin_sms_code:0:v1:challenge:<traceId>
 ih:authn-plugin:system_plugin_sms_code:0:v1:daily:phone:<instance>:<sha256(phone)>:<yyyyMMdd>
 
-ih:app-plugin:app_plugin_oauth2:0:v1:code:<sha256(code)>
+ih:app-plugin:app_plugin_oauth2:0:v1:code:<applicationPluginId>:<sha256(code)>
 ih:app-plugin:app_plugin_oauth2:0:v1:token:<applicationPluginId>:<sha256(token)>
 ```
 

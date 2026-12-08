@@ -8,6 +8,10 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
 /**
  * OIDC 授权码交换客户端，使用 client_secret_basic 调用 IdP 令牌端点。
  *
@@ -23,7 +27,7 @@ public class OidcTokenClient {
     private final RestClient restClient;
 
     public OidcTokenClient(OidcDiscoveryClient discoveryClient) {
-        this(discoveryClient, RestClient.create());
+        this(discoveryClient, OidcHttpClients.create());
     }
 
     OidcTokenClient(OidcDiscoveryClient discoveryClient, RestClient restClient) {
@@ -63,10 +67,15 @@ public class OidcTokenClient {
         }
     }
 
-    /** 生成 OAuth2 client_secret_basic 认证头。 */
+    /** 生成 OAuth2 client_secret_basic 认证头；凭据按 RFC 6749 先做 form-urlencoded。 */
     private String basicAuthorization(OidcPluginConfig config) {
-        String credentials = config.getClientId() + ":" + config.getClientSecret();
-        return "Basic " + java.util.Base64.getEncoder()
-                .encodeToString(credentials.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String credentials = formEncode(config.getClientId()) + ":" + formEncode(config.getClientSecret());
+        return "Basic " + Base64.getEncoder()
+                .encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 按 application/x-www-form-urlencoded 编码 Basic 凭据。 */
+    private String formEncode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }

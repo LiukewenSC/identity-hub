@@ -29,7 +29,7 @@ public class OidcJwksClient {
     private final Map<String, JWKSet> cachedByJwksUri = new ConcurrentHashMap<>();
 
     public OidcJwksClient(OidcDiscoveryClient discoveryClient) {
-        this(discoveryClient, RestClient.create());
+        this(discoveryClient, OidcHttpClients.create());
     }
 
     OidcJwksClient(OidcDiscoveryClient discoveryClient, RestClient restClient) {

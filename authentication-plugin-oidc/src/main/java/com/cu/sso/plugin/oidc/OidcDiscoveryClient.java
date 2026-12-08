@@ -32,7 +32,7 @@ public class OidcDiscoveryClient {
     private final Map<String, OidcDiscoveryDocument> documentsByIssuer = new ConcurrentHashMap<>();
 
     public OidcDiscoveryClient() {
-        this(RestClient.create());
+        this(OidcHttpClients.create());
     }
 
     OidcDiscoveryClient(RestClient restClient) {

@@ -17,13 +17,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 验证 token 兑换的客户端认证、授权码消费顺序与错误语义。
+ * 验证 token 兑换的客户端认证、授权码绑定校验顺序、一次性消费与插件隔离。
+ *
+ * @author kewen
+ * @since 2026-12-08
  */
 class OAuth2TokenEndpointServiceTest {
 
     private OAuth2ProtocolSupport protocolSupport;
     private OAuth2TokenEndpointService tokenService;
     private ApplicationPluginInstanceView application;
+    private ApplicationPluginInstanceView otherApplication;
     private boolean applicationEnabled = true;
 
     @BeforeEach
@@ -31,6 +35,8 @@ class OAuth2TokenEndpointServiceTest {
         protocolSupport = new OAuth2ProtocolSupport(new MapCache(), 300, 3600);
         application = new ApplicationPluginInstanceView("app_1", "client", "oauth2", "Demo App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"/callback\"],\"scopes\":[\"openid\"]}");
+        otherApplication = new ApplicationPluginInstanceView("app_2", "other", "oauth2", "Other App",
+                "{\"clientSecret\":\"other-secret\",\"redirectUris\":[\"/callback\"],\"scopes\":[\"openid\"]}");
         ApplicationRegistry registry = new ApplicationRegistry() {
             @Override
             public Optional<ApplicationPluginInstanceView> findByApplicationPluginInstanceId(String applicationId) {
@@ -39,8 +45,13 @@ class OAuth2TokenEndpointServiceTest {
 
             @Override
             public Optional<ApplicationPluginInstanceView> findByApplicationPluginIdAndKey(String pluginId, String applicationKey) {
-                return applicationEnabled && "oauth2".equals(pluginId) && "client".equals(applicationKey)
-                        ? Optional.of(application) : Optional.empty();
+                if (!applicationEnabled || !"oauth2".equals(pluginId)) {
+                    return Optional.empty();
+                }
+                if ("client".equals(applicationKey)) {
+                    return Optional.of(application);
+                }
+                return "other".equals(applicationKey) ? Optional.of(otherApplication) : Optional.empty();
             }
 
             @Override
@@ -54,7 +65,7 @@ class OAuth2TokenEndpointServiceTest {
 
     @Test
     void exchangesCodeWithFormCredentials() {
-        String code = issueCode();
+        String code = issueCode("oauth2", "client");
 
         var result = tokenService.exchange("oauth2", Map.of(
                 "grant_type", "authorization_code",
@@ -64,12 +75,12 @@ class OAuth2TokenEndpointServiceTest {
                 "redirect_uri", "/callback"), null);
 
         assertThat(result.accessToken().getToken()).startsWith("AT_");
-        assertThat(protocolSupport.consumeAuthorizationCode(code)).isEmpty();
+        assertThat(protocolSupport.consumeAuthorizationCode(code, "oauth2")).isEmpty();
     }
 
     @Test
     void wrongSecretDoesNotConsumeCode() {
-        String code = issueCode();
+        String code = issueCode("oauth2", "client");
 
         assertThatThrownBy(() -> tokenService.exchange("oauth2", Map.of(
                 "grant_type", "authorization_code",
@@ -83,7 +94,8 @@ class OAuth2TokenEndpointServiceTest {
                 "grant_type", "authorization_code",
                 "code", code,
                 "client_id", "client",
-                "client_secret", "secret"), null);
+                "client_secret", "secret",
+                "redirect_uri", "/callback"), null);
         assertThat(result.accessToken().getToken()).isNotBlank();
     }
 
@@ -98,8 +110,8 @@ class OAuth2TokenEndpointServiceTest {
     }
 
     @Test
-    void rejectsRedirectMismatch() {
-        String code = issueCode();
+    void rejectsRedirectMismatchWithoutConsumingCode() {
+        String code = issueCode("oauth2", "client");
 
         assertThatThrownBy(() -> tokenService.exchange("oauth2", Map.of(
                 "grant_type", "authorization_code",
@@ -109,12 +121,19 @@ class OAuth2TokenEndpointServiceTest {
                 "redirect_uri", "/other"), null))
                 .isInstanceOf(OAuth2EndpointException.class)
                 .hasMessageContaining("redirect_uri");
+
+        var result = tokenService.exchange("oauth2", Map.of(
+                "grant_type", "authorization_code",
+                "code", code,
+                "client_id", "client",
+                "client_secret", "secret",
+                "redirect_uri", "/callback"), null);
+        assertThat(result.accessToken().getToken()).isNotBlank();
     }
 
     @Test
-    void rejectsDisabledApplicationWithoutConsumingCode() {
-        String code = issueCode();
-        applicationEnabled = false;
+    void rejectsMissingRedirectUriWithoutConsumingCode() {
+        String code = issueCode("oauth2", "client");
 
         assertThatThrownBy(() -> tokenService.exchange("oauth2", Map.of(
                 "grant_type", "authorization_code",
@@ -122,13 +141,74 @@ class OAuth2TokenEndpointServiceTest {
                 "client_id", "client",
                 "client_secret", "secret"), null))
                 .isInstanceOf(OAuth2EndpointException.class)
-                .hasMessageContaining("Unknown client_id");
+                .hasMessageContaining("redirect_uri");
 
-        assertThat(protocolSupport.consumeAuthorizationCode(code)).isPresent();
+        var result = tokenService.exchange("oauth2", Map.of(
+                "grant_type", "authorization_code",
+                "code", code,
+                "client_id", "client",
+                "client_secret", "secret",
+                "redirect_uri", "/callback"), null);
+        assertThat(result.accessToken().getToken()).isNotBlank();
     }
 
-    private String issueCode() {
+    @Test
+    void rejectsCrossClientExchangeWithoutConsumingCode() {
+        String code = issueCode("oauth2", "other");
+
+        assertThatThrownBy(() -> tokenService.exchange("oauth2", Map.of(
+                "grant_type", "authorization_code",
+                "code", code,
+                "client_id", "client",
+                "client_secret", "secret",
+                "redirect_uri", "/callback"), null))
+                .isInstanceOf(OAuth2EndpointException.class)
+                .hasMessageContaining("different client");
+
+        var result = tokenService.exchange("oauth2", Map.of(
+                "grant_type", "authorization_code",
+                "code", code,
+                "client_id", "other",
+                "client_secret", "other-secret",
+                "redirect_uri", "/callback"), null);
+        assertThat(result.accessToken().getToken()).isNotBlank();
+    }
+
+    @Test
+    void rejectsCrossPluginExchangeWithoutConsumingCode() {
+        String code = issueCode("oidc", "client");
+
+        assertThatThrownBy(() -> tokenService.exchange("oauth2", Map.of(
+                "grant_type", "authorization_code",
+                "code", code,
+                "client_id", "client",
+                "client_secret", "secret",
+                "redirect_uri", "/callback"), null))
+                .isInstanceOf(OAuth2EndpointException.class)
+                .hasMessageContaining("Invalid or expired");
+
+        assertThat(protocolSupport.findAuthorizationCode(code, "oidc")).isPresent();
+    }
+
+    @Test
+    void rejectsDisabledApplicationWithoutConsumingCode() {
+        String code = issueCode("oauth2", "client");
+        applicationEnabled = false;
+
+        assertThatThrownBy(() -> tokenService.exchange("oauth2", Map.of(
+                "grant_type", "authorization_code",
+                "code", code,
+                "client_id", "client",
+                "client_secret", "secret",
+                "redirect_uri", "/callback"), null))
+                .isInstanceOf(OAuth2EndpointException.class)
+                .hasMessageContaining("Unknown client_id");
+
+        assertThat(protocolSupport.consumeAuthorizationCode(code, "oauth2")).isPresent();
+    }
+
+    private String issueCode(String applicationPluginId, String clientId) {
         return protocolSupport.issueAuthorizationCode(
-                "oauth2", "client", 1L, "/callback", "state", "session", "{}");
+                applicationPluginId, clientId, 1L, "/callback", "state", "session", "{}");
     }
 }

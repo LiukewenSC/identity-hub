@@ -86,7 +86,7 @@ class OAuth2ApplicationPluginTest {
         String code = csrd.getParameters().stream()
                 .filter(parameter -> "code".equals(parameter.getKey()))
                 .findFirst().orElseThrow().getValue();
-        OAuth2AuthorizationCode stored = protocolSupport.consumeAuthorizationCode(code).orElseThrow();
+        OAuth2AuthorizationCode stored = protocolSupport.findAuthorizationCode(code, "oauth2").orElseThrow();
         assertThat(stored.getClientId()).isEqualTo("demo_app");
         assertThat(stored.getUserId()).isEqualTo(1L);
         assertThat(stored.getSessionId()).isEqualTo("SS_1");

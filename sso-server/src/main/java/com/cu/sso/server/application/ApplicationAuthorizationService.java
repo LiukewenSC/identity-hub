@@ -14,6 +14,7 @@ import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
+import com.cu.sso.server.service.impl.LoginStateBindingService;
 import com.cu.sso.server.store.LoginStateStore;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -49,17 +50,22 @@ public class ApplicationAuthorizationService {
     /** 登录会话视图工厂。 */
     private final ApplicationSessionViewFactory sessionViewFactory;
 
+    /** 登录态浏览器绑定服务。 */
+    private final LoginStateBindingService loginStateBindingService;
+
 
     public ApplicationAuthorizationService(ApplicationPluginRegistry applicationPluginRegistry,
                                            ApplicationRegistry applicationRegistry,
                                            LoginService loginService,
                                            LoginStateStore loginStateStore,
-                                           ApplicationSessionViewFactory sessionViewFactory) {
+                                           ApplicationSessionViewFactory sessionViewFactory,
+                                           LoginStateBindingService loginStateBindingService) {
         this.applicationPluginRegistry = applicationPluginRegistry;
         this.applicationRegistry = applicationRegistry;
         this.loginService = loginService;
         this.loginStateStore = loginStateStore;
         this.sessionViewFactory = sessionViewFactory;
+        this.loginStateBindingService = loginStateBindingService;
     }
 
     /**
@@ -112,6 +118,8 @@ public class ApplicationAuthorizationService {
         if (!loginStateStore.replace(loginState, entry.revision())) {
             throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
         }
+        // 快速路径同样要清理浏览器绑定，避免 Cookie 与绑定缓存残留到 TTL。
+        loginStateBindingService.clear(loginState, response);
         CrossSiteRedirectDirectiveWriter.write(response, csrd);
     }
 
