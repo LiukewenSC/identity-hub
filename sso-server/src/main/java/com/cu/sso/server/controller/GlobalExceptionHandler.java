@@ -13,6 +13,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常处理：把登录态异常与业务异常映射为 400 + ApiResult，
@@ -72,6 +74,17 @@ public class GlobalExceptionHandler {
     public ApiResult<Void> handleIllegalArgument(IllegalArgumentException e) {
         log.warn("Illegal argument: {}", e.getMessage());
         return ApiResult.error("BAD_REQUEST", e.getMessage());
+    }
+
+    /**
+     * 未映射路径 -> 404，避免旧端点删除后被兜底异常处理误报为 500。
+     * 只记录请求路径，不记录请求体，避免凭据进入日志。
+     */
+    @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ApiResult<Void> handleNotFound(Exception e) {
+        log.warn("No mapping: {}", e.getMessage());
+        return ApiResult.error("NOT_FOUND", "Resource not found");
     }
 
     /** 未预期异常 -> 500，对外返回 INTERNAL_ERROR，内部记录完整堆栈。 */

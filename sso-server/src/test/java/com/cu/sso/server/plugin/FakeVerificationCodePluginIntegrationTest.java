@@ -1,6 +1,7 @@
 package com.cu.sso.server.plugin;
 
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
+import com.cu.sso.plugin.core.model.AuthCredential;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
@@ -96,8 +97,9 @@ class FakeVerificationCodePluginIntegrationTest {
         assertThat(pending.getStatus()).isEqualTo(TraceStatus.PENDING);
         assertThat(pending.isAuthSuccess()).isFalse();
 
-        AuthResult verified = completionService.completeVerificationCode(
-                fakePlugin, auth, begin.getTraceId(), "user@example.com", "123456");
+        AuthResult verified = completionService.completeCredential(
+                fakePlugin, auth, begin.getTraceId(),
+                AuthCredential.verificationCode("user@example.com", "123456"));
         assertThat(verified.isSuccess()).isTrue();
         AuthTrace authenticated = authTraceRepository.findById(begin.getTraceId()).orElseThrow();
         assertThat(authenticated.getStatus()).isEqualTo(TraceStatus.AUTHENTICATED);
@@ -111,8 +113,9 @@ class FakeVerificationCodePluginIntegrationTest {
         assertThat(authTraceRepository.findById(begin.getTraceId()).orElseThrow().getStatus())
                 .isEqualTo(TraceStatus.CONSUMED);
 
-        assertThatThrownBy(() -> completionService.completeVerificationCode(
-                fakePlugin, auth, begin.getTraceId(), "user@example.com", "123456"))
+        assertThatThrownBy(() -> completionService.completeCredential(
+                fakePlugin, auth, begin.getTraceId(),
+                AuthCredential.verificationCode("user@example.com", "123456")))
                 .isInstanceOf(BusinessException.class);
     }
 

@@ -58,10 +58,10 @@ export function beginFirstAuth(loginStateId, authenticationPluginInstanceId) {
   })
 }
 
-export function validatePassword({ traceId, username, password, authenticationPluginInstanceId }) {
+export function authenticate({ traceId, credential, authenticationPluginInstanceId }) {
   return http.post(
-    withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/validate_password`),
-    { traceId, username, password, authenticationPluginInstanceId }
+    withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/authenticate`),
+    { traceId, credential }
   )
 }
 
@@ -69,13 +69,6 @@ export function sendVerificationCode({ traceId, destination, authenticationPlugi
   return http.post(
     withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/send_verification_code`),
     { traceId, destination }
-  )
-}
-
-export function validateVerificationCode({ traceId, destination, code, authenticationPluginInstanceId }) {
-  return http.post(
-    withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/validate_verification_code`),
-    { traceId, destination, code }
   )
 }
 

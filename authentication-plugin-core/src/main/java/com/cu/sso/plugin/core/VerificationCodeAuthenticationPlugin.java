@@ -1,5 +1,7 @@
 package com.cu.sso.plugin.core;
 
+import com.cu.sso.plugin.core.model.AuthCredential;
+import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
@@ -7,17 +9,37 @@ import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 
 /**
  * 验证码型内联认证插件扩展 SPI：邮箱、短信、通知等“先发送、再校验”的
- * 认证方式实现该接口。它刻意不继承 {@link InlineAuthenticationPlugin}，
+ * 认证方式实现该接口。它继承 {@link CredentialAuthenticationPlugin}，
+ * 通过默认方法把统一凭据转换为 {@link VerificationCodeRequest}，
  * 避免把验证码塞进密码字段而污染密码端点语义。
  *
  * @author kewen
  * @since 2026-12-07
  */
-public interface VerificationCodeAuthenticationPlugin extends AuthenticationPlugin {
+public interface VerificationCodeAuthenticationPlugin extends CredentialAuthenticationPlugin {
 
     @Override
     default AuthType authType() {
         return AuthType.INLINE;
+    }
+
+    /**
+     * 把渠道无关的验证码凭据转换为 {@link VerificationCodeRequest}
+     * 并交给现有验证码校验逻辑。
+     *
+     * @param request 统一凭据请求
+     * @param trace   宿主已核验通过的认证轨迹只读视图
+     * @return 认证结果
+     */
+    @Override
+    default AuthResult authenticate(AuthCredentialRequest request, AuthTraceView trace) {
+        CredentialAuthenticationPlugin.requireType(request, AuthCredential.TYPE_VERIFICATION_CODE);
+        String destination = CredentialAuthenticationPlugin.requiredValue(request, "destination");
+        String code = CredentialAuthenticationPlugin.requiredValue(request, "code");
+        return verifyCode(new VerificationCodeRequest(
+                request.getAuthenticationPluginInstanceView(),
+                destination,
+                code), trace);
     }
 
     /**

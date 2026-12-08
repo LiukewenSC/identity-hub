@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * 契约类型的对外序列化裁剪：AuthResult 既是插件返回体也是 validate_password 的响应体，
+ * 契约类型的对外序列化裁剪：AuthResult 既是插件返回体也是统一认证端点的响应体，
  * 但其中的宿主内部字段不应出现在对外 JSON 里，以保持既有接口结构不变。
  * 契约模块本身不依赖 Jackson，因此裁剪放在宿主侧。
  *

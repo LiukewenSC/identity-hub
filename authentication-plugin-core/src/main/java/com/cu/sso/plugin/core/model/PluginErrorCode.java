@@ -36,6 +36,9 @@ public enum PluginErrorCode {
     /** 邮箱地址格式非法。 */
     INVALID_EMAIL_ADDRESS("INVALID_EMAIL_ADDRESS"),
 
+    /** 统一凭据认证的类型或必填字段非法。 */
+    INVALID_CREDENTIAL("INVALID_CREDENTIAL"),
+
     /** 手机号格式非法。 */
     INVALID_PHONE_NUMBER("INVALID_PHONE_NUMBER"),
 

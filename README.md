@@ -145,7 +145,7 @@ SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `au
 
 1. 登录页选择 Email Code Login，`begin_first_auth` 创建 `PENDING` trace 并返回 `#/email-code` 页面。
 2. 用户提交邮箱（请求体字段 `destination`），前端调用 `POST /api/bff/v2.0/public/authenticate/email-code/send_verification_code`；宿主校验 trace 但不消费，插件按邮箱定位本地账号并通过 SMTP 发送 6 位验证码。
-3. 用户提交验证码，前端调用 `POST /api/bff/v2.0/public/authenticate/email-code/validate_verification_code`；插件一次性消费验证码并返回身份，宿主回填 trace。
+3. 用户提交验证码，前端调用统一端点 `POST /api/bff/v2.0/public/authenticate/email-code/authenticate`，body 为 `{traceId, credential:{type:"verification_code", destination, code}}`；插件一次性消费验证码并返回身份，宿主回填 trace。
 4. 前端继续调用既有 `finish_first_auth` 与 `fetch_result`，会话仍由原状态机建立。
 
 配置字段：
@@ -178,10 +178,52 @@ SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `au
 
 1. 登录页选择 SMS Code Login，`begin_first_auth` 返回 `#/sms-code` 页面。
 2. 输入手机号（请求体字段 `destination`），前端调用 `POST /api/bff/v2.0/public/authenticate/sms-code/send_verification_code`；宿主校验 trace 后由插件生成验证码并写入 `data/sms-outbox/`。
-3. 打开最新文件读取 `code=...`，提交验证码，前端调用 `POST /api/bff/v2.0/public/authenticate/sms-code/validate_verification_code`。
+3. 打开最新文件读取 `code=...`，提交验证码，前端调用统一端点 `POST /api/bff/v2.0/public/authenticate/sms-code/authenticate`，body 为 `{traceId, credential:{type:"verification_code", destination, code}}`。
 4. 校验成功后继续调用 `finish_first_auth` 与 `fetch_result`，会话仍由原状态机建立。
 
-两个验证码端点（`send_verification_code` / `validate_verification_code`）统一使用 `destination` 承载目标地址：邮箱表单传邮箱，短信表单传手机号。旧的 `email` 字段已移除，后端与前端必须同版本发布。
+### 统一凭据提交端点
+
+密码与验证码的最终提交统一走：
+
+```text
+POST /api/bff/v2.0/public/authenticate/{authenticationPluginInstanceId}/authenticate
+```
+
+密码：
+
+```json
+{
+  "traceId": "trace-1",
+  "credential": {
+    "type": "password",
+    "values": {
+      "username": "admin",
+      "password": "admin123"
+    }
+  }
+}
+```
+
+验证码：
+
+```json
+{
+  "traceId": "trace-1",
+  "credential": {
+    "type": "verification_code",
+    "values": {
+      "destination": "13900000003",
+      "code": "123456"
+    }
+  }
+}
+```
+
+- 宿主通过 `CredentialAuthenticationPlugin` 统一调用插件；插件负责校验 `credential.type` 与 `values` 必填字段，类型或字段不匹配返回 `INVALID_CREDENTIAL`。
+- 新增凭据型插件只需实现 `CredentialAuthenticationPlugin`（或复用 `InlineAuthenticationPlugin` / `VerificationCodeAuthenticationPlugin` 的默认适配），不需要修改认证端点或完成编排。
+- `send_verification_code` 仍是验证码渠道独立的发送端点，发送阶段不消费轨迹。
+- 旧 `validate_password` / `validate_verification_code` 端点已删除；开发阶段不保留兼容别名。
+- 统一端点只校验凭据并回填认证轨迹；登录会话仍由 `finish_first_auth` 建立。
 
 手机号支持带空格、连字符、括号与 `+86`/`86` 前缀，服务端统一规范化为 11 位；非空手机号在用户目录中必须唯一。
 

@@ -39,6 +39,8 @@ public enum ErrorCode {
     PLUGIN_NOT_FOUND("PLUGIN_NOT_FOUND", "Authentication plugin not found"),
     /** 插件不是内联认证插件，不能通过内联接口调用。 */
     PLUGIN_TYPE_MISMATCH("PLUGIN_TYPE_MISMATCH", "Plugin does not support inline authentication"),
+    /** 统一认证端点的凭据类型或必填字段非法。 */
+    INVALID_CREDENTIAL("INVALID_CREDENTIAL", "Invalid authentication credential"),
     /** traceId 不存在或已过期。 */
     LOGIN_TRACE_ID_EXPIRED("LOGIN_TRACE_ID_EXPIRED", "Trace ID expired or not found"),
     /** trace 不属于当前登录态。 */

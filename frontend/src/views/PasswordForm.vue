@@ -53,7 +53,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { validatePassword, finishFirstAuth, fetchResult } from '../api/login.js'
+import { authenticate, finishFirstAuth, fetchResult } from '../api/login.js'
 import { getLoginStateId, getAuthTraceId, clearAuthTraceId, clearLoginStateId } from '../utils/storage.js'
 import { handleCsrdRedirect } from '../utils/csrd.js'
 
@@ -83,11 +83,16 @@ async function onSubmit() {
   error.value = ''
 
   try {
-    // 1. 校验密码
-    const valRes = await validatePassword({
+    // 1. 通过统一凭据端点校验密码
+    const valRes = await authenticate({
       traceId,
-      username: username.value,
-      password: password.value,
+      credential: {
+        type: 'password',
+        values: {
+          username: username.value,
+          password: password.value
+        }
+      },
       authenticationPluginInstanceId
     })
 

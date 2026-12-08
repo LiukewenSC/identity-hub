@@ -1,9 +1,10 @@
 package com.cu.sso.server.service.impl;
 
-import com.cu.sso.plugin.core.InlineAuthenticationPlugin;
+import com.cu.sso.plugin.core.CredentialAuthenticationPlugin;
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
-import com.cu.sso.plugin.core.model.AuthRequest;
+import com.cu.sso.plugin.core.model.AuthCredential;
+import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
@@ -43,7 +44,8 @@ class AuthenticationCompletionServiceTest {
     private final AuthenticationCompletionService service =
             new AuthenticationCompletionService(traceRepository);
     private final RedirectAuthenticationPlugin redirectPlugin = mock(RedirectAuthenticationPlugin.class);
-    private final InlineAuthenticationPlugin inlinePlugin = mock(InlineAuthenticationPlugin.class);
+    private final CredentialAuthenticationPlugin credentialPlugin =
+            mock(CredentialAuthenticationPlugin.class);
     private final VerificationCodeAuthenticationPlugin verificationCodePlugin =
             mock(VerificationCodeAuthenticationPlugin.class);
 
@@ -134,34 +136,36 @@ class AuthenticationCompletionServiceTest {
     }
 
     @Test
-    void inlinePathRejectsTraceOwnedByAnotherSource() {
-        when(inlinePlugin.authenticationPluginId()).thenReturn("system_plugin_password");
+    void completeCredentialRejectsTraceOwnedByAnotherSource() {
+        when(credentialPlugin.authenticationPluginId()).thenReturn("system_plugin_password");
         AuthTrace other = trace();
         other.setAuthenticationPluginId("system_plugin_oidc");
         other.setAuthenticationPluginInstanceId("oidc");
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(other));
 
-        assertThatThrownBy(() -> service.completeInline(inlinePlugin, auth(),
-                new AuthRequest("trace-1", null, "admin", "admin123")))
+        assertThatThrownBy(() -> service.completeCredential(credentialPlugin, auth(),
+                "trace-1", AuthCredential.password("admin", "admin123")))
                 .isInstanceOf(BusinessException.class);
-        verify(inlinePlugin, never()).authenticate(any(), any());
+        verify(credentialPlugin, never()).authenticate(any(AuthCredentialRequest.class), any());
     }
 
     @Test
-    void inlinePathRecordsAuthenticatedResult() {
-        when(inlinePlugin.authenticationPluginId()).thenReturn("system_plugin_password");
+    void completeCredentialRecordsAuthenticatedResult() {
+        when(credentialPlugin.authenticationPluginId()).thenReturn("system_plugin_password");
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
-        when(inlinePlugin.authenticate(any(AuthRequest.class), any()))
+        when(credentialPlugin.authenticate(any(AuthCredentialRequest.class), any()))
                 .thenReturn(AuthResult.success("admin", "usr_admin_001", "Administrator"));
         when(traceRepository.updateAuthResult("trace-1", "admin", "usr_admin_001",
                 "Administrator", null, true)).thenReturn(1);
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
 
-        AuthResult result = service.completeInline(inlinePlugin, passwordAuth(),
-                new AuthRequest("trace-1", null, "admin", "admin123"));
+        AuthResult result = service.completeCredential(credentialPlugin, passwordAuth(),
+                "trace-1", AuthCredential.password("admin", "admin123"));
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getLoginStateId()).isEqualTo("login-1");
+        verify(credentialPlugin).authenticate(any(AuthCredentialRequest.class), any());
+        verify(traceRepository).updateAuthResult("trace-1", "admin", "usr_admin_001",
+                "Administrator", null, true);
     }
 
     @Test
@@ -184,33 +188,14 @@ class AuthenticationCompletionServiceTest {
     }
 
     @Test
-    void verificationCodeVerifyRecordsAuthenticatedResult() {
-        when(verificationCodePlugin.authenticationPluginId()).thenReturn("system_plugin_email_code");
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
-        when(verificationCodePlugin.verifyCode(any(VerificationCodeRequest.class), any()))
-                .thenReturn(AuthResult.success("admin", "usr_admin_001", "Administrator"));
-        when(traceRepository.updateAuthResult("trace-1", "admin", "usr_admin_001",
-                "Administrator", null, true)).thenReturn(1);
-
-        AuthResult result = service.completeVerificationCode(
-                verificationCodePlugin, emailAuth(), "trace-1", "user@example.com", "123456");
-
-        assertThat(result.isSuccess()).isTrue();
-        assertThat(result.getTraceId()).isEqualTo("trace-1");
-        assertThat(result.getLoginStateId()).isEqualTo("login-1");
-        verify(traceRepository).updateAuthResult("trace-1", "admin", "usr_admin_001",
-                "Administrator", null, true);
-    }
-
-    @Test
-    void verificationCodeVerifyFailureDoesNotRecordIdentity() {
-        when(verificationCodePlugin.authenticationPluginId()).thenReturn("system_plugin_email_code");
-        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
-        when(verificationCodePlugin.verifyCode(any(VerificationCodeRequest.class), any()))
+    void completeCredentialFailureDoesNotRecordIdentity() {
+        when(credentialPlugin.authenticationPluginId()).thenReturn("system_plugin_password");
+        when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
+        when(credentialPlugin.authenticate(any(AuthCredentialRequest.class), any()))
                 .thenReturn(AuthResult.failure(PluginErrorCode.VERIFICATION_CODE_INVALID, "Invalid code"));
 
-        AuthResult result = service.completeVerificationCode(
-                verificationCodePlugin, emailAuth(), "trace-1", "user@example.com", "000000");
+        AuthResult result = service.completeCredential(credentialPlugin, passwordAuth(),
+                "trace-1", AuthCredential.password("admin", "admin123"));
 
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
@@ -238,6 +223,8 @@ class AuthenticationCompletionServiceTest {
                 .isEqualTo(ErrorCode.SMS_SEND_FAILED);
         assertThat(AuthenticationCompletionService.resolveErrorCode("SMS_SEND_LIMIT_EXCEEDED"))
                 .isEqualTo(ErrorCode.SMS_SEND_LIMIT_EXCEEDED);
+        assertThat(AuthenticationCompletionService.resolveErrorCode("INVALID_CREDENTIAL"))
+                .isEqualTo(ErrorCode.INVALID_CREDENTIAL);
         assertThat(AuthenticationCompletionService.resolveErrorCode("UNKNOWN_SMS_CODE"))
                 .isEqualTo(ErrorCode.AUTHENTICATION_FAILED);
     }

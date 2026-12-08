@@ -1,5 +1,7 @@
 package com.cu.sso.plugin.core;
 
+import com.cu.sso.plugin.core.model.AuthCredential;
+import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthTraceView;
@@ -12,11 +14,30 @@ import com.cu.sso.plugin.core.model.AuthType;
  * @author kewen
  * @since 2026-09-25
  */
-public interface InlineAuthenticationPlugin extends AuthenticationPlugin {
+public interface InlineAuthenticationPlugin extends CredentialAuthenticationPlugin {
 
     @Override
     default AuthType authType() {
         return AuthType.INLINE;
+    }
+
+    /**
+     * 把渠道无关的密码凭据转换为 {@link AuthRequest} 并交给现有密码校验逻辑。
+     *
+     * @param request 统一凭据请求
+     * @param trace   宿主已核验通过的认证轨迹只读视图
+     * @return 认证结果
+     */
+    @Override
+    default AuthResult authenticate(AuthCredentialRequest request, AuthTraceView trace) {
+        CredentialAuthenticationPlugin.requireType(request, AuthCredential.TYPE_PASSWORD);
+        String username = CredentialAuthenticationPlugin.requiredValue(request, "username");
+        String password = CredentialAuthenticationPlugin.requiredValue(request, "password");
+        return authenticate(new AuthRequest(
+                request.getTraceId(),
+                request.getAuthenticationPluginInstanceView(),
+                username,
+                password), trace);
     }
 
     /**

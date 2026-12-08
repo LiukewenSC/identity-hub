@@ -1,9 +1,10 @@
 package com.cu.sso.server.service.impl;
 
-import com.cu.sso.plugin.core.InlineAuthenticationPlugin;
+import com.cu.sso.plugin.core.CredentialAuthenticationPlugin;
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
-import com.cu.sso.plugin.core.model.AuthRequest;
+import com.cu.sso.plugin.core.model.AuthCredential;
+import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.plugin.core.model.AuthenticationPluginException;
@@ -64,24 +65,6 @@ public class AuthenticationCompletionService {
     }
 
     /**
-     * 完成一次内联认证（如密码）：宿主核验轨迹后交给插件校验凭据，再由宿主回填轨迹。
-     * 内联路径的 traceId 由前端直接携带，因此不需要插件解析阶段。
-     */
-    @Transactional
-    public AuthResult completeInline(InlineAuthenticationPlugin plugin, AuthenticationPluginInstance auth,
-                                     AuthRequest request) {
-        AuthTrace trace = loadVerifiableTrace(request.getTraceId(), plugin.authenticationPluginId(), auth);
-        AuthResult result = plugin.authenticate(request, PluginParamsConverter.toTraceView(trace));
-        if (!result.isSuccess()) {
-            return result;
-        }
-        recordAuthenticated(trace.getTraceId(), result);
-        result.setTraceId(trace.getTraceId());
-        result.setLoginStateId(trace.getLoginStateId());
-        return result;
-    }
-
-    /**
      * 请求发送验证码：宿主核验轨迹后交给插件发送，不消费轨迹、不回填身份。
      * 该方法刻意不包事务，避免 SMTP 慢调用长期持有 SQLite 写事务。
      */
@@ -95,17 +78,24 @@ public class AuthenticationCompletionService {
     }
 
     /**
-     * 完成一次验证码校验：宿主核验轨迹后交给插件校验，成功后在同一事务内回填轨迹。
-     * 插件私有挑战状态的消费因此与轨迹回填一起提交或回滚。
+     * 完成一次统一凭据认证：宿主核验轨迹后把渠道无关凭据交给插件，
+     * 插件自行解释凭据类型与字段；成功后在同一事务内回填轨迹。
+     * 新增凭据型插件不需要修改本方法或认证端点。
+     *
+     * @param plugin 凭据型插件
+     * @param auth   当前认证源实例
+     * @param traceId 认证轨迹 ID
+     * @param credential 渠道无关凭据
+     * @return 认证结果
      */
     @Transactional
-    public AuthResult completeVerificationCode(VerificationCodeAuthenticationPlugin plugin,
-                                               AuthenticationPluginInstance auth,
-                                               String traceId, String destination, String code) {
+    public AuthResult completeCredential(CredentialAuthenticationPlugin plugin,
+                                         AuthenticationPluginInstance auth,
+                                         String traceId, AuthCredential credential) {
         AuthTrace trace = loadVerifiableTrace(traceId, plugin.authenticationPluginId(), auth);
-        VerificationCodeRequest request = new VerificationCodeRequest(
-                PluginParamsConverter.toAuthenticationPluginInstanceView(auth), destination, code);
-        AuthResult result = plugin.verifyCode(request, PluginParamsConverter.toTraceView(trace));
+        AuthCredentialRequest request = new AuthCredentialRequest(
+                traceId, PluginParamsConverter.toAuthenticationPluginInstanceView(auth), credential);
+        AuthResult result = plugin.authenticate(request, PluginParamsConverter.toTraceView(trace));
         if (!result.isSuccess()) {
             return result;
         }

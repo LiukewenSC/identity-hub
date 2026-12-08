@@ -28,6 +28,8 @@ class PluginErrorCodeTest {
                 PluginErrorCode.EMAIL_SEND_FAILED.getDefaultCode());
         assertEquals("INVALID_EMAIL_ADDRESS",
                 PluginErrorCode.INVALID_EMAIL_ADDRESS.getDefaultCode());
+        assertEquals("INVALID_CREDENTIAL",
+                PluginErrorCode.INVALID_CREDENTIAL.getDefaultCode());
         assertEquals("INVALID_PHONE_NUMBER",
                 PluginErrorCode.INVALID_PHONE_NUMBER.getDefaultCode());
         assertEquals("SMS_SEND_FAILED",

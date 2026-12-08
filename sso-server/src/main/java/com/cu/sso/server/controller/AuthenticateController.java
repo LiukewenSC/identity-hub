@@ -1,26 +1,25 @@
 package com.cu.sso.server.controller;
 
+import com.cu.sso.server.controller.dto.AuthenticateRequest;
+import com.cu.sso.server.controller.dto.Credential;
 import com.cu.sso.server.controller.dto.SendVerificationCodeRequest;
 import com.cu.sso.server.controller.dto.SendVerificationCodeResponse;
-import com.cu.sso.server.controller.dto.ValidatePasswordRequest;
-import com.cu.sso.server.controller.dto.ValidateVerificationCodeRequest;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.ApiResult;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
-import com.cu.sso.plugin.core.model.AuthRequest;
+import com.cu.sso.plugin.core.model.AuthCredential;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
-import com.cu.sso.plugin.core.InlineAuthenticationPlugin;
+import com.cu.sso.plugin.core.CredentialAuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
-import com.cu.sso.server.plugin.PluginParamsConverter;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 插件认证端点：内联密码校验与验证码型认证的发送/校验，
+ * 插件认证端点：统一凭据提交与验证码发送。
  * 路径前缀 /api/bff/v2.0/public/authenticate。
  *
  * @author kewen
@@ -48,44 +47,39 @@ public class AuthenticateController {
     }
 
     /**
-     * 内联插件密码校验：按路径中的认证源找到插件，用请求体中的凭据认证。
-     * 认证源以路径变量为准，body 中的 authenticationPluginInstanceId 未被读取。
+     * 统一凭据提交：宿主只校验插件是否支持凭据认证，凭据类型与字段解释全部交给插件。
      *
-     * @throws BusinessException 认证源不存在/未启用，或插件不是内联认证插件时抛出
+     * @param authenticationPluginInstanceId 认证源实例标识
+     * @param request 统一凭据请求
+     * @return 认证结果
+     * @throws BusinessException 认证源或插件不可用，或插件不是凭据型插件时抛出
      */
-    @PostMapping("/{authenticationPluginInstanceId}/validate_password")
-    public ApiResult<AuthResult> validatePassword(
+    @PostMapping("/{authenticationPluginInstanceId}/authenticate")
+    public ApiResult<AuthResult> authenticate(
             @PathVariable String authenticationPluginInstanceId,
-            @RequestBody ValidatePasswordRequest request) {
+            @RequestBody AuthenticateRequest request) {
         AuthenticationPluginInstance auth = loadEnabledInstance(authenticationPluginInstanceId);
         AuthenticationPlugin plugin = loadPlugin(auth);
-
-        // 该端点只接受内联认证插件，跳转型插件必须走各自的回调端点。
-        if (!(plugin instanceof InlineAuthenticationPlugin inlinePlugin)) {
+        if (!(plugin instanceof CredentialAuthenticationPlugin credentialPlugin)) {
             throw new BusinessException(ErrorCode.PLUGIN_TYPE_MISMATCH);
         }
 
-        // traceId 关联 begin_first_auth 创建的轨迹；认证请求只携带内联认证所需字段。
-        AuthRequest authRequest = new AuthRequest(
-                request.getTraceId(),
-                PluginParamsConverter.toAuthenticationPluginInstanceView(auth),
-                request.getUsername(),
-                request.getPassword()
-        );
-
-        // 轨迹核验、凭据校验与轨迹回填由宿主在同一事务内编排。
-        AuthResult result = completionService.completeInline(inlinePlugin, auth, authRequest);
-        if (!result.isSuccess()) {
-            // 插件认证失败不抛异常，而是按统一响应结构返回错误码与消息。
-            return ApiResult.error(result.getErrorCode(), result.getErrorMessage());
-        }
-        return ApiResult.ok(result);
+        Credential dto = request.getCredential();
+        AuthCredential credential = dto == null
+                ? null
+                : new AuthCredential(dto.getType(), dto.getValues());
+        AuthResult result = completionService.completeCredential(
+                credentialPlugin, auth, request.getTraceId(), credential);
+        return toResponse(result);
     }
 
     /**
      * 发送验证码：按路径中的认证源找到验证码插件，校验轨迹后由插件发送。
      * 该端点不消费轨迹，也不建立登录会话。
      *
+     * @param authenticationPluginInstanceId 认证源实例标识
+     * @param request 发送验证码请求
+     * @return 重发冷却时间
      * @throws BusinessException 认证源不存在/未启用，或插件不是验证码插件时抛出
      */
     @PostMapping("/{authenticationPluginInstanceId}/send_verification_code")
@@ -103,24 +97,8 @@ public class AuthenticateController {
         return ApiResult.ok(new SendVerificationCodeResponse(resendAfterSeconds));
     }
 
-    /**
-     * 校验验证码：宿主核验轨迹后交给插件校验，成功后回填轨迹。
-     * 该端点只回填认证结果，登录会话仍由 finish_first_auth 建立。
-     *
-     * @throws BusinessException 认证源不存在/未启用，或插件不是验证码插件时抛出
-     */
-    @PostMapping("/{authenticationPluginInstanceId}/validate_verification_code")
-    public ApiResult<AuthResult> validateVerificationCode(
-            @PathVariable String authenticationPluginInstanceId,
-            @RequestBody ValidateVerificationCodeRequest request) {
-        AuthenticationPluginInstance auth = loadEnabledInstance(authenticationPluginInstanceId);
-        AuthenticationPlugin plugin = loadPlugin(auth);
-        if (!(plugin instanceof VerificationCodeAuthenticationPlugin verificationCodePlugin)) {
-            throw new BusinessException(ErrorCode.PLUGIN_TYPE_MISMATCH);
-        }
-
-        AuthResult result = completionService.completeVerificationCode(
-                verificationCodePlugin, auth, request.getTraceId(), request.getDestination(), request.getCode());
+    /** 把插件认证结果转换为统一 API 响应。 */
+    private ApiResult<AuthResult> toResponse(AuthResult result) {
         if (!result.isSuccess()) {
             return ApiResult.error(result.getErrorCode(), result.getErrorMessage());
         }

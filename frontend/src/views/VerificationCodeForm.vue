@@ -86,7 +86,7 @@
 import { onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  sendVerificationCode, validateVerificationCode, finishFirstAuth, fetchResult
+  authenticate, sendVerificationCode, finishFirstAuth, fetchResult
 } from '../api/login.js'
 import {
   getLoginStateId, getAuthTraceId, clearAuthTraceId, clearLoginStateId
@@ -108,7 +108,7 @@ const CHANNELS = {
     destinationPlaceholder: 'Enter your email',
     destinationAutocomplete: 'email',
     sendHint: 'Enter your email to receive a one-time code',
-    verifyHint: (value) => `Enter the code sent to ${value}`,
+    verifyHint: (value) => `If ${value} is registered, a verification code has been sent.`,
     codePlaceholder: 'Enter the code from your email',
     changeLabel: 'Use a different email',
     mismatchError: 'This email form does not match the authentication trace started in this tab.'
@@ -120,7 +120,7 @@ const CHANNELS = {
     destinationPlaceholder: 'Enter your phone number',
     destinationAutocomplete: 'tel',
     sendHint: 'Enter your phone number to receive a one-time code',
-    verifyHint: (value) => `Enter the code sent to ${value}`,
+    verifyHint: (value) => `If ${value} is registered, a verification code has been sent.`,
     codePlaceholder: 'Enter the code from your SMS',
     changeLabel: 'Use a different phone number',
     mismatchError: 'This SMS form does not match the authentication trace started in this tab.'
@@ -203,10 +203,15 @@ async function onVerify() {
   verifying.value = true
   error.value = ''
   try {
-    const res = await validateVerificationCode({
+    const res = await authenticate({
       traceId,
-      destination: destination.value.trim(),
-      code: code.value.trim(),
+      credential: {
+        type: 'verification_code',
+        values: {
+          destination: destination.value.trim(),
+          code: code.value.trim()
+        }
+      },
       authenticationPluginInstanceId
     })
     const payload = res.data?.data || res.data

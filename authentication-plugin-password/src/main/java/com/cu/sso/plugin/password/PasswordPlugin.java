@@ -62,7 +62,7 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
     @Override
     public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
         // 内联插件返回前端密码表单的地址；
-        // 前端渲染密码表单后 POST 到 validate_password 端点。
+        // 前端渲染密码表单后 POST 到统一 authenticate 端点，由插件默认适配方法构造本请求。
         return "/frontend/login/#/password?traceId=" + traceId
                 + "&authenticationPluginInstanceId=" + instanceView.getAuthenticationPluginInstanceId();
     }

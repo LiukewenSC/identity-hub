@@ -16,7 +16,7 @@
 1. 打开登录页：`http://localhost:9001/frontend/login/`
 2. 选择 **SMS Code Login**。
 3. 输入本地测试手机号：`13900000003`（对应演示账号 `kewen`）。
-4. 点击 **Send Code**。
+4. 点击 **Send Code**。页面会显示统一提示「If this phone number is registered, a verification code has been sent.」，避免通过发送结果判断手机号是否存在。
 5. 在仓库根目录读取最新 outbox 文件：
 
 ```powershell
@@ -34,7 +34,32 @@ ls -t data/sms-outbox/*.txt | head -1 | xargs cat
 
 6. 文件中的 `code=...` 就是验证码，填入页面完成登录。
 
-### 1.2 outbox 文件格式
+### 1.2 统一凭据提交
+
+最终提交走统一认证端点：
+
+```text
+POST /api/bff/v2.0/public/authenticate/sms-code/authenticate
+```
+
+```json
+{
+  "traceId": "trace-1",
+  "credential": {
+    "type": "verification_code",
+    "values": {
+      "destination": "13900000003",
+      "code": "123456"
+    }
+  }
+}
+```
+
+`send_verification_code` 仍作为独立的发送端点。旧 `validate_verification_code` 端点已删除，最终提交统一走 `authenticate`。
+
+统一端点由宿主调用 `CredentialAuthenticationPlugin.authenticate`，验证码插件通过默认实现把 `values.destination` / `values.code` 转换为 `VerificationCodeRequest`；凭据类型和必填字段校验都在插件侧完成。
+
+### 1.3 outbox 文件格式
 
 文件名：
 
@@ -66,12 +91,7 @@ Remove-Item -Recurse -Force data/sms-outbox
 
 ### 1.3 为什么没有生成文件
 
-以下情况发送阶段会返回统一成功，但不会写文件：
-
-- 手机号格式合法但用户目录中不存在（防止枚举本地账号）。
-- 同一 trace 还在重发冷却期。
-- 同一手机号还在手机号冷却期。
-- 单手机号或实例达到每日发送上限。
+手机号格式合法但用户目录中不存在时，发送阶段返回统一成功，但不会创建挑战、不会写文件（防止枚举本地账号）。前端因此只显示中性提示，不提示「已发送到该号码」。
 
 以下情况会直接返回错误：
 
