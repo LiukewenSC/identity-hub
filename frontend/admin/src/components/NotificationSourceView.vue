@@ -1,7 +1,7 @@
 <template>
   <div>
     <div v-if="error" class="admin-error">{{ error }}</div>
-    <div v-if="defaultWarning" class="admin-warning">{{ defaultWarning }}</div>
+    <div v-for="warning in defaultWarnings" :key="warning" class="admin-warning">{{ warning }}</div>
 
     <div class="admin-toolbar">
       <button class="admin-btn admin-btn-outline" :disabled="loading" @click="loadAll">刷新</button>
@@ -16,9 +16,16 @@
             <div class="admin-group-title">
               <h3>{{ group.plugin.displayName }}</h3>
               <span class="admin-sub">{{ group.plugin.notificationPluginId }}</span>
-              <span v-if="group.isDefault" class="admin-badge admin-badge-default">默认通知源</span>
-              <span v-if="group.defaultUnavailable" class="admin-warning-inline">
-                默认通知源没有启用配置
+              <span class="admin-sub">{{ capabilityLabel(group.plugin) }}</span>
+              <span v-if="group.isUserDefault" class="admin-badge admin-badge-default">用户通知默认</span>
+              <span v-if="group.isSystemDefault" class="admin-badge admin-badge-default">
+                系统通知默认<span v-if="settings.defaultSystemNotificationRecipient"> · {{ settings.defaultSystemNotificationRecipient }}</span>
+              </span>
+              <span v-if="group.userDefaultUnavailable" class="admin-warning-inline">
+                用户通知默认源没有启用配置
+              </span>
+              <span v-if="group.systemDefaultUnavailable" class="admin-warning-inline">
+                系统通知默认源没有启用配置
               </span>
               <span v-if="group.plugin.schemaStatus !== 'OK'" class="admin-warning-inline">插件配置不可用</span>
             </div>
@@ -27,17 +34,32 @@
             </p>
           </div>
           <div class="admin-group-actions">
-            <button v-if="group.isDefault" class="admin-btn admin-btn-small" @click="clearDefault">
-              取消默认
-            </button>
-            <button
-              v-else
-              class="admin-btn admin-btn-small"
-              :disabled="!group.enabledSource"
-              @click="setDefault(group.plugin.notificationPluginId)"
-            >
-              设为默认
-            </button>
+            <template v-if="supportsUser(group.plugin)">
+              <button v-if="group.isUserDefault" class="admin-btn admin-btn-small" @click="clearUserDefault">
+                取消用户默认
+              </button>
+              <button
+                v-else
+                class="admin-btn admin-btn-small"
+                :disabled="!group.enabledSource"
+                @click="setUserDefault(group.plugin.notificationPluginId)"
+              >
+                设为用户默认
+              </button>
+            </template>
+            <template v-if="supportsSystem(group.plugin)">
+              <button v-if="group.isSystemDefault" class="admin-btn admin-btn-small" @click="clearSystemDefault">
+                取消系统默认
+              </button>
+              <button
+                v-else
+                class="admin-btn admin-btn-small"
+                :disabled="!group.enabledSource"
+                @click="openSystemDefault(group)"
+              >
+                设为系统默认
+              </button>
+            </template>
             <button
               class="admin-btn admin-btn-small admin-btn-primary"
               :disabled="group.plugin.schemaStatus !== 'OK'"
@@ -117,6 +139,34 @@
       </div>
     </div>
 
+    <div v-if="systemDefaultVisible" class="admin-modal-backdrop" @click.self="closeSystemDefault">
+      <div class="admin-modal">
+        <div class="admin-modal-header">
+          <h2>设置系统通知默认：{{ systemDefaultPlugin?.displayName }}</h2>
+          <button class="admin-close" type="button" @click="closeSystemDefault">×</button>
+        </div>
+        <form class="admin-form" @submit.prevent="submitSystemDefault">
+          <div v-if="systemDefaultError" class="admin-error">{{ systemDefaultError }}</div>
+          <div class="admin-field">
+            <label for="system-default-recipient">系统通知收件人 <span class="admin-required">*</span></label>
+            <input
+              id="system-default-recipient"
+              v-model="systemDefaultRecipient"
+              type="text"
+              placeholder="admin@example.com"
+            />
+            <p class="admin-hint">该收件人只用于系统通知，不会改变用户通知的收件人。</p>
+          </div>
+          <div class="admin-form-actions">
+            <button type="button" class="admin-btn admin-btn-outline" @click="closeSystemDefault">取消</button>
+            <button type="submit" class="admin-btn admin-btn-primary" :disabled="systemDefaultSaving">
+              {{ systemDefaultSaving ? '保存中…' : '保存' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div v-if="testVisible" class="admin-modal-backdrop" @click.self="closeTest">
       <div class="admin-modal">
         <div class="admin-modal-header">
@@ -129,7 +179,16 @@
             已发送：{{ testResult.notificationPluginId }} / {{ testResult.notificationPluginInstanceId }}
           </div>
 
-          <div class="admin-field">
+          <div v-if="isDualCapabilityTest" class="admin-field">
+            <label for="test-category">通知类别 <span class="admin-required">*</span></label>
+            <select id="test-category" v-model="testForm.category" @change="onTestCategoryChange">
+              <option :value="null" disabled>请选择</option>
+              <option value="USER">用户通知</option>
+              <option value="SYSTEM">系统通知</option>
+            </select>
+          </div>
+
+          <div v-if="testRecipientVisible" class="admin-field">
             <label for="test-recipient">收件人 <span class="admin-required">*</span></label>
             <input
               id="test-recipient"
@@ -142,7 +201,7 @@
 
           <div class="admin-field">
             <label for="test-title">标题</label>
-            <input id="test-title" v-model="testForm.title" type="text" placeholder="邮件主题；短信可留空" />
+            <input id="test-title" v-model="testForm.title" type="text" placeholder="系统通知通常需要标题；短信可留空" />
           </div>
 
           <div class="admin-field">
@@ -150,7 +209,7 @@
             <textarea id="test-content" v-model="testForm.content" placeholder="通知正文"></textarea>
           </div>
 
-          <p class="admin-hint">测试发送不会启用实例，也不会改变默认通知源。</p>
+          <p class="admin-hint">测试发送不会启用实例，也不会改变默认通知源或系统收件人。</p>
 
           <div class="admin-form-actions">
             <button type="button" class="admin-btn admin-btn-outline" @click="closeTest">关闭</button>
@@ -175,7 +234,8 @@ import {
   getNotificationSource,
   listNotificationPlugins,
   listNotificationSources,
-  setDefaultNotificationPlugin,
+  setDefaultSystemNotificationPlugin,
+  setDefaultUserNotificationPlugin,
   setNotificationSourceEnabled,
   testNotificationSource,
   updateNotificationSource
@@ -185,7 +245,11 @@ const emit = defineEmits(['auth-error'])
 
 const plugins = ref([])
 const sources = ref([])
-const settings = ref({ defaultNotificationPluginId: null })
+const settings = ref({
+  defaultUserNotificationPluginId: null,
+  defaultSystemNotificationPluginId: null,
+  defaultSystemNotificationRecipient: null
+})
 const loading = ref(false)
 const error = ref('')
 
@@ -196,9 +260,15 @@ const presetPluginId = ref('')
 const saving = ref(false)
 const formError = ref('')
 
+const systemDefaultVisible = ref(false)
+const systemDefaultPlugin = ref(null)
+const systemDefaultRecipient = ref('')
+const systemDefaultError = ref('')
+const systemDefaultSaving = ref(false)
+
 const testVisible = ref(false)
 const testingSource = ref(null)
-const testForm = reactive({ recipient: '', title: '', content: '' })
+const testForm = reactive({ category: null, recipient: '', title: '', content: '' })
 const testError = ref('')
 const testResult = ref(null)
 const testing = ref(false)
@@ -207,7 +277,7 @@ onMounted(() => {
   loadAll()
 })
 
-// 并行加载插件目录、通知源列表和默认设置；401/503 交给管理页壳处理。
+// 并行加载插件目录、通知源列表和两个默认设置；401/503 交给管理页壳处理。
 async function loadAll() {
   loading.value = true
   error.value = ''
@@ -219,7 +289,11 @@ async function loadAll() {
     ])
     plugins.value = pluginResponse.data.data || []
     sources.value = sourceResponse.data.data || []
-    settings.value = settingsResponse.data.data || { defaultNotificationPluginId: null }
+    settings.value = settingsResponse.data.data || {
+      defaultUserNotificationPluginId: null,
+      defaultSystemNotificationPluginId: null,
+      defaultSystemNotificationRecipient: null
+    }
   } catch (requestError) {
     handleApiError(requestError)
   } finally {
@@ -234,13 +308,16 @@ const groups = computed(() => {
       (source) => source.notificationPluginId === plugin.notificationPluginId
     )
     const enabledSource = pluginSources.find((source) => source.enabled) || null
-    const isDefault = settings.value.defaultNotificationPluginId === plugin.notificationPluginId
+    const isUserDefault = settings.value.defaultUserNotificationPluginId === plugin.notificationPluginId
+    const isSystemDefault = settings.value.defaultSystemNotificationPluginId === plugin.notificationPluginId
     return {
       plugin,
       sources: pluginSources,
       enabledSource,
-      isDefault,
-      defaultUnavailable: isDefault && !enabledSource
+      isUserDefault,
+      isSystemDefault,
+      userDefaultUnavailable: isUserDefault && !enabledSource,
+      systemDefaultUnavailable: isSystemDefault && !enabledSource
     }
   })
 
@@ -256,13 +333,17 @@ const groups = computed(() => {
         plugin: {
           notificationPluginId: source.notificationPluginId,
           displayName: source.pluginDisplayName || source.notificationPluginId,
+          supportedCategories: [],
+          requiresSystemRecipient: false,
           schemaStatus: 'MISSING',
           configSchema: null
         },
         sources: [],
         enabledSource: null,
-        isDefault: false,
-        defaultUnavailable: false
+        isUserDefault: false,
+        isSystemDefault: false,
+        userDefaultUnavailable: false,
+        systemDefaultUnavailable: false
       }
       unknownGroups.push(group)
     }
@@ -272,30 +353,83 @@ const groups = computed(() => {
   return [...known, ...unknownGroups]
 })
 
-// 默认插件可能未加载或没有启用配置，页面顶部给出统一警告。
-const defaultWarning = computed(() => {
-  const pluginId = settings.value.defaultNotificationPluginId
-  if (!pluginId) return ''
-  const group = groups.value.find((item) => item.plugin.notificationPluginId === pluginId)
-  if (!group) return `默认通知源 ${pluginId} 的插件未加载，未指定插件的通知会失败。`
-  if (!group.enabledSource) return `默认通知源 ${pluginId} 当前没有启用配置，未指定插件的通知会失败。`
-  return ''
+// 两个默认源可能未加载或没有启用配置，按类别分别给出警告。
+const defaultWarnings = computed(() => {
+  const warnings = []
+  const userPluginId = settings.value.defaultUserNotificationPluginId
+  if (userPluginId) {
+    const group = groups.value.find((item) => item.plugin.notificationPluginId === userPluginId)
+    if (!group) {
+      warnings.push(`用户通知默认源 ${userPluginId} 的插件未加载，未指定插件的用户通知会失败。`)
+    } else if (!group.enabledSource) {
+      warnings.push(`用户通知默认源 ${userPluginId} 当前没有启用配置，未指定插件的用户通知会失败。`)
+    }
+  }
+  const systemPluginId = settings.value.defaultSystemNotificationPluginId
+  if (systemPluginId) {
+    const group = groups.value.find((item) => item.plugin.notificationPluginId === systemPluginId)
+    if (!group) {
+      warnings.push(`系统通知默认源 ${systemPluginId} 的插件未加载，未指定插件的系统通知会失败。`)
+    } else if (!group.enabledSource) {
+      warnings.push(`系统通知默认源 ${systemPluginId} 当前没有启用配置，未指定插件的系统通知会失败。`)
+    }
+  }
+  return warnings
+})
+
+function supportsUser(plugin) {
+  return (plugin.supportedCategories || []).includes('USER')
+}
+
+function supportsSystem(plugin) {
+  return (plugin.supportedCategories || []).includes('SYSTEM')
+}
+
+function capabilityLabel(plugin) {
+  const categories = plugin.supportedCategories || []
+  const user = categories.includes('USER')
+  const system = categories.includes('SYSTEM')
+  if (user && system) return '支持：用户通知 / 系统通知'
+  if (user) return '支持：用户通知'
+  if (system) return '支持：系统通知'
+  return '支持：未知'
+}
+
+const testingPlugin = computed(() => {
+  const source = testingSource.value
+  if (!source) return null
+  return plugins.value.find(
+    (plugin) => plugin.notificationPluginId === source.notificationPluginId
+  ) || null
+})
+
+const isDualCapabilityTest = computed(() => {
+  return (testingPlugin.value?.supportedCategories || []).length > 1
+})
+
+const testRecipientVisible = computed(() => {
+  if (testForm.category === 'USER') return true
+  return testForm.category === 'SYSTEM' && !!testingPlugin.value?.requiresSystemRecipient
 })
 
 const recipientPlaceholder = computed(() => {
-  return testingSource.value?.notificationPluginId === 'system_notify_sms'
-    ? '13800000000'
-    : 'user@example.com'
+  return testForm.category === 'SYSTEM' ? 'admin@example.com' : 'user@example.com'
 })
 
 const recipientHint = computed(() => {
-  return testingSource.value?.notificationPluginId === 'system_notify_sms'
-    ? '短信收件人，支持 +86 前缀和空格。'
-    : '邮件收件人邮箱地址。'
+  if (testForm.category === 'SYSTEM') {
+    return '系统通知收件人；测试时可以覆盖默认设置。'
+  }
+  return '用户通知收件人，由插件校验收件人格式。'
 })
 
 const canTest = computed(() => {
-  return !!testForm.recipient.trim() && !!testForm.content.trim()
+  if (!testForm.category || !testForm.content.trim()) return false
+  if (testForm.category === 'USER') return !!testForm.recipient.trim()
+  if (testForm.category === 'SYSTEM') {
+    return testingPlugin.value?.requiresSystemRecipient ? !!testForm.recipient.trim() : true
+  }
+  return false
 })
 
 // 401 清空令牌并回到令牌门禁；503 回到禁用提示；其余错误留在本视图。
@@ -377,21 +511,75 @@ async function toggle(source, group, checked) {
   }
 }
 
-async function setDefault(pluginId) {
+async function setUserDefault(pluginId) {
   try {
-    await setDefaultNotificationPlugin(pluginId)
+    await setDefaultUserNotificationPlugin(pluginId)
     await loadAll()
   } catch (requestError) {
     handleApiError(requestError)
   }
 }
 
-async function clearDefault() {
+function clearUserDefault() {
+  return setUserDefault(null)
+}
+
+// 系统默认需要收件人时弹窗配置；固定目的地渠道直接设置。
+function openSystemDefault(group) {
+  systemDefaultPlugin.value = group.plugin
+  systemDefaultRecipient.value = settings.value.defaultSystemNotificationRecipient || ''
+  systemDefaultError.value = ''
+  if (group.plugin.requiresSystemRecipient) {
+    systemDefaultVisible.value = true
+  } else {
+    saveSystemDefault(group.plugin.notificationPluginId, null)
+  }
+}
+
+async function saveSystemDefault(pluginId, recipient) {
   try {
-    await setDefaultNotificationPlugin(null)
+    await setDefaultSystemNotificationPlugin(pluginId, recipient)
+    systemDefaultVisible.value = false
+    systemDefaultError.value = ''
     await loadAll()
   } catch (requestError) {
-    handleApiError(requestError)
+    const status = requestError?.response?.status
+    if (status === 401 || status === 503) {
+      systemDefaultVisible.value = false
+      handleApiError(requestError)
+      return
+    }
+    const message = errorMessage(requestError)
+    systemDefaultError.value = message
+    error.value = message
+  }
+}
+
+async function clearSystemDefault() {
+  await saveSystemDefault(null, null)
+}
+
+function closeSystemDefault() {
+  systemDefaultVisible.value = false
+  systemDefaultPlugin.value = null
+  systemDefaultRecipient.value = ''
+  systemDefaultError.value = ''
+}
+
+async function submitSystemDefault() {
+  const plugin = systemDefaultPlugin.value
+  if (!plugin) return
+  const recipient = systemDefaultRecipient.value.trim()
+  if (plugin.requiresSystemRecipient && !recipient) {
+    systemDefaultError.value = '请输入系统通知收件人'
+    return
+  }
+  systemDefaultSaving.value = true
+  systemDefaultError.value = ''
+  try {
+    await saveSystemDefault(plugin.notificationPluginId, recipient || null)
+  } finally {
+    systemDefaultSaving.value = false
   }
 }
 
@@ -407,12 +595,28 @@ async function remove(source) {
 
 function openTest(source) {
   testingSource.value = source
+  const plugin = plugins.value.find(
+    (item) => item.notificationPluginId === source.notificationPluginId
+  )
+  const categories = plugin?.supportedCategories || []
+  testForm.category = categories.length === 1 ? categories[0] : null
   testForm.recipient = ''
   testForm.title = ''
   testForm.content = ''
+  if (testForm.category === 'SYSTEM' && plugin?.requiresSystemRecipient) {
+    testForm.recipient = settings.value.defaultSystemNotificationRecipient || ''
+  }
   testError.value = ''
   testResult.value = null
   testVisible.value = true
+}
+
+function onTestCategoryChange() {
+  if (testForm.category === 'SYSTEM' && testingPlugin.value?.requiresSystemRecipient) {
+    testForm.recipient = settings.value.defaultSystemNotificationRecipient || ''
+  } else {
+    testForm.recipient = ''
+  }
 }
 
 function closeTest() {
@@ -422,15 +626,20 @@ function closeTest() {
   testResult.value = null
 }
 
-// 测试发送不改变启用状态或默认设置，只验证当前实例配置。
+// 测试发送不改变启用状态、默认设置或系统收件人，只验证当前实例配置。
 async function submitTest() {
   if (!canTest.value) return
   testing.value = true
   testError.value = ''
   testResult.value = null
   try {
+    const recipient = testForm.category === 'SYSTEM'
+      && !testingPlugin.value?.requiresSystemRecipient
+      ? null
+      : testForm.recipient.trim()
     const response = await testNotificationSource(testingSource.value.notificationPluginInstanceId, {
-      recipient: testForm.recipient.trim(),
+      category: testForm.category,
+      recipient,
       title: testForm.title.trim() || null,
       content: testForm.content
     })

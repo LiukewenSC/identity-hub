@@ -283,24 +283,34 @@ POST /api/bff/v2.0/public/authenticate/{authenticationPluginInstanceId}/authenti
 
 通知服务是全局、插件驱动的出站通知出口：渠道由插件表示，实例是渠道下的一份具体配置，例如 `system_notify_email` 下可以有多份 SMTP 配置，`system_notify_sms` 下可以有多份 provider 配置。宿主保证同一插件最多一个启用实例，但允许保留多份禁用配置用于切换。
 
-默认通知源以插件为单位全局唯一；调用方不传插件 ID 时使用默认插件，传入插件 ID 时使用该插件当前启用的实例。v1 只提供管理面测试发送，不提供公开发送 API，也不接管邮箱/短信验证码认证源的发送逻辑。
+通知按收件人来源分为两类：
+
+- 用户通知：收件人由业务调用方提供，插件实现 `UserNotificationPlugin`。
+- 系统通知：收件人由管理员在系统通知默认设置中配置，固定目的地渠道可以不需要收件人；插件实现 `SystemNotificationPlugin`。
+
+一个插件可以实现其中一种或两种能力。邮件插件同时支持用户通知和系统通知；短信插件只支持用户通知；未来 ServerChan 等固定目的地渠道只实现系统通知能力。
+
+用户通知和系统通知各有一个全局默认源，两者互相独立，可以指向同一个插件。调用方不传插件 ID 时使用对应类别的默认插件；传入插件 ID 时使用该插件的启用实例。系统通知的收件人来自系统默认设置，业务调用方不提供。v1 只提供管理面测试发送，不提供公开发送 API，也不接管邮箱/短信验证码认证源的发送逻辑。
 
 ```text
-notification-plugin-core   NotificationPlugin SPI、注册表、消息与实例视图
-notification-plugin-email  system_notify_email，SMTP 纯文本邮件
-notification-plugin-sms    system_notify_sms，v1 provider=mock
+notification-plugin-core   NotificationPlugin 元数据接口、用户/系统能力接口、注册表、消息与实例视图
+notification-plugin-email  system_notify_email，同时支持用户/系统通知，SMTP 纯文本邮件
+notification-plugin-sms    system_notify_sms，仅支持用户通知，v1 provider=mock
 ```
+
+错误语义：插件不支持所请求的类别返回 `NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED`；系统默认插件要求收件人但未配置时返回 `NOTIFICATION_SYSTEM_RECIPIENT_NOT_CONFIGURED`。
 
 通知源管理入口：管理后台 `/frontend/admin/` 的“通知源管理”标签页。通知源创建后一律为禁用状态，启用/禁用只在列表行操作；同插件已有启用实例时，启用其他实例会被拒绝。
 
 ### 新增一个通知渠道插件模块
 
 1. 新建 Maven 模块，父工程指向 `identity-hub`，依赖只声明 `notification-plugin-core` 加渠道自身所需的库。
-2. 实现 `com.cu.sso.notification.core.NotificationPlugin`：提供插件标识、展示名称和 `send(NotificationPluginInstanceView, NotificationMessage)`，实例配置由插件自行从 attributes 解析。
-3. 在 `META-INF/notification-plugin/<pluginId>/schema.json` 声明配置字段；密码、AccessKey 等密钥字段必须标记 `secret: true` 且不得提供默认值。
-4. 用 `@AutoConfiguration` 声明 Bean，并注册到 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`。
-5. 在 `sso-server/pom.xml` 加一条依赖，宿主即可自动发现插件；不改主模块源码和 `application.yml`。
-6. 插件只负责传输：不得生成验证码、管理挑战状态或实施登录限流；不得把收件人、正文、密钥或提供方原始错误写进响应、异常消息或日志。
+2. 实现 `NotificationPlugin` 提供插件标识、展示名称和 schema，再按能力实现 `UserNotificationPlugin`、`SystemNotificationPlugin` 或两者；实例配置由插件自行从 attributes 解析。
+3. 系统通知如果需要明确收件人，覆盖 `requiresSystemRecipient()` 返回 true；固定目的地渠道保持默认 false。
+4. 在 `META-INF/notification-plugin/<pluginId>/schema.json` 声明配置字段；密码、AccessKey 等密钥字段必须标记 `secret: true` 且不得提供默认值。
+5. 用 `@AutoConfiguration` 声明 Bean，并注册到 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`。
+6. 在 `sso-server/pom.xml` 加一条依赖，宿主即可自动发现插件；不改主模块源码和 `application.yml`。
+7. 插件只负责传输：不得生成验证码、管理挑战状态或实施登录限流；不得把收件人、正文、密钥或提供方原始错误写进响应、异常消息或日志。
 
 ### 邮件通知配置
 
@@ -316,11 +326,11 @@ notification-plugin-sms    system_notify_sms，v1 provider=mock
 | `fromAddress` | 是 | — | 发件人地址 |
 | `fromName` | 否 | `Identity Hub` | 发件人名称 |
 
-邮件通知只发送调用方提供的纯文本正文，不渲染模板、不加附件、不支持批量收件人。测试发送会真实连接 SMTP；本地联调请使用可用账号或本地邮件捕获器。
+邮件通知只发送调用方提供的纯文本正文，不渲染模板、不加附件、不支持批量收件人。测试发送会真实连接 SMTP；本地联调请使用可用账号或本地邮件捕获器。邮件作为系统通知时，收件人由管理面的“系统通知默认”设置提供，不在 SMTP 实例配置中。
 
 ### 短信通知配置
 
-v1 只有 `provider=mock` 和 `phoneRegion=CN`。mock 通道把手机号、正文和发送时间写入 `data/notification-sms-outbox/`，不发起真实短信网络请求；该目录已加入 `.gitignore`。
+v1 只有 `provider=mock` 和 `phoneRegion=CN`。mock 通道把手机号、正文和发送时间写入 `data/notification-sms-outbox/`，不发起真实短信网络请求；该目录已加入 `.gitignore`。短信插件只支持用户通知，不能设为系统通知默认。
 
 未来接入阿里、腾讯或其他真实 provider 时，实现 `SmsProviderSender` 并新增对应 provider 配置字段与发送策略，不需要修改通知插件 SPI、宿主发送 API 或其他通知插件。
 
@@ -329,8 +339,8 @@ v1 只有 `provider=mock` 和 `phoneRegion=CN`。mock 通道把手机号、正�
 1. 配置 `IDENTITY_HUB_ADMIN_TOKEN` 后启动服务，打开 `/frontend/admin/`，进入“通知源管理”。
 2. 在插件分组内点击“新建配置”。通知源创建后一律为禁用状态。
 3. 行内勾选“启用”切换当前配置；同一插件已有启用配置时，其他行的开关置灰，需要先停用当前配置。
-4. “测试”可以对禁用实例执行，不会改变启用状态或默认设置。推荐流程：新建（禁用）→ 测试 → 停用旧配置 → 启用新配置。
-5. 插件分组上的“设为默认”要求该插件已有启用实例；默认插件失去启用实例后设置保留，但未指定插件的通知会失败，页面会显示警告。
+4. “测试”可以对禁用实例执行，不会改变启用状态或默认设置。插件只支持一种通知类别时自动推断；邮件同时支持两类，测试时需要选择“用户通知”或“系统通知”。推荐流程：新建（禁用）→ 测试 → 停用旧配置 → 启用新配置。
+5. 插件分组上的“用户通知默认”和“系统通知默认”是相互独立的入口；设置系统默认时，需要收件人的插件会要求填写收件人。默认插件失去启用实例后设置保留，但对应类别的通知会失败，页面会显示警告。
 
 ## 相关文档
 

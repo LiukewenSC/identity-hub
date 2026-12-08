@@ -31,6 +31,7 @@ diff-stats.txt
 test-report.md
 .commit_msg.txt
 .qoder
+.openidea
 
 # SQLite database files
 data/*.db

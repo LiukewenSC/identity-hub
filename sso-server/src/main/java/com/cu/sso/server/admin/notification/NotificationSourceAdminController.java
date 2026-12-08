@@ -6,7 +6,8 @@ import com.cu.sso.server.admin.notification.dto.NotificationPluginCatalogItem;
 import com.cu.sso.server.admin.notification.dto.NotificationSettingsView;
 import com.cu.sso.server.admin.notification.dto.NotificationSourceDetail;
 import com.cu.sso.server.admin.notification.dto.NotificationSourceSummary;
-import com.cu.sso.server.admin.notification.dto.SetDefaultNotificationPluginRequest;
+import com.cu.sso.server.admin.notification.dto.SetDefaultSystemNotificationPluginRequest;
+import com.cu.sso.server.admin.notification.dto.SetDefaultUserNotificationPluginRequest;
 import com.cu.sso.server.admin.notification.dto.TestNotificationRequest;
 import com.cu.sso.server.admin.notification.dto.UpdateNotificationSourceRequest;
 import com.cu.sso.server.model.ApiResult;
@@ -133,15 +134,27 @@ public class NotificationSourceAdminController {
     }
 
     /**
-     * 设置或清空全局默认通知插件。
+     * 设置或清空用户通知默认插件。
      *
-     * @param request 默认插件请求
+     * @param request 用户默认插件请求
      * @return 更新后的设置
      */
-    @PutMapping("/notification-settings/default-plugin")
-    public ApiResult<NotificationSettingsView> setDefaultPlugin(
-            @RequestBody SetDefaultNotificationPluginRequest request) {
-        return ApiResult.ok(adminService.setDefaultPlugin(request));
+    @PutMapping("/notification-settings/default-user-plugin")
+    public ApiResult<NotificationSettingsView> setDefaultUserPlugin(
+            @RequestBody SetDefaultUserNotificationPluginRequest request) {
+        return ApiResult.ok(adminService.setDefaultUserPlugin(request));
+    }
+
+    /**
+     * 设置或清空系统通知默认插件，插件要求收件人时一并保存。
+     *
+     * @param request 系统默认插件请求
+     * @return 更新后的设置
+     */
+    @PutMapping("/notification-settings/default-system-plugin")
+    public ApiResult<NotificationSettingsView> setDefaultSystemPlugin(
+            @RequestBody SetDefaultSystemNotificationPluginRequest request) {
+        return ApiResult.ok(adminService.setDefaultSystemPlugin(request));
     }
 
     /**

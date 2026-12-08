@@ -1,8 +1,8 @@
 package com.cu.sso.notification.email;
 
 import com.cu.sso.notification.core.model.NotificationErrorCode;
-import com.cu.sso.notification.core.model.NotificationMessage;
 import com.cu.sso.notification.core.model.NotificationPluginException;
+import com.cu.sso.notification.core.model.UserNotificationMessage;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -31,7 +31,7 @@ public class SmtpEmailNotificationSender implements EmailNotificationSender {
     }
 
     @Override
-    public void send(EmailNotificationConfig config, NotificationMessage message) {
+    public void send(EmailNotificationConfig config, UserNotificationMessage message) {
         try {
             JavaMailSenderImpl sender = senderFactory.create(config);
             MimeMessage mimeMessage = sender.createMimeMessage();

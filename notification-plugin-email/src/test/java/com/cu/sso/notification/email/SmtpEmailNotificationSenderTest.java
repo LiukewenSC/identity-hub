@@ -1,8 +1,8 @@
 package com.cu.sso.notification.email;
 
 import com.cu.sso.notification.core.model.NotificationErrorCode;
-import com.cu.sso.notification.core.model.NotificationMessage;
 import com.cu.sso.notification.core.model.NotificationPluginException;
+import com.cu.sso.notification.core.model.UserNotificationMessage;
 import jakarta.mail.Address;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
@@ -68,7 +68,7 @@ class SmtpEmailNotificationSenderTest {
         CapturingMailSender mailSender = new CapturingMailSender();
         SmtpEmailNotificationSender sender = new SmtpEmailNotificationSender(ignored -> mailSender);
 
-        sender.send(config, new NotificationMessage("user@example.com", "系统通知", "密码已更新"));
+        sender.send(config, new UserNotificationMessage("user@example.com", "系统通知", "密码已更新"));
 
         MimeMessage captured = mailSender.captured;
         assertThat(captured).isNotNull();
@@ -90,7 +90,7 @@ class SmtpEmailNotificationSenderTest {
         CapturingMailSender mailSender = new CapturingMailSender();
         SmtpEmailNotificationSender sender = new SmtpEmailNotificationSender(ignored -> mailSender);
 
-        sender.send(config, new NotificationMessage("user@example.com", null, "Body"));
+        sender.send(config, new UserNotificationMessage("user@example.com", null, "Body"));
 
         assertThat(mailSender.captured.getSubject()).isEmpty();
     }
@@ -104,7 +104,7 @@ class SmtpEmailNotificationSenderTest {
         SmtpEmailNotificationSender sender = new SmtpEmailNotificationSender(ignored -> new FailingMailSender());
 
         assertThatThrownBy(() -> sender.send(config,
-                new NotificationMessage("user@example.com", "Title", "Body")))
+                new UserNotificationMessage("user@example.com", "Title", "Body")))
                 .isInstanceOf(NotificationPluginException.class)
                 .extracting(e -> ((NotificationPluginException) e).getErrorCode())
                 .isEqualTo(NotificationErrorCode.SEND_FAILED);

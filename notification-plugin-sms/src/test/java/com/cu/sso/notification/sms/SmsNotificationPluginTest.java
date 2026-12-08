@@ -1,9 +1,9 @@
 package com.cu.sso.notification.sms;
 
 import com.cu.sso.notification.core.model.NotificationErrorCode;
-import com.cu.sso.notification.core.model.NotificationMessage;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
+import com.cu.sso.notification.core.model.UserNotificationMessage;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -25,7 +25,7 @@ class SmsNotificationPluginTest {
         SmsNotificationPlugin plugin = new SmsNotificationPlugin(List.of(sender), new PhoneNumberNormalizer());
 
         plugin.send(instance("{\"provider\":\"mock\"}"),
-                new NotificationMessage("+86 138 0000 0000", null, "Body"));
+                new UserNotificationMessage("+86 138 0000 0000", null, "Body"));
 
         assertThat(sender.phone).isEqualTo("13800000000");
         assertThat(sender.content).isEqualTo("Body");
@@ -37,7 +37,7 @@ class SmsNotificationPluginTest {
         SmsNotificationPlugin plugin = new SmsNotificationPlugin(List.of(sender), new PhoneNumberNormalizer());
 
         assertThatThrownBy(() -> plugin.send(instance("{\"provider\":\"mock\"}"),
-                new NotificationMessage("12345", null, "Body")))
+                new UserNotificationMessage("12345", null, "Body")))
                 .isInstanceOf(NotificationPluginException.class)
                 .extracting(e -> ((NotificationPluginException) e).getErrorCode())
                 .isEqualTo(NotificationErrorCode.INVALID_RECIPIENT);
@@ -50,7 +50,7 @@ class SmsNotificationPluginTest {
         SmsNotificationPlugin plugin = new SmsNotificationPlugin(List.of(sender), new PhoneNumberNormalizer());
 
         assertThatThrownBy(() -> plugin.send(instance("{\"provider\":\"aliyun\"}"),
-                new NotificationMessage("13800000000", null, "Body")))
+                new UserNotificationMessage("13800000000", null, "Body")))
                 .isInstanceOf(NotificationPluginException.class)
                 .extracting(e -> ((NotificationPluginException) e).getErrorCode())
                 .isEqualTo(NotificationErrorCode.INVALID_CONFIG);
@@ -63,7 +63,7 @@ class SmsNotificationPluginTest {
                 List.of(new CapturingSender("other")), new PhoneNumberNormalizer());
 
         assertThatThrownBy(() -> plugin.send(instance("{\"provider\":\"mock\"}"),
-                new NotificationMessage("13800000000", null, "Body")))
+                new UserNotificationMessage("13800000000", null, "Body")))
                 .isInstanceOf(NotificationPluginException.class)
                 .extracting(e -> ((NotificationPluginException) e).getErrorCode())
                 .isEqualTo(NotificationErrorCode.INVALID_CONFIG);

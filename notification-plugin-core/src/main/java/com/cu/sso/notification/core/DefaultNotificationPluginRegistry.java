@@ -38,6 +38,12 @@ public class DefaultNotificationPluginRegistry implements NotificationPluginRegi
 
     @Override
     public void register(NotificationPlugin plugin) {
+        // 一个既不能发用户通知也不能发系统通知的插件没有可用的发送入口，属于装配错误，直接拒绝。
+        if (!(plugin instanceof UserNotificationPlugin)
+                && !(plugin instanceof SystemNotificationPlugin)) {
+            throw new IllegalArgumentException(
+                    "Notification plugin must implement user or system notification capability");
+        }
         // notificationPluginId 是通知源实例到插件实现的关联键，同一 ID 后注册的实例会覆盖前者。
         pluginsByNotificationPluginId.put(plugin.notificationPluginId(), plugin);
     }
