@@ -1,20 +1,25 @@
 package com.cu.sso.notification.email;
 
-import com.cu.sso.notification.core.NotificationPlugin;
+import com.cu.sso.notification.core.SystemNotificationPlugin;
+import com.cu.sso.notification.core.UserNotificationPlugin;
 import com.cu.sso.notification.core.model.NotificationErrorCode;
-import com.cu.sso.notification.core.model.NotificationMessage;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
+import com.cu.sso.notification.core.model.SystemNotificationMessage;
+import com.cu.sso.notification.core.model.UserNotificationMessage;
 
 import java.util.Locale;
 
 /**
  * 邮件通知插件：解析实例 SMTP 配置、校验收件人邮箱，并把发送委托给 SMTP 发送器。
  *
+ * <p>插件同时实现用户通知和系统通知能力：用户通知的收件人来自调用方，
+ * 系统通知的收件人来自宿主的系统通知默认设置。</p>
+ *
  * @author kewen
  * @since 2026-12-07
  */
-public class EmailNotificationPlugin implements NotificationPlugin {
+public class EmailNotificationPlugin implements UserNotificationPlugin, SystemNotificationPlugin {
 
     private static final String PLUGIN_ID = "system_notify_email";
 
@@ -35,13 +40,37 @@ public class EmailNotificationPlugin implements NotificationPlugin {
     }
 
     @Override
-    public void send(NotificationPluginInstanceView instance, NotificationMessage message) {
+    public boolean requiresSystemRecipient() {
+        return true;
+    }
+
+    @Override
+    public void send(NotificationPluginInstanceView instance, UserNotificationMessage message) {
         EmailNotificationConfig config = EmailNotificationConfig.fromJson(instance.getAttributes());
-        String recipient = message.recipient() == null
-                ? "" : message.recipient().trim().toLowerCase(Locale.ROOT);
+        String recipient = normalizeRecipient(message.recipient());
         if (!EmailAddressValidator.isValid(recipient)) {
             throw new NotificationPluginException(NotificationErrorCode.INVALID_RECIPIENT);
         }
-        sender.send(config, new NotificationMessage(recipient, message.title(), message.content()));
+        sender.send(config, new UserNotificationMessage(
+                recipient, message.title(), message.content()));
+    }
+
+    @Override
+    public void send(NotificationPluginInstanceView instance, SystemNotificationMessage message) {
+        EmailNotificationConfig config = EmailNotificationConfig.fromJson(instance.getAttributes());
+        String recipient = normalizeRecipient(message.recipient());
+        // 系统通知的收件人来自管理员设置，缺失属于配置问题而不是调用方参数问题。
+        if (recipient.isBlank()) {
+            throw new NotificationPluginException(NotificationErrorCode.INVALID_CONFIG);
+        }
+        if (!EmailAddressValidator.isValid(recipient)) {
+            throw new NotificationPluginException(NotificationErrorCode.INVALID_RECIPIENT);
+        }
+        sender.send(config, new UserNotificationMessage(
+                recipient, message.title(), message.content()));
+    }
+
+    private String normalizeRecipient(String recipient) {
+        return recipient == null ? "" : recipient.trim().toLowerCase(Locale.ROOT);
     }
 }

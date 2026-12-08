@@ -131,7 +131,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_notification_plugin_instance_enabled
   ON notification_plugin_instance(notification_plugin_id)
   WHERE enabled = 1;
 
--- 10. 通知全局设置：当前只保存默认通知插件标识。
+-- 10. 通知全局设置：保存用户/系统默认通知插件标识和系统通知收件人。
 CREATE TABLE IF NOT EXISTS notification_setting (
   setting_key TEXT PRIMARY KEY,
   setting_value TEXT

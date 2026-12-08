@@ -1,10 +1,10 @@
 package com.cu.sso.notification.sms;
 
-import com.cu.sso.notification.core.NotificationPlugin;
+import com.cu.sso.notification.core.UserNotificationPlugin;
 import com.cu.sso.notification.core.model.NotificationErrorCode;
-import com.cu.sso.notification.core.model.NotificationMessage;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
+import com.cu.sso.notification.core.model.UserNotificationMessage;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,12 +13,13 @@ import java.util.Map;
 /**
  * 短信通知插件：解析实例 provider 配置、规范化手机号，并按 provider 选择发送策略。
  *
- * <p>插件只负责传输，不生成验证码、不创建挑战、不做重发冷却或每日限额。</p>
+ * <p>插件只实现用户通知能力，收件人由调用方提供。插件只负责传输，
+ * 不生成验证码、不创建挑战、不做重发冷却或每日限额。</p>
  *
  * @author kewen
  * @since 2026-12-07
  */
-public class SmsNotificationPlugin implements NotificationPlugin {
+public class SmsNotificationPlugin implements UserNotificationPlugin {
 
     private static final String PLUGIN_ID = "system_notify_sms";
 
@@ -51,7 +52,7 @@ public class SmsNotificationPlugin implements NotificationPlugin {
     }
 
     @Override
-    public void send(NotificationPluginInstanceView instance, NotificationMessage message) {
+    public void send(NotificationPluginInstanceView instance, UserNotificationMessage message) {
         SmsNotificationConfig config = SmsNotificationConfig.fromJson(instance.getAttributes());
         SmsProviderSender sender = sendersByProvider.get(config.getProvider());
         if (sender == null) {

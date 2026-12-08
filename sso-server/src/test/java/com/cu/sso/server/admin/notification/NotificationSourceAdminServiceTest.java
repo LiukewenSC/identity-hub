@@ -1,14 +1,18 @@
 package com.cu.sso.server.admin.notification;
 
-import com.cu.sso.notification.core.model.NotificationMessage;
+import com.cu.sso.notification.core.model.NotificationCategory;
+import com.cu.sso.notification.core.model.UserNotificationMessage;
 import com.cu.sso.server.admin.notification.dto.CreateNotificationSourceRequest;
-import com.cu.sso.server.admin.notification.dto.SetDefaultNotificationPluginRequest;
+import com.cu.sso.server.admin.notification.dto.SetDefaultSystemNotificationPluginRequest;
+import com.cu.sso.server.admin.notification.dto.SetDefaultUserNotificationPluginRequest;
 import com.cu.sso.server.admin.notification.dto.TestNotificationRequest;
 import com.cu.sso.server.admin.notification.dto.UpdateNotificationSourceRequest;
 import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
-import com.cu.sso.server.notification.NotificationRequest;
+import com.cu.sso.server.model.NotificationPluginInstance;
 import com.cu.sso.server.notification.NotificationSendResult;
+import com.cu.sso.server.notification.SystemNotificationRequest;
+import com.cu.sso.server.notification.UserNotificationRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -17,12 +21,13 @@ import tools.jackson.databind.JsonNode;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
- * 验证通知源管理的创建即禁用、单启用、默认插件、密钥和测试发送行为。
+ * 验证通知源管理的创建即禁用、单启用、两个默认源、系统收件人、密钥和测试发送行为。
  *
  * @author kewen
  * @since 2026-12-07
@@ -82,56 +87,135 @@ class NotificationSourceAdminServiceTest {
     }
 
     @Test
-    void defaultPluginFollowsEnabledInstanceAndRejectsWhenNone() {
+    void userDefaultFollowsEnabledInstanceAndRejectsWhenNone() {
         createEmail("email-primary", "Primary", "secret");
         createEmail("email-backup", "Backup", "secret");
 
-        assertCode(() -> context.adminService().setDefaultPlugin(
-                        new SetDefaultNotificationPluginRequest("system_notify_email")),
+        assertCode(() -> context.adminService().setDefaultUserPlugin(
+                        new SetDefaultUserNotificationPluginRequest("system_notify_email")),
                 ErrorCode.NOTIFICATION_SOURCE_NOT_ENABLED);
 
         context.adminService().setEnabled("email-primary", true);
-        context.adminService().setDefaultPlugin(
-                new SetDefaultNotificationPluginRequest("system_notify_email"));
-        assertThat(context.adminService().getSettings().defaultNotificationPluginId())
+        context.adminService().setDefaultUserPlugin(
+                new SetDefaultUserNotificationPluginRequest("system_notify_email"));
+        assertThat(context.adminService().getSettings().defaultUserNotificationPluginId())
                 .isEqualTo("system_notify_email");
 
         context.adminService().setEnabled("email-primary", false);
         context.adminService().setEnabled("email-backup", true);
-        NotificationSendResult result = context.notificationService().send(
-                new NotificationRequest(null,
-                        new NotificationMessage("user@example.com", "Title", "Body")));
+        NotificationSendResult result = context.notificationService().sendUser(
+                new UserNotificationRequest(null,
+                        new UserNotificationMessage("user@example.com", "Title", "Body")));
         assertThat(result.notificationPluginInstanceId()).isEqualTo("email-backup");
         assertThat(context.emailSender().lastMessage.recipient()).isEqualTo("user@example.com");
 
         context.adminService().setEnabled("email-backup", false);
-        assertCode(() -> context.notificationService().send(new NotificationRequest(null,
-                        new NotificationMessage("user@example.com", "Title", "Body"))),
+        assertCode(() -> context.notificationService().sendUser(new UserNotificationRequest(null,
+                        new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 ErrorCode.NOTIFICATION_SOURCE_NOT_ENABLED);
-        assertThat(context.adminService().getSettings().defaultNotificationPluginId())
+        assertThat(context.adminService().getSettings().defaultUserNotificationPluginId())
                 .isEqualTo("system_notify_email");
 
-        context.adminService().setDefaultPlugin(new SetDefaultNotificationPluginRequest(null));
-        assertCode(() -> context.notificationService().send(new NotificationRequest(null,
-                        new NotificationMessage("user@example.com", "Title", "Body"))),
+        context.adminService().setDefaultUserPlugin(new SetDefaultUserNotificationPluginRequest(null));
+        assertCode(() -> context.notificationService().sendUser(new UserNotificationRequest(null,
+                        new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 ErrorCode.NOTIFICATION_DEFAULT_NOT_CONFIGURED);
     }
 
     @Test
+    void systemDefaultRequiresRecipientAndUsesIt() {
+        createEmail("email-primary", "Primary", "secret");
+        context.adminService().setEnabled("email-primary", true);
+
+        assertCode(() -> context.adminService().setDefaultSystemPlugin(
+                        new SetDefaultSystemNotificationPluginRequest("system_notify_email", null)),
+                ErrorCode.MISSING_PARAMS);
+
+        context.adminService().setDefaultSystemPlugin(
+                new SetDefaultSystemNotificationPluginRequest("system_notify_email", "admin@example.com"));
+        assertThat(context.adminService().getSettings().defaultSystemNotificationPluginId())
+                .isEqualTo("system_notify_email");
+        assertThat(context.adminService().getSettings().defaultSystemNotificationRecipient())
+                .isEqualTo("admin@example.com");
+
+        NotificationSendResult result = context.notificationService().sendSystem(
+                new SystemNotificationRequest(null, "Admin Login", "Body"));
+        assertThat(result.notificationPluginInstanceId()).isEqualTo("email-primary");
+        assertThat(context.emailSender().lastMessage.recipient()).isEqualTo("admin@example.com");
+
+        context.adminService().setDefaultSystemPlugin(
+                new SetDefaultSystemNotificationPluginRequest(null, null));
+        assertThat(context.adminService().getSettings().defaultSystemNotificationPluginId()).isNull();
+        assertThat(context.adminService().getSettings().defaultSystemNotificationRecipient()).isNull();
+        assertCode(() -> context.notificationService().sendSystem(
+                        new SystemNotificationRequest(null, "Admin Login", "Body")),
+                ErrorCode.NOTIFICATION_DEFAULT_NOT_CONFIGURED);
+    }
+
+    @Test
+    void defaultsAreIndependentAndCanPointToSamePlugin() {
+        createEmail("email-primary", "Primary", "secret");
+        context.adminService().setEnabled("email-primary", true);
+        context.adminService().setDefaultUserPlugin(
+                new SetDefaultUserNotificationPluginRequest("system_notify_email"));
+        context.adminService().setDefaultSystemPlugin(
+                new SetDefaultSystemNotificationPluginRequest("system_notify_email", "admin@example.com"));
+
+        assertThat(context.adminService().getSettings().defaultUserNotificationPluginId())
+                .isEqualTo("system_notify_email");
+        assertThat(context.adminService().getSettings().defaultSystemNotificationPluginId())
+                .isEqualTo("system_notify_email");
+
+        context.adminService().setDefaultUserPlugin(new SetDefaultUserNotificationPluginRequest(null));
+        assertThat(context.adminService().getSettings().defaultUserNotificationPluginId()).isNull();
+        assertThat(context.adminService().getSettings().defaultSystemNotificationPluginId())
+                .isEqualTo("system_notify_email");
+    }
+
+    @Test
+    void rejectsSystemDefaultForUserOnlyPlugin() {
+        createSms("sms-mock", "SMS Mock");
+        context.adminService().setEnabled("sms-mock", true);
+
+        assertCode(() -> context.adminService().setDefaultSystemPlugin(
+                        new SetDefaultSystemNotificationPluginRequest("system_notify_sms", null)),
+                ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+    }
+
+    @Test
+    void systemDefaultWithoutRecipientClearsOldRecipient() {
+        createEmail("email-primary", "Primary", "secret");
+        context.adminService().setEnabled("email-primary", true);
+        context.adminService().setDefaultSystemPlugin(
+                new SetDefaultSystemNotificationPluginRequest("system_notify_email", "admin@example.com"));
+        assertThat(context.adminService().getSettings().defaultSystemNotificationRecipient())
+                .isEqualTo("admin@example.com");
+
+        // 固定目的地系统插件不需要收件人；切换默认源后旧收件人必须清除。
+        context.registry().register(new NotificationAdminTestFixture.TestSystemPlugin("notify_serverchan"));
+        insertEnabledInstance("serverchan-primary", "notify_serverchan");
+
+        context.adminService().setDefaultSystemPlugin(
+                new SetDefaultSystemNotificationPluginRequest("notify_serverchan", null));
+
+        assertThat(context.adminService().getSettings().defaultSystemNotificationPluginId())
+                .isEqualTo("notify_serverchan");
+        assertThat(context.adminService().getSettings().defaultSystemNotificationRecipient()).isNull();
+    }
+
+    @Test
     void rejectsDefaultForUnknownPlugin() {
-        assertCode(() -> context.adminService().setDefaultPlugin(
-                        new SetDefaultNotificationPluginRequest("system_notify_missing")),
+        assertCode(() -> context.adminService().setDefaultUserPlugin(
+                        new SetDefaultUserNotificationPluginRequest("system_notify_missing")),
                 ErrorCode.NOTIFICATION_PLUGIN_NOT_FOUND);
     }
 
     @Test
     void testSendAllowsDisabledSmsAndKeepsState() {
-        context.adminService().create(new CreateNotificationSourceRequest(
-                "sms-mock", "system_notify_sms", "SMS Mock",
-                NotificationAdminTestFixture.smsConfig()));
+        createSms("sms-mock", "SMS Mock");
 
         NotificationSendResult result = context.adminService().testSend("sms-mock",
-                new TestNotificationRequest("+86 138 0000 0000", null, "Body"));
+                new TestNotificationRequest(null, "+86 138 0000 0000", null, "Body"));
 
         assertThat(result.notificationPluginInstanceId()).isEqualTo("sms-mock");
         assertThat(context.smsSender().lastPhone).isEqualTo("13800000000");
@@ -141,20 +225,48 @@ class NotificationSourceAdminServiceTest {
     }
 
     @Test
-    void rejectsInvalidSmsRecipientDuringTestSend() {
-        context.adminService().create(new CreateNotificationSourceRequest(
-                "sms-mock", "system_notify_sms", "SMS Mock",
-                NotificationAdminTestFixture.smsConfig()));
+    void testSendDualCapabilityPluginRequiresCategoryAndSupportsBothModes() {
+        createEmail("email-primary", "Primary", "secret");
+
+        assertCode(() -> context.adminService().testSend("email-primary",
+                        new TestNotificationRequest(null, "user@example.com", "Title", "Body")),
+                ErrorCode.MISSING_PARAMS);
+
+        context.adminService().testSend("email-primary",
+                new TestNotificationRequest(NotificationCategory.USER,
+                        "user@example.com", "Title", "Body"));
+        assertThat(context.emailSender().lastMessage.recipient()).isEqualTo("user@example.com");
+
+        context.adminService().testSend("email-primary",
+                new TestNotificationRequest(NotificationCategory.SYSTEM,
+                        "admin@example.com", "System Alert", "Body"));
+        assertThat(context.emailSender().lastMessage.recipient()).isEqualTo("admin@example.com");
+        assertThat(context.emailSender().lastMessage.title()).isEqualTo("System Alert");
+    }
+
+    @Test
+    void testSendRejectsUnsupportedCategory() {
+        createSms("sms-mock", "SMS Mock");
 
         assertCode(() -> context.adminService().testSend("sms-mock",
-                        new TestNotificationRequest("12345", null, "Body")),
+                        new TestNotificationRequest(NotificationCategory.SYSTEM,
+                                "13800000000", "Title", "Body")),
+                ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+    }
+
+    @Test
+    void rejectsInvalidSmsRecipientDuringTestSend() {
+        createSms("sms-mock", "SMS Mock");
+
+        assertCode(() -> context.adminService().testSend("sms-mock",
+                        new TestNotificationRequest(null, "12345", null, "Body")),
                 ErrorCode.INVALID_NOTIFICATION_RECIPIENT);
     }
 
     @Test
     void testSendRejectsUnknownInstance() {
         assertCode(() -> context.adminService().testSend("missing",
-                        new TestNotificationRequest("user@example.com", "Title", "Body")),
+                        new TestNotificationRequest(null, "user@example.com", "Title", "Body")),
                 ErrorCode.NOTIFICATION_SOURCE_NOT_FOUND);
     }
 
@@ -208,16 +320,16 @@ class NotificationSourceAdminServiceTest {
     void deletesSourceAndKeepsDefaultDangling() {
         createEmail("email-primary", "Primary", "secret");
         context.adminService().setEnabled("email-primary", true);
-        context.adminService().setDefaultPlugin(
-                new SetDefaultNotificationPluginRequest("system_notify_email"));
+        context.adminService().setDefaultUserPlugin(
+                new SetDefaultUserNotificationPluginRequest("system_notify_email"));
 
         context.adminService().delete("email-primary");
 
         assertThat(context.adminService().listSources()).isEmpty();
-        assertThat(context.adminService().getSettings().defaultNotificationPluginId())
+        assertThat(context.adminService().getSettings().defaultUserNotificationPluginId())
                 .isEqualTo("system_notify_email");
-        assertCode(() -> context.notificationService().send(new NotificationRequest(null,
-                        new NotificationMessage("user@example.com", "Title", "Body"))),
+        assertCode(() -> context.notificationService().sendUser(new UserNotificationRequest(null,
+                        new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 ErrorCode.NOTIFICATION_SOURCE_NOT_ENABLED);
     }
 
@@ -226,6 +338,23 @@ class NotificationSourceAdminServiceTest {
         return context.adminService().create(new CreateNotificationSourceRequest(
                 instanceId, "system_notify_email", name,
                 NotificationAdminTestFixture.emailConfig(password)));
+    }
+
+    private void createSms(String instanceId, String name) {
+        context.adminService().create(new CreateNotificationSourceRequest(
+                instanceId, "system_notify_sms", name,
+                NotificationAdminTestFixture.smsConfig()));
+    }
+
+    private void insertEnabledInstance(String instanceId, String pluginId) {
+        NotificationPluginInstance instance = new NotificationPluginInstance();
+        instance.setNotificationPluginInstanceUuid(UUID.randomUUID().toString());
+        instance.setNotificationPluginInstanceId(instanceId);
+        instance.setNotificationPluginId(pluginId);
+        instance.setName(instanceId);
+        instance.setEnabled(true);
+        instance.setNotificationPluginAttributes("{}");
+        context.instanceRepository().insert(instance);
     }
 
     private void assertCode(Runnable action, ErrorCode expected) {
