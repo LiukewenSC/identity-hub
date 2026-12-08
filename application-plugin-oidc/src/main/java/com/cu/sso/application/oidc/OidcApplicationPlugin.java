@@ -104,7 +104,7 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
         String code = protocolSupport.issueAuthorizationCode(
                 PLUGIN_ID,
                 application.getApplicationPluginInstanceKey(),
-                session.getUdAccountUuid(),
+                session.getUserId(),
                 redirectUri,
                 state,
                 session.getBindSessionId(),

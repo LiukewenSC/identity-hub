@@ -8,6 +8,7 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
@@ -65,11 +66,14 @@ final class SamlTestSupport {
 
     static ApplicationUserView user() {
         return new ApplicationUserView(
-                "usr_admin_001",
+                1L,
+                "E0001",
                 "admin",
                 "Administrator",
                 "admin@example.com",
-                "13800000000");
+                "13800000000",
+                "D001",
+                List.of("D001"));
     }
 
     static ApplicationRegistry registry(ApplicationPluginInstanceView application) {

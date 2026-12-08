@@ -135,6 +135,70 @@ export function testNotificationSource(instanceId, payload) {
   return http.post(`/notification-sources/${encodeURIComponent(instanceId)}/test`, payload)
 }
 
+// ── 用户管理 ──────────────────────────────────────────────────────
+
+export function listUsers(params = {}) {
+  return http.get('/users', { params })
+}
+
+export function getUser(id) {
+  return http.get(`/users/${id}`)
+}
+
+export function createUser(payload) {
+  return http.post('/users', payload)
+}
+
+export function updateUser(id, payload) {
+  return http.put(`/users/${id}`, payload)
+}
+
+export function setUserEnabled(id, enabled) {
+  return http.patch(`/users/${id}/enabled`, { enabled })
+}
+
+export function setUserLocked(id, locked) {
+  return http.patch(`/users/${id}/locked`, { locked })
+}
+
+export function setUserArchived(id, archived) {
+  return http.patch(`/users/${id}/archived`, { archived })
+}
+
+export function resetUserPassword(id, password) {
+  return http.put(`/users/${id}/password`, { password })
+}
+
+export function setUserCredentialEnabled(id, enabled) {
+  return http.patch(`/users/${id}/credential-enabled`, { enabled })
+}
+
+// ── 组织机构 ──────────────────────────────────────────────────────
+
+export function listDepartmentTree(includeArchived = false) {
+  return http.get('/departments/tree', { params: { includeArchived } })
+}
+
+export function listDepartments(includeArchived = false) {
+  return http.get('/departments', { params: { includeArchived } })
+}
+
+export function getDepartment(id) {
+  return http.get(`/departments/${id}`)
+}
+
+export function createDepartment(payload) {
+  return http.post('/departments', payload)
+}
+
+export function updateDepartment(id, payload) {
+  return http.put(`/departments/${id}`, payload)
+}
+
+export function archiveDepartment(id) {
+  return http.delete(`/departments/${id}`)
+}
+
 export function errorMessage(error) {
   return error?.response?.data?.message || error?.message || '请求失败'
 }

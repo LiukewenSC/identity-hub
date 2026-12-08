@@ -1,0 +1,34 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: 协议主体必须按实例配置映射本地字段
+
+系统 SHALL 根据认证源实例的 `user_field_mapping` 将协议主体映射到本地用户字段。映射值 MUST 限制为 `employeeNo`、`username`、`email` 或 `phone`；旧的 `uuid` 和 `id` MUST 被拒绝。OIDC 的主体 MUST 使用 ID Token 的 `sub`，SAML 的主体 MUST 使用 `NameID`。
+
+#### Scenario: OIDC sub 映射工号
+
+- **WHEN** OIDC 实例的 `user_field_mapping` 为 `employeeNo`，且 ID Token 的 `sub` 为 `E0001`
+- **THEN** 系统 MUST 查询工号为 `E0001` 的本地用户
+
+#### Scenario: OIDC sub 映射用户名
+
+- **WHEN** OIDC 实例的 `user_field_mapping` 为 `username`，且 ID Token 的 `sub` 为 `admin`
+- **THEN** 系统 MUST 查询本地用户名为 `admin` 的用户
+
+#### Scenario: SAML NameID 映射邮箱
+
+- **WHEN** SAML 实例的 `user_field_mapping` 为 `email`，且 `NameID` 为 `admin@example.com`
+- **THEN** 系统 MUST 查询本地邮箱为 `admin@example.com` 的用户
+
+#### Scenario: 旧 uuid 或 id 映射
+
+- **WHEN** 认证源实例配置的 `user_field_mapping` 为 `uuid` 或 `id`
+- **THEN** 系统 MUST 拒绝认证
+- **AND** MUST NOT 回退到用户名或其他字段
+
+#### Scenario: 非法映射字段
+
+- **WHEN** 认证源实例的 `user_field_mapping` 不在受支持白名单内
+- **THEN** 系统 MUST 拒绝认证
+- **AND** MUST NOT 将映射值作为 SQL 字段名直接执行

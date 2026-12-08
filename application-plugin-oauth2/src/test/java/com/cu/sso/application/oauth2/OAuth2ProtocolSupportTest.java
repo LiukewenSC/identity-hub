@@ -24,7 +24,7 @@ class OAuth2ProtocolSupportTest {
     @Test
     void consumesAuthorizationCodeOnlyOnce() throws Exception {
         OAuth2ProtocolSupport support = support(300, 3600);
-        String code = support.issueAuthorizationCode("oauth2", "client", "user", "/callback",
+        String code = support.issueAuthorizationCode("oauth2", "client", 1L, "/callback",
                 "state", "session", "{\"scope\":\"openid\"}");
 
         assertThat(support.consumeAuthorizationCode(code)).isPresent();
@@ -34,7 +34,7 @@ class OAuth2ProtocolSupportTest {
     @Test
     void rejectsExpiredAuthorizationCode() throws Exception {
         OAuth2ProtocolSupport support = support(-1, 3600);
-        String code = support.issueAuthorizationCode("oauth2", "client", "user", "/callback",
+        String code = support.issueAuthorizationCode("oauth2", "client", 1L, "/callback",
                 "state", "session", "{}");
 
         assertThat(support.consumeAuthorizationCode(code)).isEmpty();
@@ -43,7 +43,7 @@ class OAuth2ProtocolSupportTest {
     @Test
     void findsAccessTokenOnlyForItsPlugin() throws Exception {
         OAuth2ProtocolSupport support = support(300, 3600);
-        var token = support.issueAccessToken("oauth2", "client", "user", "openid");
+        var token = support.issueAccessToken("oauth2", "client", 1L, "openid");
 
         assertThat(support.findValidAccessToken(token.getToken(), "oauth2")).isPresent();
         assertThat(support.findValidAccessToken(token.getToken(), "oidc")).isEmpty();
@@ -52,7 +52,7 @@ class OAuth2ProtocolSupportTest {
     @Test
     void rejectsExpiredAccessToken() throws Exception {
         OAuth2ProtocolSupport support = support(300, -1);
-        var token = support.issueAccessToken("oauth2", "client", "user", "openid");
+        var token = support.issueAccessToken("oauth2", "client", 1L, "openid");
 
         assertThat(support.findValidAccessToken(token.getToken(), "oauth2")).isEmpty();
     }
@@ -67,7 +67,7 @@ class OAuth2ProtocolSupportTest {
                 new DataSourceTransactionManager(dataSource));
 
         assertThatThrownBy(() -> transactionTemplate.execute(status -> {
-            support.issueAuthorizationCode("oauth2", "client", "user", "/callback",
+            support.issueAuthorizationCode("oauth2", "client", 1L, "/callback",
                     "state", "session", "{}");
             throw new IllegalStateException("host update failed");
         })).isInstanceOf(IllegalStateException.class);

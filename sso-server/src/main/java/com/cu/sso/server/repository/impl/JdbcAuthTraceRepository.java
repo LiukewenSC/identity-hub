@@ -34,10 +34,10 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
         jdbcClient.sql("""
                 INSERT INTO auth_trace (trace_id, authentication_plugin_id, authentication_plugin_instance_uuid, authentication_plugin_instance_id,
                     login_state_id, redirect_uri, status, username, display_name, open_id,
-                    user_uuid, auth_success, created_at, expires_at)
+                    user_id, auth_success, created_at, expires_at)
                 VALUES (:traceId, :authenticationPluginId, :authenticationPluginInstanceUuid, :authenticationPluginInstanceId,
                     :loginStateId, :redirectUri, :status, :username, :displayName, :openId,
-                    :userUuid, :authSuccess, :createdAt, :expiresAt)
+                    :userId, :authSuccess, :createdAt, :expiresAt)
                 """)
                 .param("traceId", trace.getTraceId())
                 .param("authenticationPluginId", trace.getAuthenticationPluginId())
@@ -49,7 +49,7 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
                 .param("username", trace.getUsername())
                 .param("displayName", trace.getDisplayName())
                 .param("openId", trace.getOpenId())
-                .param("userUuid", trace.getUserUuid())
+                .param("userId", trace.getUserId())
                 .param("authSuccess", trace.isAuthSuccess() ? 1 : 0)
                 .param("createdAt", trace.getCreatedAt())
                 .param("expiresAt", trace.getExpiresAt())
@@ -69,19 +69,19 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
 
     /** 仅更新 PENDING 且未过期的轨迹；成功置 AUTHENTICATED，失败回到 PENDING；返回受影响行数。 */
     @Override
-    public int updateAuthResult(String traceId, String username, String userUuid,
+    public int updateAuthResult(String traceId, String username, long userId,
                                 String displayName, String openId, boolean authSuccess) {
         long now = Instant.now().getEpochSecond();
         // 成功才离开 PENDING；失败记录仍保持 PENDING，便于同一轨迹再次认证。
         String newStatus = authSuccess ? TraceStatus.AUTHENTICATED.name() : TraceStatus.PENDING.name();
         return jdbcClient.sql("""
-                UPDATE auth_trace SET username = :username, user_uuid = :userUuid,
+                UPDATE auth_trace SET username = :username, user_id = :userId,
                     display_name = :displayName, open_id = :openId,
                     auth_success = :authSuccess, status = :newStatus
                 WHERE trace_id = :traceId AND status = 'PENDING' AND expires_at > :now
                 """)
                 .param("username", username)
-                .param("userUuid", userUuid)
+                .param("userId", userId)
                 .param("displayName", displayName)
                 .param("openId", openId)
                 .param("authSuccess", authSuccess ? 1 : 0)
@@ -128,7 +128,7 @@ public class JdbcAuthTraceRepository implements AuthTraceRepository {
         trace.setUsername(rs.getString("username"));
         trace.setDisplayName(rs.getString("display_name"));
         trace.setOpenId(rs.getString("open_id"));
-        trace.setUserUuid(rs.getString("user_uuid"));
+        trace.setUserId(rs.getObject("user_id") == null ? null : rs.getLong("user_id"));
         trace.setAuthSuccess(rs.getInt("auth_success") == 1);
         trace.setCreatedAt(rs.getLong("created_at"));
         trace.setExpiresAt(rs.getLong("expires_at"));

@@ -41,7 +41,8 @@ public class OidcDiscoveryController {
         document.put("token_endpoint_auth_methods_supported",
                 List.of("client_secret_basic", "client_secret_post"));
         document.put("claims_supported",
-                List.of("sub", "preferred_username", "name", "email", "phone_number"));
+                List.of("sub", "employee_no", "dept_code", "dept_codes",
+                        "preferred_username", "name", "email", "phone_number"));
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(document);

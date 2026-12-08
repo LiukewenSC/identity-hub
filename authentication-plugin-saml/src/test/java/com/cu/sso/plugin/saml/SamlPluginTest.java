@@ -108,7 +108,7 @@ class SamlPluginTest {
         when(identityExtractor.extractNameId(assertion)).thenReturn("admin");
         when(identityExtractor.extractAttribute(assertion, "displayName")).thenReturn(null);
         when(identityExtractor.resolveLocalUser(source, "admin", externalIdentityResolver))
-                .thenReturn(new AuthenticatedPrincipal("usr_admin_001", "admin", "Administrator"));
+                .thenReturn(new AuthenticatedPrincipal(1L, "E0001", "admin", "Administrator"));
         when(contextRepository.consumeByState("relay-1")).thenReturn(1);
 
         AuthResult result = plugin.evaluateCallback(request(Map.of(
@@ -117,7 +117,8 @@ class SamlPluginTest {
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getUserUuid()).isEqualTo("usr_admin_001");
+        assertThat(result.getUserId()).isEqualTo(1L);
+        assertThat(result.getEmployeeNo()).isEqualTo("E0001");
         assertThat(result.getDisplayName()).isEqualTo("Administrator");
         assertThat(result.getExternalSubject()).isEqualTo("admin");
         verify(signatureValidator).validate(eq(response), any(SamlPluginConfig.class));
@@ -136,7 +137,7 @@ class SamlPluginTest {
         when(identityExtractor.extractNameId(assertion)).thenReturn("admin");
         when(identityExtractor.extractAttribute(assertion, "displayName")).thenReturn("SAML Admin");
         when(identityExtractor.resolveLocalUser(source, "admin", externalIdentityResolver))
-                .thenReturn(new AuthenticatedPrincipal("usr_admin_001", "admin", "Administrator"));
+                .thenReturn(new AuthenticatedPrincipal(1L, "E0001", "admin", "Administrator"));
         when(contextRepository.consumeByState("relay-1")).thenReturn(1);
 
         AuthResult result = plugin.evaluateCallback(request(Map.of(
@@ -158,7 +159,7 @@ class SamlPluginTest {
         when(identityExtractor.extractNameId(assertion)).thenReturn("admin");
         when(identityExtractor.extractAttribute(assertion, "displayName")).thenReturn(null);
         when(identityExtractor.resolveLocalUser(source, "admin", externalIdentityResolver))
-                .thenReturn(new AuthenticatedPrincipal("usr_admin_001", "admin", "Administrator"));
+                .thenReturn(new AuthenticatedPrincipal(1L, "E0001", "admin", "Administrator"));
         when(contextRepository.consumeByState("relay-1")).thenReturn(0);
 
         assertThatThrownBy(() -> plugin.evaluateCallback(request(Map.of(
@@ -220,7 +221,7 @@ class SamlPluginTest {
         SamlAuthContext context = context("trace-1", "relay-1");
         repository.save(context);
         when(externalIdentityResolver.resolve(any(AuthenticationPluginInstanceView.class), eq("admin")))
-                .thenReturn(Optional.of(new AuthenticatedPrincipal("usr_admin_001", "admin", "Administrator")));
+                .thenReturn(Optional.of(new AuthenticatedPrincipal(1L, "E0001", "admin", "Administrator")));
         SamlPlugin realPlugin = new SamlPlugin(repository, new SamlProtocolContextService(),
                 new SamlAuthnRequestBuilder(), new SamlResponseParser(), new SamlSignatureValidator(),
                 new SamlResponseValidator(), new SamlIdentityExtractor(), externalIdentityResolver);

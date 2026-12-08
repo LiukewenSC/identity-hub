@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -74,7 +75,7 @@ class AuthenticateControllerVerificationCodeTest {
 
         verify(emailPlugin).sendCode(any(), any());
         verify(traceRepository, never()).consumeTrace(any());
-        verify(traceRepository, never()).updateAuthResult(any(), any(), any(), any(), any(),
+        verify(traceRepository, never()).updateAuthResult(any(), any(), anyLong(), any(), any(),
                 org.mockito.ArgumentMatchers.anyBoolean());
     }
 

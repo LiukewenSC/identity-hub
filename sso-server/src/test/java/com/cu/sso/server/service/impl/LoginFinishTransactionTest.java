@@ -65,7 +65,7 @@ class LoginFinishTransactionTest {
     @BeforeEach
     void resetFailure() {
         failingLoginStateRepository.failOnUpdate = false;
-        jdbcClient.sql("UPDATE ud_account SET enabled=1, locked=0, archived=0 WHERE uuid='usr_admin_001'")
+        jdbcClient.sql("UPDATE ud_user SET enabled=1, locked=0, archived=0 WHERE employee_no='E0001'")
                 .update();
     }
 
@@ -93,7 +93,7 @@ class LoginFinishTransactionTest {
     @Test
     void disabledAccountDoesNotConsumeAuthenticatedTrace() {
         PreparedFlow flow = prepareAuthenticatedFlow();
-        jdbcClient.sql("UPDATE ud_account SET enabled=0 WHERE uuid='usr_admin_001'").update();
+        jdbcClient.sql("UPDATE ud_user SET enabled=0 WHERE employee_no='E0001'").update();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         assertThatThrownBy(() -> loginService.finishFirstAuth(
@@ -143,7 +143,7 @@ class LoginFinishTransactionTest {
         loginService.listFirstAuthns(loginState);
         BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
         authTraceRepository.updateAuthResult(
-                begin.getTraceId(), "admin", "usr_admin_001", "Administrator", null, true);
+                begin.getTraceId(), "admin", 1L, "Administrator", null, true);
         return new PreparedFlow(loginState, begin.getTraceId());
     }
 

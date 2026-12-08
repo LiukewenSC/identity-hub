@@ -83,7 +83,7 @@ class OAuth2ApplicationPluginTest {
     @Test
     void issuesCodeAndBuildsGetCsrd() {
         ApplicationSessionView session = new ApplicationSessionView(
-                application, "LS_1", "usr_1", "SS_1", "/sp/callback", "GET",
+                application, "LS_1", 1L, "E0001", "SS_1", "/sp/callback", "GET",
                 List.of(new com.cu.sso.application.core.model.KeyValue("state", "s1"),
                         new com.cu.sso.application.core.model.KeyValue("scope", "openid")));
 
@@ -97,7 +97,7 @@ class OAuth2ApplicationPluginTest {
                 .findFirst().orElseThrow().getValue();
         OAuth2AuthorizationCode stored = protocolSupport.consumeAuthorizationCode(code).orElseThrow();
         assertThat(stored.getClientId()).isEqualTo("demo_app");
-        assertThat(stored.getUdAccountUuid()).isEqualTo("usr_1");
+        assertThat(stored.getUserId()).isEqualTo(1L);
         assertThat(stored.getSessionId()).isEqualTo("SS_1");
         assertThat(stored.getProtocolData()).contains("openid");
     }
@@ -105,7 +105,7 @@ class OAuth2ApplicationPluginTest {
     @Test
     void defaultsToStaticSpCallbackWhenNoSpContext() {
         ApplicationSessionView session = new ApplicationSessionView(
-                application, "LS_1", "usr_1", "SS_1", null, null, List.of());
+                application, "LS_1", 1L, "E0001", "SS_1", null, null, List.of());
 
         CrossSiteRedirectDirective csrd = plugin.finishAuthorization(session);
 

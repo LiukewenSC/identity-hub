@@ -6,7 +6,7 @@ import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
-import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserView;
 import com.cu.sso.user.directory.UserDirectory;
 import org.junit.jupiter.api.Test;
 
@@ -246,7 +246,8 @@ class SmsCodePluginTest {
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("kewen");
-        assertThat(result.getUserUuid()).isEqualTo("usr_kewen");
+        assertThat(result.getUserId()).isEqualTo(1L);
+        assertThat(result.getEmployeeNo()).isEqualTo("E_kewen");
         assertThat(result.getDisplayName()).isEqualTo("Kewen");
         assertThat(result.getExternalSubject()).isEqualTo("13900000003");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt())
@@ -398,9 +399,9 @@ class SmsCodePluginTest {
                 null, 1000, expiresAt);
     }
 
-    private UserAccountView user(String phone, String username,
+    private UserView user(String phone, String username,
                                  boolean enabled, boolean locked, boolean archived) {
-        return new UserAccountView("usr_" + username, username,
+        return new UserView(1L, "E_" + username, username,
                 username.substring(0, 1).toUpperCase() + username.substring(1),
                 username + "@example.com", phone, enabled, locked, archived);
     }
@@ -435,35 +436,42 @@ class SmsCodePluginTest {
 
     private static final class FakeUserDirectory implements UserDirectory {
 
-        private final Map<String, UserAccountView> users = new HashMap<>();
+        private final Map<String, UserView> users = new HashMap<>();
 
-        private void add(UserAccountView user) {
+        private void add(UserView user) {
             users.put(user.getPhone(), user);
         }
 
         @Override
-        public Optional<UserAccountView> findByUsername(String username) {
+        public Optional<UserView> findByUsername(String username) {
             return users.values().stream()
                     .filter(user -> user.getUsername().equals(username))
                     .findFirst();
         }
 
         @Override
-        public Optional<UserAccountView> findByUuid(String uuid) {
+        public Optional<UserView> findById(long id) {
             return users.values().stream()
-                    .filter(user -> user.getUuid().equals(uuid))
+                    .filter(user -> user.getId() == id)
                     .findFirst();
         }
 
         @Override
-        public Optional<UserAccountView> findByEmail(String email) {
+        public Optional<UserView> findByEmployeeNo(String employeeNo) {
+            return users.values().stream()
+                    .filter(user -> user.getEmployeeNo().equals(employeeNo))
+                    .findFirst();
+        }
+
+        @Override
+        public Optional<UserView> findByEmail(String email) {
             return users.values().stream()
                     .filter(user -> email != null && email.equals(user.getEmail()))
                     .findFirst();
         }
 
         @Override
-        public Optional<UserAccountView> findByPhone(String phone) {
+        public Optional<UserView> findByPhone(String phone) {
             return Optional.ofNullable(users.get(phone));
         }
     }

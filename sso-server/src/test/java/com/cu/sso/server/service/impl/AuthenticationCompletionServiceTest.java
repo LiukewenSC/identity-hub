@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -75,7 +76,7 @@ class AuthenticationCompletionServiceTest {
                 Map.of("state", "state-1"), Map.of())).isInstanceOf(BusinessException.class);
         // 已消费的轨迹不会再进入协议求值，也就不会向 IdP 交换令牌。
         verify(redirectPlugin, never()).evaluateCallback(any(), any());
-        verify(traceRepository, never()).updateAuthResult(any(), any(), any(), any(), any(),
+        verify(traceRepository, never()).updateAuthResult(any(), any(), anyLong(), any(), any(),
                 org.mockito.ArgumentMatchers.anyBoolean());
     }
 
@@ -122,7 +123,7 @@ class AuthenticationCompletionServiceTest {
         stubResolvableTrace();
         when(redirectPlugin.evaluateCallback(any(RedirectCallbackRequest.class), any()))
                 .thenReturn(principalResult());
-        when(traceRepository.updateAuthResult("trace-1", "admin", "usr_admin_001",
+        when(traceRepository.updateAuthResult("trace-1", "admin", 1L,
                 "Administrator", "subject-admin", true)).thenReturn(1);
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(trace()));
 
@@ -131,7 +132,7 @@ class AuthenticationCompletionServiceTest {
 
         assertThat(result.getTraceId()).isEqualTo("trace-1");
         assertThat(result.getLoginStateId()).isEqualTo("login-1");
-        verify(traceRepository).updateAuthResult("trace-1", "admin", "usr_admin_001",
+        verify(traceRepository).updateAuthResult("trace-1", "admin", 1L,
                 "Administrator", "subject-admin", true);
     }
 
@@ -154,8 +155,8 @@ class AuthenticationCompletionServiceTest {
         when(credentialPlugin.authenticationPluginId()).thenReturn("system_plugin_password");
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
         when(credentialPlugin.authenticate(any(AuthCredentialRequest.class), any()))
-                .thenReturn(AuthResult.success("admin", "usr_admin_001", "Administrator"));
-        when(traceRepository.updateAuthResult("trace-1", "admin", "usr_admin_001",
+                .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator"));
+        when(traceRepository.updateAuthResult("trace-1", "admin", 1L,
                 "Administrator", null, true)).thenReturn(1);
 
         AuthResult result = service.completeCredential(credentialPlugin, passwordAuth(),
@@ -164,7 +165,7 @@ class AuthenticationCompletionServiceTest {
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getLoginStateId()).isEqualTo("login-1");
         verify(credentialPlugin).authenticate(any(AuthCredentialRequest.class), any());
-        verify(traceRepository).updateAuthResult("trace-1", "admin", "usr_admin_001",
+        verify(traceRepository).updateAuthResult("trace-1", "admin", 1L,
                 "Administrator", null, true);
     }
 
@@ -182,7 +183,7 @@ class AuthenticationCompletionServiceTest {
                 org.mockito.ArgumentMatchers.argThat(request ->
                         "user@example.com".equals(request.getDestination()) && request.getCode() == null),
                 any());
-        verify(traceRepository, never()).updateAuthResult(any(), any(), any(), any(), any(),
+        verify(traceRepository, never()).updateAuthResult(any(), any(), anyLong(), any(), any(),
                 org.mockito.ArgumentMatchers.anyBoolean());
         verify(traceRepository, never()).consumeTrace(any());
     }
@@ -199,7 +200,7 @@ class AuthenticationCompletionServiceTest {
 
         assertThat(result.isSuccess()).isFalse();
         assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
-        verify(traceRepository, never()).updateAuthResult(any(), any(), any(), any(), any(),
+        verify(traceRepository, never()).updateAuthResult(any(), any(), anyLong(), any(), any(),
                 org.mockito.ArgumentMatchers.anyBoolean());
     }
 
@@ -237,7 +238,7 @@ class AuthenticationCompletionServiceTest {
     }
 
     private AuthResult principalResult() {
-        AuthResult result = AuthResult.success("admin", "usr_admin_001", "Administrator");
+        AuthResult result = AuthResult.success("admin", 1L, "E0001", "Administrator");
         result.setExternalSubject("subject-admin");
         return result;
     }

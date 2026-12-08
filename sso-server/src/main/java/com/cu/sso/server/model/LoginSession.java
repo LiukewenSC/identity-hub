@@ -14,8 +14,8 @@ public class LoginSession {
     /** 登录会话 ID，格式 SS_ + 32 位无连字符 UUID；写入会话 cookie。 */
     private String sessionId;
 
-    /** 会话所属用户的 UUID。 */
-    private String udAccountUuid;
+    /** 会话所属用户的数字 ID。 */
+    private Long userId;
 
     /** 用户名快照，便于会话直接读取。 */
     private String username;
@@ -58,12 +58,12 @@ public class LoginSession {
         this.sessionId = sessionId;
     }
 
-    public String getUdAccountUuid() {
-        return udAccountUuid;
+    public Long getUserId() {
+        return userId;
     }
 
-    public void setUdAccountUuid(String udAccountUuid) {
-        this.udAccountUuid = udAccountUuid;
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
     public String getUsername() {

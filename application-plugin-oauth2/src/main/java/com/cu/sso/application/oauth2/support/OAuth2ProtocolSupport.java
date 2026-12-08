@@ -43,7 +43,7 @@ public class OAuth2ProtocolSupport {
     /** 签发一次性授权码。 */
     public String issueAuthorizationCode(String applicationPluginId,
                                          String clientId,
-                                         String userUuid,
+                                         long userId,
                                          String redirectUri,
                                          String state,
                                          String sessionId,
@@ -54,7 +54,7 @@ public class OAuth2ProtocolSupport {
         record.setCode(code);
         record.setApplicationPluginId(applicationPluginId);
         record.setClientId(clientId);
-        record.setUdAccountUuid(userUuid);
+        record.setUserId(userId);
         record.setRedirectUri(redirectUri);
         record.setState(state);
         record.setSessionId(sessionId);
@@ -73,7 +73,7 @@ public class OAuth2ProtocolSupport {
     /** 为已消费的授权码签发 access token。 */
     public OAuth2AccessToken issueAccessToken(String applicationPluginId,
                                               String clientId,
-                                              String userUuid,
+                                              long userId,
                                               String scope) {
         String token = "AT_" + UUID.randomUUID().toString().replace("-", "");
         long now = Instant.now().getEpochSecond();
@@ -81,7 +81,7 @@ public class OAuth2ProtocolSupport {
         record.setToken(token);
         record.setApplicationPluginId(applicationPluginId);
         record.setClientId(clientId);
-        record.setUdAccountUuid(userUuid);
+        record.setUserId(userId);
         record.setScope(scope);
         record.setCreatedAt(now);
         record.setExpiresAt(now + accessTokenTtlSeconds);
@@ -109,7 +109,7 @@ public class OAuth2ProtocolSupport {
                   code TEXT PRIMARY KEY,
                   application_plugin_id TEXT NOT NULL,
                   client_id TEXT NOT NULL,
-                  ud_account_uuid TEXT NOT NULL,
+                  user_id INTEGER NOT NULL,
                   redirect_uri TEXT NOT NULL,
                   state TEXT,
                   session_id TEXT,
@@ -127,7 +127,7 @@ public class OAuth2ProtocolSupport {
                   token TEXT PRIMARY KEY,
                   application_plugin_id TEXT NOT NULL,
                   client_id TEXT NOT NULL,
-                  ud_account_uuid TEXT NOT NULL,
+                  user_id INTEGER NOT NULL,
                   scope TEXT,
                   created_at INTEGER NOT NULL,
                   expires_at INTEGER NOT NULL

@@ -1,21 +1,24 @@
 package com.cu.sso.user.directory;
 
 /**
- * 用户目录对外暴露的只读身份视图：包含身份字段和账号状态，
+ * 用户目录对外暴露的只读身份视图：包含数字主键、稳定工号、身份字段和账号状态，
  * 刻意不包含密码哈希等凭据材料。
  *
  * @author kewen
  * @since 2026-12-06
  */
-public final class UserAccountView {
+public final class UserView {
 
-    /** 用户 UUID。 */
-    private final String uuid;
+    /** 用户数字主键，只用于系统内部关联。 */
+    private final long id;
+
+    /** 对外稳定工号。 */
+    private final String employeeNo;
 
     /** 登录用户名。 */
     private final String username;
 
-    /** 显示名。 */
+    /** 显示名，由昵称、姓名、用户名依次回退。 */
     private final String displayName;
 
     /** 邮箱。 */
@@ -33,9 +36,10 @@ public final class UserAccountView {
     /** 是否归档。 */
     private final boolean archived;
 
-    public UserAccountView(String uuid, String username, String displayName, String email, String phone,
-                           boolean enabled, boolean locked, boolean archived) {
-        this.uuid = uuid;
+    public UserView(long id, String employeeNo, String username, String displayName, String email,
+                    String phone, boolean enabled, boolean locked, boolean archived) {
+        this.id = id;
+        this.employeeNo = employeeNo;
         this.username = username;
         this.displayName = displayName;
         this.email = email;
@@ -45,8 +49,12 @@ public final class UserAccountView {
         this.archived = archived;
     }
 
-    public String getUuid() {
-        return uuid;
+    public long getId() {
+        return id;
+    }
+
+    public String getEmployeeNo() {
+        return employeeNo;
     }
 
     public String getUsername() {

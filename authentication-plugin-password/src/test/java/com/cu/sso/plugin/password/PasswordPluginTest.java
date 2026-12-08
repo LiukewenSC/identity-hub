@@ -7,10 +7,11 @@ import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
 import com.cu.sso.user.directory.PasswordCredential;
 import com.cu.sso.user.directory.PasswordCredentialStore;
-import com.cu.sso.user.directory.UserAccountView;
 import com.cu.sso.user.directory.UserDirectory;
+import com.cu.sso.user.directory.UserView;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 
@@ -22,30 +23,40 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * 验证密码插件自行完成用户查询、账号状态判断与密码比对。
+ * 验证密码插件自行完成用户查询、账号状态判断、凭据状态判断与密码比对。
  *
  * @author kewen
  * @since 2026-12-05
  */
 class PasswordPluginTest {
 
-    private static final String ADMIN_HASH = new BCryptPasswordEncoder().encode("admin123");
+    private static final long USER_ID = 1L;
+
+    private static final String EMPLOYEE_NO = "E0001";
+
+    private static final PasswordEncoder ENCODER = PasswordEncoderFactories.createDelegatingPasswordEncoder();
+
+    private static final String ADMIN_HASH = ENCODER.encode("admin123");
 
     private final UserDirectory userDirectory = mock(UserDirectory.class);
+
     private final PasswordCredentialStore credentialStore = mock(PasswordCredentialStore.class);
-    private final PasswordPlugin plugin = new PasswordPlugin(userDirectory, credentialStore);
+
+    private final PasswordPlugin plugin = new PasswordPlugin(
+            userDirectory, credentialStore, ENCODER);
 
     @Test
     void authenticatesWhenUserIsActiveAndPasswordMatches() {
         when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
-        when(credentialStore.findByUserUuid("usr_admin_001"))
-                .thenReturn(Optional.of(new PasswordCredential("usr_admin_001", ADMIN_HASH)));
+        when(credentialStore.findByUserId(USER_ID))
+                .thenReturn(Optional.of(new PasswordCredential(USER_ID, ADMIN_HASH, true)));
 
         AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getUserUuid()).isEqualTo("usr_admin_001");
+        assertThat(result.getUserId()).isEqualTo(USER_ID);
+        assertThat(result.getEmployeeNo()).isEqualTo(EMPLOYEE_NO);
         assertThat(result.getDisplayName()).isEqualTo("Administrator");
         assertThat(result.getTraceId()).isNull();
     }
@@ -53,8 +64,8 @@ class PasswordPluginTest {
     @Test
     void rejectsWrongPassword() {
         when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
-        when(credentialStore.findByUserUuid("usr_admin_001"))
-                .thenReturn(Optional.of(new PasswordCredential("usr_admin_001", ADMIN_HASH)));
+        when(credentialStore.findByUserId(USER_ID))
+                .thenReturn(Optional.of(new PasswordCredential(USER_ID, ADMIN_HASH, true)));
 
         AuthResult result = plugin.authenticate(request("admin", "wrong"), traceView());
 
@@ -80,7 +91,7 @@ class PasswordPluginTest {
         AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
 
         assertThat(result.getErrorCode()).isEqualTo("USER_IS_LOCKED");
-        verify(credentialStore, never()).findByUserUuid("usr_admin_001");
+        verify(credentialStore, never()).findByUserId(USER_ID);
     }
 
     @Test
@@ -104,11 +115,23 @@ class PasswordPluginTest {
     @Test
     void rejectsMissingCredential() {
         when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
-        when(credentialStore.findByUserUuid("usr_admin_001")).thenReturn(Optional.empty());
+        when(credentialStore.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
         AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
 
-        assertThat(result.getErrorCode()).isEqualTo("USER_ERROR_PASSWORD");
+        assertThat(result.getErrorCode()).isEqualTo("USER_CREDENTIAL_DISABLED");
+    }
+
+    @Test
+    void rejectsDisabledCredential() {
+        when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
+        when(credentialStore.findByUserId(USER_ID))
+                .thenReturn(Optional.of(new PasswordCredential(USER_ID, ADMIN_HASH, false)));
+
+        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+
+        assertThat(result.isSuccess()).isFalse();
+        assertThat(result.getErrorCode()).isEqualTo("USER_CREDENTIAL_DISABLED");
     }
 
     @Test
@@ -121,8 +144,8 @@ class PasswordPluginTest {
                 "/frontend/login/#/password?traceId=trace-1&authenticationPluginInstanceId=password");
     }
 
-    private UserAccountView account(boolean enabled, boolean locked, boolean archived) {
-        return new UserAccountView("usr_admin_001", "admin", "Administrator",
+    private UserView account(boolean enabled, boolean locked, boolean archived) {
+        return new UserView(USER_ID, EMPLOYEE_NO, "admin", "Administrator",
                 "admin@example.com", "13800000001", enabled, locked, archived);
     }
 

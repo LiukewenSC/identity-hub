@@ -34,7 +34,7 @@ SAML 应用实例的 `application_plugin_instance_key` 就是 SP entityID。`app
 | --- | --- | --- | --- | --- |
 | `acsUrl` | url | 是 | — | SP 的 ACS，必须与 AuthnRequest 中的值精确一致 |
 | `nameIdFormat` | select | 是 | `unspecified` | SP 未请求格式时使用的默认格式 |
-| `nameIdAttribute` | select | 是 | `username` | 仅 `unspecified` 格式使用：`username`、`email`、`uuid`、`displayName` |
+| `nameIdAttribute` | select | 是 | `username` | 仅 `unspecified` 格式使用：`employeeNo`、`username`、`email`、`displayName` |
 | `signResponse` | boolean | 否 | `false` | 开启后除 Assertion 外同时签名 Response |
 | `audience` | text | 否 | 应用 key | AudienceRestriction 覆盖值 |
 
@@ -52,9 +52,9 @@ SAML 应用实例的 `application_plugin_instance_key` 就是 SP entityID。`app
 
 | 格式 | 值 |
 | --- | --- |
-| `unspecified` | 按 `nameIdAttribute` 取 username / email / uuid / displayName |
+| `unspecified` | 按 `nameIdAttribute` 取 employeeNo / username / email / displayName |
 | `emailAddress` | 用户邮箱；邮箱为空时拒绝签发 |
-| `persistent` | 用户 UUID，同一用户跨登录稳定 |
+| `persistent` | 用户工号，同一用户跨登录稳定 |
 | `transient` | 每次登录随机 UUID，不可关联 |
 
 SP 在 `NameIDPolicy.Format` 中指定格式时优先使用该格式；格式不受支持时拒绝请求。

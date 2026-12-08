@@ -26,14 +26,14 @@ public class JdbcOAuth2AccessTokenRepository implements OAuth2AccessTokenReposit
     public void save(OAuth2AccessToken token) {
         jdbcClient.sql("""
                         INSERT INTO application_access_token
-                          (token, application_plugin_id, client_id, ud_account_uuid, scope, created_at, expires_at)
+                          (token, application_plugin_id, client_id, user_id, scope, created_at, expires_at)
                         VALUES
-                          (:token, :pluginId, :clientId, :userUuid, :scope, :createdAt, :expiresAt)
+                          (:token, :pluginId, :clientId, :userId, :scope, :createdAt, :expiresAt)
                         """)
                 .param("token", token.getToken())
                 .param("pluginId", token.getApplicationPluginId())
                 .param("clientId", token.getClientId())
-                .param("userUuid", token.getUdAccountUuid())
+                .param("userId", token.getUserId())
                 .param("scope", token.getScope())
                 .param("createdAt", token.getCreatedAt())
                 .param("expiresAt", token.getExpiresAt())
@@ -63,7 +63,7 @@ public class JdbcOAuth2AccessTokenRepository implements OAuth2AccessTokenReposit
         token.setToken(rs.getString("token"));
         token.setApplicationPluginId(rs.getString("application_plugin_id"));
         token.setClientId(rs.getString("client_id"));
-        token.setUdAccountUuid(rs.getString("ud_account_uuid"));
+        token.setUserId(rs.getLong("user_id"));
         token.setScope(rs.getString("scope"));
         token.setCreatedAt(rs.getLong("created_at"));
         token.setExpiresAt(rs.getLong("expires_at"));

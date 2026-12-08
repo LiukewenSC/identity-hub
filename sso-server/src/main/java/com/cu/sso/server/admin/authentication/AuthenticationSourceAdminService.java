@@ -40,8 +40,8 @@ public class AuthenticationSourceAdminService {
     /** 实例业务 ID 会进入公开回调路径，限制为 URL 安全的小写字符。 */
     private static final Pattern INSTANCE_ID_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9_-]{1,63}$");
 
-    /** 宿主持有的本地账号映射白名单；id 作为 uuid 的兼容别名保留。 */
-    private static final Set<String> USER_FIELD_MAPPINGS = Set.of("username", "uuid", "id", "email", "phone");
+    /** 宿主持有的本地账号映射白名单；工号是稳定对外身份键。 */
+    private static final Set<String> USER_FIELD_MAPPINGS = Set.of("employeeNo", "username", "email", "phone");
 
     private final AuthenticationPluginInstanceRepository instanceRepository;
 

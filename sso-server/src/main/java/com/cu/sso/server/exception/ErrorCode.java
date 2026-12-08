@@ -59,6 +59,30 @@ public enum ErrorCode {
     USER_IS_ARCHIVED("USER_IS_ARCHIVED", "User is archived"),
     /** 密码错误。 */
     USER_ERROR_PASSWORD("USER_ERROR_PASSWORD", "Incorrect password"),
+    /** 密码凭据已停用。 */
+    USER_CREDENTIAL_DISABLED("USER_CREDENTIAL_DISABLED", "Password credential is disabled"),
+    /** 工号、用户名、邮箱或手机号已存在。 */
+    USER_ALREADY_EXISTS("USER_ALREADY_EXISTS", "User already exists"),
+    /** 部门不存在。 */
+    DEPARTMENT_NOT_FOUND("DEPARTMENT_NOT_FOUND", "Department not found"),
+    /** 部门编码或同级名称已存在。 */
+    DEPARTMENT_ALREADY_EXISTS("DEPARTMENT_ALREADY_EXISTS", "Department already exists"),
+    /** 部门仍有子部门。 */
+    DEPARTMENT_HAS_CHILDREN("DEPARTMENT_HAS_CHILDREN", "Department still has children"),
+    /** 部门仍有关联用户。 */
+    DEPARTMENT_HAS_USERS("DEPARTMENT_HAS_USERS", "Department still has users"),
+    /** 主部门缺失或不在提交的部门集合中。 */
+    INVALID_PRIMARY_DEPARTMENT("INVALID_PRIMARY_DEPARTMENT", "Invalid primary department"),
+    /** 同一用户重复分配同一部门。 */
+    DUPLICATE_DEPARTMENT_ASSIGNMENT("DUPLICATE_DEPARTMENT_ASSIGNMENT", "Duplicate department assignment"),
+    /** 部门移动会形成环。 */
+    DEPARTMENT_CYCLE("DEPARTMENT_CYCLE", "Department hierarchy would contain a cycle"),
+    /** 根部门不允许移动、归档或修改编码。 */
+    ROOT_DEPARTMENT_IMMUTABLE("ROOT_DEPARTMENT_IMMUTABLE", "Root department cannot be changed"),
+    /** 用户字段校验失败。 */
+    INVALID_USER_FIELD("INVALID_USER_FIELD", "Invalid user field"),
+    /** 部门字段校验失败。 */
+    INVALID_DEPARTMENT_FIELD("INVALID_DEPARTMENT_FIELD", "Invalid department field"),
     /** 验证码错误。 */
     VERIFICATION_CODE_INVALID("VERIFICATION_CODE_INVALID", "Invalid verification code"),
     /** 验证码已过期。 */

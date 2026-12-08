@@ -48,6 +48,18 @@
           >
             通知源管理
           </button>
+          <button
+            :class="['admin-tab', activeTab === 'users' ? 'admin-tab-active' : '']"
+            @click="activeTab = 'users'"
+          >
+            用户管理
+          </button>
+          <button
+            :class="['admin-tab', activeTab === 'organization' ? 'admin-tab-active' : '']"
+            @click="activeTab = 'organization'"
+          >
+            组织机构
+          </button>
         </nav>
 
         <AuthenticationSourceView
@@ -58,7 +70,15 @@
           v-else-if="activeTab === 'application'"
           @auth-error="handleAuthError"
         />
-        <NotificationSourceView v-else @auth-error="handleAuthError" />
+        <NotificationSourceView
+          v-else-if="activeTab === 'notification'"
+          @auth-error="handleAuthError"
+        />
+        <UserManagementView
+          v-else-if="activeTab === 'users'"
+          @auth-error="handleAuthError"
+        />
+        <OrganizationView v-else @auth-error="handleAuthError" />
       </template>
     </template>
   </div>
@@ -69,6 +89,8 @@ import { onMounted, ref } from 'vue'
 import ApplicationPluginInstanceView from './components/ApplicationPluginInstanceView.vue'
 import AuthenticationSourceView from './components/AuthenticationSourceView.vue'
 import NotificationSourceView from './components/NotificationSourceView.vue'
+import OrganizationView from './components/OrganizationView.vue'
+import UserManagementView from './components/UserManagementView.vue'
 import { clearToken, getToken, setToken } from './api.js'
 
 const activeTab = ref('authentication')

@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS login_state (
   application_plugin_instance_id TEXT,
   application_name TEXT,
   bind_session_id TEXT,
-  ud_account_uuid TEXT,
+  user_id INTEGER,
   require_step1_authns TEXT,
   step1_authn_source_uuid TEXT,
   require_2fa INTEGER DEFAULT 0,
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS auth_trace (
   username TEXT,
   display_name TEXT,
   open_id TEXT,
-  user_uuid TEXT,
+  user_id INTEGER,
   auth_success INTEGER DEFAULT 0,
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS auth_trace (
 -- 3. 登录会话
 CREATE TABLE IF NOT EXISTS login_session (
   session_id TEXT PRIMARY KEY,
-  ud_account_uuid TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
   username TEXT,
   finish_auth_ids TEXT,
   security_level INTEGER DEFAULT 5,
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS login_session (
 CREATE TABLE IF NOT EXISTS oauth_code (
   code TEXT PRIMARY KEY,
   client_id TEXT NOT NULL,
-  ud_account_uuid TEXT NOT NULL,
+  user_id INTEGER NOT NULL,
   redirect_uri TEXT NOT NULL,
   state TEXT,
   session_id TEXT,

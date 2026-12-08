@@ -43,7 +43,7 @@ class ApplicationPluginContractTest {
     void sessionViewFindsFirstParameterValue() {
         ApplicationSessionView session = new ApplicationSessionView(
                 new ApplicationPluginInstanceView("app", "client", "oidc", "App", "{}"),
-                "LS_1", "usr_1", "SS_1", "/callback", "GET",
+                "LS_1", 1L, "E0001", "SS_1", "/callback", "GET",
                 List.of(new KeyValue("state", "s1"), new KeyValue("nonce", "n1")));
 
         assertEquals("s1", session.parameter("state"));

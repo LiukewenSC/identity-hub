@@ -1,0 +1,172 @@
+# organization-management Specification
+
+## Purpose
+
+定义组织机构树的管理端行为：稳定部门编码、单根树、层级移动、排序、归档、删除保护，以及部门与用户之间的引用完整性校验。
+
+## Requirements
+
+### Requirement: 组织机构必须是单根树
+
+系统 SHALL 以 `id=0`、`dept_code=ROOT`、`parent_id=0` 预置唯一根部门。所有非根部门的 `parent_id` MUST 指向已存在的部门，并最终到达根部门。系统 MUST NOT 允许创建第二个根部门，MUST NOT 允许移动或归档根部门。
+
+#### Scenario: 根部门预置
+
+- **WHEN** 应用连接全新数据库并启动
+- **THEN** `user-directory` MUST 写入 `id=0` 的根部门
+- **AND** 根部门的编码 MUST 为 `ROOT`
+
+#### Scenario: 创建根部门下的部门
+
+- **WHEN** 管理员创建部门且没有指定父部门
+- **THEN** 系统 MUST 把该部门挂在根部门下
+- **AND** 新部门的 `parent_id` MUST 为 `0`
+
+#### Scenario: 创建第二个根部门
+
+- **WHEN** 管理员尝试创建一个 `parent_id=0` 且编码不是 `ROOT` 的根部门
+- **THEN** 系统 MUST 拒绝创建
+- **AND** 系统 MUST 保持只有一棵组织机构树
+
+#### Scenario: 根部门不可移动或归档
+
+- **WHEN** 管理员尝试移动、归档或修改根部门的编码
+- **THEN** 系统 MUST 拒绝该操作
+
+### Requirement: 部门必须有稳定编码
+
+系统 SHALL 要求每个部门拥有非空、全局唯一的 `dept_code`。`dept_code` MUST 在创建后不可修改且不可复用；部门名称、排序和父部门 MAY 修改。部门编码 MUST 作为对外组织标识，数字部门 `id` MUST NOT 出现在对外协议声明中。
+
+#### Scenario: 重复部门编码
+
+- **WHEN** 创建或修改部门时提交已存在的 `dept_code`
+- **THEN** 系统 MUST 拒绝写入
+- **AND** MUST NOT 产生两个具有相同编码的部门
+
+#### Scenario: 修改部门编码
+
+- **WHEN** 更新请求试图修改已创建部门的 `dept_code`
+- **THEN** 系统 MUST 拒绝该修改
+- **AND** 原编码 MUST 保持不变
+
+#### Scenario: 归档后复用部门编码
+
+- **WHEN** 创建一个与已归档部门相同 `dept_code` 的新部门
+- **THEN** 系统 MUST 拒绝创建
+- **AND** 已归档部门的编码 MUST 继续保留
+
+### Requirement: 部门层级移动必须阻止成环
+
+系统 SHALL 在修改部门父节点时校验目标父部门存在、未归档且不是当前部门自身或其后代。校验失败时 MUST 拒绝移动且 MUST NOT 改变原有层级。
+
+#### Scenario: 移动到自身
+
+- **WHEN** 管理员把部门的父节点设置为该部门自身
+- **THEN** 系统 MUST 拒绝移动
+
+#### Scenario: 移动到后代
+
+- **WHEN** 管理员把部门的父节点设置为该部门的后代
+- **THEN** 系统 MUST 拒绝移动
+- **AND** 原有层级 MUST 保持不变
+
+#### Scenario: 移动到已归档部门
+
+- **WHEN** 管理员把部门移动到已归档的父部门下
+- **THEN** 系统 MUST 拒绝移动
+
+#### Scenario: 合法移动
+
+- **WHEN** 管理员把部门移动到根部门或另一个有效部门下
+- **THEN** 系统 MUST 更新 `parent_id`
+- **AND** 部门的 `dept_code` MUST 保持不变
+
+### Requirement: 部门删除必须是归档
+
+系统 SHALL 以 `archived=1` 表示部门删除，MUST NOT 物理删除部门记录。存在子部门或关联用户时 MUST 拒绝归档；归档后部门编码 MUST 保留，且该部门 MUST NOT 接收新用户或新子部门。
+
+#### Scenario: 归档空部门
+
+- **WHEN** 管理员归档一个没有子部门且没有关联用户的部门
+- **THEN** 系统 MUST 将部门标记为归档
+- **AND** 部门记录和编码 MUST 保留
+
+#### Scenario: 存在子部门时归档
+
+- **WHEN** 管理员归档一个仍有子部门的部门
+- **THEN** 系统 MUST 拒绝归档
+- **AND** MUST 返回可识别的子部门冲突
+
+#### Scenario: 存在关联用户时归档
+
+- **WHEN** 管理员归档一个仍有主部门或兼职用户的部门
+- **THEN** 系统 MUST 拒绝归档
+- **AND** MUST 返回可识别的用户关联冲突
+
+#### Scenario: 归档部门不再接收新关系
+
+- **WHEN** 管理员尝试在已归档部门下创建子部门或分配用户
+- **THEN** 系统 MUST 拒绝该操作
+
+### Requirement: 部门排序和同级名称必须可管理
+
+系统 SHALL 保存部门 `sort_order`，并按父部门分组、排序值和部门 ID 稳定返回。同一父部门下部门名称 MUST 唯一；不同父部门下 MAY 使用相同名称。
+
+#### Scenario: 调整同级排序
+
+- **WHEN** 管理员修改部门排序值
+- **THEN** 部门树 MUST 按新的排序值返回
+- **AND** 排序值相同时 MUST 使用稳定的次级排序
+
+#### Scenario: 同级重名
+
+- **WHEN** 管理员在同一父部门下创建或重命名为已存在的部门名称
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 不同父部门同名
+
+- **WHEN** 两个不同父部门下存在相同名称的部门
+- **THEN** 系统 MUST 允许这两个部门同时存在
+
+### Requirement: 部门树查询必须返回完整层级和用户数
+
+系统 SHALL 提供部门树查询，返回每个部门的数字 `id`、`dept_code`、名称、父部门 ID、排序值、归档状态和关联用户数。默认 MUST 排除已归档部门；管理员显式请求时 MAY 包含归档部门。系统 MUST 同时提供扁平部门列表供用户表单选择。
+
+#### Scenario: 查询完整部门树
+
+- **WHEN** 管理员打开组织机构管理页
+- **THEN** 系统 MUST 返回从根部门开始的完整层级
+- **AND** 每个节点 MUST 包含编码、名称、排序和用户数
+
+#### Scenario: 默认排除归档部门
+
+- **WHEN** 管理员查询部门树且未请求包含归档部门
+- **THEN** 响应 MUST 不包含已归档部门
+
+#### Scenario: 查询扁平部门列表
+
+- **WHEN** 用户管理表单需要选择主部门或兼职部门
+- **THEN** 系统 MUST 提供未归档部门的扁平列表
+- **AND** 每个部门 MUST 包含 `id`、`dept_code` 和名称
+
+### Requirement: 部门管理必须保证引用完整性
+
+本次新增的 `ud_dept`、`ud_user`、`ud_user_credential`、`ud_user_dept` MUST NOT 使用数据库外键。`user-directory` MUST 在创建、修改、归档和分配操作中校验父部门、子部门和用户存在性，并在同一事务内完成相关写入。
+
+#### Scenario: 父部门不存在
+
+- **WHEN** 创建或移动部门时指定的父部门不存在
+- **THEN** 系统 MUST 拒绝操作
+- **AND** MUST NOT 产生孤立部门
+
+#### Scenario: 归档时的引用检查
+
+- **WHEN** 归档部门前检查子部门和用户关联
+- **THEN** 系统 MUST 使用业务查询完成检查
+- **AND** MUST NOT 依赖数据库外键级联或约束
+
+#### Scenario: 事务回滚
+
+- **WHEN** 部门更新或用户部门分配在写入过程中失败
+- **THEN** 该次操作的所有相关写入 MUST 一起回滚
+- **AND** MUST NOT 留下部分更新的层级或关联

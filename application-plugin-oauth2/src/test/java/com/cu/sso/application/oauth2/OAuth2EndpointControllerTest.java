@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,8 +69,9 @@ class OAuth2EndpointControllerTest {
         };
         tokenService = new OAuth2TokenEndpointService(
                 protocolSupport, registry, new OAuth2ApplicationConfigParser(new ObjectMapper()));
-        ApplicationUserDirectory userDirectory = uuid -> Optional.of(
-                new ApplicationUserView("user", "admin", "Administrator", "admin@example.com", "13800000001"));
+        ApplicationUserDirectory userDirectory = userId -> Optional.of(
+                new ApplicationUserView(1L, "E0001", "admin", "Administrator", "admin@example.com",
+                        "13800000001", "D001", List.of("D001")));
         userInfoService = new OAuth2UserInfoService(protocolSupport, userDirectory);
         tokenMvc = MockMvcBuilders
                 .standaloneSetup(new OAuth2TokenController(tokenService, protocolSupport))
@@ -120,12 +122,15 @@ class OAuth2EndpointControllerTest {
 
     @Test
     void userInfoReturnsClaimsForValidToken() throws Exception {
-        var token = protocolSupport.issueAccessToken("oauth2", "client", "user", "openid");
+        var token = protocolSupport.issueAccessToken("oauth2", "client", 1L, "openid");
 
         userInfoMvc.perform(get("/oidc/userinfo")
                         .header("Authorization", "Bearer " + token.getToken()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.sub").value("user"))
+                .andExpect(jsonPath("$.sub").value("E0001"))
+                .andExpect(jsonPath("$.employee_no").value("E0001"))
+                .andExpect(jsonPath("$.dept_code").value("D001"))
+                .andExpect(jsonPath("$.dept_codes[0]").value("D001"))
                 .andExpect(jsonPath("$.preferred_username").value("admin"))
                 .andExpect(jsonPath("$.email").value("admin@example.com"));
     }
@@ -139,6 +144,6 @@ class OAuth2EndpointControllerTest {
 
     private String issueCode() {
         return protocolSupport.issueAuthorizationCode(
-                "oauth2", "client", "user", "/callback", "state", "session", "{}");
+                "oauth2", "client", 1L, "/callback", "state", "session", "{}");
     }
 }

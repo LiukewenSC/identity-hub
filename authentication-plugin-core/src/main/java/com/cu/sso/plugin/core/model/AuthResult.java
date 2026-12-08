@@ -25,8 +25,11 @@ public class AuthResult {
     /** 认证成功返回的用户名。 */
     private String username;
 
-    /** 认证成功返回的用户 UUID。 */
-    private String userUuid;
+    /** 认证成功返回的用户数字 ID。 */
+    private long userId;
+
+    /** 认证成功返回的对外工号。 */
+    private String employeeNo;
 
     /** 认证成功返回的显示名。 */
     private String displayName;
@@ -43,20 +46,21 @@ public class AuthResult {
     private AuthResult() {
     }
 
-    /** 构造认证成功结果，携带用户身份信息。 */
-    public static AuthResult success(String username, String userUuid, String displayName) {
+    /** 构造认证成功结果，携带用户数字 ID、工号和显示名。 */
+    public static AuthResult success(String username, long userId, String employeeNo, String displayName) {
         AuthResult result = new AuthResult();
         result.success = true;
         result.username = username;
-        result.userUuid = userUuid;
+        result.userId = userId;
+        result.employeeNo = employeeNo;
         result.displayName = displayName;
         return result;
     }
 
     /** 构造跳转型认证成功结果，携带回调关联标识。 */
-    public static AuthResult success(String username, String userUuid, String displayName,
+    public static AuthResult success(String username, long userId, String employeeNo, String displayName,
                                      String traceId, String loginStateId) {
-        AuthResult result = success(username, userUuid, displayName);
+        AuthResult result = success(username, userId, employeeNo, displayName);
         result.traceId = traceId;
         result.loginStateId = loginStateId;
         return result;
@@ -109,8 +113,12 @@ public class AuthResult {
         return username;
     }
 
-    public String getUserUuid() {
-        return userUuid;
+    public long getUserId() {
+        return userId;
+    }
+
+    public String getEmployeeNo() {
+        return employeeNo;
     }
 
     public String getDisplayName() {

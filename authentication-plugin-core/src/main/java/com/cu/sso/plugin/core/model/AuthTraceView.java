@@ -2,7 +2,7 @@ package com.cu.sso.plugin.core.model;
 
 /**
  * 认证轨迹的插件侧只读视图。
- * 视图刻意不提供 status 与 username、userUuid、displayName、openId、authSuccess
+ * 视图刻意不提供 status 与 username、userId、displayName、openId、authSuccess
  * 等身份回填字段：轨迹状态由宿主核验后才会把该视图交给插件，
  * 身份字段是认证的输出，交给插件等于允许其读取上一条身份或伪造成功。
  *

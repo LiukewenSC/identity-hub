@@ -98,7 +98,7 @@ public class OAuth2TokenEndpointService {
 
         // 6. 签发 access token，并保留授权码中的用户与客户端用于 userinfo。
         OAuth2AccessToken accessToken = protocolSupport.issueAccessToken(
-                applicationPluginId, clientId, code.getUdAccountUuid(), null);
+                applicationPluginId, clientId, code.getUserId(), null);
         return new TokenExchangeResult(code, accessToken);
     }
 

@@ -24,6 +24,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -67,7 +68,7 @@ class RedirectCallbackControllerTest {
                 .thenReturn(Optional.of("trace-1"));
         when(authTraceRepository.findById("trace-1")).thenReturn(Optional.of(authTrace()));
         // 用真实编排服务包裹被 mock 的插件与仓储，保留两阶段的失败语义。
-        when(authTraceRepository.updateAuthResult(any(), any(), any(), any(), any(),
+        when(authTraceRepository.updateAuthResult(any(), any(), anyLong(), any(), any(),
                 org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(1);
         completionService = new AuthenticationCompletionService(authTraceRepository);
         mockMvc = MockMvcBuilders.standaloneSetup(new RedirectCallbackController(
@@ -77,7 +78,7 @@ class RedirectCallbackControllerTest {
     @Test
     void dispatchesGetCallbackAndClearsProtocolCookie() throws Exception {
         when(redirectPlugin.evaluateCallback(any(RedirectCallbackRequest.class), any()))
-                .thenReturn(AuthResult.success("admin", "usr_admin_001", "Administrator", "trace-1", "login-1"));
+                .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator", "trace-1", "login-1"));
 
         mockMvc.perform(get("/api/bff/v2.0/public/authenticate/oidc/callback")
                         .cookie(new Cookie("oidc_state", "state-1"))
@@ -96,7 +97,7 @@ class RedirectCallbackControllerTest {
     @Test
     void dispatchesPostCallback() throws Exception {
         when(redirectPlugin.evaluateCallback(any(RedirectCallbackRequest.class), any()))
-                .thenReturn(AuthResult.success("admin", "usr_admin_001", "Administrator", "trace-1", "login-1"));
+                .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator", "trace-1", "login-1"));
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/oidc/callback")
                         .param("SAMLResponse", "response-1")

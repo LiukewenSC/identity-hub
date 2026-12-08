@@ -54,8 +54,8 @@
       <div class="admin-field">
         <label for="source-mapping">本地用户映射字段</label>
         <select id="source-mapping" v-model="form.userFieldMapping">
+          <option value="employeeNo">employeeNo</option>
           <option value="username">username</option>
-          <option value="uuid">uuid</option>
           <option value="email">email</option>
           <option value="phone">phone</option>
         </select>

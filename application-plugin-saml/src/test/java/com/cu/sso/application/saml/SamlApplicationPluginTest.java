@@ -132,7 +132,8 @@ class SamlApplicationPluginTest {
         ApplicationSessionView session = new ApplicationSessionView(
                 application,
                 "LS_1",
-                "usr_admin_001",
+                1L,
+                "E0001",
                 "session-1",
                 request.getRedirectUri(),
                 request.getHttpMethod(),
@@ -151,7 +152,8 @@ class SamlApplicationPluginTest {
         ApplicationSessionView session = new ApplicationSessionView(
                 application,
                 "LS_1",
-                "usr_admin_001",
+                1L,
+                "E0001",
                 "session-1",
                 "http://evil.example.com/acs",
                 "POST",
@@ -203,7 +205,8 @@ class SamlApplicationPluginTest {
         return new ApplicationSessionView(
                 application,
                 "LS_1",
-                "usr_admin_001",
+                1L,
+                "E0001",
                 "session-1",
                 request.getRedirectUri(),
                 request.getHttpMethod(),

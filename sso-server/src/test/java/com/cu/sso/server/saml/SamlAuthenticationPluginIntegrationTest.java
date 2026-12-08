@@ -107,10 +107,11 @@ class SamlAuthenticationPluginIntegrationTest {
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getUserUuid()).isEqualTo("usr_admin_001");
+        assertThat(result.getUserId()).isEqualTo(1L);
+        assertThat(result.getEmployeeNo()).isEqualTo("E0001");
         AuthTrace trace = authTraceRepository.findById(begin.getTraceId()).orElseThrow();
         assertThat(trace.isAuthSuccess()).isTrue();
-        assertThat(trace.getUserUuid()).isEqualTo("usr_admin_001");
+        assertThat(trace.getUserId()).isEqualTo(1L);
 
         loginService.finishFirstAuth(loginState, begin.getTraceId(), request, response);
         LoginState finished = loginStateRepository.findById(init.getLoginStateId()).orElseThrow();

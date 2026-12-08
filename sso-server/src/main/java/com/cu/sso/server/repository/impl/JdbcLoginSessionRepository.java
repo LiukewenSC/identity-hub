@@ -40,15 +40,15 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
     @Override
     public void save(LoginSession session) {
         jdbcClient.sql("""
-                INSERT INTO login_session (session_id, ud_account_uuid, username, finish_auth_ids,
+                INSERT INTO login_session (session_id, user_id, username, finish_auth_ids,
                     security_level, first_login_ip, last_login_ip, first_login_time, last_login_time,
                     touch_time, created_at, expires_at)
-                VALUES (:sessionId, :udAccountUuid, :username, :finishAuthIds,
+                VALUES (:sessionId, :userId, :username, :finishAuthIds,
                     :securityLevel, :firstLoginIp, :lastLoginIp, :firstLoginTime, :lastLoginTime,
                     :touchTime, :createdAt, :expiresAt)
                 """)
                 .param("sessionId", session.getSessionId())
-                .param("udAccountUuid", session.getUdAccountUuid())
+                .param("userId", session.getUserId())
                 .param("username", session.getUsername())
                 .param("finishAuthIds", toJson(session.getFinishAuthIds()))
                 .param("securityLevel", session.getSecurityLevel())
@@ -78,14 +78,14 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
     @Override
     public void update(LoginSession session) {
         jdbcClient.sql("""
-                UPDATE login_session SET ud_account_uuid = :udAccountUuid, username = :username,
+                UPDATE login_session SET user_id = :userId, username = :username,
                     finish_auth_ids = :finishAuthIds, security_level = :securityLevel,
                     first_login_ip = :firstLoginIp, last_login_ip = :lastLoginIp,
                     first_login_time = :firstLoginTime, last_login_time = :lastLoginTime,
                     touch_time = :touchTime, expires_at = :expiresAt
                 WHERE session_id = :sessionId
                 """)
-                .param("udAccountUuid", session.getUdAccountUuid())
+                .param("userId", session.getUserId())
                 .param("username", session.getUsername())
                 .param("finishAuthIds", toJson(session.getFinishAuthIds()))
                 .param("securityLevel", session.getSecurityLevel())
@@ -104,6 +104,14 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
     public void deleteById(String sessionId) {
         jdbcClient.sql("DELETE FROM login_session WHERE session_id = :id")
                 .param("id", sessionId)
+                .update();
+    }
+
+    /** 删除某个用户的全部会话，用于禁用、锁定或归档后的即时失效。 */
+    @Override
+    public int deleteByUserId(long userId) {
+        return jdbcClient.sql("DELETE FROM login_session WHERE user_id = :userId")
+                .param("userId", userId)
                 .update();
     }
 
@@ -127,7 +135,7 @@ public class JdbcLoginSessionRepository implements LoginSessionRepository {
     private LoginSession mapRow(ResultSet rs) throws SQLException {
         LoginSession session = new LoginSession();
         session.setSessionId(rs.getString("session_id"));
-        session.setUdAccountUuid(rs.getString("ud_account_uuid"));
+        session.setUserId(rs.getObject("user_id") == null ? null : rs.getLong("user_id"));
         session.setUsername(rs.getString("username"));
         session.setFinishAuthIds(fromJson(rs.getString("finish_auth_ids")));
         session.setSecurityLevel(rs.getInt("security_level"));

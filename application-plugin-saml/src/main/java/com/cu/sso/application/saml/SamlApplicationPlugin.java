@@ -130,7 +130,7 @@ public class SamlApplicationPlugin implements ApplicationPlugin {
                     "Invalid SAML ACS");
         }
 
-        ApplicationUserView user = userDirectory.findByUuid(session.getUdAccountUuid())
+        ApplicationUserView user = userDirectory.findByUserId(session.getUserId())
                 .orElseThrow(SamlApplicationPlugin::invalidState);
 
         boolean idpInitiated = Boolean.parseBoolean(session.parameter("saml.idpInitiated"));

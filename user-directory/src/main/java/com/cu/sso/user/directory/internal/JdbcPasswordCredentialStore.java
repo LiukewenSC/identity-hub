@@ -14,15 +14,24 @@ import java.util.Optional;
  */
 public final class JdbcPasswordCredentialStore implements PasswordCredentialStore {
 
-    private final UdAccountRepository repository;
+    private final JdbcClient jdbcClient;
 
     public JdbcPasswordCredentialStore(JdbcClient jdbcClient) {
-        this.repository = new JdbcUdAccountRepository(jdbcClient);
+        this.jdbcClient = jdbcClient;
     }
 
     @Override
-    public Optional<PasswordCredential> findByUserUuid(String userUuid) {
-        return repository.findByUuid(userUuid)
-                .map(account -> new PasswordCredential(account.getUuid(), account.getPasswordHash()));
+    public Optional<PasswordCredential> findByUserId(long userId) {
+        return jdbcClient.sql("""
+                        SELECT user_id, password, enabled
+                        FROM ud_user_credential
+                        WHERE user_id = :value
+                        """)
+                .param("value", userId)
+                .query((rs, rowNum) -> new PasswordCredential(
+                        rs.getLong("user_id"),
+                        rs.getString("password"),
+                        rs.getInt("enabled") == 1))
+                .optional();
     }
 }

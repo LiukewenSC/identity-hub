@@ -2,14 +2,18 @@ package com.cu.sso.server.application;
 
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
 import com.cu.sso.application.core.model.ApplicationUserView;
-import com.cu.sso.user.directory.UserAccountView;
-import com.cu.sso.user.directory.UserDirectory;
-import java.util.Optional;
+import com.cu.sso.user.directory.DepartmentAssignment;
+import com.cu.sso.user.directory.UserDetail;
+import com.cu.sso.user.directory.UserDirectoryException;
+import com.cu.sso.user.directory.UserManagement;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+import java.util.Optional;
+
 /**
- * 应用插件的用户声明目录实现：把 user-directory 的账号视图映射为
- * 应用插件契约中的中立视图，不暴露口令散列与账号状态。
+ * 应用插件的用户声明目录实现：把 user-directory 的用户详情映射为
+ * 应用插件契约中的中立视图，不暴露口令散列和账号状态。
  *
  * @author kewen
  * @since 2026-12-07
@@ -17,30 +21,48 @@ import org.springframework.stereotype.Component;
 @Component
 public class DefaultApplicationUserDirectory implements ApplicationUserDirectory {
 
-    /** 用户身份目录。 */
-    private final UserDirectory userDirectory;
+    /** 用户管理服务，用于同时取得资料和部门关系。 */
+    private final UserManagement userManagement;
 
-    public DefaultApplicationUserDirectory(UserDirectory userDirectory) {
-        this.userDirectory = userDirectory;
+    public DefaultApplicationUserDirectory(UserManagement userManagement) {
+        this.userManagement = userManagement;
     }
 
-    /** 按用户 UUID 查询账号并映射为插件中立视图。 */
+    /** 按用户数字 ID 查询账号并映射为插件中立视图。 */
     @Override
-    public Optional<ApplicationUserView> findByUuid(String uuid) {
-        if (uuid == null || uuid.isBlank()) {
+    public Optional<ApplicationUserView> findByUserId(long userId) {
+        if (userId <= 0) {
             return Optional.empty();
         }
-        return userDirectory.findByUuid(uuid)
-                .map(this::toView);
+        try {
+            return Optional.of(toView(userManagement.getUser(userId)));
+        } catch (UserDirectoryException e) {
+            if (e.getCode() == UserDirectoryException.Code.USER_NOT_FOUND) {
+                return Optional.empty();
+            }
+            throw e;
+        }
     }
 
-    /** 只保留生成用户声明需要的身份字段，不暴露账号状态与凭据。 */
-    private ApplicationUserView toView(UserAccountView account) {
+    /** 只保留生成用户声明需要的身份字段和部门编码。 */
+    private ApplicationUserView toView(UserDetail user) {
+        List<DepartmentAssignment> departments = user.departments();
+        String primaryDeptCode = departments.stream()
+                .filter(DepartmentAssignment::primary)
+                .map(DepartmentAssignment::deptCode)
+                .findFirst()
+                .orElse(null);
+        List<String> deptCodes = departments.stream()
+                .map(DepartmentAssignment::deptCode)
+                .toList();
         return new ApplicationUserView(
-                account.getUuid(),
-                account.getUsername(),
-                account.getDisplayName(),
-                account.getEmail(),
-                account.getPhone());
+                user.id(),
+                user.employeeNo(),
+                user.username(),
+                user.displayName(),
+                user.email(),
+                user.phone(),
+                primaryDeptCode,
+                deptCodes);
     }
 }

@@ -3,7 +3,7 @@ package com.cu.sso.application.core.model;
 import java.util.List;
 
 /**
- * 登录完成时交给应用插件的只读会话视图：包含应用插件实例、登录用户、
+ * 登录完成时交给应用插件的只读会话视图：包含应用插件实例、登录用户数字 ID 和工号、
  * 宿主登录会话标识、回跳地址与完整授权参数。
  *
  * @author kewen
@@ -17,8 +17,11 @@ public final class ApplicationSessionView {
     /** 宿主登录态标识。 */
     private final String loginStateId;
 
-    /** 登录用户 UUID。 */
-    private final String udAccountUuid;
+    /** 登录用户数字 ID，仅用于宿主内部关联。 */
+    private final long userId;
+
+    /** 登录用户工号，用于对外声明。 */
+    private final String employeeNo;
 
     /** 宿主登录会话标识。 */
     private final String bindSessionId;
@@ -34,14 +37,16 @@ public final class ApplicationSessionView {
 
     public ApplicationSessionView(ApplicationPluginInstanceView applicationPluginInstance,
                                   String loginStateId,
-                                  String udAccountUuid,
+                                  long userId,
+                                  String employeeNo,
                                   String bindSessionId,
                                   String redirectUri,
                                   String httpMethod,
                                   List<KeyValue> parameters) {
         this.applicationPluginInstance = applicationPluginInstance;
         this.loginStateId = loginStateId;
-        this.udAccountUuid = udAccountUuid;
+        this.userId = userId;
+        this.employeeNo = employeeNo;
         this.bindSessionId = bindSessionId;
         this.redirectUri = redirectUri;
         this.httpMethod = httpMethod;
@@ -58,9 +63,14 @@ public final class ApplicationSessionView {
         return loginStateId;
     }
 
-    /** 返回登录用户 UUID。 */
-    public String getUdAccountUuid() {
-        return udAccountUuid;
+    /** 返回登录用户数字 ID。 */
+    public long getUserId() {
+        return userId;
+    }
+
+    /** 返回登录用户工号。 */
+    public String getEmployeeNo() {
+        return employeeNo;
     }
 
     /** 返回宿主登录会话标识。 */

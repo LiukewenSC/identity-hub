@@ -26,8 +26,8 @@ public final class SamlApplicationConfig {
     /** 邮箱属性来源。 */
     public static final String ATTRIBUTE_EMAIL = "email";
 
-    /** 用户 UUID 属性来源。 */
-    public static final String ATTRIBUTE_UUID = "uuid";
+    /** 用户工号属性来源。 */
+    public static final String ATTRIBUTE_EMPLOYEE_NO = "employeeNo";
 
     /** 显示名属性来源。 */
     public static final String ATTRIBUTE_DISPLAY_NAME = "displayName";
@@ -116,7 +116,7 @@ public final class SamlApplicationConfig {
     public static boolean isSupportedNameIdAttribute(String value) {
         return ATTRIBUTE_USERNAME.equals(value)
                 || ATTRIBUTE_EMAIL.equals(value)
-                || ATTRIBUTE_UUID.equals(value)
+                || ATTRIBUTE_EMPLOYEE_NO.equals(value)
                 || ATTRIBUTE_DISPLAY_NAME.equals(value);
     }
 }

@@ -122,7 +122,8 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
             throw invalidState();
         }
 
-        AuthResult result = AuthResult.success(principal.getUsername(), principal.getUuid(), displayName);
+        AuthResult result = AuthResult.success(principal.getUsername(), principal.getUserId(),
+                principal.getEmployeeNo(), displayName);
         result.setExternalSubject(nameId);
         return result;
     }

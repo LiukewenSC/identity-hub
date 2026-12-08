@@ -7,8 +7,8 @@ import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
-import com.cu.sso.user.directory.UserAccountView;
 import com.cu.sso.user.directory.UserDirectory;
+import com.cu.sso.user.directory.UserView;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
@@ -42,7 +42,7 @@ public class LocalUserResolver implements ExternalIdentityResolver {
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND));
         return find(externalSubject, auth.getUserFieldMapping())
                 .map(account -> new AuthenticatedPrincipal(
-                        account.getUuid(), account.getUsername(), account.getDisplayName()));
+                        account.getId(), account.getEmployeeNo(), account.getUsername(), account.getDisplayName()));
     }
 
     /**
@@ -50,13 +50,13 @@ public class LocalUserResolver implements ExternalIdentityResolver {
      *
      * @throws BusinessException 用户字段映射不在白名单时抛出
      */
-    public Optional<UserAccountView> find(String sub, String userFieldMapping) {
+    public Optional<UserView> find(String sub, String userFieldMapping) {
         if (sub == null || sub.isBlank() || userFieldMapping == null) {
             return Optional.empty();
         }
         return switch (userFieldMapping) {
+            case "employeeNo" -> userDirectory.findByEmployeeNo(sub);
             case "username" -> userDirectory.findByUsername(sub);
-            case "uuid", "id" -> userDirectory.findByUuid(sub);
             case "email" -> userDirectory.findByEmail(sub);
             case "phone" -> userDirectory.findByPhone(sub);
             default -> throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
@@ -64,7 +64,7 @@ public class LocalUserResolver implements ExternalIdentityResolver {
     }
 
     /** 按白名单字段解析本地账号；未命中或非法配置时拒绝认证。 */
-    public UserAccountView resolve(String sub, String userFieldMapping) {
+    public UserView resolve(String sub, String userFieldMapping) {
         return find(sub, userFieldMapping)
                 .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_FAILED));
     }

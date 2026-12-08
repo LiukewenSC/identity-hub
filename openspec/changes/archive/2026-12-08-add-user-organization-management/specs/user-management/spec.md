@@ -1,0 +1,214 @@
+# Spec Delta
+
+## Purpose
+
+定义用户账号的管理端行为：内部数字主键、稳定工号、账号状态、密码凭据、主部门与兼职部门分配、归档和登录会话失效。
+
+## ADDED Requirements
+
+### Requirement: 用户必须有内部数字主键和稳定工号
+
+系统 SHALL 使用 `ud_user.id` 作为用户内部主键，并使用 `employee_no` 作为对外身份键。`employee_no` MUST 非空、全局唯一、创建后不可修改且不可复用；数字 `id` MUST NOT 出现在 OIDC、SAML 或其他对外协议声明中。
+
+#### Scenario: 创建用户生成内部主键
+
+- **WHEN** 管理员提交合法的工号、用户名和用户资料创建用户
+- **THEN** 系统 MUST 生成唯一的数字 `id`
+- **AND** MUST 持久化工号并在管理端返回该用户标识
+
+#### Scenario: 重复工号
+
+- **WHEN** 创建或修改用户时提交已存在的 `employee_no`
+- **THEN** 系统 MUST 拒绝写入
+- **AND** MUST NOT 产生两个具有相同工号的用户
+
+#### Scenario: 修改工号
+
+- **WHEN** 更新请求试图修改已创建用户的 `employee_no`
+- **THEN** 系统 MUST 拒绝该修改
+- **AND** 原工号 MUST 保持不变
+
+#### Scenario: 归档后复用工号
+
+- **WHEN** 创建一个与已归档用户相同 `employee_no` 的新用户
+- **THEN** 系统 MUST 拒绝创建
+- **AND** 归档用户的工号 MUST 继续保留
+
+### Requirement: 用户资料必须包含身份和联系方式
+
+系统 SHALL 保存用户名、姓名、昵称、邮箱、手机号和性别。用户名 MUST 全局唯一；非空邮箱和非空手机号 MUST 唯一。显示名 MUST 按昵称、姓名、用户名的顺序回退，不得要求调用方自行拼接。
+
+#### Scenario: 显示名回退
+
+- **WHEN** 用户填写了昵称
+- **THEN** 用户视图的显示名 MUST 等于昵称
+- **AND** 昵称为空但姓名存在时 MUST 回退到姓名
+- **AND** 昵称和姓名都为空时 MUST 回退到用户名
+
+#### Scenario: 用户名、邮箱或手机号冲突
+
+- **WHEN** 创建或修改用户时提交已被其他用户占用的用户名、非空邮箱或非空手机号
+- **THEN** 系统 MUST 拒绝写入并返回字段级冲突
+- **AND** MUST NOT 覆盖已有用户的资料
+
+#### Scenario: 联系方式为空
+
+- **WHEN** 多个用户的邮箱或手机号为空
+- **THEN** 系统 MUST 允许这些用户同时存在
+- **AND** 按空邮箱或空手机号查询 MUST 返回空结果
+
+### Requirement: 用户必须有且只有一个主部门
+
+系统 SHALL 用 `ud_user_dept.is_primary` 区分主部门和兼职部门。每个用户 MUST 恰好有一个主部门，MAY 关联多个兼职部门；同一用户与同一部门 MUST 只有一条关联记录。
+
+#### Scenario: 创建带主部门和兼职部门的用户
+
+- **WHEN** 管理员提交一个主部门和一个或多个兼职部门创建用户
+- **THEN** 系统 MUST 写入完整部门关联
+- **AND** 主部门记录 MUST 为 `is_primary=1`
+- **AND** 兼职部门记录 MUST 为 `is_primary=0`
+
+#### Scenario: 缺少主部门
+
+- **WHEN** 创建或更新用户时没有指定主部门
+- **THEN** 系统 MUST 拒绝写入
+- **AND** MUST NOT 留下没有主部门的用户
+
+#### Scenario: 多个主部门
+
+- **WHEN** 提交的部门集合包含多个主部门
+- **THEN** 系统 MUST 拒绝写入
+- **AND** 用户原有部门关系 MUST 保持不变
+
+#### Scenario: 重复部门关联
+
+- **WHEN** 提交的部门集合包含重复部门
+- **THEN** 系统 MUST 拒绝写入
+- **AND** MUST NOT 产生重复的用户部门关联
+
+#### Scenario: 部门不存在或已归档
+
+- **WHEN** 提交的主部门或兼职部门不存在、已归档或不是有效部门
+- **THEN** 系统 MUST 拒绝写入
+- **AND** MUST NOT 部分写入用户或部门关系
+
+### Requirement: 用户状态必须区分启用、锁定和归档
+
+系统 SHALL 以 `enabled`、`locked`、`archived` 分别表示账号总开关、管理员锁定和归档。归档 MUST NOT 物理删除用户；归档用户 MUST 不能登录，但 MUST 保留身份、凭据和部门关系。归档用户 MUST 可以恢复。
+
+#### Scenario: 禁用、锁定和归档
+
+- **WHEN** 管理员禁用、锁定或归档一个用户
+- **THEN** 后续认证 MUST 按账号状态拒绝该用户
+- **AND** 系统 MUST NOT 删除该用户的工号、凭据或部门关系
+
+#### Scenario: 归档用户仍可管理
+
+- **WHEN** 管理员查询包含已归档用户的管理列表
+- **THEN** 已归档用户 MUST 可见并标记为归档
+- **AND** 默认列表 MUST 不包含已归档用户
+
+#### Scenario: 恢复归档用户
+
+- **WHEN** 管理员恢复一个已归档用户
+- **THEN** 系统 MUST 清除归档状态
+- **AND** 工号和关联数据 MUST 保持原值
+
+### Requirement: 密码凭据必须独立管理且允许缺失
+
+系统 SHALL 将密码凭据保存在 `ud_user_credential`，并与用户保持一对一关系。密码 MUST 允许为空，以支持只使用外部认证、邮箱验证码或短信验证码的用户。密码哈希 MUST NOT 出现在任何管理响应、日志、认证轨迹或会话中。
+
+#### Scenario: 创建无密码用户
+
+- **WHEN** 管理员创建用户且不提供初始密码
+- **THEN** 系统 MUST 创建用户和凭据记录
+- **AND** 密码字段 MUST 为空
+- **AND** 密码认证 MUST 失败，其他认证方式 MUST 不受影响
+
+#### Scenario: 设置或重置密码
+
+- **WHEN** 管理员为用户设置或重置密码
+- **THEN** 系统 MUST 只保存密码哈希
+- **AND** 响应 MUST NOT 包含明文密码或哈希
+
+#### Scenario: 停用密码凭据
+
+- **WHEN** 管理员将 `credential.enabled` 设为 false
+- **THEN** 密码认证 MUST 被拒绝
+- **AND** 邮箱、短信和外部认证 MUST 不受该开关影响
+
+### Requirement: 密码过期和失败锁定字段本期只建模
+
+系统 SHALL 保存 `password_expired_time` 和 `account_locked_deadline`，但本期 MUST NOT 因这两个字段拒绝密码认证，也 MUST NOT 自动累计登录失败次数。管理端 MUST 只读展示这两个字段。
+
+#### Scenario: 密码已过期但未拦截
+
+- **WHEN** 密码正确且 `password_expired_time` 早于当前时间
+- **THEN** 本期密码认证 MUST 仍然成功
+- **AND** 系统 MUST NOT 进入强制改密流程
+
+#### Scenario: 锁定截止时间未拦截
+
+- **WHEN** 密码正确且 `account_locked_deadline` 晚于当前时间
+- **THEN** 本期密码认证 MUST 仍然成功
+- **AND** 管理端 MUST NOT 允许通过普通用户修改接口修改该字段
+
+### Requirement: 用户列表必须支持搜索、过滤和分页
+
+系统 SHALL 提供用户管理列表，支持按工号、用户名、姓名、昵称、邮箱和手机号搜索，按部门、启用状态、锁定状态和归档状态过滤，并返回分页结果。按部门过滤 MUST 支持是否包含子部门；默认 MUST 排除已归档用户。
+
+#### Scenario: 关键字搜索
+
+- **WHEN** 管理员输入工号、用户名、姓名、昵称、邮箱或手机号的一部分
+- **THEN** 系统 MUST 返回匹配的用户
+- **AND** 结果 MUST 遵守分页参数
+
+#### Scenario: 按部门过滤
+
+- **WHEN** 管理员按部门过滤用户并选择包含子部门
+- **THEN** 系统 MUST 返回该部门及其所有后代部门的用户
+- **AND** 未选择包含子部门时 MUST 只返回直接归属该部门的用户
+
+#### Scenario: 分页边界
+
+- **WHEN** 管理员请求超出范围的分页参数
+- **THEN** 系统 MUST 使用受控的默认值和最大值
+- **AND** MUST NOT 一次返回不受限制的全部用户
+
+### Requirement: 用户状态变更必须立即失效登录会话
+
+系统 SHALL 在用户被禁用、锁定或归档时立即删除该用户的 `login_session`。删除会话 MUST 与状态变更处于同一事务边界；OAuth2 访问令牌本期 MUST NOT 被主动撤销，按各自过期时间失效。
+
+#### Scenario: 禁用用户后会话失效
+
+- **WHEN** 管理员禁用一个已有登录会话的用户
+- **THEN** 该用户的 `login_session` MUST 被删除
+- **AND** 浏览器再次发起 SSO 登录时 MUST NOT 复用旧会话
+
+#### Scenario: 锁定或归档用户后会话失效
+
+- **WHEN** 管理员锁定或归档一个已有登录会话的用户
+- **THEN** 该用户的 `login_session` MUST 被删除
+- **AND** 状态变更和会话删除 MUST 一起提交或一起回滚
+
+#### Scenario: OAuth2 令牌到期前仍有效
+
+- **WHEN** 用户被禁用但已签发的 OAuth2 access token 尚未过期
+- **THEN** 本期系统 MAY 继续接受该令牌直到过期
+- **AND** 该行为 MUST 在文档中明确为已知限制
+
+### Requirement: 用户管理必须保护敏感信息
+
+系统 MUST NOT 在管理响应、错误消息、认证轨迹、登录会话或应用日志中输出明文密码、密码哈希或完整的凭据字段。字段级错误 MUST 只包含字段名和错误类型。
+
+#### Scenario: 创建或重置密码后的响应
+
+- **WHEN** 管理员创建用户或重置密码成功
+- **THEN** 响应 MUST 只返回用户标识和状态
+- **AND** MUST NOT 返回明文密码或密码哈希
+
+#### Scenario: 冲突错误不回显敏感值
+
+- **WHEN** 创建用户因用户名、邮箱、手机号或工号冲突失败
+- **THEN** 错误 MUST 只标识冲突字段
+- **AND** MUST NOT 回显用户提交的密码或其他敏感值

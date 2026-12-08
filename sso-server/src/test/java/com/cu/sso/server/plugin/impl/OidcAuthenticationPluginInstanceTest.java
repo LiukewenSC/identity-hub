@@ -133,8 +133,10 @@ class OidcAuthenticationPluginInstanceTest {
         assertThat(resultA.getUsername()).isEqualTo("admin");
         assertThat(resultB.isSuccess()).isTrue();
         assertThat(resultB.getUsername()).isEqualTo("user1");
-        assertThat(resultA.getUserUuid()).isEqualTo("usr_admin_001");
-        assertThat(resultB.getUserUuid()).isEqualTo("usr_user1_001");
+        assertThat(resultA.getUserId()).isEqualTo(1L);
+        assertThat(resultA.getEmployeeNo()).isEqualTo("E0001");
+        assertThat(resultB.getUserId()).isEqualTo(2L);
+        assertThat(resultB.getEmployeeNo()).isEqualTo("E0002");
 
         verify(tokenClient).exchangeCode(org.mockito.ArgumentMatchers.argThat(
                 config -> "http://localhost:9010".equals(config.getIssuer())

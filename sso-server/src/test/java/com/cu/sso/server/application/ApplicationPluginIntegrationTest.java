@@ -84,7 +84,7 @@ class ApplicationPluginIntegrationTest {
 
         BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
         authTraceRepository.updateAuthResult(
-                begin.getTraceId(), "admin", "usr_admin_001", "Administrator", null, true);
+                begin.getTraceId(), "admin", 1L, "Administrator", null, true);
 
         MockHttpServletResponse finishResponse = new MockHttpServletResponse();
         loginService.finishFirstAuth(loginState, begin.getTraceId(), loginRequest, finishResponse);
@@ -108,7 +108,9 @@ class ApplicationPluginIntegrationTest {
 
         Map<String, Object> claims = userInfoService.userInfo(
                 "oauth2", "Bearer " + token.accessToken().getToken());
-        assertThat(claims.get("sub")).isEqualTo("usr_admin_001");
+        assertThat(claims.get("sub")).isEqualTo("E0001");
+        assertThat(claims.get("employee_no")).isEqualTo("E0001");
+        assertThat(claims.get("dept_code")).isEqualTo("ROOT");
         assertThat(claims.get("preferred_username")).isEqualTo("admin");
         assertThat(claims.get("email")).isEqualTo("admin@example.com");
 
@@ -147,7 +149,7 @@ class ApplicationPluginIntegrationTest {
 
         BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
         authTraceRepository.updateAuthResult(
-                begin.getTraceId(), "admin", "usr_admin_001", "Administrator", null, true);
+                begin.getTraceId(), "admin", 1L, "Administrator", null, true);
 
         MockHttpServletResponse finishResponse = new MockHttpServletResponse();
         loginService.finishFirstAuth(loginState, begin.getTraceId(), loginRequest, finishResponse);
@@ -174,7 +176,9 @@ class ApplicationPluginIntegrationTest {
 
         Map<String, Object> claims = userInfoService.userInfo(
                 "oidc", "Bearer " + token.accessToken());
-        assertThat(claims.get("sub")).isEqualTo("usr_admin_001");
+        assertThat(claims.get("sub")).isEqualTo("E0001");
+        assertThat(claims.get("employee_no")).isEqualTo("E0001");
+        assertThat(claims.get("dept_code")).isEqualTo("ROOT");
         assertThat(claims.get("preferred_username")).isEqualTo("admin");
     }
 

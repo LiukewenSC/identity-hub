@@ -7,6 +7,7 @@ import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.LoginState;
 import com.cu.sso.server.model.SpCodePayload;
+import com.cu.sso.user.directory.UserDirectory;
 import java.util.List;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -25,8 +26,12 @@ public class ApplicationSessionViewFactory {
     /** JSON 处理器，用于解析登录态中持久化的授权上下文。 */
     private final ObjectMapper objectMapper;
 
-    public ApplicationSessionViewFactory(ObjectMapper objectMapper) {
+    /** 用户目录，用于补全对外声明的工号。 */
+    private final UserDirectory userDirectory;
+
+    public ApplicationSessionViewFactory(ObjectMapper objectMapper, UserDirectory userDirectory) {
         this.objectMapper = objectMapper;
+        this.userDirectory = userDirectory;
     }
 
     /**
@@ -39,11 +44,15 @@ public class ApplicationSessionViewFactory {
         String redirectUri = payload == null ? null : payload.getSpRedirectUrl();
         String httpMethod = payload == null ? null : payload.getHttpMethod();
         List<KeyValue> parameters = payload == null ? List.of() : List.copyOf(payload.getParameters());
+        Long userId = loginState.getUserId();
+        String employeeNo = userId == null ? null
+                : userDirectory.findById(userId).map(user -> user.getEmployeeNo()).orElse(null);
 
         return new ApplicationSessionView(
                 application,
                 loginState.getLoginStateId(),
-                loginState.getUdAccountUuid(),
+                userId == null ? 0L : userId,
+                employeeNo,
                 loginState.getBindSessionId(),
                 redirectUri,
                 httpMethod,

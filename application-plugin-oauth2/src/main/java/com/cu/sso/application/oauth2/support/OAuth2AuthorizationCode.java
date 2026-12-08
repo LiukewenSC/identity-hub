@@ -17,8 +17,8 @@ public class OAuth2AuthorizationCode {
     /** 客户端 ID。 */
     private String clientId;
 
-    /** 用户 UUID。 */
-    private String udAccountUuid;
+    /** 用户数字 ID。 */
+    private long userId;
 
     /** 回跳地址。 */
     private String redirectUri;
@@ -62,12 +62,12 @@ public class OAuth2AuthorizationCode {
         this.clientId = clientId;
     }
 
-    public String getUdAccountUuid() {
-        return udAccountUuid;
+    public long getUserId() {
+        return userId;
     }
 
-    public void setUdAccountUuid(String udAccountUuid) {
-        this.udAccountUuid = udAccountUuid;
+    public void setUserId(long userId) {
+        this.userId = userId;
     }
 
     public String getRedirectUri() {

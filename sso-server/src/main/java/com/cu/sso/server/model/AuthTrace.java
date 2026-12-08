@@ -39,8 +39,8 @@ public class AuthTrace {
     /** OIDC 的 openId；当前 Demo 无业务写入点，仅随实体持久化往返，属预留字段。 */
     private String openId;
 
-    /** 认证匹配到的用户 UUID。 */
-    private String userUuid;
+    /** 认证匹配到的用户数字 ID。 */
+    private Long userId;
 
     /** 认证是否成功。 */
     private boolean authSuccess;
@@ -134,12 +134,12 @@ public class AuthTrace {
         this.openId = openId;
     }
 
-    public String getUserUuid() {
-        return userUuid;
+    public Long getUserId() {
+        return userId;
     }
 
-    public void setUserUuid(String userUuid) {
-        this.userUuid = userUuid;
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
     public boolean isAuthSuccess() {

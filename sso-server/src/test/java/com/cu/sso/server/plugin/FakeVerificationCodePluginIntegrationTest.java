@@ -164,7 +164,7 @@ class FakeVerificationCodePluginIntegrationTest {
         @Override
         public AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace) {
             if ("123456".equals(request.getCode())) {
-                return AuthResult.success("admin", "usr_admin_001", "Administrator");
+                return AuthResult.success("admin", 1L, "E0001", "Administrator");
             }
             return AuthResult.failure(com.cu.sso.plugin.core.model.PluginErrorCode.VERIFICATION_CODE_INVALID,
                     "Invalid code");

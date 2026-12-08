@@ -41,7 +41,7 @@ class PluginContractViewTest {
 
     @Test
     void principalCarriesIdentityOnly() {
-        assertEquals(Set.of("uuid", "username", "displayName"),
+        assertEquals(Set.of("userId", "employeeNo", "username", "displayName"),
                 accessorNames(AuthenticatedPrincipal.class));
         assertReadonly(AuthenticatedPrincipal.class);
     }

@@ -127,7 +127,7 @@ class ApplicationAuthorizeControllerTest {
         when(loginStateRepository.findById("LS_1")).thenReturn(Optional.of(state));
         when(applicationRegistry.findByApplicationPluginInstanceId("app_oidc")).thenReturn(Optional.of(application));
         when(sessionViewFactory.from(state, application))
-                .thenReturn(new ApplicationSessionView(application, "LS_1", "usr_1", "SS_1",
+                .thenReturn(new ApplicationSessionView(application, "LS_1", 1L, "E0001", "SS_1",
                         "/callback", "GET", List.of(new KeyValue("state", "s1"))));
         when(plugin.finishAuthorization(any(ApplicationSessionView.class))).thenReturn(csrd);
 
@@ -149,7 +149,7 @@ class ApplicationAuthorizeControllerTest {
         state.setLoginFlow("sso");
         state.setApplicationPluginInstanceId("app_oidc");
         state.setApplicationName("OIDC App");
-        state.setUdAccountUuid("usr_1");
+        state.setUserId(1L);
         state.setBindSessionId("SS_1");
         return state;
     }

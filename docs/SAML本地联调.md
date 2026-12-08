@@ -107,7 +107,7 @@ powershell -ExecutionPolicy Bypass -File scripts/saml-live-e2e.ps1 `
 5. 用 `admin/admin123` 登录 IdP，解析 auto-post 表单。
 6. 将 `SAMLResponse` POST 回 identity-hub 回调。
 7. 完成 `finish_first_auth` 与 `fetch_result`。
-8. 输出 `auth_success`、`username`、`user_uuid`、`trace_status` 与登录态阶段。
+8. 输出 `auth_success`、`username`、`user_id`、`trace_status` 与登录态阶段。
 
 如果已经手工配置好实例，可加 `-SkipSetup` 跳过第 2、3 步。
 

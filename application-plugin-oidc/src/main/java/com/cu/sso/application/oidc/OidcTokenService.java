@@ -1,6 +1,7 @@
 package com.cu.sso.application.oidc;
 
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
+import com.cu.sso.application.core.model.ApplicationUserView;
 import com.cu.sso.application.oauth2.support.OAuth2EndpointException;
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
 import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
@@ -63,16 +64,20 @@ public class OidcTokenService {
         // 2. 从授权码协议数据中取回授权请求携带的 nonce。
         String nonce = nonce(result.authorizationCode().getProtocolData());
         String clientId = result.accessToken().getClientId();
-        String userUuid = result.accessToken().getUdAccountUuid();
+        long userId = result.accessToken().getUserId();
 
-        // 3. 生成可选声明；userinfo 仍是 sample 映射本地账号的主要来源。
+        // 3. sub 必须使用工号，因此签发前必须能查到本地用户和部门编码。
+        ApplicationUserView user = applicationUserDirectory.findByUserId(userId)
+                .orElseThrow(() -> new OAuth2EndpointException("invalid_grant", "User not found", 400));
         Map<String, Object> extraClaims = new LinkedHashMap<>();
-        applicationUserDirectory.findByUuid(userUuid)
-                .ifPresent(user -> extraClaims.put("preferred_username", user.getUsername()));
+        extraClaims.put("preferred_username", user.getUsername());
+        extraClaims.put("employee_no", user.getEmployeeNo());
+        extraClaims.put("dept_code", user.getPrimaryDeptCode());
+        extraClaims.put("dept_codes", user.getDeptCodes());
 
         // 4. 用 RS256 签发 id_token，iss/aud/sub/nonce 必须与 SP 请求一致。
         String idToken = keyService.signIdToken(
-                issuer, userUuid, clientId, nonce, idTokenTtlSeconds, extraClaims);
+                issuer, user.getEmployeeNo(), clientId, nonce, idTokenTtlSeconds, extraClaims);
 
         return new TokenResult(
                 result.accessToken().getToken(),

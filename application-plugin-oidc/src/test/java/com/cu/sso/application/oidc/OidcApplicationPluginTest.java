@@ -105,7 +105,7 @@ class OidcApplicationPluginTest {
     @Test
     void finishStoresNonceAndScopeWithCode() {
         ApplicationSessionView session = new ApplicationSessionView(
-                application, "LS_1", "user", "SS_1",
+                application, "LS_1", 1L, "E0001", "SS_1",
                 "http://localhost:8080/callback", "GET",
                 List.of(new KeyValue("state", "s1"),
                         new KeyValue("scope", "openid profile"),

@@ -29,8 +29,8 @@ public class LoginState {
     /** 绑定的登录会话 ID（SS_ 前缀）；SSO 复用或登录完成时写入。 */
     private String bindSessionId;
 
-    /** 当前已认证用户的 UUID；第一步认证成功后写入，undo 时清空。 */
-    private String udAccountUuid;
+    /** 当前已认证用户的数字 ID；第一步认证成功后写入，undo 时清空。 */
+    private Long userId;
 
     /** 本登录态允许的第一步认证源 UUID 白名单；list_first_authns 时写入。 */
     private List<String> requireStep1Authns;
@@ -116,12 +116,12 @@ public class LoginState {
         this.bindSessionId = bindSessionId;
     }
 
-    public String getUdAccountUuid() {
-        return udAccountUuid;
+    public Long getUserId() {
+        return userId;
     }
 
-    public void setUdAccountUuid(String udAccountUuid) {
-        this.udAccountUuid = udAccountUuid;
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
     public List<String> getRequireStep1Authns() {

@@ -6,6 +6,7 @@ import com.cu.sso.application.core.model.ApplicationUserView;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 import org.opensaml.core.xml.XMLObjectBuilderFactory;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
@@ -204,11 +205,11 @@ public class SamlResponseBuilder {
     private String nameId(ApplicationUserView user, SamlApplicationConfig config, String format) {
         String value = switch (format) {
             case SamlApplicationConfig.FORMAT_EMAIL_ADDRESS -> user.getEmail();
-            case SamlApplicationConfig.FORMAT_PERSISTENT -> user.getUuid();
+            case SamlApplicationConfig.FORMAT_PERSISTENT -> user.getEmployeeNo();
             case SamlApplicationConfig.FORMAT_TRANSIENT -> UUID.randomUUID().toString();
             default -> switch (config.getNameIdAttribute()) {
                 case SamlApplicationConfig.ATTRIBUTE_EMAIL -> user.getEmail();
-                case SamlApplicationConfig.ATTRIBUTE_UUID -> user.getUuid();
+                case SamlApplicationConfig.ATTRIBUTE_EMPLOYEE_NO -> user.getEmployeeNo();
                 case SamlApplicationConfig.ATTRIBUTE_DISPLAY_NAME -> user.getDisplayName();
                 default -> user.getUsername();
             };
@@ -229,25 +230,48 @@ public class SamlResponseBuilder {
         addAttribute(statement, "urn:oid:2.16.840.1.113730.3.1.241", "displayName", user.getDisplayName());
         addAttribute(statement, "urn:oid:0.9.2342.19200300.100.1.3", "mail", user.getEmail());
         addAttribute(statement, "urn:oid:2.5.4.20", "telephoneNumber", user.getPhone());
+        addAttribute(statement, "urn:identity-hub:employeeNo", "employeeNo", user.getEmployeeNo());
+        addAttribute(statement, "urn:identity-hub:deptCode", "deptCode", user.getPrimaryDeptCode());
+        addAttribute(statement, "urn:identity-hub:deptCodes", "deptCodes", user.getDeptCodes());
         return statement;
     }
 
-    /** 追加一个非空属性。 */
+    /** 追加一个非空单值属性。 */
     private void addAttribute(AttributeStatement statement, String name, String friendlyName, String value) {
         if (!hasText(value)) {
             return;
         }
+        addAttributeValues(statement, name, friendlyName, List.of(value));
+    }
+
+    /** 追加一个多值属性；空列表不产生属性。 */
+    private void addAttribute(AttributeStatement statement, String name, String friendlyName, List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return;
+        }
+        addAttributeValues(statement, name, friendlyName, values);
+    }
+
+    private void addAttributeValues(AttributeStatement statement, String name, String friendlyName,
+                                    List<String> values) {
         Attribute attribute = new AttributeBuilder().buildObject();
         attribute.setName(name);
         attribute.setFriendlyName(friendlyName);
         attribute.setNameFormat(Attribute.URI_REFERENCE);
 
         XMLObjectBuilderFactory builderFactory = XMLObjectProviderRegistrySupport.getBuilderFactory();
-        XSString attributeValue = (XSString) builderFactory.getBuilder(XSString.TYPE_NAME)
-                .buildObject(AttributeValue.DEFAULT_ELEMENT_NAME, XSString.TYPE_NAME);
-        attributeValue.setValue(value);
-        attribute.getAttributeValues().add(attributeValue);
-        statement.getAttributes().add(attribute);
+        for (String value : values) {
+            if (!hasText(value)) {
+                continue;
+            }
+            XSString attributeValue = (XSString) builderFactory.getBuilder(XSString.TYPE_NAME)
+                    .buildObject(AttributeValue.DEFAULT_ELEMENT_NAME, XSString.TYPE_NAME);
+            attributeValue.setValue(value);
+            attribute.getAttributeValues().add(attributeValue);
+        }
+        if (!attribute.getAttributeValues().isEmpty()) {
+            statement.getAttributes().add(attribute);
+        }
     }
 
     /** 对 SAML 对象签名。 */

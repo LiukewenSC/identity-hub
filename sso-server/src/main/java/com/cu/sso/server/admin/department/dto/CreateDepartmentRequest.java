@@ -1,0 +1,14 @@
+package com.cu.sso.server.admin.department.dto;
+
+/**
+ * 创建部门请求：编码不可修改，parentId 为空时挂在根部门下。
+ *
+ * @author kewen
+ * @since 2026-12-08
+ */
+public record CreateDepartmentRequest(
+        String deptCode,
+        String name,
+        Long parentId,
+        Integer sortOrder) {
+}

@@ -24,6 +24,9 @@ public interface LoginSessionRepository {
     /** 删除会话（登出）。 */
     void deleteById(String sessionId);
 
+    /** 删除某个用户的全部会话，返回受影响行数。 */
+    int deleteByUserId(long userId);
+
     /** 刷新最近活跃时间并把过期时间顺延到 newExpiresAt。 */
     void touch(String sessionId, long newExpiresAt);
 }

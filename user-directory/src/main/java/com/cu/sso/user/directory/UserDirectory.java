@@ -11,15 +11,18 @@ import java.util.Optional;
  */
 public interface UserDirectory {
 
-    /** 按用户名查询用户；不存在返回空。 */
-    Optional<UserAccountView> findByUsername(String username);
+    /** 按用户数字 ID 查询用户；不存在返回空。 */
+    Optional<UserView> findById(long id);
 
-    /** 按用户 UUID 查询用户；不存在返回空。 */
-    Optional<UserAccountView> findByUuid(String uuid);
+    /** 按工号查询用户；不存在返回空。 */
+    Optional<UserView> findByEmployeeNo(String employeeNo);
+
+    /** 按用户名查询用户；不存在返回空。 */
+    Optional<UserView> findByUsername(String username);
 
     /** 按邮箱查询用户；不存在返回空。 */
-    Optional<UserAccountView> findByEmail(String email);
+    Optional<UserView> findByEmail(String email);
 
     /** 按手机号查询用户；不存在返回空。 */
-    Optional<UserAccountView> findByPhone(String phone);
+    Optional<UserView> findByPhone(String phone);
 }

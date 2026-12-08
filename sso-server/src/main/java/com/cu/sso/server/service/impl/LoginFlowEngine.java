@@ -4,7 +4,7 @@ import com.cu.sso.server.model.LoginSession;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
 import com.cu.sso.server.repository.LoginSessionRepository;
-import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserView;
 import com.cu.sso.user.directory.UserDirectory;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -157,8 +157,8 @@ public class LoginFlowEngine {
 
         // 会话冗余保存用户名，避免每次读取会话都要关联查询账号；账号不存在时保持 null。
         String username = null;
-        if (loginState.getUdAccountUuid() != null) {
-            Optional<UserAccountView> accountOpt = userDirectory.findByUuid(loginState.getUdAccountUuid());
+        if (loginState.getUserId() != null) {
+            Optional<UserView> accountOpt = userDirectory.findById(loginState.getUserId());
             if (accountOpt.isPresent()) {
                 username = accountOpt.get().getUsername();
             }
@@ -172,7 +172,7 @@ public class LoginFlowEngine {
 
         LoginSession session = new LoginSession();
         session.setSessionId(sessionId);
-        session.setUdAccountUuid(loginState.getUdAccountUuid());
+        session.setUserId(loginState.getUserId());
         session.setUsername(username);
         session.setFinishAuthIds(authIds);
         session.setSecurityLevel(5);

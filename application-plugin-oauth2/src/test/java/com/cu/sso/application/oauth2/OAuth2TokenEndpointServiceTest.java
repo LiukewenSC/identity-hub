@@ -138,6 +138,6 @@ class OAuth2TokenEndpointServiceTest {
 
     private String issueCode() {
         return protocolSupport.issueAuthorizationCode(
-                "oauth2", "client", "user", "/callback", "state", "session", "{}");
+                "oauth2", "client", 1L, "/callback", "state", "session", "{}");
     }
 }

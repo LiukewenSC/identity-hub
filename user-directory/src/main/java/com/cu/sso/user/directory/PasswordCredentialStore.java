@@ -13,6 +13,6 @@ import java.util.Optional;
  */
 public interface PasswordCredentialStore {
 
-    /** 按用户 UUID 读取密码凭据；不存在返回空。 */
-    Optional<PasswordCredential> findByUserUuid(String userUuid);
+    /** 按用户数字 ID 读取密码凭据；不存在返回空。 */
+    Optional<PasswordCredential> findByUserId(long userId);
 }

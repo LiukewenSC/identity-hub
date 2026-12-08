@@ -1,100 +1,142 @@
-﻿# oauth2-application-plugin Specification
+# oauth2-application-plugin Specification
 
 ## Purpose
 
-瀹氫箟 OAuth2 搴旂敤浣滀负鐙珛搴旂敤鎻掍欢鏃剁殑鎺堟潈鐮佸洖璺炽€乼oken 浜ゆ崲銆乽serinfo 涓庡吋瀹圭鐐硅涓猴紝浣跨幇鏈夐潤鎬?SP 闂幆鍦ㄦ娊绂诲悗淇濇寔涓嶅彉銆?
+定义 OAuth2 应用作为独立应用插件时的授权码回跳、token 交换、userinfo 与兼容端点行为，使现有静态 SP 闭环在抽离后保持不变。
 
 ## Requirements
 
-### Requirement: OAuth2 搴旂敤蹇呴』閫氳繃鎺堟潈鐮佸洖璺?
-绯荤粺 SHALL 璁?OAuth2 搴旂敤閫氳繃閫氱敤鎺堟潈鍏ュ彛鍙戣捣鎺堟潈锛屽苟鍦ㄧ櫥褰曞畬鎴愬悗鐢熸垚鎼哄甫涓€娆℃€ф巿鏉冪爜涓?`state` 鐨?GET 鍥炶烦銆傛巿鏉冨叆鍙?MUST 鏍￠獙 `response_type=code`銆乣client_id` 涓庡凡鐧昏鐨勫洖璋冨湴鍧€锛涘凡鏈夋湁鏁堢櫥褰曚細璇濇椂 MUST 鐩存帴瀹屾垚鍥炶烦锛屼笉瑕佹眰鐢ㄦ埛閲嶆柊璁よ瘉銆?
-#### Scenario: 鏈櫥褰曠敤鎴峰彂璧?OAuth2 鎺堟潈
+### Requirement: OAuth2 应用必须通过授权码回跳
 
-- **WHEN** 鏈櫥褰曠敤鎴疯闂?OAuth2 搴旂敤鐨勬巿鏉冨叆鍙ｅ苟鎼哄甫鏈夋晥鍙傛暟
-- **THEN** 绯荤粺 MUST 鍒涘缓鐧诲綍鎬佸苟鎶婃祻瑙堝櫒閫佸埌鐧诲綍椤?- **AND** 鐧诲綍瀹屾垚鍚?MUST 浠?GET 鏂瑰紡鍥炲埌鐧昏鐨勫洖璋冨湴鍧€骞舵惡甯︽巿鏉冪爜涓?`state`
+系统 SHALL 让 OAuth2 应用通过通用授权入口发起授权，并在登录完成后生成携带一次性授权码与 `state` 的 GET 回跳。授权入口 MUST 校验 `response_type=code`、`client_id` 与已登记的回调地址；已有有效登录会话时 MUST 直接完成回跳，不要求用户重新认证。
 
-#### Scenario: 鍥炶皟鍦板潃鏈櫥璁?
-- **WHEN** 鎺堟潈璇锋眰鐨?`redirect_uri` 涓嶅湪璇ュ簲鐢ㄧ殑鐧昏鍒楄〃涓?- **THEN** 绯荤粺 MUST 鎷掔粷璇ユ巿鏉冭姹?- **AND** MUST NOT 鍒涘缓鐧诲綍鎬佹垨绛惧彂鎺堟潈鐮?
-#### Scenario: 宸叉湁浼氳瘽蹇€熷洖璺?
-- **WHEN** 宸茬櫥褰曠敤鎴峰啀娆¤闂?OAuth2 搴旂敤鎺堟潈鍏ュ彛
-- **THEN** 绯荤粺 MUST 澶嶇敤宸叉湁鐧诲綍浼氳瘽
-- **AND** MUST 鐩存帴鐢熸垚鎺堟潈鐮佸苟鍥炶烦鍒?SP 鍥炶皟鍦板潃
+#### Scenario: 未登录用户发起 OAuth2 授权
 
-### Requirement: OAuth2 鎺堟潈鐮佸繀椤讳竴娆℃€т笖缁戝畾瀹㈡埛绔笌鍥炶烦鍦板潃
+- **WHEN** 未登录用户访问 OAuth2 应用的授权入口并携带有效参数
+- **THEN** 系统 MUST 创建登录态并把浏览器送到登录页
+- **AND** 登录完成后 MUST 以 GET 方式回到登记的回调地址并携带授权码与 `state`
 
-绯荤粺 SHALL 涓烘瘡娆＄櫥褰曞畬鎴愮鍙戜竴娆℃€х殑 OAuth2 鎺堟潈鐮侊紝骞惰缃煭鏈夋晥鏈熴€傚厬鎹㈡椂蹇呴』鏍￠獙鎺堟潈鐮佸瓨鍦ㄣ€佹湭杩囨湡銆佹湭琚娇鐢紝涓?`client_id` 涓?`redirect_uri` 涓庣鍙戞椂涓€鑷淬€傛巿鏉冪爜 MUST 鍦ㄩ娆℃垚鍔熷厬鎹㈠悗琚秷璐癸紝鍚庣画閲嶆斁 MUST 澶辫触銆?
-#### Scenario: 鍚堟硶鍏戞崲鎺堟潈鐮?
-- **WHEN** SP 浣跨敤鏈夋晥鎺堟潈鐮併€佸尮閰嶇殑瀹㈡埛绔嚟鎹笌鍥炶烦鍦板潃璇锋眰 token
-- **THEN** 绯荤粺 MUST 娑堣垂璇ユ巿鏉冪爜骞惰繑鍥?access token
-- **AND** 鍚屼竴鎺堟潈鐮佸啀娆′娇鐢ㄦ椂 MUST 杩斿洖 `invalid_grant`
+#### Scenario: 回调地址未登记
 
-#### Scenario: 璺ㄥ鎴风鍏戞崲鎺堟潈鐮?
-- **WHEN** 涓€涓鎴风灏濊瘯鍏戞崲绛惧彂缁欏彟涓€涓鎴风鐨勬巿鏉冪爜
-- **THEN** 绯荤粺 MUST 鎷掔粷鍏戞崲
-- **AND** MUST NOT 杩斿洖 access token
+- **WHEN** 授权请求的 `redirect_uri` 不在该应用的登记列表中
+- **THEN** 系统 MUST 拒绝该授权请求
+- **AND** MUST NOT 创建登录态或签发授权码
 
-#### Scenario: 鍥炶烦鍦板潃涓嶅尮閰?
-- **WHEN** token 璇锋眰鎼哄甫鐨?`redirect_uri` 涓庢巿鏉冪爜绛惧彂鏃朵笉涓€鑷?- **THEN** 绯荤粺 MUST 鎷掔粷鍏戞崲
-- **AND** MUST NOT 杩斿洖 access token
+#### Scenario: 已有会话快速回跳
 
-### Requirement: Token 绔偣蹇呴』鏀寔鏍囧噯瀹㈡埛绔璇佷笌鎺堟潈鐮佹ā寮?
-绯荤粺 SHALL 鎻愪緵 OAuth2 token 绔偣锛屼粎鏀寔 `grant_type=authorization_code`銆傚鎴风鍑嵁 MUST 鏀寔璇锋眰鍙傛暟涓?HTTP Basic 涓ょ褰㈠紡锛涘鎴风 ID 鎴栧瘑閽ョ己澶便€侀敊璇椂 MUST 杩斿洖 `invalid_client`銆傛巿鏉冪爜鏃犳晥銆佽繃鏈熸垨宸蹭娇鐢ㄦ椂 MUST 杩斿洖 `invalid_grant`锛涗笉鏀寔鐨勬巿鏉冪被鍨?MUST 杩斿洖 `unsupported_grant_type`銆傞敊璇搷搴?MUST 浣跨敤 `error` 涓?`error_description` 瀛楁銆?
-#### Scenario: 浣跨敤 HTTP Basic 璁よ瘉鍏戞崲 token
+- **WHEN** 已登录用户再次访问 OAuth2 应用授权入口
+- **THEN** 系统 MUST 复用已有登录会话
+- **AND** MUST 直接生成授权码并回跳到 SP 回调地址
 
-- **WHEN** SP 閫氳繃 HTTP Basic 鎼哄甫瀹㈡埛绔嚟鎹彁浜ゆ巿鏉冪爜
-- **THEN** 绯荤粺 MUST 瀹屾垚瀹㈡埛绔璇佸苟杩斿洖 token
-- **AND** MUST NOT 瑕佹眰瀹㈡埛绔湪琛ㄥ崟涓噸澶嶆彁浜ゅ嚟鎹?
-#### Scenario: 瀹㈡埛绔瘑閽ラ敊璇?
-- **WHEN** token 璇锋眰浣跨敤閿欒鐨?`client_secret`
-- **THEN** 绯荤粺 MUST 杩斿洖 `invalid_client`
-- **AND** MUST NOT 娑堣垂璇ユ巿鏉冪爜
+### Requirement: OAuth2 授权码必须一次性且绑定客户端与回跳地址
 
-#### Scenario: 涓嶆敮鎸佺殑鎺堟潈绫诲瀷
+系统 SHALL 为每次登录完成签发一次性的 OAuth2 授权码，并设置短有效期。兑换时必须校验授权码存在、未过期、未被使用，且 `client_id` 与 `redirect_uri` 与签发时一致。授权码 MUST 在首次成功兑换后被消费，后续重放 MUST 失败。
 
-- **WHEN** token 璇锋眰浣跨敤 `authorization_code` 涔嬪鐨?`grant_type`
-- **THEN** 绯荤粺 MUST 杩斿洖 `unsupported_grant_type`
-- **AND** MUST NOT 杩斿洖 token
+#### Scenario: 合法兑换授权码
 
-### Requirement: Token 鍝嶅簲蹇呴』鍖呭惈鏍囧噯 OAuth2 瀛楁
+- **WHEN** SP 使用有效授权码、匹配的客户端凭据与回跳地址请求 token
+- **THEN** 系统 MUST 消费该授权码并返回 access token
+- **AND** 同一授权码再次使用时 MUST 返回 `invalid_grant`
 
-绯荤粺 SHALL 鍦ㄦ垚鍔熷厬鎹㈡椂杩斿洖 `access_token`銆乣token_type=Bearer` 涓?`expires_in`銆俛ccess token 鐨勬湁鏁堟湡 MUST 鏉ヨ嚜瀹夸富浜や粯鐨勫簲鐢ㄦ彃浠跺弬鏁帮紝骞?MUST 鍦ㄨ繃鏈熷悗鎷掔粷 userinfo 鏌ヨ銆?
-#### Scenario: 鎴愬姛鍏戞崲杩斿洖 token
+#### Scenario: 跨客户端兑换授权码
 
-- **WHEN** 鎺堟潈鐮佸厬鎹㈡垚鍔?- **THEN** 鍝嶅簲 MUST 鍖呭惈 `access_token`銆乣token_type` 涓?`expires_in`
-- **AND** access token MUST 璁板綍绛惧彂缁欏畠鐨勫鎴风涓庣敤鎴?
-#### Scenario: 杩囨湡 access token
+- **WHEN** 一个客户端尝试兑换签发给另一个客户端的授权码
+- **THEN** 系统 MUST 拒绝兑换
+- **AND** MUST NOT 返回 access token
 
-- **WHEN** SP 浣跨敤宸茶繃鏈熺殑 access token 鏌ヨ userinfo
-- **THEN** 绯荤粺 MUST 杩斿洖 `invalid_token`
-- **AND** MUST NOT 杩斿洖鐢ㄦ埛澹版槑
+#### Scenario: 回跳地址不匹配
 
-### Requirement: Userinfo 蹇呴』杩斿洖鐢ㄦ埛澹版槑
+- **WHEN** token 请求携带的 `redirect_uri` 与授权码签发时不一致
+- **THEN** 系统 MUST 拒绝兑换
+- **AND** MUST NOT 返回 access token
 
-绯荤粺 SHALL 鎻愪緵 userinfo 绔偣锛屼娇鐢?Bearer access token 鏌ヨ token 瀵瑰簲鐢ㄦ埛骞惰繑鍥?OIDC 椋庢牸澹版槑銆傚０鏄?MUST 鑷冲皯鍖呭惈 `sub`銆乣preferred_username`銆乣name`銆乣email` 涓?`phone_number`銆傜己澶便€佹棤鏁堟垨杩囨湡 token MUST 杩斿洖 401 涓?`invalid_token`銆?
-#### Scenario: 鍚堟硶 access token 鏌ヨ userinfo
+### Requirement: Token 端点必须支持标准客户端认证与授权码模式
 
-- **WHEN** SP 浣跨敤鏈夋晥 Bearer token 璇锋眰 userinfo
-- **THEN** 绯荤粺 MUST 杩斿洖璇ョ敤鎴风殑 `sub`銆乣preferred_username`銆乣name`銆乣email` 涓?`phone_number`
-- **AND** `sub` MUST 涓庢巿鏉冪爜缁戝畾鐨勭敤鎴?UUID 涓€鑷?
-#### Scenario: 缂哄け Bearer token
+系统 SHALL 提供 OAuth2 token 端点，仅支持 `grant_type=authorization_code`。客户端凭据 MUST 支持请求参数与 HTTP Basic 两种形式；客户端 ID 或密钥缺失、错误时 MUST 返回 `invalid_client`。授权码无效、过期或已使用时 MUST 返回 `invalid_grant`；不支持的授权类型 MUST 返回 `unsupported_grant_type`。错误响应 MUST 使用 `error` 与 `error_description` 字段。
 
-- **WHEN** userinfo 璇锋眰娌℃湁 `Authorization: Bearer` 澶?- **THEN** 绯荤粺 MUST 杩斿洖 401 涓?`invalid_token`
-- **AND** MUST NOT 杩斿洖浠讳綍鐢ㄦ埛澹版槑
+#### Scenario: 使用 HTTP Basic 认证兑换 token
 
-### Requirement: 鐜版湁 OAuth2 绔偣蹇呴』淇濇寔鍏煎
+- **WHEN** SP 通过 HTTP Basic 携带客户端凭据提交授权码
+- **THEN** 系统 MUST 完成客户端认证并返回 token
+- **AND** MUST NOT 要求客户端在表单中重复提交凭据
 
-绯荤粺 SHALL 淇濈暀 `/oauth/authorize`銆乣/oauth/token` 涓?`/oidc/userinfo` 浣滀负 OAuth2 鎻掍欢鐨勫吋瀹圭鐐癸紝浣跨幇鏈夐潤鎬?SP 椤甸潰銆佽剼鏈笌鏂囨。鏃犻渶鍚屾鏀瑰啓鍗冲彲瀹屾垚鐧诲綍闂幆銆傚吋瀹圭鐐?MUST 浣跨敤涓庨€氱敤鍏ュ彛鐩稿悓鐨勫簲鐢ㄨВ鏋愩€佹巿鏉冪爜涓?token 鏍￠獙閫昏緫銆?
-#### Scenario: 闈欐€?SP 瀹屾垚鐜版湁闂幆
+#### Scenario: 客户端密钥错误
 
-- **WHEN** 鐜版湁闈欐€?SP 閫氳繃 `/oauth/authorize` 鍙戣捣鐧诲綍
-- **THEN** 鐧诲綍瀹屾垚鍚?MUST 鍥炲埌 `/sp/callback` 骞舵惡甯︽巿鏉冪爜涓?`state`
-- **AND** SP 閫氳繃 `/oauth/token` 涓?`/oidc/userinfo` MUST 鑳藉彇寰楃敤鎴峰０鏄?
-#### Scenario: 鍏煎绔偣涓庨€氱敤鍏ュ彛涓嶄覆鐢ㄩ厤缃?
-- **WHEN** 鍚屼竴搴旂敤鍒嗗埆閫氳繃 `/oauth/authorize` 涓?`/application/oauth2/authorize` 鍙戣捣鐧诲綍
-- **THEN** 涓や釜鍏ュ彛 MUST 瑙ｆ瀽鍒板悓涓€涓簲鐢ㄥ疄渚?- **AND** MUST 浣跨敤鐩稿悓鐨勫鎴风涓庡洖璋冮厤缃?
-### Requirement: OAuth2 鏁忔劅鏉愭枡涓嶅緱娉勯湶
+- **WHEN** token 请求使用错误的 `client_secret`
+- **THEN** 系统 MUST 返回 `invalid_client`
+- **AND** MUST NOT 消费该授权码
 
-绯荤粺 MUST NOT 鍦ㄥ搷搴斾綋銆侀敊璇俊鎭垨搴旂敤鏃ュ織涓緭鍑烘巿鏉冪爜銆乤ccess token銆乣client_secret` 鎴?`state`銆傞敊璇弿杩?MUST 鍙寘鍚綊涓€鍖栧師鍥狅紝涓嶅緱鍥炴樉璇锋眰涓殑鍑嵁鎴栨巿鏉冪爜銆?
-#### Scenario: 鎺堟潈澶辫触鏃ュ織妫€鏌?
-- **WHEN** OAuth2 鎺堟潈鎴?token 鍏戞崲鍥犱换鎰忓師鍥犲け璐?- **THEN** 搴旂敤鏃ュ織 MUST NOT 鍖呭惈鏈鎺堟潈鐮併€乤ccess token銆乣client_secret` 鎴?`state`
+#### Scenario: 不支持的授权类型
 
+- **WHEN** token 请求使用 `authorization_code` 之外的 `grant_type`
+- **THEN** 系统 MUST 返回 `unsupported_grant_type`
+- **AND** MUST NOT 返回 token
+
+### Requirement: Token 响应必须包含标准 OAuth2 字段
+
+系统 SHALL 在成功兑换时返回 `access_token`、`token_type=Bearer` 与 `expires_in`。access token 的有效期 MUST 来自宿主交付的应用插件参数，并 MUST 在过期后拒绝 userinfo 查询。
+
+#### Scenario: 成功兑换返回 token
+
+- **WHEN** 授权码兑换成功
+- **THEN** 响应 MUST 包含 `access_token`、`token_type` 与 `expires_in`
+- **AND** access token MUST 记录签发给它的客户端与用户
+
+#### Scenario: 过期 access token
+
+- **WHEN** SP 使用已过期的 access token 查询 userinfo
+- **THEN** 系统 MUST 返回 `invalid_token`
+- **AND** MUST NOT 返回用户声明
+
+### Requirement: Userinfo 必须返回用户声明
+
+系统 SHALL 提供 userinfo 端点，使用 Bearer access token 查询 token 对应用户并返回 OIDC 风格声明。声明 MUST 至少包含 `sub`、`employee_no`、`dept_code`、`dept_codes`、`preferred_username`、`name`、`email` 与 `phone_number`。缺失、无效或过期 token MUST 返回 401 与 `invalid_token`。
+
+#### Scenario: 合法 access token 查询 userinfo
+
+- **WHEN** SP 使用有效 Bearer token 请求 userinfo
+- **THEN** 系统 MUST 返回该用户的 `sub`、`employee_no`、`dept_code`、`dept_codes`、`preferred_username`、`name`、`email` 与 `phone_number`
+- **AND** `sub` MUST 等于工号 `employee_no`
+
+#### Scenario: 用户有多个部门
+
+- **WHEN** 用户有一个主部门和一个或多个兼职部门
+- **THEN** `dept_code` MUST 等于主部门编码
+- **AND** `dept_codes` MUST 包含主部门和兼职部门的完整编码集合
+
+#### Scenario: 声明不包含内部 ID
+
+- **WHEN** 系统生成 OAuth2 userinfo 响应
+- **THEN** 响应 MUST NOT 包含数字用户 ID 或数字部门 ID
+- **AND** MUST NOT 因内部 ID 变化改变对外用户标识
+
+#### Scenario: 缺失 Bearer token
+
+- **WHEN** userinfo 请求没有 `Authorization: Bearer` 头
+- **THEN** 系统 MUST 返回 401 与 `invalid_token`
+- **AND** MUST NOT 返回任何用户声明
+
+### Requirement: 现有 OAuth2 端点必须保持兼容
+
+系统 SHALL 保留 `/oauth/authorize`、`/oauth/token` 与 `/oidc/userinfo` 作为 OAuth2 插件的兼容端点，使现有静态 SP 页面、脚本与文档无需同步改写即可完成登录闭环。兼容端点 MUST 使用与通用入口相同的应用解析、授权码与 token 校验逻辑。
+
+#### Scenario: 静态 SP 完成现有闭环
+
+- **WHEN** 现有静态 SP 通过 `/oauth/authorize` 发起登录
+- **THEN** 登录完成后 MUST 回到 `/sp/callback` 并携带授权码与 `state`
+- **AND** SP 通过 `/oauth/token` 与 `/oidc/userinfo` MUST 能取得用户声明
+
+#### Scenario: 兼容端点与通用入口不串用配置
+
+- **WHEN** 同一应用分别通过 `/oauth/authorize` 与 `/application/oauth2/authorize` 发起登录
+- **THEN** 两个入口 MUST 解析到同一个应用实例
+- **AND** MUST 使用相同的客户端与回调配置
+
+### Requirement: OAuth2 敏感材料不得泄露
+
+系统 MUST NOT 在响应体、错误信息或应用日志中输出授权码、access token、`client_secret` 或 `state`。错误描述 MUST 只包含归一化原因，不得回显请求中的凭据或授权码。
+
+#### Scenario: 授权失败日志检查
+
+- **WHEN** OAuth2 授权或 token 兑换因任意原因失败
+- **THEN** 应用日志 MUST NOT 包含本次授权码、access token、`client_secret` 或 `state`

@@ -1,0 +1,20 @@
+package com.cu.sso.server.admin.user.dto;
+
+import java.util.List;
+
+/**
+ * 修改用户请求：工号不可修改，部门集合整体替换。
+ *
+ * @author kewen
+ * @since 2026-12-08
+ */
+public record UpdateUserRequest(
+        String username,
+        String name,
+        String nickName,
+        String email,
+        String phone,
+        Integer gender,
+        Long primaryDeptId,
+        List<Long> partTimeDeptIds) {
+}

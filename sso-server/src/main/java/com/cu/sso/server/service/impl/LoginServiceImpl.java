@@ -19,7 +19,7 @@ import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.server.plugin.PluginParamsConverter;
 import com.cu.sso.server.repository.*;
-import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserView;
 import com.cu.sso.user.directory.UserDirectory;
 import com.cu.sso.server.service.BeginAuthResult;
 import com.cu.sso.server.service.ListAuthResult;
@@ -193,7 +193,7 @@ public class LoginServiceImpl implements LoginService {
             if (sessionOpt.isPresent()) {
                 LoginSession existingSession = sessionOpt.get();
                 loginState.setBindSessionId(existingSessionId);
-                loginState.setUdAccountUuid(existingSession.getUdAccountUuid());
+                loginState.setUserId(existingSession.getUserId());
 
                 // 复用会话也要经过状态机，由它刷新会话时间并重新写入 cookie。
                 LoginFlowEngine engine = new LoginFlowEngine(loginState, loginSessionRepository,
@@ -233,7 +233,7 @@ public class LoginServiceImpl implements LoginService {
         loginState.setRequireStep2Authns(null);
         loginState.setRequireSetPassword(false);
         loginState.setRequireSetPasswordReason(null);
-        loginState.setUdAccountUuid(null);
+        loginState.setUserId(null);
         // 白名单也清空，下一次 list_first_authns 会按最新认证源配置重新生成。
         loginState.setRequireStep1Authns(null);
         loginStateRepository.update(loginState);
@@ -360,7 +360,11 @@ public class LoginServiceImpl implements LoginService {
         }
 
         // 先确认本地账号仍可用，再消费一次性轨迹，避免账号异常时 trace 被提前耗尽。
-        UserAccountView account = userDirectory.findByUuid(trace.getUserUuid())
+        Long traceUserId = trace.getUserId();
+        if (traceUserId == null) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
+        UserView account = userDirectory.findById(traceUserId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
         if (!account.isEnabled()) {
             throw new BusinessException(ErrorCode.USER_IS_NOT_ENABLED);
@@ -380,7 +384,7 @@ public class LoginServiceImpl implements LoginService {
 
         // 把已确认的认证源与用户身份写入登录态，供状态机和结果阶段使用。
         loginState.setStep1AuthnSourceUuid(trace.getAuthenticationPluginInstanceUuid());
-        loginState.setUdAccountUuid(account.getUuid());
+        loginState.setUserId(account.getId());
 
         // 从第一步认证继续推进：Demo 会跳过 2FA 与改密，直接建立会话并进入 LOGIN_COMPLETE。
         LoginFlowEngine engine = new LoginFlowEngine(loginState, loginSessionRepository,

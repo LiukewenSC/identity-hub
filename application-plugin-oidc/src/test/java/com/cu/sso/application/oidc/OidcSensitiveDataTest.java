@@ -55,7 +55,7 @@ class OidcSensitiveDataTest {
                 .standaloneSetup(new OidcTokenController(tokenService))
                 .build();
 
-        String code = protocolSupport.issueAuthorizationCode("oidc", "client", "user", "/callback",
+        String code = protocolSupport.issueAuthorizationCode("oidc", "client", 1L, "/callback",
                 state, "session", "{\"nonce\":\"" + nonce + "\",\"scope\":\"openid\"}");
 
         Logger oidcLogger = (Logger) LoggerFactory.getLogger("com.cu.sso.application.oidc");

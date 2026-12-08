@@ -8,43 +8,61 @@
 
 ### Requirement: 用户目录必须封装用户数据访问
 
-系统 SHALL 由 `user-directory` 统一拥有用户账号表及其数据访问实现；未来的组织机构表在引入时 MUST 同样归 `user-directory` 所有。主模块、认证插件和其他调用方 MUST 通过 `UserDirectory` 接口查询用户，MUST NOT 直接查询或修改用户账号表。
+系统 SHALL 由 `user-directory` 统一拥有 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 及其数据访问实现。主模块、认证插件、应用插件和其他调用方 MUST 通过 `user-directory` 的公共接口查询或修改用户、凭据和组织数据，MUST NOT 直接查询或修改这些表。
 
 #### Scenario: 主模块查询用户
 
-- **WHEN** 主模块需要按用户 UUID 获取用户名或账号状态
+- **WHEN** 主模块需要按用户数字 ID 获取用户名或账号状态
 - **THEN** 主模块 MUST 调用 `UserDirectory` 的查询方法
-- **AND** MUST NOT 出现对用户账号表的直接 SQL
+- **AND** MUST NOT 出现对 `ud_user` 的直接 SQL
+
+#### Scenario: 管理端写入用户
+
+- **WHEN** 管理端创建、修改、归档用户或调整用户部门
+- **THEN** 管理端 MUST 调用 `user-directory` 的用户管理接口
+- **AND** MUST NOT 直接写入 `ud_user`、`ud_user_credential` 或 `ud_user_dept`
 
 #### Scenario: 外部模块绕过接口
 
 - **WHEN** 构建期检查 `user-directory` 之外的模块
 - **THEN** 这些模块 MUST NOT 引用用户目录的内部实现包
-- **AND** 用户数据访问 MUST 只出现在 `user-directory` 内部
+- **AND** 用户、凭据和组织数据访问 MUST 只出现在 `user-directory` 内部
 
 ### Requirement: 用户查询必须返回身份与账号状态
 
-系统 SHALL 提供按用户名、UUID、邮箱和手机号查询用户的能力，并返回包含用户 UUID、用户名、显示名、邮箱、手机号、启用状态、锁定状态和归档状态的只读视图。
+系统 SHALL 提供按数字 ID、工号、用户名、邮箱和手机号查询用户的能力，并返回包含数字 ID、工号、用户名、显示名、邮箱、手机号、启用状态、锁定状态和归档状态的只读视图。数字 ID MUST 只用于系统内部关联，MUST NOT 作为对外身份键。
 
 #### Scenario: 按用户名命中用户
 
 - **WHEN** 调用方按用户名查询一个存在的用户
-- **THEN** 返回结果 MUST 包含该用户的 UUID、用户名、显示名和账号状态
+- **THEN** 返回结果 MUST 包含该用户的数字 ID、工号、用户名、显示名和账号状态
+
+#### Scenario: 按工号命中用户
+
+- **WHEN** 调用方按工号查询一个存在的用户
+- **THEN** 返回结果 MUST 包含该用户的数字 ID、工号、用户名、显示名和账号状态
+
+#### Scenario: 按数字 ID 命中用户
+
+- **WHEN** 主模块按数字 ID 查询一个存在的用户
+- **THEN** 返回结果 MUST 包含该用户的工号、用户名、显示名和账号状态
+- **AND** 数字 ID MUST 只用于内部查询与关联
 
 #### Scenario: 用户不存在
 
 - **WHEN** 调用方按任意受支持字段查询一个不存在的用户
 - **THEN** 返回结果 MUST 为空
-- **AND** MUST NOT 自动创建账号
+- **AND** MUST NOT 自动创建用户
 
 ### Requirement: 密码凭据必须通过独立接口读取
 
-系统 SHALL 通过独立的密码凭据接口向密码认证插件提供密码哈希。通用用户视图 MUST NOT 包含密码哈希；密码哈希 MUST NOT 出现在认证结果、认证轨迹或登录会话中。
+系统 SHALL 通过独立的密码凭据接口向密码认证插件提供密码哈希和凭据启用状态。通用用户视图 MUST NOT 包含密码哈希；密码哈希 MUST NOT 出现在认证结果、认证轨迹、登录会话或管理响应中。
 
 #### Scenario: 密码插件读取凭据
 
 - **WHEN** 密码插件需要校验某个用户的密码
-- **THEN** 密码插件 MUST 通过密码凭据接口按用户 UUID 读取密码哈希
+- **THEN** 密码插件 MUST 通过密码凭据接口按用户数字 ID 读取密码哈希
+- **AND** MUST 读取凭据启用状态
 
 #### Scenario: 通用用户视图不含密码材料
 
@@ -54,7 +72,7 @@
 
 #### Scenario: 凭据不存在
 
-- **WHEN** 密码插件按用户 UUID 读取密码凭据但用户没有凭据记录
+- **WHEN** 密码插件按用户数字 ID 读取密码凭据但用户没有凭据记录
 - **THEN** 凭据接口 MUST 返回空结果
 - **AND** 密码插件 MUST 按认证失败处理
 
@@ -77,19 +95,25 @@
 
 ### Requirement: 用户表初始化与种子数据由用户目录负责
 
-`user-directory` SHALL 负责用户账号表的建表与演示种子数据初始化；组织机构表在引入时 MUST 同样由 `user-directory` 建表。宿主建表脚本和种子脚本 MUST NOT 再包含用户账号表或用户种子数据。
+`user-directory` SHALL 负责 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 的建表、索引和演示种子数据初始化。宿主建表脚本和种子脚本 MUST NOT 再包含这些表、根部门或用户种子数据。
 
 #### Scenario: 全新数据库启动
 
 - **WHEN** 应用连接一个全新的数据库并启动
-- **THEN** `user-directory` MUST 创建用户账号表
-- **AND** MUST 写入演示用户与密码凭据
+- **THEN** `user-directory` MUST 创建四张表及其唯一索引
+- **AND** MUST 写入 `id=0` 的根部门和演示用户、凭据、部门关系
 
 #### Scenario: 宿主建表脚本不再拥有用户表
 
 - **WHEN** 检查宿主的建表脚本和种子脚本
-- **THEN** 它们 MUST NOT 创建用户账号表
-- **AND** MUST NOT 插入用户账号数据
+- **THEN** 它们 MUST NOT 创建 `ud_user`、`ud_user_credential`、`ud_dept` 或 `ud_user_dept`
+- **AND** MUST NOT 插入用户、凭据或部门数据
+
+#### Scenario: 旧账号表结构
+
+- **WHEN** 应用连接一个仍使用旧 `ud_account` 结构的数据库
+- **THEN** 启动 MUST 失败并给出重建演示库的明确提示
+- **AND** MUST NOT 在旧表上静默运行新查询
 
 ### Requirement: 非空手机号必须唯一映射本地账号
 
@@ -112,3 +136,25 @@
 - **WHEN** 短信验证码插件按规范化手机号查询本地账号
 - **THEN** 用户目录 MUST 返回唯一的账号或空结果
 - **AND** MUST NOT 自动创建账号
+
+### Requirement: 新增用户与组织表不得使用数据库外键
+
+本次新增的 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` MUST NOT 声明数据库外键。`user-directory` MUST 在业务层校验用户、凭据和部门引用完整性，并在同一事务内完成多表写入。
+
+#### Scenario: 建表检查
+
+- **WHEN** 检查四张新表的建表语句
+- **THEN** 语句 MUST NOT 包含 `FOREIGN KEY` 或 `REFERENCES`
+- **AND** 唯一索引和业务校验 MUST 继续生效
+
+#### Scenario: 创建用户时校验部门
+
+- **WHEN** 创建用户时提交不存在或已归档的主部门或兼职部门
+- **THEN** `user-directory` MUST 拒绝写入
+- **AND** MUST NOT 留下部分写入的用户或部门关系
+
+#### Scenario: 归档部门时校验引用
+
+- **WHEN** 归档部门前检查子部门和用户关联
+- **THEN** `user-directory` MUST 使用业务查询完成检查
+- **AND** MUST NOT 依赖数据库外键级联

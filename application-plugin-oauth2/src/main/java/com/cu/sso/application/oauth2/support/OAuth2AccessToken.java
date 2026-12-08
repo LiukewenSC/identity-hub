@@ -17,8 +17,8 @@ public class OAuth2AccessToken {
     /** 客户端 ID。 */
     private String clientId;
 
-    /** 用户 UUID。 */
-    private String udAccountUuid;
+    /** 用户数字 ID。 */
+    private long userId;
 
     /** 授权 scope。 */
     private String scope;
@@ -53,12 +53,12 @@ public class OAuth2AccessToken {
         this.clientId = clientId;
     }
 
-    public String getUdAccountUuid() {
-        return udAccountUuid;
+    public long getUserId() {
+        return userId;
     }
 
-    public void setUdAccountUuid(String udAccountUuid) {
-        this.udAccountUuid = udAccountUuid;
+    public void setUserId(long userId) {
+        this.userId = userId;
     }
 
     public String getScope() {

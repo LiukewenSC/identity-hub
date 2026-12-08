@@ -4,6 +4,7 @@ import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.application.core.model.ApplicationUserView;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -99,7 +100,7 @@ class SamlResponseBuilderTest {
     void mapsAllNameIdFormats() {
         assertThat(nameId(SamlApplicationConfig.FORMAT_UNSPECIFIED, null)).isEqualTo("admin");
         assertThat(nameId(SamlApplicationConfig.FORMAT_EMAIL_ADDRESS, null)).isEqualTo("admin@example.com");
-        assertThat(nameId(SamlApplicationConfig.FORMAT_PERSISTENT, null)).isEqualTo("usr_admin_001");
+        assertThat(nameId(SamlApplicationConfig.FORMAT_PERSISTENT, null)).isEqualTo("E0001");
 
         String first = nameId(SamlApplicationConfig.FORMAT_TRANSIENT, null);
         String second = nameId(SamlApplicationConfig.FORMAT_TRANSIENT, null);
@@ -127,12 +128,18 @@ class SamlResponseBuilderTest {
                 .isEqualTo("mail");
         assertThat(attributes.get("urn:oid:2.5.4.20").getFriendlyName())
                 .isEqualTo("telephoneNumber");
+        assertThat(attributes.get("urn:identity-hub:employeeNo").getFriendlyName())
+                .isEqualTo("employeeNo");
+        assertThat(attributes.get("urn:identity-hub:deptCode").getFriendlyName())
+                .isEqualTo("deptCode");
+        assertThat(attributes.get("urn:identity-hub:deptCodes").getFriendlyName())
+                .isEqualTo("deptCodes");
     }
 
     @Test
     void rejectsEmailNameIdWhenEmailIsMissing() {
         ApplicationUserView user = new ApplicationUserView(
-                "usr_admin_001", "admin", "Administrator", null, null);
+                1L, "E0001", "admin", "Administrator", null, null, null, List.of());
 
         assertThatThrownBy(() -> builder.build(
                 SamlTestSupport.config(ACS),

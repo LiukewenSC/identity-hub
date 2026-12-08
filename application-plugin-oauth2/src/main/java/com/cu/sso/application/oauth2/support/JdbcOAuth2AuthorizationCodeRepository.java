@@ -28,16 +28,16 @@ public class JdbcOAuth2AuthorizationCodeRepository implements OAuth2Authorizatio
     public void save(OAuth2AuthorizationCode code) {
         jdbcClient.sql("""
                         INSERT INTO application_authorization_code
-                          (code, application_plugin_id, client_id, ud_account_uuid, redirect_uri,
+                          (code, application_plugin_id, client_id, user_id, redirect_uri,
                            state, session_id, protocol_data, created_at, expires_at)
                         VALUES
-                          (:code, :pluginId, :clientId, :userUuid, :redirectUri,
+                          (:code, :pluginId, :clientId, :userId, :redirectUri,
                            :state, :sessionId, :protocolData, :createdAt, :expiresAt)
                         """)
                 .param("code", code.getCode())
                 .param("pluginId", code.getApplicationPluginId())
                 .param("clientId", code.getClientId())
-                .param("userUuid", code.getUdAccountUuid())
+                .param("userId", code.getUserId())
                 .param("redirectUri", code.getRedirectUri())
                 .param("state", code.getState())
                 .param("sessionId", code.getSessionId())
@@ -74,7 +74,7 @@ public class JdbcOAuth2AuthorizationCodeRepository implements OAuth2Authorizatio
         code.setCode(rs.getString("code"));
         code.setApplicationPluginId(rs.getString("application_plugin_id"));
         code.setClientId(rs.getString("client_id"));
-        code.setUdAccountUuid(rs.getString("ud_account_uuid"));
+        code.setUserId(rs.getLong("user_id"));
         code.setRedirectUri(rs.getString("redirect_uri"));
         code.setState(rs.getString("state"));
         code.setSessionId(rs.getString("session_id"));

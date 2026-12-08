@@ -147,7 +147,7 @@ class SamlApplicationIntegrationTest {
         loginService.listFirstAuthns(loginState);
         BeginAuthResult begin = loginService.beginFirstAuth(loginState, "password", null);
         authTraceRepository.updateAuthResult(
-                begin.getTraceId(), "admin", "usr_admin_001", "Administrator", null, true);
+                begin.getTraceId(), "admin", 1L, "Administrator", null, true);
 
         MockHttpServletRequest loginRequest = new MockHttpServletRequest(
                 "GET", "/api/open/v2.0/public/login/finish_first_auth");

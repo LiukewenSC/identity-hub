@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,8 +79,9 @@ class OidcEndpointTest {
         };
         OAuth2TokenEndpointService sharedTokenService = new OAuth2TokenEndpointService(
                 protocolSupport, registry, new OAuth2ApplicationConfigParser(objectMapper));
-        ApplicationUserDirectory userDirectory = uuid -> Optional.of(
-                new ApplicationUserView("user", "admin", "Administrator", "admin@example.com", "13800000001"));
+        ApplicationUserDirectory userDirectory = userId -> Optional.of(
+                new ApplicationUserView(1L, "E0001", "admin", "Administrator", "admin@example.com",
+                        "13800000001", "D001", List.of("D001")));
         tokenService = new OidcTokenService(sharedTokenService, protocolSupport, keyService,
                 userDirectory, objectMapper, 300);
         OAuth2UserInfoService userInfoService = new OAuth2UserInfoService(protocolSupport, userDirectory);
@@ -110,7 +112,10 @@ class OidcEndpointTest {
         String idToken = objectMapper.readTree(response).get("id_token").asString();
         SignedJWT jwt = SignedJWT.parse(idToken);
         assertThat(jwt.verify(new RSASSAVerifier(keyService.publicKey()))).isTrue();
-        assertThat(jwt.getJWTClaimsSet().getSubject()).isEqualTo("user");
+        assertThat(jwt.getJWTClaimsSet().getSubject()).isEqualTo("E0001");
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("employee_no")).isEqualTo("E0001");
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("dept_code")).isEqualTo("D001");
+        assertThat(jwt.getJWTClaimsSet().getStringListClaim("dept_codes")).containsExactly("D001");
         assertThat(jwt.getJWTClaimsSet().getAudience()).containsExactly("client");
         assertThat(jwt.getJWTClaimsSet().getStringClaim("nonce")).isEqualTo("n1");
     }
@@ -159,12 +164,14 @@ class OidcEndpointTest {
 
     @Test
     void userInfoMatchesIdTokenSubject() throws Exception {
-        var token = protocolSupport.issueAccessToken("oidc", "client", "user", "openid");
+        var token = protocolSupport.issueAccessToken("oidc", "client", 1L, "openid");
 
         userInfoMvc.perform(get("/application/oidc/userinfo")
                         .header("Authorization", "Bearer " + token.getToken()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.sub").value("user"))
+                .andExpect(jsonPath("$.sub").value("E0001"))
+                .andExpect(jsonPath("$.employee_no").value("E0001"))
+                .andExpect(jsonPath("$.dept_code").value("D001"))
                 .andExpect(jsonPath("$.preferred_username").value("admin"));
     }
 
@@ -203,7 +210,7 @@ class OidcEndpointTest {
 
     private String issueCode() {
         return protocolSupport.issueAuthorizationCode(
-                "oidc", "client", "user", "http://localhost:8080/callback",
+                "oidc", "client", 1L, "http://localhost:8080/callback",
                 "state", "session", "{\"nonce\":\"n1\",\"scope\":\"openid\"}");
     }
 }

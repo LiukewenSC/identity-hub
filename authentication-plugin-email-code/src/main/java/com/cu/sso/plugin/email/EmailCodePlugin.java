@@ -8,7 +8,7 @@ import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
-import com.cu.sso.user.directory.UserAccountView;
+import com.cu.sso.user.directory.UserView;
 import com.cu.sso.user.directory.UserDirectory;
 
 import java.time.Clock;
@@ -108,12 +108,12 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
                     PluginErrorCode.INVALID_EMAIL_ADDRESS, "INVALID_EMAIL_ADDRESS");
         }
 
-        Optional<UserAccountView> user = userDirectory.findByEmail(email);
+        Optional<UserView> user = userDirectory.findByEmail(email);
         if (user.isEmpty()) {
             // 未知邮箱统一按成功处理，避免通过发送接口枚举本地账号。
             return config.getResendIntervalSeconds();
         }
-        UserAccountView account = user.get();
+        UserView account = user.get();
         if (!isAccountUsable(account)) {
             throw new AuthenticationPluginException(
                     PluginErrorCode.AUTHENTICATION_FAILED, accountStatusWireCode(account));
@@ -194,11 +194,11 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
             return attemptsOrInvalid(trace.getTraceId(), config);
         }
 
-        Optional<UserAccountView> user = userDirectory.findByEmail(email);
+        Optional<UserView> user = userDirectory.findByEmail(email);
         if (user.isEmpty()) {
             return invalidCode();
         }
-        UserAccountView account = user.get();
+        UserView account = user.get();
         if (!isAccountUsable(account)) {
             return AuthResult.failure(PluginErrorCode.AUTHENTICATION_FAILED,
                     accountStatusWireCode(account), AUTHENTICATION_FAILED);
@@ -207,7 +207,8 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         if (challengeRepository.consume(trace.getTraceId(), now) != 1) {
             return invalidCode();
         }
-        AuthResult result = AuthResult.success(account.getUsername(), account.getUuid(), account.getDisplayName());
+        AuthResult result = AuthResult.success(account.getUsername(), account.getId(),
+                account.getEmployeeNo(), account.getDisplayName());
         result.setExternalSubject(email);
         return result;
     }
@@ -229,11 +230,11 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
                 "VERIFICATION_CODE_ATTEMPTS_EXCEEDED", AUTHENTICATION_FAILED);
     }
 
-    private boolean isAccountUsable(UserAccountView account) {
+    private boolean isAccountUsable(UserView account) {
         return account.isEnabled() && !account.isLocked() && !account.isArchived();
     }
 
-    private String accountStatusWireCode(UserAccountView account) {
+    private String accountStatusWireCode(UserView account) {
         if (account.isLocked()) {
             return USER_IS_LOCKED;
         }

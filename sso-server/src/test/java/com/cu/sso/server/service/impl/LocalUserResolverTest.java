@@ -5,8 +5,8 @@ import com.cu.sso.server.exception.BusinessException;
 import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
-import com.cu.sso.user.directory.UserAccountView;
 import com.cu.sso.user.directory.UserDirectory;
+import com.cu.sso.user.directory.UserView;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -19,7 +19,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 验证协议主体到本地账号字段的白名单映射。
+ * 验证协议主体到本地用户字段的白名单映射。
  *
  * @author kewen
  * @since 2026-12-05
@@ -33,17 +33,28 @@ class LocalUserResolverTest {
 
     @Test
     void mapsAllWhitelistedFields() {
-        UserAccountView admin = account("usr_admin_001", "admin");
+        UserView admin = account(1L, "E0001", "admin");
+        when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(admin));
         when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(admin));
-        when(userDirectory.findByUuid("usr_admin_001")).thenReturn(Optional.of(admin));
         when(userDirectory.findByEmail("admin@example.com")).thenReturn(Optional.of(admin));
         when(userDirectory.findByPhone("13800000001")).thenReturn(Optional.of(admin));
 
-        assertThat(resolver.resolve("admin", "username").getUuid()).isEqualTo("usr_admin_001");
-        assertThat(resolver.resolve("usr_admin_001", "uuid").getUuid()).isEqualTo("usr_admin_001");
-        assertThat(resolver.resolve("usr_admin_001", "id").getUuid()).isEqualTo("usr_admin_001");
-        assertThat(resolver.resolve("admin@example.com", "email").getUuid()).isEqualTo("usr_admin_001");
-        assertThat(resolver.resolve("13800000001", "phone").getUuid()).isEqualTo("usr_admin_001");
+        assertThat(resolver.resolve("E0001", "employeeNo").getEmployeeNo()).isEqualTo("E0001");
+        assertThat(resolver.resolve("admin", "username").getEmployeeNo()).isEqualTo("E0001");
+        assertThat(resolver.resolve("admin@example.com", "email").getEmployeeNo()).isEqualTo("E0001");
+        assertThat(resolver.resolve("13800000001", "phone").getEmployeeNo()).isEqualTo("E0001");
+    }
+
+    @Test
+    void rejectsLegacyUuidAndIdMapping() {
+        assertThatThrownBy(() -> resolver.resolve("usr_admin_001", "uuid"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
+        assertThatThrownBy(() -> resolver.resolve("1", "id"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
     }
 
     @Test
@@ -74,8 +85,8 @@ class LocalUserResolverTest {
         verify(userDirectory, never()).findByUsername("admin");
     }
 
-    private UserAccountView account(String uuid, String username) {
-        return new UserAccountView(uuid, username, username, null, null, true, false, false);
+    private UserView account(long id, String employeeNo, String username) {
+        return new UserView(id, employeeNo, username, username, null, null, true, false, false);
     }
 
     private AuthenticationPluginInstance instance(String id, String userFieldMapping) {

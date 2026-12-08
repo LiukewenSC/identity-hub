@@ -38,11 +38,14 @@ public class OAuth2UserInfoService {
         OAuth2AccessToken accessToken = protocolSupport.findValidAccessToken(token, applicationPluginId)
                 .orElseThrow(() -> new OAuth2EndpointException(
                         "invalid_token", "Access token not found or expired", 401));
-        ApplicationUserView user = applicationUserDirectory.findByUuid(accessToken.getUdAccountUuid())
+        ApplicationUserView user = applicationUserDirectory.findByUserId(accessToken.getUserId())
                 .orElseThrow(() -> new OAuth2EndpointException("invalid_token", "User not found", 401));
 
         Map<String, Object> claims = new LinkedHashMap<>();
-        claims.put("sub", user.getUuid());
+        claims.put("sub", user.getEmployeeNo());
+        claims.put("employee_no", user.getEmployeeNo());
+        claims.put("dept_code", user.getPrimaryDeptCode());
+        claims.put("dept_codes", user.getDeptCodes());
         claims.put("preferred_username", user.getUsername());
         claims.put("name", user.getDisplayName());
         claims.put("email", user.getEmail());

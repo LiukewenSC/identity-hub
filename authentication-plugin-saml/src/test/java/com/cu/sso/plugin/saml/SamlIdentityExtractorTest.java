@@ -47,7 +47,7 @@ class SamlIdentityExtractorTest {
     @Test
     void resolvesLocalUserThroughHostCallback() {
         ExternalIdentityResolver resolver = mock(ExternalIdentityResolver.class);
-        AuthenticatedPrincipal principal = new AuthenticatedPrincipal("usr_admin_001", "admin", "Administrator");
+        AuthenticatedPrincipal principal = new AuthenticatedPrincipal(1L, "E0001", "admin", "Administrator");
         when(resolver.resolve(instanceView, "admin")).thenReturn(Optional.of(principal));
 
         assertThat(extractor.resolveLocalUser(instanceView, "admin", resolver)).isEqualTo(principal);

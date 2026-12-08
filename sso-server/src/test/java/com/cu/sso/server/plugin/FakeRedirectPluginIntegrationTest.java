@@ -100,7 +100,7 @@ class FakeRedirectPluginIntegrationTest {
 
         AuthTrace trace = authTraceRepository.findById(begin.getTraceId()).orElseThrow();
         assertThat(trace.isAuthSuccess()).isTrue();
-        assertThat(trace.getUserUuid()).isEqualTo("usr_admin_001");
+        assertThat(trace.getUserId()).isEqualTo(1L);
 
         loginService.finishFirstAuth(loginState, begin.getTraceId(), request, response);
 
@@ -151,8 +151,8 @@ class FakeRedirectPluginIntegrationTest {
         @Override
         public AuthResult evaluateCallback(RedirectCallbackRequest request, AuthTraceView trace) {
             authTraceRepository.updateAuthResult(
-                    trace.getTraceId(), "admin", "usr_admin_001", "Administrator", null, true);
-            return AuthResult.success("admin", "usr_admin_001", "Administrator",
+                    trace.getTraceId(), "admin", 1L, "Administrator", null, true);
+            return AuthResult.success("admin", 1L, "E0001", "Administrator",
                     trace.getTraceId(), trace.getLoginStateId());
         }
     }

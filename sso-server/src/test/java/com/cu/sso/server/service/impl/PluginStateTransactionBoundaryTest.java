@@ -27,6 +27,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.when;
 
@@ -76,7 +77,7 @@ class PluginStateTransactionBoundaryTest {
         when(authTraceRepository.findById("trace-rollback"))
                 .thenReturn(Optional.of(pendingTrace("trace-rollback")));
         // 宿主侧回填返回 0 表示认证未被记录，服务必须抛错并让事务整体回滚。
-        when(authTraceRepository.updateAuthResult(any(), any(), any(), any(), any(), anyBoolean()))
+        when(authTraceRepository.updateAuthResult(any(), any(), anyLong(), any(), any(), anyBoolean()))
                 .thenReturn(0);
         ConsumingPlugin plugin = new ConsumingPlugin();
 
@@ -95,7 +96,7 @@ class PluginStateTransactionBoundaryTest {
     void replayedCallbackIsRejectedAfterContextConsumed() {
         seedTrace("trace-replay");
         contextRepository.save(context("trace-replay", "state-replay"));
-        when(authTraceRepository.updateAuthResult(any(), any(), any(), any(), any(), anyBoolean()))
+        when(authTraceRepository.updateAuthResult(any(), any(), anyLong(), any(), any(), anyBoolean()))
                 .thenReturn(1);
         when(authTraceRepository.findById("trace-replay"))
                 .thenReturn(Optional.of(pendingTrace("trace-replay")));
@@ -145,7 +146,7 @@ class PluginStateTransactionBoundaryTest {
             if (contextRepository.consumeByState(request.getParameters().get("state")) != 1) {
                 throw new IllegalStateException("context already consumed");
             }
-            return AuthResult.success("admin", "usr_admin_001", "Administrator");
+            return AuthResult.success("admin", 1L, "E0001", "Administrator");
         }
 
         @Override

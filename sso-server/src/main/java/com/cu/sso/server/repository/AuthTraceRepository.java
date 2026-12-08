@@ -20,7 +20,7 @@ public interface AuthTraceRepository {
     Optional<AuthTrace> findById(String traceId);
 
     /** 条件更新认证结果（仅 PENDING 且未过期）；成功后状态为 AUTHENTICATED，失败回到 PENDING；返回受影响行数。 */
-    int updateAuthResult(String traceId, String username, String userUuid,
+    int updateAuthResult(String traceId, String username, long userId,
                          String displayName, String openId, boolean authSuccess);
 
     /**

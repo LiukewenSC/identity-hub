@@ -12,6 +12,7 @@ identity-hub (聚合父工程, packaging=pom)
 ├── authentication-plugin-password 密码认证源插件
 ├── authentication-plugin-saml     SAML 2.0 认证源插件
 ├── authentication-plugin-email-code 邮箱验证码认证源插件
+├── user-directory                 用户、凭据、组织机构与用户部门关系
 ├── notification-plugin-core       通知插件契约，纯 Java，零 Spring、零 JDBC
 ├── notification-plugin-email      SMTP 邮件通知插件
 └── notification-plugin-sms        短信通知插件（v1 仅 mock 通道）
@@ -27,7 +28,7 @@ identity-hub (聚合父工程, packaging=pom)
 |---|---|---|
 | `spring-boot-starter-web/jdbc/validation` | `sso-server` | 主流程与 Web 层 |
 | `sqlite-jdbc` | `sso-server`（插件模块仅 test 作用域） | 数据源由宿主提供 |
-| `spring-security-crypto` | `sso-server` | BCrypt 在宿主侧凭据校验实现内 |
+| `spring-security-crypto` | `user-directory` | Spring Security `PasswordEncoder`（委托编码器，默认 bcrypt）由用户目录统一持有 |
 | `nimbus-jose-jwt` | `authentication-plugin-oidc` | 只有 OIDC 插件解析 JWT |
 | `opensaml-saml-api`、`opensaml-saml-impl` | `authentication-plugin-saml` | 只有 SAML 插件解析/校验 SAML XML 与签名 |
 | `bcprov-jdk18on` | `authentication-plugin-saml` | OpenSAML 的 EC 曲线注册需要 BouncyCastle 运行时支持 |
@@ -56,15 +57,27 @@ java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar
 
 OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRET` → `data/oidc-client-secret.txt`。两者都不存在时，`DataInitializer` 打印告警并跳过注入。
 
-### 手机号唯一约束与已有数据库
+### 用户目录与旧库处理
 
-短信验证码按手机号定位本地账号，`user-directory` 启动时会为 `ud_account.phone` 创建部分唯一索引。已有数据库升级前先检查重复手机号：
+`user-directory` 启动时创建 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept`，并预置 `id=0` 的根部门。旧版 `ud_account` 单表不会自动迁移：检测到旧表时启动失败，请删除 `data/login-demo.db` 后重建（开发库不提供自动迁移）。
 
-```bash
-sqlite3 data/login-demo.db "SELECT phone, COUNT(*) FROM ud_account WHERE phone IS NOT NULL GROUP BY phone HAVING COUNT(*) > 1;"
-```
+演示账号的工号为 `E0001`（admin）、`E0002`（user1）、`E0003`（kewen）；OIDC `sub`、SAML NameID 和认证源映射均使用工号，不再使用 UUID。
 
-有结果时先合并或清理重复账号，再启动服务；否则唯一索引创建会失败。全新数据库无需处理。
+### 用户与组织管理
+
+管理端新增「用户管理」「组织机构」两个 Tab，接口同样由 `X-Admin-Token` 保护：
+
+- `GET/POST /api/admin/v1/users`
+- `GET/PUT /api/admin/v1/users/{id}`
+- `PATCH /api/admin/v1/users/{id}/enabled`
+- `PATCH /api/admin/v1/users/{id}/locked`
+- `PATCH /api/admin/v1/users/{id}/archived`
+- `PUT /api/admin/v1/users/{id}/password`
+- `GET /api/admin/v1/departments/tree`
+- `GET/POST /api/admin/v1/departments`
+- `GET/PUT/DELETE /api/admin/v1/departments/{id}`
+
+用户必须有且只有一个主部门，可关联多个兼职部门；禁用、锁定或归档会立即删除该用户的登录会话。部门删除语义为归档，存在子部门或关联用户时拒绝。
 
 ## 认证源管理
 

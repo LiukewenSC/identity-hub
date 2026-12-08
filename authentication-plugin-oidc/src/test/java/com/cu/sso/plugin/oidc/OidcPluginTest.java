@@ -91,14 +91,15 @@ class OidcPluginTest {
         when(idTokenValidator.validate(any(OidcPluginConfig.class), eq("id-token"), eq("nonce-1")))
                 .thenReturn(claims);
         when(externalIdentityResolver.resolve(auth, "admin"))
-                .thenReturn(Optional.of(new AuthenticatedPrincipal("usr_admin_001", "admin", "Administrator")));
+                .thenReturn(Optional.of(new AuthenticatedPrincipal(1L, "E0001", "admin", "Administrator")));
 
         AuthResult result = plugin.evaluateCallback(
                 request(Map.of("state", "state-1", "code", "code-1")), traceView());
 
         assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getUserUuid()).isEqualTo("usr_admin_001");
+        assertThat(result.getUserId()).isEqualTo(1L);
+        assertThat(result.getEmployeeNo()).isEqualTo("E0001");
         assertThat(result.getExternalSubject()).isEqualTo("admin");
         // traceId 与 loginStateId 由宿主回填，插件不再回显。
         assertThat(result.getTraceId()).isNull();

@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -242,7 +243,7 @@ class AuthenticateControllerUnifiedEndpointTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("VERIFICATION_CODE_INVALID"));
 
-        verify(traceRepository, never()).updateAuthResult(any(), any(), any(), any(), any(),
+        verify(traceRepository, never()).updateAuthResult(any(), any(), anyLong(), any(), any(),
                 org.mockito.ArgumentMatchers.anyBoolean());
     }
 
@@ -299,16 +300,16 @@ class AuthenticateControllerUnifiedEndpointTest {
     private void stubPasswordSuccess() {
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(passwordTrace()));
         when(passwordPlugin.authenticate(any(AuthCredentialRequest.class), any()))
-                .thenReturn(AuthResult.success("admin", "usr_admin_001", "Administrator"));
-        when(traceRepository.updateAuthResult("trace-1", "admin", "usr_admin_001",
+                .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator"));
+        when(traceRepository.updateAuthResult("trace-1", "admin", 1L,
                 "Administrator", null, true)).thenReturn(1);
     }
 
     private void stubVerificationCodeSuccess() {
         when(traceRepository.findById("trace-1")).thenReturn(Optional.of(emailTrace()));
         when(codePlugin.authenticate(any(AuthCredentialRequest.class), any()))
-                .thenReturn(AuthResult.success("admin", "usr_admin_001", "Administrator"));
-        when(traceRepository.updateAuthResult("trace-1", "admin", "usr_admin_001",
+                .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator"));
+        when(traceRepository.updateAuthResult("trace-1", "admin", 1L,
                 "Administrator", null, true)).thenReturn(1);
     }
 

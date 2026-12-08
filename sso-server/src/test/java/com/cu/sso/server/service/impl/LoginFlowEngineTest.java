@@ -4,8 +4,8 @@ import com.cu.sso.server.model.LoginSession;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
 import com.cu.sso.server.repository.LoginSessionRepository;
-import com.cu.sso.user.directory.UserAccountView;
 import com.cu.sso.user.directory.UserDirectory;
+import com.cu.sso.user.directory.UserView;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -32,14 +32,14 @@ class LoginFlowEngineTest {
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getHeader("X-Forwarded-For")).thenReturn(null);
         when(request.getRemoteAddr()).thenReturn("127.0.0.1");
-        when(userDirectory.findByUuid("usr_admin_001")).thenReturn(Optional.of(
-                new UserAccountView("usr_admin_001", "admin", "Administrator",
+        when(userDirectory.findById(1L)).thenReturn(Optional.of(
+                new UserView(1L, "E0001", "admin", "Administrator",
                         "admin@example.com", "13800000001", true, false, false)));
 
         LoginState state = new LoginState();
         state.setLoginStateId("LS_test");
         state.setStage(LoginStage.WAIT_STEP1_AUTHN);
-        state.setUdAccountUuid("usr_admin_001");
+        state.setUserId(1L);
         state.setExpiresAt(Long.MAX_VALUE);
         LoginFlowEngine engine = new LoginFlowEngine(state, sessionRepository, userDirectory, request, 7200);
 
@@ -50,7 +50,7 @@ class LoginFlowEngineTest {
         verify(sessionRepository).save(captor.capture());
         LoginSession session = captor.getValue();
         assertThat(session.getUsername()).isEqualTo("admin");
-        assertThat(session.getUdAccountUuid()).isEqualTo("usr_admin_001");
+        assertThat(session.getUserId()).isEqualTo(1L);
         assertThat(engine.getSessionIdToWrite()).isEqualTo(session.getSessionId());
     }
 }

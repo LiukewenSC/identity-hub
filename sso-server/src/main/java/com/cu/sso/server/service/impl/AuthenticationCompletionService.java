@@ -130,7 +130,7 @@ public class AuthenticationCompletionService {
      */
     public void recordAuthenticated(String traceId, AuthResult result) {
         int updated = authTraceRepository.updateAuthResult(traceId, result.getUsername(),
-                result.getUserUuid(), result.getDisplayName(), result.getExternalSubject(), true);
+                result.getUserId(), result.getDisplayName(), result.getExternalSubject(), true);
         if (updated != 1) {
             throw new BusinessException(ErrorCode.AUTHENTICATION_FAILED);
         }

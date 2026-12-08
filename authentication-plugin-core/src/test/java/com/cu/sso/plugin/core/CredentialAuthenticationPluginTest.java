@@ -142,7 +142,7 @@ class CredentialAuthenticationPluginTest {
         public AuthResult authenticate(AuthRequest request, AuthTraceView trace) {
             this.received = request;
             this.trace = trace;
-            return AuthResult.success("admin", "usr_admin_001", "Administrator");
+            return AuthResult.success("admin", 1L, "E0001", "Administrator");
         }
     }
 
@@ -176,7 +176,7 @@ class CredentialAuthenticationPluginTest {
         public AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace) {
             this.received = request;
             this.trace = trace;
-            return AuthResult.success("admin", "usr_admin_001", "Administrator");
+            return AuthResult.success("admin", 1L, "E0001", "Administrator");
         }
     }
 }
