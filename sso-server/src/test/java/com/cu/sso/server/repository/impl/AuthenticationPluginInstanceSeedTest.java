@@ -2,6 +2,7 @@ package com.cu.sso.server.repository.impl;
 
 import com.cu.sso.plugin.email.EmailCodePluginConfig;
 import com.cu.sso.plugin.saml.SamlPluginConfig;
+import com.cu.sso.plugin.sms.SmsCodePluginConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.ClassPathResource;
@@ -35,7 +36,9 @@ class AuthenticationPluginInstanceSeedTest {
         assertThat(countByInstanceId(jdbcClient, "oidc")).isEqualTo(1);
         assertThat(countByInstanceId(jdbcClient, "email-code")).isEqualTo(1);
         assertThat(countByInstanceId(jdbcClient, "saml")).isEqualTo(1);
-        assertThat(countSeedMarker(jdbcClient)).isEqualTo(1);
+        assertThat(countByInstanceId(jdbcClient, "sms-code")).isEqualTo(1);
+        assertThat(countSeedMarker(jdbcClient, "auth-instances-v1")).isEqualTo(1);
+        assertThat(countSeedMarker(jdbcClient, "auth-instances-sms-v1")).isEqualTo(1);
 
         String samlAttributes = jdbcClient.sql("""
                         SELECT auth_plugin_attributes FROM authentication_plugin_instance
@@ -61,6 +64,17 @@ class AuthenticationPluginInstanceSeedTest {
         assertThat(emailConfig.getFromAddress()).isEqualTo("kewen@example.com");
         assertThat(emailConfig.getSmtpPassword()).isNotBlank();
 
+        String smsAttributes = jdbcClient.sql("""
+                        SELECT auth_plugin_attributes FROM authentication_plugin_instance
+                        WHERE authentication_plugin_instance_id = 'sms-code'
+                        """)
+                .query(String.class).single();
+        SmsCodePluginConfig smsConfig = SmsCodePluginConfig.fromJson(smsAttributes);
+        assertThat(smsConfig.getProvider()).isEqualTo("mock");
+        assertThat(smsConfig.getPhoneRegion()).isEqualTo("CN");
+        assertThat(smsConfig.getMaxPerPhonePerDay()).isEqualTo(5);
+        assertThat(smsConfig.getDailySendLimit()).isEqualTo(50);
+
         jdbcClient.sql("DELETE FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'password'")
                 .update();
         runScripts(dataSource, "db/data.sql");
@@ -68,6 +82,13 @@ class AuthenticationPluginInstanceSeedTest {
         assertThat(countByInstanceId(jdbcClient, "password")).isZero();
         assertThat(countByInstanceId(jdbcClient, "oidc")).isEqualTo(1);
         assertThat(countByInstanceId(jdbcClient, "saml")).isEqualTo(1);
+        assertThat(countByInstanceId(jdbcClient, "sms-code")).isEqualTo(1);
+
+        jdbcClient.sql("DELETE FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'sms-code'")
+                .update();
+        runScripts(dataSource, "db/data.sql");
+
+        assertThat(countByInstanceId(jdbcClient, "sms-code")).isZero();
     }
 
     private void runScripts(DriverManagerDataSource dataSource, String... locations) {
@@ -85,8 +106,9 @@ class AuthenticationPluginInstanceSeedTest {
                 .single();
     }
 
-    private int countSeedMarker(JdbcClient jdbcClient) {
-        return jdbcClient.sql("SELECT COUNT(*) FROM seed_state WHERE seed_key = 'auth-instances-v1'")
+    private int countSeedMarker(JdbcClient jdbcClient, String seedKey) {
+        return jdbcClient.sql("SELECT COUNT(*) FROM seed_state WHERE seed_key = :seedKey")
+                .param("seedKey", seedKey)
                 .query(Integer.class)
                 .single();
     }

@@ -116,3 +116,23 @@ CREATE TABLE IF NOT EXISTS login_state_binding (
 
 CREATE INDEX IF NOT EXISTS idx_login_state_binding_expires_at
   ON login_state_binding(expires_at);
+
+-- 9. 通知源实例配置：同一插件最多一个启用实例；创建后默认禁用。
+CREATE TABLE IF NOT EXISTS notification_plugin_instance (
+  notification_plugin_instance_uuid TEXT PRIMARY KEY,
+  notification_plugin_instance_id TEXT NOT NULL UNIQUE,
+  notification_plugin_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 0,
+  notification_plugin_attributes TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ux_notification_plugin_instance_enabled
+  ON notification_plugin_instance(notification_plugin_id)
+  WHERE enabled = 1;
+
+-- 10. 通知全局设置：当前只保存默认通知插件标识。
+CREATE TABLE IF NOT EXISTS notification_setting (
+  setting_key TEXT PRIMARY KEY,
+  setting_value TEXT
+);

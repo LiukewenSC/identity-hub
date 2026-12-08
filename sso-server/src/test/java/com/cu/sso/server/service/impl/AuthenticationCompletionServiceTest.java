@@ -232,6 +232,14 @@ class AuthenticationCompletionServiceTest {
                 .isEqualTo(ErrorCode.EMAIL_SEND_FAILED);
         assertThat(AuthenticationCompletionService.resolveErrorCode("INVALID_EMAIL_ADDRESS"))
                 .isEqualTo(ErrorCode.INVALID_EMAIL_ADDRESS);
+        assertThat(AuthenticationCompletionService.resolveErrorCode("INVALID_PHONE_NUMBER"))
+                .isEqualTo(ErrorCode.INVALID_PHONE_NUMBER);
+        assertThat(AuthenticationCompletionService.resolveErrorCode("SMS_SEND_FAILED"))
+                .isEqualTo(ErrorCode.SMS_SEND_FAILED);
+        assertThat(AuthenticationCompletionService.resolveErrorCode("SMS_SEND_LIMIT_EXCEEDED"))
+                .isEqualTo(ErrorCode.SMS_SEND_LIMIT_EXCEEDED);
+        assertThat(AuthenticationCompletionService.resolveErrorCode("UNKNOWN_SMS_CODE"))
+                .isEqualTo(ErrorCode.AUTHENTICATION_FAILED);
     }
 
     private void stubResolvableTrace() {

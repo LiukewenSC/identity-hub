@@ -109,10 +109,45 @@ class PluginConfigSchemaParserTest {
     }
 
     @Test
+    void parsesBundledSmsCodeSchema() throws Exception {
+        PluginConfigSchema schema = parse(
+                "META-INF/authentication-plugin/system_plugin_sms_code/schema.json",
+                "system_plugin_sms_code");
+
+        assertThat(schema.pluginId()).isEqualTo("system_plugin_sms_code");
+        assertThat(schema.fields()).hasSize(10);
+        assertThat(schema.fields()).extracting(PluginConfigField::key)
+                .containsExactly("provider", "phoneRegion", "codeLength", "codeTtlSeconds",
+                        "resendIntervalSeconds", "phoneResendIntervalSeconds",
+                        "maxPerPhonePerDay", "dailySendLimit", "maxAttempts", "messageTemplate");
+
+        PluginConfigField provider = schema.fields().stream()
+                .filter(field -> "provider".equals(field.key()))
+                .findFirst().orElseThrow();
+        assertThat(provider.type()).isEqualTo("select");
+        assertThat(provider.required()).isTrue();
+        assertThat(provider.defaultValue()).isEqualTo("mock");
+        assertThat(provider.options()).extracting(PluginConfigOption::value).containsExactly("mock");
+
+        assertThat(schema.fields().stream()
+                .filter(field -> "phoneRegion".equals(field.key()))
+                .findFirst().orElseThrow().defaultValue()).isEqualTo("CN");
+        assertThat(schema.fields().stream()
+                .filter(field -> "messageTemplate".equals(field.key()))
+                .findFirst().orElseThrow().type()).isEqualTo("textarea");
+        assertThat(schema.fields().stream()
+                .filter(field -> field.required())
+                .map(PluginConfigField::key))
+                .containsExactly("provider");
+        assertThat(schema.fields()).noneMatch(PluginConfigField::secret);
+    }
+
+    @Test
     void parsesAllBundledPluginSchemas() throws Exception {
         for (String pluginId : new String[]{
                 "system_plugin_oidc", "system_plugin_password",
-                "system_plugin_saml", "system_plugin_email_code"}) {
+                "system_plugin_saml", "system_plugin_email_code",
+                "system_plugin_sms_code"}) {
             PluginConfigSchema schema = parse(
                     "META-INF/authentication-plugin/" + pluginId + "/schema.json", pluginId);
             assertThat(schema.pluginId()).isEqualTo(pluginId);

@@ -69,6 +69,12 @@ public enum ErrorCode {
     EMAIL_SEND_FAILED("EMAIL_SEND_FAILED", "Failed to send verification email"),
     /** 邮箱地址格式非法。 */
     INVALID_EMAIL_ADDRESS("INVALID_EMAIL_ADDRESS", "Invalid email address"),
+    /** 手机号格式非法。 */
+    INVALID_PHONE_NUMBER("INVALID_PHONE_NUMBER", "Invalid phone number"),
+    /** 短信发送失败。 */
+    SMS_SEND_FAILED("SMS_SEND_FAILED", "Failed to send verification SMS"),
+    /** 短信发送限额耗尽。 */
+    SMS_SEND_LIMIT_EXCEEDED("SMS_SEND_LIMIT_EXCEEDED", "SMS send limit exceeded"),
     /** 应用权限校验未通过；当前应用权限校验尚未实现，全仓无引用，属预留错误码。 */
     APPLICATION_PERMISSION_DENIED("APPLICATION_PERMISSION_DENIED", "Application permission denied"),
     /** CSRF 令牌缺失或与服务端不一致。 */
@@ -113,6 +119,26 @@ public enum ErrorCode {
     INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG("INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG", "Invalid application plugin instance configuration"),
     /** 应用插件实例已停用，当前操作不允许。 */
     APPLICATION_PLUGIN_INSTANCE_DISABLED("APPLICATION_PLUGIN_INSTANCE_DISABLED", "Application plugin instance is disabled"),
+    /** 通知插件未注册。 */
+    NOTIFICATION_PLUGIN_NOT_FOUND("NOTIFICATION_PLUGIN_NOT_FOUND", "Notification plugin not found"),
+    /** 通知源实例不存在。 */
+    NOTIFICATION_SOURCE_NOT_FOUND("NOTIFICATION_SOURCE_NOT_FOUND", "Notification source not found"),
+    /** 通知源实例业务标识已存在。 */
+    NOTIFICATION_SOURCE_ALREADY_EXISTS("NOTIFICATION_SOURCE_ALREADY_EXISTS", "Notification source already exists"),
+    /** 通知源实例业务标识格式非法。 */
+    INVALID_NOTIFICATION_SOURCE_ID("INVALID_NOTIFICATION_SOURCE_ID", "Invalid notification source ID"),
+    /** 通知源实例配置非法。 */
+    INVALID_NOTIFICATION_SOURCE_CONFIG("INVALID_NOTIFICATION_SOURCE_CONFIG", "Invalid notification source configuration"),
+    /** 同一通知插件已有启用实例，不能再次启用。 */
+    NOTIFICATION_SOURCE_ALREADY_ENABLED("NOTIFICATION_SOURCE_ALREADY_ENABLED", "Another notification source of this plugin is already enabled"),
+    /** 指定插件当前没有启用实例。 */
+    NOTIFICATION_SOURCE_NOT_ENABLED("NOTIFICATION_SOURCE_NOT_ENABLED", "Notification source is not enabled"),
+    /** 未配置全局默认通知插件。 */
+    NOTIFICATION_DEFAULT_NOT_CONFIGURED("NOTIFICATION_DEFAULT_NOT_CONFIGURED", "Default notification source is not configured"),
+    /** 通知发送失败。 */
+    NOTIFICATION_SEND_FAILED("NOTIFICATION_SEND_FAILED", "Failed to send notification"),
+    /** 通知收件人格式非法。 */
+    INVALID_NOTIFICATION_RECIPIENT("INVALID_NOTIFICATION_RECIPIENT", "Invalid notification recipient"),
     /** 服务内部错误。 */
     INTERNAL_ERROR("INTERNAL_ERROR", "Internal server error");
 

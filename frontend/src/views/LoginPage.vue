@@ -205,7 +205,7 @@ async function onSelectInstance(src) {
     // 记录当前标签页发起的 trace，回调页与内联表单页据此拒绝串流程。
     saveAuthTraceId(data.traceId)
 
-    // 入口页由插件决定：密码插件返回 /password，邮箱插件返回 /email-code。
+    // 入口页由插件决定：密码/邮箱/短信插件分别返回 /password、/email-code、/sms-code。
     if (!data.locationURL) {
       throw new Error('Authentication did not return an entry location URL')
     }

@@ -99,7 +99,7 @@ public class AuthenticateController {
         }
 
         int resendAfterSeconds = completionService.requestVerificationCode(
-                verificationCodePlugin, auth, request.getTraceId(), request.getEmail());
+                verificationCodePlugin, auth, request.getTraceId(), request.getDestination());
         return ApiResult.ok(new SendVerificationCodeResponse(resendAfterSeconds));
     }
 
@@ -120,7 +120,7 @@ public class AuthenticateController {
         }
 
         AuthResult result = completionService.completeVerificationCode(
-                verificationCodePlugin, auth, request.getTraceId(), request.getEmail(), request.getCode());
+                verificationCodePlugin, auth, request.getTraceId(), request.getDestination(), request.getCode());
         if (!result.isSuccess()) {
             return ApiResult.error(result.getErrorCode(), result.getErrorMessage());
         }

@@ -44,5 +44,10 @@ public final class UserDirectorySchemaInitializer implements InitializingBean {
                 CREATE UNIQUE INDEX IF NOT EXISTS idx_ud_account_email
                     ON ud_account(email) WHERE email IS NOT NULL
                 """).update();
+        // 手机号验证码按手机号定位账号，非空手机号必须唯一；空手机号仍可多条。
+        jdbcClient.sql("""
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_ud_account_phone
+                    ON ud_account(phone) WHERE phone IS NOT NULL
+                """).update();
     }
 }

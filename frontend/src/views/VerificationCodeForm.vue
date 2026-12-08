@@ -1,25 +1,25 @@
 <template>
   <div class="page-center">
     <div class="card">
-      <h1 class="card-title">Email Verification</h1>
+      <h1 class="card-title">{{ config.title }}</h1>
       <p class="card-subtitle">
-        {{ step === 'email'
-          ? 'Enter your email to receive a one-time code'
-          : `Enter the code sent to ${email}` }}
+        {{ step === 'destination'
+          ? config.sendHint
+          : config.verifyHint(destination) }}
       </p>
 
       <div v-if="error" class="msg-error">{{ error }}</div>
 
-      <form v-if="step === 'email'" @submit.prevent="onSend">
+      <form v-if="step === 'destination'" @submit.prevent="onSend">
         <div class="form-group">
-          <label class="form-label" for="email">Email</label>
+          <label class="form-label" for="destination">{{ config.destinationLabel }}</label>
           <input
-            id="email"
-            v-model="email"
+            id="destination"
+            v-model="destination"
             class="form-input"
-            type="email"
-            placeholder="Enter your email"
-            autocomplete="email"
+            :type="config.destinationType"
+            :placeholder="config.destinationPlaceholder"
+            :autocomplete="config.destinationAutocomplete"
             required
           />
         </div>
@@ -27,7 +27,7 @@
         <button
           type="submit"
           class="btn btn-primary"
-          :disabled="sending || !email"
+          :disabled="sending || !destination"
         >
           <span v-if="sending" class="spinner" style="width:18px;height:18px;border-width:2px;"></span>
           {{ sending ? 'Sending…' : 'Send Code' }}
@@ -45,7 +45,7 @@
             inputmode="numeric"
             pattern="[0-9]*"
             maxlength="10"
-            placeholder="Enter the code from your email"
+            :placeholder="config.codePlaceholder"
             autocomplete="one-time-code"
             required
           />
@@ -69,8 +69,8 @@
           >
             {{ resendAfter > 0 ? `Resend code in ${resendAfter}s` : 'Resend code' }}
           </button>
-          <button type="button" class="btn btn-ghost" @click="changeEmail">
-            Use a different email
+          <button type="button" class="btn btn-ghost" @click="changeDestination">
+            {{ config.changeLabel }}
           </button>
         </div>
       </form>
@@ -93,15 +93,50 @@ import {
 } from '../utils/storage.js'
 import { handleCsrdRedirect } from '../utils/csrd.js'
 
+const props = defineProps({
+  channel: {
+    type: String,
+    default: 'email'
+  }
+})
+
+const CHANNELS = {
+  email: {
+    title: 'Email Verification',
+    destinationLabel: 'Email',
+    destinationType: 'email',
+    destinationPlaceholder: 'Enter your email',
+    destinationAutocomplete: 'email',
+    sendHint: 'Enter your email to receive a one-time code',
+    verifyHint: (value) => `Enter the code sent to ${value}`,
+    codePlaceholder: 'Enter the code from your email',
+    changeLabel: 'Use a different email',
+    mismatchError: 'This email form does not match the authentication trace started in this tab.'
+  },
+  sms: {
+    title: 'SMS Verification',
+    destinationLabel: 'Phone number',
+    destinationType: 'tel',
+    destinationPlaceholder: 'Enter your phone number',
+    destinationAutocomplete: 'tel',
+    sendHint: 'Enter your phone number to receive a one-time code',
+    verifyHint: (value) => `Enter the code sent to ${value}`,
+    codePlaceholder: 'Enter the code from your SMS',
+    changeLabel: 'Use a different phone number',
+    mismatchError: 'This SMS form does not match the authentication trace started in this tab.'
+  }
+}
+
+const config = CHANNELS[props.channel] || CHANNELS.email
 const route = useRoute()
 const router = useRouter()
 
 const traceId = route.query.traceId
 const authenticationPluginInstanceId = route.query.authenticationPluginInstanceId
 
-const email = ref('')
+const destination = ref('')
 const code = ref('')
-const step = ref('email')
+const step = ref('destination')
 const error = ref('')
 const sending = ref(false)
 const verifying = ref(false)
@@ -111,7 +146,7 @@ let cooldownTimer = null
 if (!traceId || !authenticationPluginInstanceId) {
   error.value = 'Missing traceId or authenticationPluginInstanceId — go back and select an authentication plugin instance.'
 } else if (traceId !== getAuthTraceId()) {
-  error.value = 'This email form does not match the authentication trace started in this tab.'
+  error.value = config.mismatchError
 }
 
 async function onSend() {
@@ -121,7 +156,7 @@ async function onSend() {
   try {
     const res = await sendVerificationCode({
       traceId,
-      email: email.value.trim(),
+      destination: destination.value.trim(),
       authenticationPluginInstanceId
     })
     const payload = res.data?.data || res.data
@@ -146,7 +181,7 @@ async function onResend() {
   try {
     const res = await sendVerificationCode({
       traceId,
-      email: email.value.trim(),
+      destination: destination.value.trim(),
       authenticationPluginInstanceId
     })
     const payload = res.data?.data || res.data
@@ -170,7 +205,7 @@ async function onVerify() {
   try {
     const res = await validateVerificationCode({
       traceId,
-      email: email.value.trim(),
+      destination: destination.value.trim(),
       code: code.value.trim(),
       authenticationPluginInstanceId
     })
@@ -205,7 +240,7 @@ async function onVerify() {
       router.push({ path: '/login', query: { loginStateId } })
     }
   } catch (err) {
-    console.error('[EmailCodeForm] submit error:', err)
+    console.error('[VerificationCodeForm] submit error:', err)
     const respData = err.response?.data
     error.value = respData?.message || err.message || 'Verification failed'
   } finally {
@@ -219,7 +254,7 @@ function validateFlow() {
     return false
   }
   if (traceId !== getAuthTraceId()) {
-    error.value = 'This email form does not match the authentication trace started in this tab.'
+    error.value = config.mismatchError
     return false
   }
   return true
@@ -241,8 +276,8 @@ function startCooldown(seconds) {
   }, 1000)
 }
 
-function changeEmail() {
-  step.value = 'email'
+function changeDestination() {
+  step.value = 'destination'
   code.value = ''
   error.value = ''
 }

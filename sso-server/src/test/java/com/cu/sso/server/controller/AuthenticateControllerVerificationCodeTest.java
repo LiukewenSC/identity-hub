@@ -69,7 +69,7 @@ class AuthenticateControllerVerificationCodeTest {
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/send_verification_code")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"traceId\":\"trace-1\",\"email\":\"user@example.com\"}"))
+                        .content("{\"traceId\":\"trace-1\",\"destination\":\"user@example.com\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.resendAfterSeconds").value(60));
@@ -86,7 +86,7 @@ class AuthenticateControllerVerificationCodeTest {
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/send_verification_code")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"traceId\":\"trace-1\",\"email\":\"user@example.com\"}"))
+                        .content("{\"traceId\":\"trace-1\",\"destination\":\"user@example.com\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("LOGIN_TRACE_ID_EXPIRED"));
 
@@ -101,7 +101,7 @@ class AuthenticateControllerVerificationCodeTest {
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/send_verification_code")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"traceId\":\"trace-1\",\"email\":\"user@example.com\"}"))
+                        .content("{\"traceId\":\"trace-1\",\"destination\":\"user@example.com\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("PLUGIN_TYPE_MISMATCH"));
     }
@@ -113,7 +113,7 @@ class AuthenticateControllerVerificationCodeTest {
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/send_verification_code")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"traceId\":\"trace-1\",\"email\":\"user@example.com\"}"))
+                        .content("{\"traceId\":\"trace-1\",\"destination\":\"user@example.com\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("PLUGIN_NOT_FOUND"));
     }
@@ -127,7 +127,7 @@ class AuthenticateControllerVerificationCodeTest {
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/send_verification_code")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"traceId\":\"trace-1\",\"email\":\"user@example.com\"}"))
+                        .content("{\"traceId\":\"trace-1\",\"destination\":\"user@example.com\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_PLUGIN_INSTANCE_DISABLED"));
     }
@@ -142,7 +142,7 @@ class AuthenticateControllerVerificationCodeTest {
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/validate_verification_code")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"traceId\":\"trace-1\",\"email\":\"user@example.com\",\"code\":\"123456\"}"))
+                        .content("{\"traceId\":\"trace-1\",\"destination\":\"user@example.com\",\"code\":\"123456\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.traceId").value("trace-1"))
@@ -157,7 +157,7 @@ class AuthenticateControllerVerificationCodeTest {
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/validate_verification_code")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"traceId\":\"trace-1\",\"email\":\"user@example.com\",\"code\":\"000000\"}"))
+                        .content("{\"traceId\":\"trace-1\",\"destination\":\"user@example.com\",\"code\":\"000000\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("VERIFICATION_CODE_INVALID"));
@@ -174,7 +174,7 @@ class AuthenticateControllerVerificationCodeTest {
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/validate_verification_code")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"traceId\":\"trace-1\",\"email\":\"user@example.com\",\"code\":\"123456\"}"))
+                        .content("{\"traceId\":\"trace-1\",\"destination\":\"user@example.com\",\"code\":\"123456\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("LOGIN_TRACE_ID_EXPIRED"));
 

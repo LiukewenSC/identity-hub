@@ -28,5 +28,11 @@ class PluginErrorCodeTest {
                 PluginErrorCode.EMAIL_SEND_FAILED.getDefaultCode());
         assertEquals("INVALID_EMAIL_ADDRESS",
                 PluginErrorCode.INVALID_EMAIL_ADDRESS.getDefaultCode());
+        assertEquals("INVALID_PHONE_NUMBER",
+                PluginErrorCode.INVALID_PHONE_NUMBER.getDefaultCode());
+        assertEquals("SMS_SEND_FAILED",
+                PluginErrorCode.SMS_SEND_FAILED.getDefaultCode());
+        assertEquals("SMS_SEND_LIMIT_EXCEEDED",
+                PluginErrorCode.SMS_SEND_LIMIT_EXCEEDED.getDefaultCode());
     }
 }

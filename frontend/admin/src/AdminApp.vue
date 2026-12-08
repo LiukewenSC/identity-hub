@@ -3,7 +3,7 @@
     <header class="admin-header">
       <div>
         <h1>Identity Hub 管理面</h1>
-        <p>认证源与应用实例管理</p>
+        <p>认证源、应用实例与通知源管理</p>
       </div>
     </header>
 
@@ -42,13 +42,23 @@
           >
             应用管理
           </button>
+          <button
+            :class="['admin-tab', activeTab === 'notification' ? 'admin-tab-active' : '']"
+            @click="activeTab = 'notification'"
+          >
+            通知源管理
+          </button>
         </nav>
 
         <AuthenticationSourceView
           v-if="activeTab === 'authentication'"
           @auth-error="handleAuthError"
         />
-        <ApplicationPluginInstanceView v-else @auth-error="handleAuthError" />
+        <ApplicationPluginInstanceView
+          v-else-if="activeTab === 'application'"
+          @auth-error="handleAuthError"
+        />
+        <NotificationSourceView v-else @auth-error="handleAuthError" />
       </template>
     </template>
   </div>
@@ -58,6 +68,7 @@
 import { onMounted, ref } from 'vue'
 import ApplicationPluginInstanceView from './components/ApplicationPluginInstanceView.vue'
 import AuthenticationSourceView from './components/AuthenticationSourceView.vue'
+import NotificationSourceView from './components/NotificationSourceView.vue'
 import { clearToken, getToken, setToken } from './api.js'
 
 const activeTab = ref('authentication')

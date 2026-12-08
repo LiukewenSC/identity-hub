@@ -65,17 +65,17 @@ export function validatePassword({ traceId, username, password, authenticationPl
   )
 }
 
-export function sendVerificationCode({ traceId, email, authenticationPluginInstanceId }) {
+export function sendVerificationCode({ traceId, destination, authenticationPluginInstanceId }) {
   return http.post(
     withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/send_verification_code`),
-    { traceId, email }
+    { traceId, destination }
   )
 }
 
-export function validateVerificationCode({ traceId, email, code, authenticationPluginInstanceId }) {
+export function validateVerificationCode({ traceId, destination, code, authenticationPluginInstanceId }) {
   return http.post(
     withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/validate_verification_code`),
-    { traceId, email, code }
+    { traceId, destination, code }
   )
 }
 
