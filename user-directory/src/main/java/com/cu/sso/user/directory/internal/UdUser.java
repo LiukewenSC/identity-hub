@@ -1,12 +1,13 @@
 package com.cu.sso.user.directory.internal;
 
 /**
- * 用户账号内部实体：只在 user-directory 内部流转，不跨越模块边界。
+ * 用户账号内部领域对象：只在 user-directory 模块内流转，不跨越模块边界，
+ * 也不等同于 MyBatis 实体。
  *
  * @author kewen
  * @since 2026-12-06
  */
-final class UdUser {
+public final class UdUser {
 
     private final long id;
     private final String employeeNo;
@@ -19,8 +20,8 @@ final class UdUser {
     private final boolean locked;
     private final boolean archived;
 
-    UdUser(long id, String employeeNo, String username, String name, String nickName, String email,
-           String phone, boolean enabled, boolean locked, boolean archived) {
+    public UdUser(long id, String employeeNo, String username, String name, String nickName, String email,
+                  String phone, boolean enabled, boolean locked, boolean archived) {
         this.id = id;
         this.employeeNo = employeeNo;
         this.username = username;
@@ -33,28 +34,28 @@ final class UdUser {
         this.archived = archived;
     }
 
-    long getId() {
+    public long getId() {
         return id;
     }
 
-    String getEmployeeNo() {
+    public String getEmployeeNo() {
         return employeeNo;
     }
 
-    String getUsername() {
+    public String getUsername() {
         return username;
     }
 
-    String getName() {
+    public String getName() {
         return name;
     }
 
-    String getNickName() {
+    public String getNickName() {
         return nickName;
     }
 
     /** 显示名按昵称、姓名、用户名依次回退，避免调用方各自实现。 */
-    String getDisplayName() {
+    public String getDisplayName() {
         if (nickName != null && !nickName.isBlank()) {
             return nickName;
         }
@@ -64,23 +65,23 @@ final class UdUser {
         return username;
     }
 
-    String getEmail() {
+    public String getEmail() {
         return email;
     }
 
-    String getPhone() {
+    public String getPhone() {
         return phone;
     }
 
-    boolean isEnabled() {
+    public boolean isEnabled() {
         return enabled;
     }
 
-    boolean isLocked() {
+    public boolean isLocked() {
         return locked;
     }
 
-    boolean isArchived() {
+    public boolean isArchived() {
         return archived;
     }
 }

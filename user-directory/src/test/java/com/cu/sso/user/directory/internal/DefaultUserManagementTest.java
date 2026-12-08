@@ -16,6 +16,10 @@ import com.cu.sso.user.directory.internal.mapper.UdDeptMapper;
 import com.cu.sso.user.directory.internal.mapper.UdUserCredentialMapper;
 import com.cu.sso.user.directory.internal.mapper.UdUserDeptMapper;
 import com.cu.sso.user.directory.internal.mapper.UdUserMapper;
+import com.cu.sso.user.directory.internal.repository.MybatisOrganizationRepository;
+import com.cu.sso.user.directory.internal.repository.MybatisPasswordCredentialRepository;
+import com.cu.sso.user.directory.internal.repository.MybatisUdUserRepository;
+import com.cu.sso.user.directory.internal.repository.MybatisUserManagementRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.dao.DataAccessException;
@@ -294,18 +298,25 @@ class DefaultUserManagementTest {
         UdUserCredentialMapper credentialMapper = context.mapper(UdUserCredentialMapper.class);
         UdDeptMapper deptMapper = context.mapper(UdDeptMapper.class);
         UdUserDeptMapper userDeptMapper = context.mapper(UdUserDeptMapper.class);
+        MybatisUdUserRepository userRepository = new MybatisUdUserRepository(userMapper);
+        MybatisPasswordCredentialRepository credentialRepository =
+                new MybatisPasswordCredentialRepository(credentialMapper, userMapper);
+        MybatisUserManagementRepository userManagementRepository =
+                new MybatisUserManagementRepository(userMapper, credentialMapper, userDeptMapper);
+        MybatisOrganizationRepository organizationRepository =
+                new MybatisOrganizationRepository(deptMapper, userDeptMapper);
         PasswordCredentialManager credentialManager = new DefaultPasswordCredentialManager(
-                credentialMapper, userMapper, encoder);
+                credentialRepository, encoder);
         UserManagement userManagement = new DefaultUserManagement(
-                userMapper, credentialMapper, deptMapper, userDeptMapper, credentialManager, transactionManager);
+                userManagementRepository, organizationRepository, credentialManager, transactionManager);
         OrganizationManagement organizationManagement = new DefaultOrganizationManagement(
-                deptMapper, userDeptMapper, transactionManager);
+                organizationRepository, transactionManager);
         return new Fixture(
                 jdbcClient,
                 userManagement,
                 organizationManagement,
-                new DefaultUserDirectory(new MybatisUdUserRepository(userMapper)),
-                new MybatisPasswordCredentialStore(credentialMapper));
+                new DefaultUserDirectory(userRepository),
+                credentialRepository);
     }
 
     private PasswordEncoder encoder() {
@@ -319,6 +330,6 @@ class DefaultUserManagementTest {
 
     private record Fixture(JdbcClient jdbcClient, UserManagement userManagement,
                            OrganizationManagement organizationManagement,
-                           UserDirectory directory, MybatisPasswordCredentialStore credentialStore) {
+                           UserDirectory directory, MybatisPasswordCredentialRepository credentialStore) {
     }
 }

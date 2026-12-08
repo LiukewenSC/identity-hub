@@ -2,6 +2,8 @@ package com.cu.sso.user.directory.internal;
 
 import com.cu.sso.user.directory.PasswordCredential;
 import com.cu.sso.user.directory.internal.mapper.UdUserCredentialMapper;
+import com.cu.sso.user.directory.internal.mapper.UdUserMapper;
+import com.cu.sso.user.directory.internal.repository.MybatisPasswordCredentialRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,12 +14,12 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 验证密码凭据读取只返回用户 ID、密码哈希和启用状态。
+ * 验证密码凭据仓储只返回用户 ID、密码哈希和启用状态。
  *
  * @author kewen
  * @since 2026-12-09
  */
-class MybatisPasswordCredentialStoreTest {
+class MybatisPasswordCredentialRepositoryTest {
 
     @TempDir
     Path tempDir;
@@ -37,14 +39,15 @@ class MybatisPasswordCredentialStoreTest {
                 VALUES (:userId, '{bcrypt}hash', 1, 1, 1)
                 """).param("userId", userId).update();
 
-        MybatisPasswordCredentialStore store = new MybatisPasswordCredentialStore(
-                context.mapper(UdUserCredentialMapper.class));
+        MybatisPasswordCredentialRepository repository = repository(context);
 
-        PasswordCredential credential = store.findByUserId(userId).orElseThrow();
+        PasswordCredential credential = repository.findByUserId(userId).orElseThrow();
         assertThat(credential.getUserId()).isEqualTo(userId);
         assertThat(credential.getPasswordHash()).isEqualTo("{bcrypt}hash");
         assertThat(credential.isEnabled()).isTrue();
-        assertThat(store.findByUserId(999L)).isEmpty();
+        assertThat(repository.findByUserId(999L)).isEmpty();
+        assertThat(repository.userExists(userId)).isTrue();
+        assertThat(repository.userExists(999L)).isFalse();
     }
 
     @Test
@@ -62,18 +65,21 @@ class MybatisPasswordCredentialStoreTest {
                 VALUES (:userId, NULL, 0, 1, 1)
                 """).param("userId", userId).update();
 
-        MybatisPasswordCredentialStore store = new MybatisPasswordCredentialStore(
-                context.mapper(UdUserCredentialMapper.class));
-
-        PasswordCredential credential = store.findByUserId(userId).orElseThrow();
+        PasswordCredential credential = repository(context).findByUserId(userId).orElseThrow();
         assertThat(credential.getPasswordHash()).isNull();
         assertThat(credential.isEnabled()).isFalse();
+    }
+
+    private MybatisPasswordCredentialRepository repository(MybatisTestSupport.Context context) {
+        return new MybatisPasswordCredentialRepository(
+                context.mapper(UdUserCredentialMapper.class),
+                context.mapper(UdUserMapper.class));
     }
 
     private MybatisTestSupport.Context context() {
         try {
             Path database = Files.createTempFile(tempDir, "ud-credential-store", ".db");
-            return MybatisTestSupport.sqlite(database, UdUserCredentialMapper.class);
+            return MybatisTestSupport.sqlite(database, UdUserMapper.class, UdUserCredentialMapper.class);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

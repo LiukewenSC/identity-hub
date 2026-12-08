@@ -2,6 +2,7 @@ package com.cu.sso.user.directory.internal;
 
 import com.cu.sso.user.directory.UserDirectory;
 import com.cu.sso.user.directory.UserView;
+import com.cu.sso.user.directory.internal.repository.UdUserRepository;
 
 import java.util.Optional;
 

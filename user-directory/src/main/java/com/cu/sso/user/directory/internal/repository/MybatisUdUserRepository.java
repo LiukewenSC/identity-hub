@@ -1,14 +1,16 @@
-package com.cu.sso.user.directory.internal;
+package com.cu.sso.user.directory.internal.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.cu.sso.user.directory.internal.UdUser;
 import com.cu.sso.user.directory.internal.entity.UdUserEntity;
 import com.cu.sso.user.directory.internal.mapper.UdUserMapper;
 
 import java.util.Optional;
 
 /**
- * 用户账号仓储的 MyBatis-Plus 实现：只允许 user-directory 内部使用。
+ * 用户账号仓储的 MyBatis-Plus 实现：实体只在本类内部使用，
+ * 向上只返回 UdUser 领域对象。
  *
  * @author kewen
  * @since 2026-12-06

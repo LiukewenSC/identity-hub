@@ -2,6 +2,8 @@ package com.cu.sso.user.directory.internal;
 
 import com.cu.sso.user.directory.PasswordCredential;
 import com.cu.sso.user.directory.internal.mapper.UdUserCredentialMapper;
+import com.cu.sso.user.directory.internal.mapper.UdUserMapper;
+import com.cu.sso.user.directory.internal.repository.MybatisPasswordCredentialRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -39,8 +41,9 @@ class UserDirectorySeederTest {
         assertThat(count(jdbcClient, "ud_dept")).isEqualTo(4);
         assertThat(count(jdbcClient, "ud_user_dept")).isEqualTo(4);
 
-        MybatisPasswordCredentialStore credentialStore = new MybatisPasswordCredentialStore(
-                context.mapper(UdUserCredentialMapper.class));
+        MybatisPasswordCredentialRepository credentialStore = new MybatisPasswordCredentialRepository(
+                context.mapper(UdUserCredentialMapper.class),
+                context.mapper(UdUserMapper.class));
         PasswordEncoder encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
 
         long adminId = userId(jdbcClient, "E0001");
@@ -70,7 +73,7 @@ class UserDirectorySeederTest {
 
     private MybatisTestSupport.Context context() throws Exception {
         Path database = Files.createTempFile(tempDir, "ud-seed", ".db");
-        return MybatisTestSupport.sqlite(database, UdUserCredentialMapper.class);
+        return MybatisTestSupport.sqlite(database, UdUserMapper.class, UdUserCredentialMapper.class);
     }
 
     private int count(JdbcClient jdbcClient, String table) {

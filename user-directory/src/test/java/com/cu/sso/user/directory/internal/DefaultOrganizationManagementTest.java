@@ -9,6 +9,7 @@ import com.cu.sso.user.directory.UpdateDepartmentCommand;
 import com.cu.sso.user.directory.UserDirectoryException;
 import com.cu.sso.user.directory.internal.mapper.UdDeptMapper;
 import com.cu.sso.user.directory.internal.mapper.UdUserDeptMapper;
+import com.cu.sso.user.directory.internal.repository.MybatisOrganizationRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -134,8 +135,9 @@ class DefaultOrganizationManagementTest {
                 database, UdDeptMapper.class, UdUserDeptMapper.class);
         JdbcClient jdbcClient = context.jdbcClient();
         OrganizationManagement management = new DefaultOrganizationManagement(
-                context.mapper(UdDeptMapper.class),
-                context.mapper(UdUserDeptMapper.class),
+                new MybatisOrganizationRepository(
+                        context.mapper(UdDeptMapper.class),
+                        context.mapper(UdUserDeptMapper.class)),
                 new DataSourceTransactionManager(context.dataSource()));
         return new Fixture(jdbcClient, management);
     }

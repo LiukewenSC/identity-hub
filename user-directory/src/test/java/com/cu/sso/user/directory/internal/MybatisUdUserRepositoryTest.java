@@ -1,6 +1,7 @@
 package com.cu.sso.user.directory.internal;
 
 import com.cu.sso.user.directory.internal.mapper.UdUserMapper;
+import com.cu.sso.user.directory.internal.repository.MybatisUdUserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.dao.DataAccessException;

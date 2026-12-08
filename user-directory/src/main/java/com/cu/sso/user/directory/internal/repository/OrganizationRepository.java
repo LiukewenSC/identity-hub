@@ -1,0 +1,111 @@
+package com.cu.sso.user.directory.internal.repository;
+
+import com.cu.sso.user.directory.CreateDepartmentCommand;
+import com.cu.sso.user.directory.DepartmentDetail;
+import com.cu.sso.user.directory.DepartmentNode;
+import com.cu.sso.user.directory.DepartmentSummary;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 组织机构仓储：向业务层返回部门 DTO/BO，不返回 MyBatis 实体。
+ *
+ * @author kewen
+ * @since 2026-12-09
+ */
+public interface OrganizationRepository {
+
+    /**
+     * 查询部门树。
+     *
+     * @param includeArchived 是否包含已归档部门
+     * @return 根部门列表
+     */
+    List<DepartmentNode> tree(boolean includeArchived);
+
+    /**
+     * 查询扁平部门列表。
+     *
+     * @param includeArchived 是否包含已归档部门
+     * @return 部门列表
+     */
+    List<DepartmentSummary> list(boolean includeArchived);
+
+    /**
+     * 查询部门详情。
+     *
+     * @param id 部门 ID
+     * @return 部门详情；不存在时为空
+     */
+    Optional<DepartmentDetail> findDetail(long id);
+
+    /**
+     * 插入部门并返回自增主键。
+     *
+     * @param command 创建命令
+     * @param now     写入时间
+     * @return 新部门 ID
+     */
+    long createDepartment(CreateDepartmentCommand command, long now);
+
+    /**
+     * 更新部门名称、父部门和排序。
+     *
+     * @param id  部门 ID
+     * @param row 最终字段
+     * @param now 写入时间
+     */
+    void updateDepartment(long id, DepartmentUpdateRow row, long now);
+
+    /**
+     * 归档部门。
+     *
+     * @param id  部门 ID
+     * @param now 写入时间
+     */
+    void archiveDepartment(long id, long now);
+
+    /**
+     * 判断部门编码是否已存在。
+     *
+     * @param deptCode  部门编码
+     * @param excludeId 需要排除的部门 ID；为空表示不排除
+     * @return 是否冲突
+     */
+    boolean existsCode(String deptCode, Long excludeId);
+
+    /**
+     * 判断同一父部门下名称是否已存在。
+     *
+     * @param parentId  父部门 ID
+     * @param name      部门名称
+     * @param excludeId 需要排除的部门 ID；为空表示不排除
+     * @return 是否冲突
+     */
+    boolean existsSiblingName(long parentId, String name, Long excludeId);
+
+    /**
+     * 统计直接子部门数量。
+     *
+     * @param id 部门 ID
+     * @return 子部门数量
+     */
+    long countChildren(long id);
+
+    /**
+     * 统计关联用户数量。
+     *
+     * @param id 部门 ID
+     * @return 关联用户数量
+     */
+    long countUsers(long id);
+
+    /**
+     * 查询部门及其未归档后代 ID。
+     *
+     * @param deptId 起始部门 ID
+     * @return 部门 ID 列表
+     */
+    List<Long> findDeptIdsWithDescendants(long deptId);
+}

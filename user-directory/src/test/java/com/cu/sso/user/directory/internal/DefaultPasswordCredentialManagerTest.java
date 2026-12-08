@@ -2,6 +2,7 @@ package com.cu.sso.user.directory.internal;
 
 import com.cu.sso.user.directory.internal.mapper.UdUserCredentialMapper;
 import com.cu.sso.user.directory.internal.mapper.UdUserMapper;
+import com.cu.sso.user.directory.internal.repository.MybatisPasswordCredentialRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,7 +36,7 @@ class DefaultPasswordCredentialManagerTest {
         DefaultPasswordCredentialManager manager = manager(context, encoder);
 
         manager.setPassword(userId, "admin123");
-        MybatisPasswordCredentialStore store = store(context);
+        MybatisPasswordCredentialRepository store = store(context);
         assertThat(encoder.matches("admin123", store.findByUserId(userId).orElseThrow().getPasswordHash()))
                 .isTrue();
         assertThat(store.findByUserId(userId).orElseThrow().isEnabled()).isTrue();
@@ -59,7 +60,7 @@ class DefaultPasswordCredentialManagerTest {
                 context, PasswordEncoderFactories.createDelegatingPasswordEncoder());
         manager.setEnabled(userId, true);
 
-        MybatisPasswordCredentialStore store = store(context);
+        MybatisPasswordCredentialRepository store = store(context);
         assertThat(store.findByUserId(userId)).isPresent();
         assertThat(store.findByUserId(userId).orElseThrow().getPasswordHash()).isNull();
         assertThat(store.findByUserId(userId).orElseThrow().isEnabled()).isTrue();
@@ -84,14 +85,13 @@ class DefaultPasswordCredentialManagerTest {
 
     private DefaultPasswordCredentialManager manager(MybatisTestSupport.Context context,
                                                      PasswordEncoder encoder) {
-        return new DefaultPasswordCredentialManager(
-                context.mapper(UdUserCredentialMapper.class),
-                context.mapper(UdUserMapper.class),
-                encoder);
+        return new DefaultPasswordCredentialManager(store(context), encoder);
     }
 
-    private MybatisPasswordCredentialStore store(MybatisTestSupport.Context context) {
-        return new MybatisPasswordCredentialStore(context.mapper(UdUserCredentialMapper.class));
+    private MybatisPasswordCredentialRepository store(MybatisTestSupport.Context context) {
+        return new MybatisPasswordCredentialRepository(
+                context.mapper(UdUserCredentialMapper.class),
+                context.mapper(UdUserMapper.class));
     }
 
     private long insertUser(JdbcClient jdbcClient, String employeeNo, String username) {

@@ -1,9 +1,7 @@
 package com.cu.sso.user.directory.internal;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.cu.sso.user.directory.CreateUserCommand;
-import com.cu.sso.user.directory.DepartmentAssignment;
+import com.cu.sso.user.directory.DepartmentDetail;
 import com.cu.sso.user.directory.PasswordCredentialManager;
 import com.cu.sso.user.directory.UpdateUserCommand;
 import com.cu.sso.user.directory.UserDetail;
@@ -12,15 +10,13 @@ import com.cu.sso.user.directory.UserManagement;
 import com.cu.sso.user.directory.UserPage;
 import com.cu.sso.user.directory.UserQuery;
 import com.cu.sso.user.directory.UserSummary;
-import com.cu.sso.user.directory.internal.entity.UdDeptEntity;
-import com.cu.sso.user.directory.internal.entity.UdUserCredentialEntity;
-import com.cu.sso.user.directory.internal.entity.UdUserDeptEntity;
-import com.cu.sso.user.directory.internal.entity.UdUserEntity;
-import com.cu.sso.user.directory.internal.mapper.UserSummaryRow;
-import com.cu.sso.user.directory.internal.mapper.UdDeptMapper;
-import com.cu.sso.user.directory.internal.mapper.UdUserCredentialMapper;
-import com.cu.sso.user.directory.internal.mapper.UdUserDeptMapper;
-import com.cu.sso.user.directory.internal.mapper.UdUserMapper;
+import com.cu.sso.user.directory.internal.repository.OrganizationRepository;
+import com.cu.sso.user.directory.internal.repository.UserCreateRow;
+import com.cu.sso.user.directory.internal.repository.UserListCriteria;
+import com.cu.sso.user.directory.internal.repository.UserManagementRepository;
+import com.cu.sso.user.directory.internal.repository.UserProfileUpdate;
+import com.cu.sso.user.directory.internal.repository.UserStatus;
+import com.cu.sso.user.directory.internal.repository.UserUniqueField;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -34,7 +30,7 @@ import java.util.Set;
 
 /**
  * 用户管理的默认实现：账号、凭据、部门关系在同一事务内完成；
- * 参数校验、事务边界和错误码映射保留在本类，SQL 全部下沉到 Mapper。
+ * 业务校验和事务边界保留在本类，数据访问只通过仓储接口。
  *
  * @author kewen
  * @since 2026-12-08
@@ -45,26 +41,20 @@ public final class DefaultUserManagement implements UserManagement {
 
     private static final int MAX_PAGE_SIZE = 200;
 
-    private final UdUserMapper userMapper;
+    private final UserManagementRepository userRepository;
 
-    private final UdUserCredentialMapper credentialMapper;
-
-    private final UdDeptMapper deptMapper;
-
-    private final UdUserDeptMapper userDeptMapper;
+    private final OrganizationRepository organizationRepository;
 
     private final PasswordCredentialManager credentialManager;
 
     private final TransactionTemplate transactionTemplate;
 
-    public DefaultUserManagement(UdUserMapper userMapper, UdUserCredentialMapper credentialMapper,
-                                 UdDeptMapper deptMapper, UdUserDeptMapper userDeptMapper,
+    public DefaultUserManagement(UserManagementRepository userRepository,
+                                 OrganizationRepository organizationRepository,
                                  PasswordCredentialManager credentialManager,
                                  PlatformTransactionManager transactionManager) {
-        this.userMapper = userMapper;
-        this.credentialMapper = credentialMapper;
-        this.deptMapper = deptMapper;
-        this.userDeptMapper = userDeptMapper;
+        this.userRepository = userRepository;
+        this.organizationRepository = organizationRepository;
         this.credentialManager = credentialManager;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
@@ -78,7 +68,6 @@ public final class DefaultUserManagement implements UserManagement {
         int size = normalizeSize(normalized.size());
 
         String keyword = trimToNull(normalized.keyword());
-        String keywordPattern = keyword == null ? null : "%" + keyword + "%";
         List<Long> deptIds = null;
         if (normalized.deptId() != null) {
             deptIds = deptIds(normalized.deptId(), normalized.includeDescendants());
@@ -89,46 +78,28 @@ public final class DefaultUserManagement implements UserManagement {
         Integer enabled = normalized.enabled() == null ? null : (normalized.enabled() ? 1 : 0);
         Integer locked = normalized.locked() == null ? null : (normalized.locked() ? 1 : 0);
         int archived = Boolean.TRUE.equals(normalized.archived()) ? 1 : 0;
+        UserListCriteria criteria = new UserListCriteria(
+                keyword == null ? null : "%" + keyword + "%",
+                deptIds,
+                enabled,
+                locked,
+                archived);
 
-        long total = userMapper.countUsers(keywordPattern, deptIds, enabled, locked, archived);
+        long total = userRepository.countUsers(criteria);
         if (total == 0) {
             return new UserPage(List.of(), 0, page, size);
         }
 
         long offset = (long) (page - 1) * size;
-        List<UserSummary> items = userMapper.listUsers(
-                        keywordPattern, deptIds, enabled, locked, archived, size, offset)
-                .stream()
-                .map(this::toSummary)
-                .toList();
+        List<UserSummary> items = userRepository.findUsers(criteria, size, offset);
         return new UserPage(items, total, page, size);
     }
 
     @Override
     public UserDetail getUser(long id) {
-        UdUserEntity user = loadUser(id);
-        UdUserCredentialEntity credential = loadCredential(id);
-        List<DepartmentAssignment> departments = departments(id);
-        return new UserDetail(
-                user.getId(),
-                user.getEmployeeNo(),
-                user.getUsername(),
-                user.getName(),
-                user.getNickName(),
-                displayName(user.getName(), user.getNickName(), user.getUsername()),
-                user.getEmail(),
-                user.getPhone(),
-                user.getGender(),
-                user.isEnabled(),
-                user.isLocked(),
-                user.isArchived(),
-                departments,
-                credential != null && credential.getPassword() != null && !credential.getPassword().isBlank(),
-                credential != null && credential.isEnabled(),
-                credential == null ? null : credential.getPasswordExpiredTime(),
-                credential == null ? null : credential.getAccountLockedDeadline(),
-                user.getCreateTime(),
-                user.getUpdateTime());
+        return userRepository.findUserDetail(id)
+                .orElseThrow(() -> new UserDirectoryException(
+                        UserDirectoryException.Code.USER_NOT_FOUND, "id", "user not found"));
     }
 
     @Override
@@ -148,33 +119,20 @@ public final class DefaultUserManagement implements UserManagement {
         List<Long> partTimeDeptIds = normalizeIds(command.partTimeDeptIds());
 
         validateDepartments(command.primaryDeptId(), partTimeDeptIds);
-        requireNoUserConflict("employeeNo", employeeNo, null);
-        requireNoUserConflict("username", username, null);
+        requireNoUserConflict(UserUniqueField.EMPLOYEE_NO, employeeNo, null);
+        requireNoUserConflict(UserUniqueField.USERNAME, username, null);
         if (email != null) {
-            requireNoUserConflict("email", email, null);
+            requireNoUserConflict(UserUniqueField.EMAIL, email, null);
         }
         if (phone != null) {
-            requireNoUserConflict("phone", phone, null);
+            requireNoUserConflict(UserUniqueField.PHONE, phone, null);
         }
 
         long now = Instant.now().getEpochSecond();
         try {
             long id = Objects.requireNonNull(transactionTemplate.execute(status -> {
-                UdUserEntity user = new UdUserEntity();
-                user.setEmployeeNo(employeeNo);
-                user.setUsername(username);
-                user.setName(name);
-                user.setNickName(nickName);
-                user.setEmail(email);
-                user.setPhone(phone);
-                user.setGender(gender);
-                user.setEnabled(enabled);
-                user.setLocked(false);
-                user.setArchived(false);
-                user.setCreateTime(now);
-                user.setUpdateTime(now);
-                userMapper.insert(user);
-                long userId = user.getId();
+                long userId = userRepository.insertUser(new UserCreateRow(
+                        employeeNo, username, name, nickName, email, phone, gender, enabled, now, now));
                 if (password == null) {
                     credentialManager.setEnabled(userId, true);
                 } else {
@@ -194,7 +152,7 @@ public final class DefaultUserManagement implements UserManagement {
         if (command == null) {
             throw fieldError("request", "REQUIRED");
         }
-        loadUser(id);
+        requireUser(id);
         String username = requireText(command.username(), "username", 64);
         String name = trimToNull(command.name());
         String nickName = trimToNull(command.nickName());
@@ -204,29 +162,21 @@ public final class DefaultUserManagement implements UserManagement {
         List<Long> partTimeDeptIds = normalizeIds(command.partTimeDeptIds());
 
         validateDepartments(command.primaryDeptId(), partTimeDeptIds);
-        requireNoUserConflict("username", username, id);
+        requireNoUserConflict(UserUniqueField.USERNAME, username, id);
         if (email != null) {
-            requireNoUserConflict("email", email, id);
+            requireNoUserConflict(UserUniqueField.EMAIL, email, id);
         }
         if (phone != null) {
-            requireNoUserConflict("phone", phone, id);
+            requireNoUserConflict(UserUniqueField.PHONE, phone, id);
         }
 
         long now = Instant.now().getEpochSecond();
         try {
             transactionTemplate.executeWithoutResult(status -> {
-                userMapper.update(null, Wrappers.<UdUserEntity>lambdaUpdate()
-                        .eq(UdUserEntity::getId, id)
-                        .set(UdUserEntity::getUsername, username)
-                        .set(UdUserEntity::getName, name)
-                        .set(UdUserEntity::getNickName, nickName)
-                        .set(UdUserEntity::getEmail, email)
-                        .set(UdUserEntity::getPhone, phone)
-                        .set(UdUserEntity::getGender, gender)
-                        .set(UdUserEntity::getUpdateTime, now));
+                userRepository.updateUserProfile(id, new UserProfileUpdate(
+                        username, name, nickName, email, phone, gender, now));
                 // 部门集合整体替换，避免先删主部门再补造成中间态。
-                userDeptMapper.delete(Wrappers.<UdUserDeptEntity>lambdaQuery()
-                        .eq(UdUserDeptEntity::getUserId, id));
+                userRepository.deleteUserDepartments(id);
                 insertDepartments(id, command.primaryDeptId(), partTimeDeptIds, now);
             });
         } catch (DataAccessException e) {
@@ -237,22 +187,22 @@ public final class DefaultUserManagement implements UserManagement {
 
     @Override
     public UserDetail setEnabled(long id, boolean enabled) {
-        return updateStatus(id, UdUserEntity::isEnabled, enabled);
+        return updateStatus(id, UserStatus.ENABLED, enabled);
     }
 
     @Override
     public UserDetail setLocked(long id, boolean locked) {
-        return updateStatus(id, UdUserEntity::isLocked, locked);
+        return updateStatus(id, UserStatus.LOCKED, locked);
     }
 
     @Override
     public UserDetail setArchived(long id, boolean archived) {
-        return updateStatus(id, UdUserEntity::isArchived, archived);
+        return updateStatus(id, UserStatus.ARCHIVED, archived);
     }
 
     @Override
     public void resetPassword(long id, String newPassword) {
-        loadUser(id);
+        requireUser(id);
         if (newPassword == null || newPassword.isBlank()) {
             throw fieldError("password", "REQUIRED");
         }
@@ -261,37 +211,23 @@ public final class DefaultUserManagement implements UserManagement {
 
     @Override
     public void setCredentialEnabled(long id, boolean enabled) {
-        loadUser(id);
+        requireUser(id);
         credentialManager.setEnabled(id, enabled);
     }
 
     /** 三个状态字段共用同一条更新路径，避免各自漏掉用户存在性校验。 */
-    private UserDetail updateStatus(long id, SFunction<UdUserEntity, ?> column, boolean value) {
-        loadUser(id);
-        long now = Instant.now().getEpochSecond();
-        transactionTemplate.executeWithoutResult(status -> userMapper.update(null,
-                Wrappers.<UdUserEntity>lambdaUpdate()
-                        .eq(UdUserEntity::getId, id)
-                        .set(column, value)
-                        .set(UdUserEntity::getUpdateTime, now)));
+    private UserDetail updateStatus(long id, UserStatus status, boolean value) {
+        requireUser(id);
+        transactionTemplate.executeWithoutResult(transactionStatus ->
+                userRepository.updateStatus(id, status, value));
         return getUser(id);
     }
 
     private void insertDepartments(long userId, long primaryDeptId, List<Long> partTimeDeptIds, long now) {
-        insertDepartment(userId, primaryDeptId, true, now);
+        userRepository.insertUserDepartment(userId, primaryDeptId, true, now);
         for (Long deptId : partTimeDeptIds) {
-            insertDepartment(userId, deptId, false, now);
+            userRepository.insertUserDepartment(userId, deptId, false, now);
         }
-    }
-
-    private void insertDepartment(long userId, long deptId, boolean primary, long now) {
-        UdUserDeptEntity entity = new UdUserDeptEntity();
-        entity.setUserId(userId);
-        entity.setDeptId(deptId);
-        entity.setPrimaryAssignment(primary);
-        entity.setCreateTime(now);
-        entity.setUpdateTime(now);
-        userDeptMapper.insert(entity);
     }
 
     private void validateDepartments(long primaryDeptId, List<Long> partTimeDeptIds) {
@@ -307,102 +243,44 @@ public final class DefaultUserManagement implements UserManagement {
             }
         }
         for (Long deptId : allIds) {
-            UdDeptEntity dept = loadDept(deptId);
-            if (dept.isArchived()) {
+            DepartmentDetail dept = organizationRepository.findDetail(deptId).orElseThrow(() ->
+                    new UserDirectoryException(
+                            UserDirectoryException.Code.DEPARTMENT_NOT_FOUND, "deptId", "department not found"));
+            if (dept.archived()) {
                 throw new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_NOT_FOUND,
                         "deptId", "department is archived");
             }
         }
     }
 
-    private UdDeptEntity loadDept(long id) {
-        UdDeptEntity dept = deptMapper.selectById(id);
-        if (dept == null) {
-            throw new UserDirectoryException(
-                    UserDirectoryException.Code.DEPARTMENT_NOT_FOUND, "deptId", "department not found");
-        }
-        return dept;
-    }
-
-    private UdUserEntity loadUser(long id) {
-        UdUserEntity user = userMapper.selectById(id);
-        if (user == null) {
-            throw new UserDirectoryException(
-                    UserDirectoryException.Code.USER_NOT_FOUND, "id", "user not found");
-        }
-        return user;
-    }
-
-    private UdUserCredentialEntity loadCredential(long userId) {
-        return credentialMapper.selectOne(Wrappers.<UdUserCredentialEntity>lambdaQuery()
-                .eq(UdUserCredentialEntity::getUserId, userId));
-    }
-
-    private List<DepartmentAssignment> departments(long userId) {
-        return userDeptMapper.findAssignments(userId).stream()
-                .map(row -> new DepartmentAssignment(
-                        row.getId(),
-                        row.getDeptCode(),
-                        row.getDeptName(),
-                        row.isPrimaryFlag()))
-                .toList();
-    }
-
     private List<Long> deptIds(long deptId, boolean includeDescendants) {
         if (!includeDescendants) {
             return List.of(deptId);
         }
-        return deptMapper.findDeptIdsWithDescendants(deptId);
+        return organizationRepository.findDeptIdsWithDescendants(deptId);
     }
 
-    private void requireNoUserConflict(String field, String value, Long excludeId) {
-        long count = switch (field) {
-            case "employeeNo" -> countBy(UdUserEntity::getEmployeeNo, value, excludeId);
-            case "username" -> countBy(UdUserEntity::getUsername, value, excludeId);
-            case "email" -> countBy(UdUserEntity::getEmail, value, excludeId);
-            case "phone" -> countBy(UdUserEntity::getPhone, value, excludeId);
-            default -> throw new IllegalArgumentException("unsupported unique field");
-        };
-        if (count > 0) {
+    private void requireNoUserConflict(UserUniqueField field, String value, Long excludeId) {
+        if (userRepository.existsByUniqueField(field, value, excludeId)) {
             throw new UserDirectoryException(UserDirectoryException.Code.USER_ALREADY_EXISTS,
-                    field, field + " already exists");
+                    fieldName(field), fieldName(field) + " already exists");
         }
     }
 
-    private long countBy(SFunction<UdUserEntity, ?> column, String value, Long excludeId) {
-        return userMapper.selectCount(Wrappers.<UdUserEntity>lambdaQuery()
-                .eq(column, value)
-                .ne(excludeId != null, UdUserEntity::getId, excludeId));
+    private String fieldName(UserUniqueField field) {
+        return switch (field) {
+            case EMPLOYEE_NO -> "employeeNo";
+            case USERNAME -> "username";
+            case EMAIL -> "email";
+            case PHONE -> "phone";
+        };
     }
 
-    private UserSummary toSummary(UserSummaryRow row) {
-        return new UserSummary(
-                row.getId(),
-                row.getEmployeeNo(),
-                row.getUsername(),
-                row.getName(),
-                row.getNickName(),
-                displayName(row.getName(), row.getNickName(), row.getUsername()),
-                row.getEmail(),
-                row.getPhone(),
-                row.getGender(),
-                row.isEnabled(),
-                row.isLocked(),
-                row.isArchived(),
-                row.getPrimaryDeptId(),
-                row.getPrimaryDeptCode(),
-                row.getPrimaryDeptName(),
-                row.getPartTimeCount());
-    }
-
-    private String displayName(String name, String nickName, String username) {
-        if (nickName != null && !nickName.isBlank()) {
-            return nickName;
+    private void requireUser(long id) {
+        if (!userRepository.existsById(id)) {
+            throw new UserDirectoryException(UserDirectoryException.Code.USER_NOT_FOUND,
+                    "id", "user not found");
         }
-        if (name != null && !name.isBlank()) {
-            return name;
-        }
-        return username;
     }
 
     private List<Long> normalizeIds(List<Long> ids) {

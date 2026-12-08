@@ -1,14 +1,16 @@
-package com.cu.sso.user.directory.internal;
+package com.cu.sso.user.directory.internal.repository;
+
+import com.cu.sso.user.directory.internal.UdUser;
 
 import java.util.Optional;
 
 /**
- * 用户账号仓储：user-directory 内部数据访问接口。
+ * 用户账号仓储：返回内部领域对象，不向业务层暴露 MyBatis 实体。
  *
  * @author kewen
  * @since 2026-12-06
  */
-interface UdUserRepository {
+public interface UdUserRepository {
 
     Optional<UdUser> findById(long id);
 
