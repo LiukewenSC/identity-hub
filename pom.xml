@@ -21,6 +21,7 @@
     <properties>
         <java.version>21</java.version>
         <opensaml.version>5.2.3</opensaml.version>
+        <mybatis-plus.version>3.5.19</mybatis-plus.version>
     </properties>
 
     <modules>

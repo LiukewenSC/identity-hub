@@ -19,17 +19,19 @@ import com.cu.sso.server.admin.notification.schema.NotificationPluginConfigSchem
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.controller.GlobalExceptionHandler;
 import com.cu.sso.server.notification.NotificationService;
-import com.cu.sso.server.repository.impl.JdbcNotificationPluginInstanceRepository;
-import com.cu.sso.server.repository.impl.JdbcNotificationSettingRepository;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import com.cu.sso.server.repository.MybatisTestSupport;
+import com.cu.sso.server.repository.NotificationPluginInstanceRepository;
+import com.cu.sso.server.repository.NotificationSettingRepository;
+import com.cu.sso.server.repository.impl.MybatisNotificationPluginInstanceRepository;
+import com.cu.sso.server.repository.impl.MybatisNotificationSettingRepository;
+import com.cu.sso.server.repository.mybatis.mapper.NotificationPluginInstanceMapper;
+import com.cu.sso.server.repository.mybatis.mapper.NotificationSettingMapper;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.ObjectMapper;
 
+import javax.sql.DataSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -52,15 +54,14 @@ public final class NotificationAdminTestFixture {
 
     public static Context context(Path tempDir) throws Exception {
         Path database = Files.createTempFile(tempDir, "notification-admin", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        new ResourceDatabasePopulator(new ClassPathResource("db/schema.sql")).execute(dataSource);
-        JdbcClient jdbcClient = JdbcClient.create(dataSource);
-
-        JdbcNotificationPluginInstanceRepository instanceRepository =
-                new JdbcNotificationPluginInstanceRepository(jdbcClient);
-        JdbcNotificationSettingRepository settingRepository =
-                new JdbcNotificationSettingRepository(jdbcClient);
+        MybatisTestSupport.Context mybatis = MybatisTestSupport.sqlite(
+                database, NotificationPluginInstanceMapper.class, NotificationSettingMapper.class);
+        NotificationPluginInstanceRepository instanceRepository =
+                new MybatisNotificationPluginInstanceRepository(
+                        mybatis.mapper(NotificationPluginInstanceMapper.class));
+        NotificationSettingRepository settingRepository =
+                new MybatisNotificationSettingRepository(
+                        mybatis.mapper(NotificationSettingMapper.class));
 
         FakeEmailSender emailSender = new FakeEmailSender();
         FakeSmsSender smsSender = new FakeSmsSender();
@@ -72,14 +73,14 @@ public final class NotificationAdminTestFixture {
         PluginConfigAttributesCodec codec = new PluginConfigAttributesCodec(MAPPER);
         NotificationService notificationService = new NotificationService(
                 registry, instanceRepository, settingRepository,
-                new DataSourceTransactionManager(dataSource));
+                new DataSourceTransactionManager(mybatis.dataSource()));
         NotificationSourceAdminService adminService = new NotificationSourceAdminService(
                 instanceRepository, settingRepository, registry, schemaCatalog, codec, notificationService);
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new NotificationSourceAdminController(adminService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
 
-        return new Context(dataSource, instanceRepository, settingRepository, registry,
+        return new Context(mybatis.dataSource(), instanceRepository, settingRepository, registry,
                 schemaCatalog, adminService, notificationService, emailSender, smsSender, mvc);
     }
 
@@ -132,9 +133,9 @@ public final class NotificationAdminTestFixture {
 
     /** 一次测试所需的完整上下文。 */
     public record Context(
-            DriverManagerDataSource dataSource,
-            JdbcNotificationPluginInstanceRepository instanceRepository,
-            JdbcNotificationSettingRepository settingRepository,
+            DataSource dataSource,
+            NotificationPluginInstanceRepository instanceRepository,
+            NotificationSettingRepository settingRepository,
             NotificationPluginRegistry registry,
             NotificationPluginConfigSchemaCatalog schemaCatalog,
             NotificationSourceAdminService adminService,

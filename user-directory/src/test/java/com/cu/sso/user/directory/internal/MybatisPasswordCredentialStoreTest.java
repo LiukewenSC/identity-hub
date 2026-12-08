@@ -1,0 +1,81 @@
+package com.cu.sso.user.directory.internal;
+
+import com.cu.sso.user.directory.PasswordCredential;
+import com.cu.sso.user.directory.internal.mapper.UdUserCredentialMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 验证密码凭据读取只返回用户 ID、密码哈希和启用状态。
+ *
+ * @author kewen
+ * @since 2026-12-09
+ */
+class MybatisPasswordCredentialStoreTest {
+
+    @TempDir
+    Path tempDir;
+
+    @Test
+    void readsCredentialByUserId() {
+        MybatisTestSupport.Context context = context();
+        JdbcClient jdbcClient = context.jdbcClient();
+        jdbcClient.sql("""
+                INSERT INTO ud_user (employee_no, username, create_time, update_time)
+                VALUES ('E0001', 'admin', 1, 1)
+                """).update();
+        long userId = jdbcClient.sql("SELECT id FROM ud_user WHERE employee_no = 'E0001'")
+                .query(Long.class).single();
+        jdbcClient.sql("""
+                INSERT INTO ud_user_credential (user_id, password, enabled, create_time, update_time)
+                VALUES (:userId, '{bcrypt}hash', 1, 1, 1)
+                """).param("userId", userId).update();
+
+        MybatisPasswordCredentialStore store = new MybatisPasswordCredentialStore(
+                context.mapper(UdUserCredentialMapper.class));
+
+        PasswordCredential credential = store.findByUserId(userId).orElseThrow();
+        assertThat(credential.getUserId()).isEqualTo(userId);
+        assertThat(credential.getPasswordHash()).isEqualTo("{bcrypt}hash");
+        assertThat(credential.isEnabled()).isTrue();
+        assertThat(store.findByUserId(999L)).isEmpty();
+    }
+
+    @Test
+    void returnsEmptyPasswordWhenCredentialHasNoPassword() {
+        MybatisTestSupport.Context context = context();
+        JdbcClient jdbcClient = context.jdbcClient();
+        jdbcClient.sql("""
+                INSERT INTO ud_user (employee_no, username, create_time, update_time)
+                VALUES ('E0002', 'user1', 1, 1)
+                """).update();
+        long userId = jdbcClient.sql("SELECT id FROM ud_user WHERE employee_no = 'E0002'")
+                .query(Long.class).single();
+        jdbcClient.sql("""
+                INSERT INTO ud_user_credential (user_id, password, enabled, create_time, update_time)
+                VALUES (:userId, NULL, 0, 1, 1)
+                """).param("userId", userId).update();
+
+        MybatisPasswordCredentialStore store = new MybatisPasswordCredentialStore(
+                context.mapper(UdUserCredentialMapper.class));
+
+        PasswordCredential credential = store.findByUserId(userId).orElseThrow();
+        assertThat(credential.getPasswordHash()).isNull();
+        assertThat(credential.isEnabled()).isFalse();
+    }
+
+    private MybatisTestSupport.Context context() {
+        try {
+            Path database = Files.createTempFile(tempDir, "ud-credential-store", ".db");
+            return MybatisTestSupport.sqlite(database, UdUserCredentialMapper.class);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

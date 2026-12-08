@@ -1,12 +1,11 @@
 package com.cu.sso.server.config;
 
-import com.cu.sso.server.repository.impl.JdbcAuthenticationPluginInstanceRepository;
+import com.cu.sso.server.repository.MybatisTestSupport;
+import com.cu.sso.server.repository.impl.MybatisAuthenticationPluginInstanceRepository;
+import com.cu.sso.server.repository.mybatis.mapper.AuthenticationPluginInstanceMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,25 +25,16 @@ class DataInitializerTest {
 
     @Test
     void injectsLocalOidcClientSecretOnce() throws Exception {
-        JdbcClient jdbcClient = createJdbcClient();
-        jdbcClient.sql("""
-                INSERT INTO authentication_plugin_instance (
-                  authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id,
-                  name, security_level, enabled, display_order,
-                  auth_plugin_attributes, user_field_mapping
-                ) VALUES (
-                  'auth_uuid_oidc', 'oidc', 'system_plugin_oidc', 'OIDC Login',
-                  5, 1, 2,
-                  '{"issuer":"http://localhost:9010","clientId":"login-plugins-demo","clientSecret":"local-dev-secret","redirectUri":"http://localhost:9001/callback","scopes":["openid"]}',
-                  'username'
-                )
-                """).update();
+        Path database = Files.createTempFile(tempDir, "data-initializer", ".db");
+        MybatisTestSupport.Context context = MybatisTestSupport.sqlite(
+                database, AuthenticationPluginInstanceMapper.class);
+        JdbcClient jdbcClient = context.jdbcClient();
         Path secretFile = tempDir.resolve("oidc-client-secret.txt");
         Files.writeString(secretFile, "local-secret\n");
 
         AppProperties properties = new AppProperties();
         properties.setOidcClientSecretFile(secretFile.toString());
-        DataInitializer initializer = createInitializer(jdbcClient, properties);
+        DataInitializer initializer = createInitializer(context, properties);
         initializer.run();
         String firstAttributes = jdbcClient.sql(
                         "SELECT auth_plugin_attributes FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'oidc'")
@@ -58,17 +48,10 @@ class DataInitializerTest {
         assertThat(secondAttributes).isEqualTo(firstAttributes);
     }
 
-    private JdbcClient createJdbcClient() throws Exception {
-        Path database = Files.createTempFile(tempDir, "data-initializer", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        new ResourceDatabasePopulator(new ClassPathResource("db/schema.sql")).execute(dataSource);
-        return JdbcClient.create(dataSource);
-    }
-
-    private DataInitializer createInitializer(JdbcClient jdbcClient, AppProperties properties) {
+    private DataInitializer createInitializer(MybatisTestSupport.Context context, AppProperties properties) {
         return new DataInitializer(
-                new JdbcAuthenticationPluginInstanceRepository(jdbcClient),
+                new MybatisAuthenticationPluginInstanceRepository(
+                        context.mapper(AuthenticationPluginInstanceMapper.class)),
                 properties);
     }
 }

@@ -1,7 +1,10 @@
 package com.cu.sso.user.directory;
 
+import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
 import com.cu.sso.user.directory.internal.UserDirectorySchemaInitializer;
 import com.cu.sso.user.directory.internal.UserDirectorySeeder;
+import com.cu.sso.user.directory.internal.mapper.UdUserCredentialMapper;
+import com.cu.sso.user.directory.internal.mapper.UdUserMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -37,7 +40,10 @@ class UserDirectoryAutoConfigurationTest {
                 .withBean(DataSource.class, () -> dataSource)
                 .withBean(JdbcClient.class, () -> JdbcClient.create(dataSource))
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
-                .withConfiguration(AutoConfigurations.of(UserDirectoryAutoConfiguration.class))
+                .withPropertyValues("mybatis-plus.global-config.banner=false")
+                .withConfiguration(AutoConfigurations.of(
+                        MybatisPlusAutoConfiguration.class,
+                        UserDirectoryAutoConfiguration.class))
                 .run(context -> {
                     assertThat(context).hasSingleBean(UserDirectory.class);
                     assertThat(context).hasSingleBean(PasswordCredentialStore.class);
@@ -47,6 +53,8 @@ class UserDirectoryAutoConfigurationTest {
                     assertThat(context).hasSingleBean(OrganizationManagement.class);
                     assertThat(context).hasSingleBean(UserDirectorySchemaInitializer.class);
                     assertThat(context).hasSingleBean(UserDirectorySeeder.class);
+                    assertThat(context).hasSingleBean(UdUserMapper.class);
+                    assertThat(context).hasSingleBean(UdUserCredentialMapper.class);
 
                     UserDirectory directory = context.getBean(UserDirectory.class);
                     assertThat(directory.findByUsername("admin")).isPresent();

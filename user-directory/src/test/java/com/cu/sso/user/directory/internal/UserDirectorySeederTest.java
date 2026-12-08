@@ -1,10 +1,10 @@
 package com.cu.sso.user.directory.internal;
 
 import com.cu.sso.user.directory.PasswordCredential;
+import com.cu.sso.user.directory.internal.mapper.UdUserCredentialMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
@@ -26,7 +26,8 @@ class UserDirectorySeederTest {
 
     @Test
     void seedsDemoUsersAndDepartmentsIdempotently() throws Exception {
-        JdbcClient jdbcClient = jdbcClient();
+        MybatisTestSupport.Context context = context();
+        JdbcClient jdbcClient = context.jdbcClient();
         UserDirectorySchemaInitializer schemaInitializer = new UserDirectorySchemaInitializer(jdbcClient);
         UserDirectorySeeder seeder = new UserDirectorySeeder(jdbcClient, schemaInitializer);
 
@@ -38,7 +39,8 @@ class UserDirectorySeederTest {
         assertThat(count(jdbcClient, "ud_dept")).isEqualTo(4);
         assertThat(count(jdbcClient, "ud_user_dept")).isEqualTo(4);
 
-        JdbcPasswordCredentialStore credentialStore = new JdbcPasswordCredentialStore(jdbcClient);
+        MybatisPasswordCredentialStore credentialStore = new MybatisPasswordCredentialStore(
+                context.mapper(UdUserCredentialMapper.class));
         PasswordEncoder encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
 
         long adminId = userId(jdbcClient, "E0001");
@@ -66,11 +68,9 @@ class UserDirectorySeederTest {
                 """).param("userId", kewenId).query(Integer.class).single()).isEqualTo(1);
     }
 
-    private JdbcClient jdbcClient() throws Exception {
+    private MybatisTestSupport.Context context() throws Exception {
         Path database = Files.createTempFile(tempDir, "ud-seed", ".db");
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
-        return JdbcClient.create(dataSource);
+        return MybatisTestSupport.sqlite(database, UdUserCredentialMapper.class);
     }
 
     private int count(JdbcClient jdbcClient, String table) {
