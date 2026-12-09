@@ -44,3 +44,6 @@
 
 ## AuthTrace的openId是否可以清理掉，顺带，其它有没有类似压根没有用的字段
 ## AuthTraceView、LoginState、LoginSession 中没有使用的几个字段看是否需要
+
+# 安全
+密钥轮换

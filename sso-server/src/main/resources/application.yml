@@ -2,7 +2,7 @@ spring:
   datasource:
     url: ${IDENTITY_HUB_DB_URL:jdbc:mysql://localhost:3306/identity_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false}
     username: ${IDENTITY_HUB_DB_USERNAME:root}
-    password: ${IDENTITY_HUB_DB_PASSWORD:}
+    password: ${IDENTITY_HUB_DB_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 10
@@ -58,4 +58,4 @@ login-demo:
   oidc-client-secret: ${LOGIN_DEMO_OIDC_CLIENT_SECRET:}
   oidc-client-secret-file: data/oidc-client-secret.txt
   # 管理接口静态令牌；未配置时 /api/admin/** 整体禁用。
-  admin-token: ${IDENTITY_HUB_ADMIN_TOKEN:}
+  admin-token: ${IDENTITY_HUB_ADMIN_TOKEN:dev-admin}
