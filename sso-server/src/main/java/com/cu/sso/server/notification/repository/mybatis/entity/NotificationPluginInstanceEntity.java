@@ -15,9 +15,9 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @TableName("notification_plugin_instance")
 public class NotificationPluginInstanceEntity {
 
-    /** 通知源 UUID，主键由服务层生成。 */
-    @TableId(value = "notification_plugin_instance_uuid", type = IdType.INPUT)
-    private String notificationPluginInstanceUuid;
+    /** 雪花主键。 */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    private Long id;
 
     /** 通知源业务标识。 */
     private String notificationPluginInstanceId;
@@ -34,12 +34,18 @@ public class NotificationPluginInstanceEntity {
     /** 插件私有配置 JSON。 */
     private String notificationPluginAttributes;
 
-    public String getNotificationPluginInstanceUuid() {
-        return notificationPluginInstanceUuid;
+    /** 创建时间，毫秒。 */
+    private long createTime;
+
+    /** 更新时间，毫秒。 */
+    private long updateTime;
+
+    public Long getId() {
+        return id;
     }
 
-    public void setNotificationPluginInstanceUuid(String notificationPluginInstanceUuid) {
-        this.notificationPluginInstanceUuid = notificationPluginInstanceUuid;
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getNotificationPluginInstanceId() {
@@ -80,5 +86,21 @@ public class NotificationPluginInstanceEntity {
 
     public void setNotificationPluginAttributes(String notificationPluginAttributes) {
         this.notificationPluginAttributes = notificationPluginAttributes;
+    }
+
+    public long getCreateTime() {
+        return createTime;
+    }
+
+    public void setCreateTime(long createTime) {
+        this.createTime = createTime;
+    }
+
+    public long getUpdateTime() {
+        return updateTime;
+    }
+
+    public void setUpdateTime(long updateTime) {
+        this.updateTime = updateTime;
     }
 }

@@ -28,8 +28,7 @@ class DataInitializerTest {
     @Test
     void injectsLocalOidcClientSecretOnce() throws Exception {
         Path database = Files.createTempFile(tempDir, "data-initializer", ".db");
-        MybatisTestSupport.Context context = MybatisTestSupport.sqlite(
-                database, AuthenticationPluginInstanceMapper.class);
+        MybatisTestSupport.Context context = MybatisTestSupport.mysql(AuthenticationPluginInstanceMapper.class);
         JdbcClient jdbcClient = context.jdbcClient();
         Path secretFile = tempDir.resolve("oidc-client-secret.txt");
         Files.writeString(secretFile, "local-secret\n");

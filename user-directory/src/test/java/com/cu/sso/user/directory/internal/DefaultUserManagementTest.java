@@ -144,14 +144,14 @@ class DefaultUserManagementTest {
                 rd.id(), List.of()));
 
         assertThatThrownBy(() -> fixture.jdbcClient().sql("""
-                        INSERT INTO ud_user_dept (user_id, dept_id, is_primary, create_time, update_time)
-                        VALUES (:userId, :deptId, 1, 1, 1)
+                        INSERT INTO ud_user_dept (id, user_id, dept_id, is_primary, create_time, update_time)
+                        VALUES (2, :userId, :deptId, 1, 1, 1)
                         """).param("userId", user.id()).param("deptId", ops.id()).update())
                 .isInstanceOf(DataAccessException.class);
 
         assertThatThrownBy(() -> fixture.jdbcClient().sql("""
-                        INSERT INTO ud_user_dept (user_id, dept_id, is_primary, create_time, update_time)
-                        VALUES (:userId, :deptId, 0, 1, 1)
+                        INSERT INTO ud_user_dept (id, user_id, dept_id, is_primary, create_time, update_time)
+                        VALUES (3, :userId, :deptId, 0, 1, 1)
                         """).param("userId", user.id()).param("deptId", rd.id()).update())
                 .isInstanceOf(DataAccessException.class);
     }
@@ -291,8 +291,8 @@ class DefaultUserManagementTest {
 
     private Fixture fixture() throws Exception {
         Path database = Files.createTempFile(tempDir, "ud-user-management", ".db");
-        MybatisTestSupport.Context context = MybatisTestSupport.sqlite(
-                database, UdUserMapper.class, UdUserCredentialMapper.class,
+        MybatisTestSupport.Context context = MybatisTestSupport.mysql(
+                UdUserMapper.class, UdUserCredentialMapper.class,
                 UdDeptMapper.class, UdUserDeptMapper.class);
         JdbcClient jdbcClient = context.jdbcClient();
         DataSourceTransactionManager transactionManager = new DataSourceTransactionManager(context.dataSource());

@@ -353,26 +353,9 @@ authentication-plugin-sms-code/
         └── spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
 ```
 
-挑战表：
+挑战状态：
 
-```sql
-CREATE TABLE sms_code_challenge (
-    trace_id TEXT PRIMARY KEY,
-    authentication_plugin_instance_id TEXT NOT NULL,
-    phone TEXT NOT NULL,
-    code_salt TEXT NOT NULL,
-    code_hash TEXT NOT NULL,
-    attempts INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL,
-    last_sent_at INTEGER NOT NULL,
-    consumed_at INTEGER,
-    send_count INTEGER NOT NULL DEFAULT 1,
-    FOREIGN KEY (trace_id) REFERENCES auth_trace(trace_id) ON DELETE CASCADE
-);
-```
-
-`send_count` 在重发时累加，保证重发也计入每日限额。
+验证码挑战不落数据库，由插件写入宿主 scoped cache，并按 TTL 过期；`send_count` 在重发时累加，保证重发也计入每日限额。
 
 ---
 
@@ -406,4 +389,4 @@ CREATE TABLE sms_code_challenge (
 已有数据库存在重复非空手机号。先执行根 README 的重复检查 SQL，清理重复数据后重启。
 
 **Q：如何重置本地演示数据？**  
-停止服务，删除 `data/login-demo.db`、`data/login-demo.db-wal`、`data/login-demo.db-shm` 和 `data/sms-outbox/`，再启动。种子会重新写入演示账号和认证源实例。
+停止服务，删除并重建 MySQL 开发数据库（`DROP DATABASE identity_hub; CREATE DATABASE identity_hub ...`），同时清理 `data/sms-outbox/`，再启动。种子会重新写入演示账号和认证源实例。

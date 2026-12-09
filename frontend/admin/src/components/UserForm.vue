@@ -67,7 +67,7 @@
 
       <div class="admin-field">
         <label for="user-primary-dept">主部门 <span class="admin-required">*</span></label>
-        <select id="user-primary-dept" v-model.number="form.primaryDeptId">
+        <select id="user-primary-dept" v-model="form.primaryDeptId">
           <option :value="null">请选择主部门</option>
           <option v-for="dept in departments" :key="dept.id" :value="dept.id">
             {{ dept.deptCode }} · {{ dept.name }}

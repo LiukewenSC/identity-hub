@@ -62,7 +62,7 @@ class OidcPluginSensitiveDataTest {
     }
 
     private AuthTraceView traceView() {
-        return new AuthTraceView("trace-1", "login-1", "oidc", "auth_uuid_oidc",
+        return new AuthTraceView("trace-1", "login-1", "oidc",
                 null, 0L, 4102444800L);
     }
 

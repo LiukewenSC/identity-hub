@@ -8,6 +8,7 @@ import com.cu.sso.server.application.repository.mybatis.entity.ApplicationPlugin
 import com.cu.sso.server.application.repository.mybatis.mapper.ApplicationPluginInstanceMapper;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,7 +33,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
     public List<ApplicationPluginInstance> findAllIncludingDisabled() {
         return mapper.selectList(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
                         .orderByAsc(ApplicationPluginInstanceEntity::getName)
-                        .orderByAsc(ApplicationPluginInstanceEntity::getApplicationPluginInstanceUuid))
+                        .orderByAsc(ApplicationPluginInstanceEntity::getId))
                 .stream()
                 .map(this::toDomain)
                 .toList();
@@ -67,7 +68,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
                 .eq(ApplicationPluginInstanceEntity::isDefaultApplication, true)
                 .eq(ApplicationPluginInstanceEntity::isEnabled, true)
                 .orderByAsc(ApplicationPluginInstanceEntity::getName)
-                .orderByAsc(ApplicationPluginInstanceEntity::getApplicationPluginInstanceUuid)
+                .orderByAsc(ApplicationPluginInstanceEntity::getId)
                 .last("LIMIT 1"));
     }
 
@@ -87,38 +88,47 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
 
     @Override
     public void insert(ApplicationPluginInstance instance) {
-        mapper.insert(toEntity(instance));
+        long now = Instant.now().toEpochMilli();
+        ApplicationPluginInstanceEntity entity = toEntity(instance);
+        entity.setCreateTime(now);
+        entity.setUpdateTime(now);
+        mapper.insert(entity);
     }
 
     @Override
     public void update(ApplicationPluginInstance instance) {
+        long now = Instant.now().toEpochMilli();
         mapper.update(null, Wrappers.<ApplicationPluginInstanceEntity>lambdaUpdate()
-                .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceUuid,
-                        instance.getApplicationPluginInstanceUuid())
+                .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId,
+                        instance.getApplicationPluginInstanceId())
                 .set(ApplicationPluginInstanceEntity::getName, instance.getName())
                 .set(ApplicationPluginInstanceEntity::getApplicationPluginAttributes,
-                        instance.getApplicationPluginAttributes()));
+                        instance.getApplicationPluginAttributes())
+                .set(ApplicationPluginInstanceEntity::getUpdateTime, now));
     }
 
     @Override
     public void updateEnabled(String applicationPluginInstanceId, boolean enabled) {
         mapper.update(null, Wrappers.<ApplicationPluginInstanceEntity>lambdaUpdate()
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
-                .set(ApplicationPluginInstanceEntity::isEnabled, enabled));
+                .set(ApplicationPluginInstanceEntity::isEnabled, enabled)
+                .set(ApplicationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
     @Override
     public void clearDefault() {
         mapper.update(null, Wrappers.<ApplicationPluginInstanceEntity>lambdaUpdate()
                 .eq(ApplicationPluginInstanceEntity::isDefaultApplication, true)
-                .set(ApplicationPluginInstanceEntity::isDefaultApplication, false));
+                .set(ApplicationPluginInstanceEntity::isDefaultApplication, false)
+                .set(ApplicationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
     @Override
     public void updateDefault(String applicationPluginInstanceId, boolean defaultApplication) {
         mapper.update(null, Wrappers.<ApplicationPluginInstanceEntity>lambdaUpdate()
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
-                .set(ApplicationPluginInstanceEntity::isDefaultApplication, defaultApplication));
+                .set(ApplicationPluginInstanceEntity::isDefaultApplication, defaultApplication)
+                .set(ApplicationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
     @Override
@@ -133,7 +143,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
 
     private ApplicationPluginInstance toDomain(ApplicationPluginInstanceEntity entity) {
         ApplicationPluginInstance instance = new ApplicationPluginInstance();
-        instance.setApplicationPluginInstanceUuid(entity.getApplicationPluginInstanceUuid());
+        instance.setId(entity.getId());
         instance.setApplicationPluginInstanceId(entity.getApplicationPluginInstanceId());
         instance.setApplicationPluginId(entity.getApplicationPluginId());
         instance.setApplicationPluginInstanceKey(entity.getApplicationPluginInstanceKey());
@@ -146,7 +156,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
 
     private ApplicationPluginInstanceEntity toEntity(ApplicationPluginInstance instance) {
         ApplicationPluginInstanceEntity entity = new ApplicationPluginInstanceEntity();
-        entity.setApplicationPluginInstanceUuid(instance.getApplicationPluginInstanceUuid());
+        entity.setId(instance.getId());
         entity.setApplicationPluginInstanceId(instance.getApplicationPluginInstanceId());
         entity.setApplicationPluginId(instance.getApplicationPluginId());
         entity.setApplicationPluginInstanceKey(instance.getApplicationPluginInstanceKey());

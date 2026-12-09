@@ -29,14 +29,14 @@ class MybatisPasswordCredentialRepositoryTest {
         MybatisTestSupport.Context context = context();
         JdbcClient jdbcClient = context.jdbcClient();
         jdbcClient.sql("""
-                INSERT INTO ud_user (employee_no, username, create_time, update_time)
-                VALUES ('E0001', 'admin', 1, 1)
+                INSERT INTO ud_user (id, employee_no, username, create_time, update_time)
+                VALUES (1, 'E0001', 'admin', 1, 1)
                 """).update();
         long userId = jdbcClient.sql("SELECT id FROM ud_user WHERE employee_no = 'E0001'")
                 .query(Long.class).single();
         jdbcClient.sql("""
-                INSERT INTO ud_user_credential (user_id, password, enabled, create_time, update_time)
-                VALUES (:userId, '{bcrypt}hash', 1, 1, 1)
+                INSERT INTO ud_user_credential (id, user_id, password, enabled, create_time, update_time)
+                VALUES (1, :userId, '{bcrypt}hash', 1, 1, 1)
                 """).param("userId", userId).update();
 
         MybatisPasswordCredentialRepository repository = repository(context);
@@ -55,14 +55,14 @@ class MybatisPasswordCredentialRepositoryTest {
         MybatisTestSupport.Context context = context();
         JdbcClient jdbcClient = context.jdbcClient();
         jdbcClient.sql("""
-                INSERT INTO ud_user (employee_no, username, create_time, update_time)
-                VALUES ('E0002', 'user1', 1, 1)
+                INSERT INTO ud_user (id, employee_no, username, create_time, update_time)
+                VALUES (1, 'E0002', 'user1', 1, 1)
                 """).update();
         long userId = jdbcClient.sql("SELECT id FROM ud_user WHERE employee_no = 'E0002'")
                 .query(Long.class).single();
         jdbcClient.sql("""
-                INSERT INTO ud_user_credential (user_id, password, enabled, create_time, update_time)
-                VALUES (:userId, NULL, 0, 1, 1)
+                INSERT INTO ud_user_credential (id, user_id, password, enabled, create_time, update_time)
+                VALUES (2, :userId, NULL, 0, 1, 1)
                 """).param("userId", userId).update();
 
         PasswordCredential credential = repository(context).findByUserId(userId).orElseThrow();
@@ -79,7 +79,7 @@ class MybatisPasswordCredentialRepositoryTest {
     private MybatisTestSupport.Context context() {
         try {
             Path database = Files.createTempFile(tempDir, "ud-credential-store", ".db");
-            return MybatisTestSupport.sqlite(database, UdUserMapper.class, UdUserCredentialMapper.class);
+            return MybatisTestSupport.mysql(UdUserMapper.class, UdUserCredentialMapper.class);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

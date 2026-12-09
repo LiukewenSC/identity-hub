@@ -1,5 +1,7 @@
 package com.cu.sso.server.admin.department.dto;
 
+import com.cu.sso.core.json.JsonLongString;
+
 /**
  * 创建部门请求：编码不可修改，parentId 为空时挂在根部门下。
  *
@@ -9,6 +11,6 @@ package com.cu.sso.server.admin.department.dto;
 public record CreateDepartmentRequest(
         String deptCode,
         String name,
-        Long parentId,
+        @JsonLongString Long parentId,
         Integer sortOrder) {
 }

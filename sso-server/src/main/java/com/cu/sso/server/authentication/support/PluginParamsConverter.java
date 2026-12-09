@@ -26,7 +26,7 @@ public final class PluginParamsConverter {
     /** 把认证轨迹实体映射为插件可见的只读视图。 */
     public static AuthTraceView toTraceView(AuthTrace trace) {
         return new AuthTraceView(trace.getTraceId(), trace.getLoginStateId(),
-                trace.getAuthenticationPluginInstanceId(), trace.getAuthenticationPluginInstanceUuid(), trace.getRedirectUri(),
+                trace.getAuthenticationPluginInstanceId(), trace.getRedirectUri(),
                 trace.getCreatedAt(), trace.getExpiresAt());
     }
 }

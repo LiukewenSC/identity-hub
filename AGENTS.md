@@ -15,7 +15,8 @@
 - **注释**：所有类型（类、接口、枚举、record）必须有类级 Javadoc，带 `@author kewen`、`@since yyyy-MM-dd`；public / protected 方法必须有 Javadoc，用 `@param`、`@return`、`@throws` 说明业务语义。完整规则见 `conventions/代码注释规范.md`。
 - **持久化对象分层**：MyBatis 实体（DO，本项目统一命名 `*Entity`）只允许出现在 `*.entity`、`*.mapper` 和 `*.repository` 实现/持久化装配中；Repository 接口只返回 BO/DTO/领域对象，Service、Controller、插件不得引用 Entity 或 Mapper；超过 2 个查询参数必须封装为 Query / Command record，禁止用 `Map` 传递查询条件。完整规则见 `conventions/持久化对象规范.md`。
 - **核心链路**：认证编排、状态机迁移、轨迹核验、令牌与凭证、协议回调、加解密、权限判定等，必须在关键判断处用中文行内注释解释「为什么」。测试类需有类级注释，测试方法由方法名自解释。
-- **安全**：授权码、令牌、密钥、验证码、SMTP 密码等敏感信息不得出现在响应、异常消息或日志中。
+- **安全**：授权码、令牌、密钥、验证码、SMTP 密码等敏感信息不得出现在响应、异常消息或日志中。初始化 SQL（`relation/sql/data.sql`）允许包含本地联调凭据，但生产前必须轮换，且不得复制到其他代码、文档或配置。
+- **数据库基线**：所有表结构统一由 `relation/sql/schema.sql` 与 `data.sql` 维护；运行时主键使用雪花 `BIGINT`，初始化种子使用 `10000-99999` 保留区段，根部门 `id=0` 为例外；所有表含毫秒 `create_time`/`update_time`，禁止数据库外键和插件建表。完整规则见 `openspec/specs/database-baseline/spec.md`。
 
 ## 变更流程
 

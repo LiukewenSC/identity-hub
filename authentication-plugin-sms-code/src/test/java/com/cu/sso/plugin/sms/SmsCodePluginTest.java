@@ -368,7 +368,7 @@ class SmsCodePluginTest {
     }
 
     private AuthTraceView traceView(String traceId, long expiresAt) {
-        return new AuthTraceView(traceId, "login-1", "sms-code", "auth_uuid_sms_code",
+        return new AuthTraceView(traceId, "login-1", "sms-code",
                 null, 1000, expiresAt);
     }
 

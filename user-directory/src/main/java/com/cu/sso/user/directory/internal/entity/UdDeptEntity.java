@@ -13,8 +13,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @TableName("ud_dept")
 public class UdDeptEntity {
 
-    /** 内部数字主键；根部门固定为 0。 */
-    @TableId(value = "id", type = IdType.AUTO)
+    /** 内部数字主键，由雪花算法生成；根部门固定为 0。 */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     /** 稳定部门编码。 */
@@ -23,7 +23,7 @@ public class UdDeptEntity {
     /** 部门名称。 */
     private String name;
 
-    /** 父部门 ID；根部门指向自己。 */
+    /** 父部门 ID；根部门为 NULL，顶级部门为 0。 */
     private Long parentId;
 
     /** 展示排序。 */
@@ -32,10 +32,10 @@ public class UdDeptEntity {
     /** 是否归档。 */
     private boolean archived;
 
-    /** 创建时间，秒级时间戳。 */
+    /** 创建时间，毫秒级时间戳。 */
     private long createTime;
 
-    /** 更新时间，秒级时间戳。 */
+    /** 更新时间，毫秒级时间戳。 */
     private long updateTime;
 
     public Long getId() {

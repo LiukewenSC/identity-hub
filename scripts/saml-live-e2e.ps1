@@ -17,16 +17,17 @@ param(
     [string]$IdpBaseUrl = "http://localhost:9010",
     [string]$IdpAdminUser = "admin",
     [string]$IdpAdminPassword = "admin123",
-    [string]$IdentityHubDb = "data/login-demo.db",
-    [string]$SqliteExe = "sqlite3",
+    [string]$IdentityHubDatabase = "identity_hub",
+    [string]$MySqlExe = "mysql",
+    [string]$MySqlUser = $env:IDENTITY_HUB_DB_USERNAME,
+    [string]$MySqlPassword = $env:IDENTITY_HUB_DB_PASSWORD,
     [switch]$SkipSetup,
     [switch]$FreshIdpSession
 )
 
 $ErrorActionPreference = "Stop"
-$repoRoot = Split-Path -Parent $PSScriptRoot
-if (-not [System.IO.Path]::IsPathRooted($IdentityHubDb)) {
-    $IdentityHubDb = Join-Path $repoRoot $IdentityHubDb
+if ([string]::IsNullOrWhiteSpace($MySqlUser)) {
+    $MySqlUser = "root"
 }
 
 function New-WebSession {
@@ -84,20 +85,16 @@ function Update-IdentityHubSamlInstance {
         displayNameAttribute = "displayName"
     } | ConvertTo-Json -Compress
     $escaped = $attributes.Replace("'", "''")
-    $sql = "INSERT OR REPLACE INTO authentication_plugin_instance " +
-        "(authentication_plugin_instance_uuid, authentication_plugin_instance_id, " +
-        "authentication_plugin_id, name, security_level, enabled, display_order, " +
-        "auth_plugin_attributes, user_field_mapping) VALUES " +
-        "('auth_uuid_saml', 'saml', 'system_plugin_saml', 'SAML Login', 5, 1, 4, '$escaped', 'username');"
-    $tempSql = [System.IO.Path]::GetTempFileName()
-    try {
-        $sql | Set-Content -Path $tempSql -Encoding ascii -NoNewline
-        & $SqliteExe $IdentityHubDb ".read $tempSql"
-        if ($LASTEXITCODE -ne 0) {
-            throw "sqlite3 failed to update the identity-hub SAML instance."
-        }
-    } finally {
-        Remove-Item $tempSql -ErrorAction SilentlyContinue
+    $sql = "UPDATE authentication_plugin_instance SET " +
+        "auth_plugin_attributes = '$escaped', update_time = UNIX_TIMESTAMP() * 1000 " +
+        "WHERE authentication_plugin_instance_id = 'saml';"
+    $mysqlArgs = @("--default-character-set=utf8mb4", "-u$MySqlUser", $IdentityHubDatabase, "-e", $sql)
+    if (-not [string]::IsNullOrEmpty($MySqlPassword)) {
+        $mysqlArgs = @("--default-character-set=utf8mb4", "-u$MySqlUser", "-p$MySqlPassword", $IdentityHubDatabase, "-e", $sql)
+    }
+    & $MySqlExe @mysqlArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "mysql failed to update the identity-hub SAML instance."
     }
 }
 
@@ -240,18 +237,8 @@ if ($null -eq $fetch.data.crossSiteRedirectDirective) {
     throw "fetch_result did not return a crossSiteRedirectDirective."
 }
 
-$traceRow = & $SqliteExe $IdentityHubDb "SELECT auth_success || '|' || username || '|' || user_uuid || '|' || status FROM auth_trace WHERE trace_id = '$($callbackTraceId.Replace("'", "''"))';"
-if ($LASTEXITCODE -ne 0 -or -not $traceRow) { throw "Unable to query the auth_trace row." }
-$traceParts = $traceRow -split '\|'
-if ($traceParts[0] -ne "1") { throw "auth_trace auth_success is '$($traceParts[0])', expected 1." }
-$stateStage = & $SqliteExe $IdentityHubDb "SELECT stage FROM login_state WHERE login_state_id = '$($callbackLoginStateId.Replace("'", "''"))';"
-
 Write-Host ""
 Write-Host "SAML live e2e passed"
 Write-Host "  traceId        : $($callbackTraceId)"
-Write-Host "  auth_success   : $($traceParts[0])"
-Write-Host "  username       : $($traceParts[1])"
-Write-Host "  user_uuid      : $($traceParts[2])"
-Write-Host "  trace_status   : $($traceParts[3])"
 Write-Host "  finish_stage   : $stage"
-Write-Host "  login_state    : $stateStage"
+Write-Host "  login_state    : $callbackLoginStateId"

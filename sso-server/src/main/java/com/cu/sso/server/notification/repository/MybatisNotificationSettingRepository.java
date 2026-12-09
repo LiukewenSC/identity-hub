@@ -1,15 +1,17 @@
 package com.cu.sso.server.notification.repository;
 
-import com.cu.sso.server.notification.repository.NotificationSettingRepository;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.cu.sso.server.notification.repository.mybatis.entity.NotificationSettingEntity;
 import com.cu.sso.server.notification.repository.mybatis.mapper.NotificationSettingMapper;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.Optional;
 
 /**
  * 通知全局设置仓储的 MyBatis-Plus 实现：以键值形式保存用户默认插件、
- * 系统默认插件和系统收件人，写入保留 SQLite upsert 的原子语义。
+ * 系统默认插件和系统收件人，写入使用 MySQL upsert 保留原子语义。
  *
  * @author kewen
  * @since 2026-12-07
@@ -72,18 +74,24 @@ public class MybatisNotificationSettingRepository implements NotificationSetting
     }
 
     private Optional<String> findValue(String key) {
-        return Optional.ofNullable(mapper.selectById(key))
+        return Optional.ofNullable(mapper.selectOne(Wrappers.<NotificationSettingEntity>lambdaQuery()
+                        .eq(NotificationSettingEntity::getSettingKey, key)))
                 .map(NotificationSettingEntity::getSettingValue);
     }
 
     private void saveValue(String key, String value) {
+        long now = Instant.now().toEpochMilli();
         NotificationSettingEntity entity = new NotificationSettingEntity();
+        entity.setId(IdWorker.getId());
         entity.setSettingKey(key);
         entity.setSettingValue(value);
+        entity.setCreateTime(now);
+        entity.setUpdateTime(now);
         mapper.upsert(entity);
     }
 
     private void deleteValue(String key) {
-        mapper.deleteById(key);
+        mapper.delete(Wrappers.<NotificationSettingEntity>lambdaQuery()
+                .eq(NotificationSettingEntity::getSettingKey, key));
     }
 }

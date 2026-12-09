@@ -1,14 +1,17 @@
 spring:
   datasource:
-    url: jdbc:sqlite:./data/login-demo.db?journal_mode=WAL&busy_timeout=5000&foreign_keys=true
-    driver-class-name: org.sqlite.JDBC
+    url: ${IDENTITY_HUB_DB_URL:jdbc:mysql://localhost:3306/identity_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${IDENTITY_HUB_DB_USERNAME:root}
+    password: ${IDENTITY_HUB_DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
-      maximum-pool-size: 4
+      maximum-pool-size: 10
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/schema.sql
-      data-locations: classpath:db/data.sql
+      encoding: UTF-8
+      schema-locations: classpath:relation/sql/schema.sql
+      data-locations: classpath:relation/sql/data.sql
 
 mybatis-plus:
   configuration:
@@ -16,6 +19,8 @@ mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml
   global-config:
     banner: false
+    db-config:
+      id-type: assign_id
 
 server:
   port: 9001
@@ -31,6 +36,9 @@ management:
       enabled: false
 
 identity-hub:
+  persistence:
+    worker-id: ${IDENTITY_HUB_SNOWFLAKE_WORKER_ID:1}
+    datacenter-id: ${IDENTITY_HUB_SNOWFLAKE_DATACENTER_ID:1}
   cache:
     provider: memory
     key-prefix: ih

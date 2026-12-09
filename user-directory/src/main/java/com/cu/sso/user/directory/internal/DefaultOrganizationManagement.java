@@ -28,8 +28,6 @@ import java.util.Set;
  */
 public final class DefaultOrganizationManagement implements OrganizationManagement {
 
-    private static final long ROOT_DEPT_ID = 0L;
-
     /** 组织机构仓储。 */
     private final OrganizationRepository organizationRepository;
 
@@ -64,14 +62,15 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
         }
         String deptCode = requireText(command.deptCode(), "deptCode", 64);
         String name = requireText(command.name(), "name", 128);
-        long parentId = command.parentId() == null ? ROOT_DEPT_ID : command.parentId();
+        long rootId = organizationRepository.findRootDeptId();
+        long parentId = command.parentId() == null ? rootId : command.parentId();
         int sortOrder = command.sortOrder() == null ? 0 : command.sortOrder();
 
         requireCodeUnique(deptCode, null);
         requireParentAvailable(parentId);
         requireSiblingNameUnique(parentId, name, null);
 
-        long now = Instant.now().getEpochSecond();
+        long now = Instant.now().toEpochMilli();
         long id = transactionTemplate.execute(status -> organizationRepository.createDepartment(
                 new CreateDepartmentCommand(deptCode, name, parentId, sortOrder), now));
         return loadDetail(id);
@@ -83,21 +82,30 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
             throw fieldError("request", "REQUIRED");
         }
         DepartmentDetail existing = loadDetail(id);
-        long parentId = command.parentId() == null ? existing.parentId() : command.parentId();
+        long rootId = organizationRepository.findRootDeptId();
+        boolean root = id == rootId;
+        Long parentId;
+        if (root) {
+            if (command.parentId() != null) {
+                throw new UserDirectoryException(DepartmentErrors.ROOT_DEPARTMENT_IMMUTABLE,
+                        "parentId", "root department cannot be moved");
+            }
+            parentId = null;
+        } else {
+            parentId = command.parentId() == null ? rootId : command.parentId();
+        }
         String name = command.name() == null ? existing.name() : requireText(command.name(), "name", 128);
         int sortOrder = command.sortOrder() == null ? existing.sortOrder() : command.sortOrder();
 
-        if (id == ROOT_DEPT_ID && parentId != ROOT_DEPT_ID) {
-            throw new UserDirectoryException(DepartmentErrors.ROOT_DEPARTMENT_IMMUTABLE,
-                    "parentId", "root department cannot be moved");
-        }
-        if (parentId != existing.parentId()) {
+        if (!root && !parentId.equals(existing.parentId())) {
             requireParentAvailable(parentId);
             requireNoCycle(id, parentId);
         }
-        requireSiblingNameUnique(parentId, name, id);
+        if (!root) {
+            requireSiblingNameUnique(parentId, name, id);
+        }
 
-        long now = Instant.now().getEpochSecond();
+        long now = Instant.now().toEpochMilli();
         transactionTemplate.executeWithoutResult(status -> organizationRepository.updateDepartment(
                 id, new DepartmentUpdateRow(name, parentId, sortOrder), now));
         return loadDetail(id);
@@ -105,7 +113,7 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
 
     @Override
     public DepartmentDetail archiveDepartment(long id) {
-        if (id == ROOT_DEPT_ID) {
+        if (id == organizationRepository.findRootDeptId()) {
             throw new UserDirectoryException(DepartmentErrors.ROOT_DEPARTMENT_IMMUTABLE,
                     "id", "root department cannot be archived");
         }
@@ -124,7 +132,7 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
                     "id", "department still has users: " + userCount);
         }
 
-        long now = Instant.now().getEpochSecond();
+        long now = Instant.now().toEpochMilli();
         transactionTemplate.executeWithoutResult(status -> organizationRepository.archiveDepartment(id, now));
         return loadDetail(id);
     }
@@ -142,7 +150,7 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
         }
     }
 
-    private void requireSiblingNameUnique(long parentId, String name, Long excludeId) {
+    private void requireSiblingNameUnique(Long parentId, String name, Long excludeId) {
         if (organizationRepository.existsSiblingName(parentId, name, excludeId)) {
             throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_ALREADY_EXISTS,
                     "name", "sibling department name already exists");
@@ -162,8 +170,9 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
     /** 从目标父部门向上走，遇到当前部门说明会形成环；visited 防止脏数据无限循环。 */
     private void requireNoCycle(long departmentId, long parentId) {
         Set<Long> visited = new HashSet<>();
+        long rootId = organizationRepository.findRootDeptId();
         long current = parentId;
-        while (current != ROOT_DEPT_ID) {
+        while (current != rootId) {
             if (current == departmentId) {
                 throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_CYCLE,
                         "parentId", "moving department would create a cycle");
@@ -173,7 +182,7 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
                         "parentId", "existing department hierarchy contains a cycle");
             }
             DepartmentDetail dept = organizationRepository.findDetail(current).orElse(null);
-            if (dept == null) {
+            if (dept == null || dept.parentId() == null) {
                 break;
             }
             current = dept.parentId();

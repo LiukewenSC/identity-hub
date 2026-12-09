@@ -4,8 +4,8 @@ import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationUserView;
+import com.cu.sso.test.support.MySqlTestSchema;
 import java.net.URI;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
@@ -27,14 +27,13 @@ import org.opensaml.saml.security.impl.SAMLSignatureProfileValidator;
 import org.opensaml.security.x509.BasicX509Credential;
 import org.opensaml.xmlsec.signature.Signature;
 import org.opensaml.xmlsec.signature.support.SignatureValidator;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.w3c.dom.Element;
 
 /**
- * SAML 应用插件测试夹具：构造 AuthnRequest、应用视图、SQLite 数据源并解析响应。
+ * SAML 应用插件测试夹具：构造 AuthnRequest、应用视图、MySQL 数据源并解析响应。
  *
  * @author kewen
  * @since 2026-12-07
@@ -44,8 +43,8 @@ final class SamlTestSupport {
     private SamlTestSupport() {
     }
 
-    static DataSource sqlite(Path database) {
-        return new DriverManagerDataSource("jdbc:sqlite:" + database.toAbsolutePath());
+    static DataSource mysql() {
+        return MySqlTestSchema.create().dataSource();
     }
 
     static ApplicationPluginInstanceView application(String key, String acsUrl, String nameIdFormat) {

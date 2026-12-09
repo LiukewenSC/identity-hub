@@ -1,9 +1,7 @@
 package com.cu.sso.application.saml;
 
-import java.nio.file.Path;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -15,12 +13,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SamlIdpKeyServiceTest {
 
-    @TempDir
-    Path tempDir;
-
     @Test
     void generatesKeyAndReusesItFromDatabase() {
-        DataSource dataSource = SamlTestSupport.sqlite(tempDir.resolve("idp-key.db"));
+        DataSource dataSource = SamlTestSupport.mysql();
 
         SamlIdpKeyService first = new SamlIdpKeyService(dataSource);
         SamlIdpKeyService second = new SamlIdpKeyService(dataSource);
@@ -34,13 +29,13 @@ class SamlIdpKeyServiceTest {
 
     @Test
     void certificateStaysStableAcrossRestartAndCacheLoss() {
-        Path database = tempDir.resolve("restart-key.db");
-        SamlIdpKeyService first = new SamlIdpKeyService(SamlTestSupport.sqlite(database));
+        DataSource dataSource = SamlTestSupport.mysql();
+        SamlIdpKeyService first = new SamlIdpKeyService(dataSource);
         String certificate = first.certificateBase64();
         byte[] privateKey = first.key().privateKey().getEncoded();
 
-        // 模拟进程重启：内存缓存清空，但签名密钥仍从插件私有表恢复。
-        SamlIdpKeyService restarted = new SamlIdpKeyService(SamlTestSupport.sqlite(database));
+        // 模拟进程重启：内存缓存清空，但签名密钥仍从宿主持久表恢复。
+        SamlIdpKeyService restarted = new SamlIdpKeyService(dataSource);
 
         assertThat(restarted.certificateBase64()).isEqualTo(certificate);
         assertThat(restarted.key().privateKey().getEncoded()).isEqualTo(privateKey);
@@ -48,7 +43,7 @@ class SamlIdpKeyServiceTest {
 
     @Test
     void certificateIsCurrentlyValid() throws Exception {
-        DataSource dataSource = SamlTestSupport.sqlite(tempDir.resolve("valid-key.db"));
+        DataSource dataSource = SamlTestSupport.mysql();
         SamlIdpKeyService service = new SamlIdpKeyService(dataSource);
 
         service.key().certificate().checkValidity();

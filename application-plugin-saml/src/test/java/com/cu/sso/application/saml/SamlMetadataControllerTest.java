@@ -32,7 +32,7 @@ class SamlMetadataControllerTest {
 
     @BeforeEach
     void setUp() {
-        keyService = new SamlIdpKeyService(SamlTestSupport.sqlite(tempDir.resolve("metadata.db")));
+        keyService = new SamlIdpKeyService(SamlTestSupport.mysql());
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new SamlMetadataController(keyService))
                 .build();

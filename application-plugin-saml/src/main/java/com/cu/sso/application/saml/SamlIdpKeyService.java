@@ -16,6 +16,7 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.Optional;
 import javax.sql.DataSource;
+import com.cu.sso.core.id.SnowflakeIdGenerator;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
@@ -29,24 +30,19 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * SAML IdP 签名密钥服务：首次启动生成 RSA 2048 自签证书并持久化，
  * 后续启动复用同一密钥，保证 metadata 中的证书不会随重启变化。
  *
- * <p>私钥只保存在插件私有表中；本类不提供任何把私钥写入日志或响应的能力。</p>
+ * <p>私钥保存在宿主中央 schema 的 `saml_idp_signing_key` 表中；本类不提供任何把私钥写入日志或响应的能力。</p>
  *
  * @author kewen
  * @since 2026-12-07
  */
 public class SamlIdpKeyService {
 
-    /** 签名密钥表建表语句。 */
-    private static final String CREATE_TABLE_SQL = """
-            CREATE TABLE IF NOT EXISTS saml_idp_signing_key (
-              id INTEGER PRIMARY KEY,
-              private_key TEXT NOT NULL,
-              certificate TEXT NOT NULL,
-              created_at INTEGER NOT NULL
-            )
-            """;
+    private static final String KEY_TYPE = "saml-idp-signing-key";
 
-    /** 插件私有数据访问。 */
+    /** SAML 插件专用的雪花生成器；worker 使用与宿主不同的固定值。 */
+    private static final SnowflakeIdGenerator ID_GENERATOR = new SnowflakeIdGenerator(31, 1);
+
+    /** 宿主数据访问。 */
     private final JdbcClient jdbcClient;
 
     /** 当前签名密钥。 */
@@ -67,9 +63,8 @@ public class SamlIdpKeyService {
         return key.certificateBase64();
     }
 
-    /** 初始化表并加载或生成密钥。 */
+    /** 初始化并加载或生成密钥。 */
     private synchronized SamlIdpKey initialize() {
-        jdbcClient.sql(CREATE_TABLE_SQL).update();
         Optional<SamlIdpKey> existing = find();
         if (existing.isPresent()) {
             return existing.get();
@@ -77,9 +72,10 @@ public class SamlIdpKeyService {
         return generateAndStore();
     }
 
-    /** 从插件私有表读取密钥。 */
+    /** 从宿主持久表读取密钥。 */
     private Optional<SamlIdpKey> find() {
-        return jdbcClient.sql("SELECT private_key, certificate FROM saml_idp_signing_key WHERE id = 1")
+        return jdbcClient.sql("SELECT private_key, certificate FROM saml_idp_signing_key WHERE key_type = :keyType")
+                .param("keyType", KEY_TYPE)
                 .query((rs, rowNum) -> new StoredKey(rs.getString("private_key"), rs.getString("certificate")))
                 .optional()
                 .map(stored -> parse(stored.privateKey(), stored.certificate()));
@@ -109,14 +105,18 @@ public class SamlIdpKeyService {
 
             String privateKeyBase64 = Base64.getEncoder().encodeToString(keyPair.getPrivate().getEncoded());
             String certificateBase64 = Base64.getEncoder().encodeToString(certificate.getEncoded());
+            long now = Instant.now().toEpochMilli();
             jdbcClient.sql("""
-                            INSERT OR IGNORE INTO saml_idp_signing_key
-                              (id, private_key, certificate, created_at)
-                            VALUES (1, :privateKey, :certificate, :createdAt)
+                            INSERT IGNORE INTO saml_idp_signing_key
+                              (id, key_type, private_key, certificate, create_time, update_time)
+                            VALUES (:id, :keyType, :privateKey, :certificate, :createTime, :updateTime)
                             """)
+                    .param("id", ID_GENERATOR.nextId())
+                    .param("keyType", KEY_TYPE)
                     .param("privateKey", privateKeyBase64)
                     .param("certificate", certificateBase64)
-                    .param("createdAt", Instant.now().getEpochSecond())
+                    .param("createTime", now)
+                    .param("updateTime", now)
                     .update();
 
             // 并发启动时另一个实例可能先写入；以数据库中的值为准。

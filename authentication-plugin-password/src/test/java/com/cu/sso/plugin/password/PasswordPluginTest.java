@@ -165,7 +165,7 @@ class PasswordPluginTest {
     }
 
     private AuthTraceView traceView() {
-        return new AuthTraceView("trace-1", "login-1", "password", "auth_uuid_password",
+        return new AuthTraceView("trace-1", "login-1", "password",
                 null, 0L, Long.MAX_VALUE);
     }
 }

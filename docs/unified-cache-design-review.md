@@ -399,7 +399,7 @@ public DataSource dataSource();   // 仅用于持久数据，例如 SAML 签名�
 | 缓存契约测试 | memory + Testcontainers Redis | TTL、CAS、`getAndDelete`、`putIfAbsent`、`increment`、值隔离 |
 | 并发测试 | 多线程 | 只有一个 CAS 赢家、只有一个 `getAndDelete` 成功、计数精确 |
 | Memory 容量测试 | memory | 达到 `max-entries` 拒绝写入、不淘汰未过期条目 |
-| 宿主流程测试 | memory + SQLite 业务库 | 登录闭环、阶段语义、fail-closed |
+| 宿主流程测试 | memory + MySQL 业务库 | 登录闭环、阶段语义、fail-closed |
 | 会话撤销测试 | memory + Redis | 禁用/锁定用户后旧会话失效、新会话可用、不扫描 key、撤销失败不更新状态、状态失败撤销保留 |
 | Redis 多实例测试 | 两个 Spring 上下文 + 同一 Redis | 跨实例登录流程 |
 | 重放/幂等测试 | memory | trace 重放、undo 后旧 trace、并发 finish/fetch |

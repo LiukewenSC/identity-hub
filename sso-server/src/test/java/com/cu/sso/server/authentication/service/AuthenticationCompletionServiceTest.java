@@ -248,7 +248,6 @@ class AuthenticationCompletionServiceTest {
         trace.setTraceId("trace-1");
         trace.setAuthenticationPluginId("system_plugin_oidc");
         trace.setAuthenticationPluginInstanceId("oidc");
-        trace.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
         trace.setLoginStateId("login-1");
         trace.setStatus(TraceStatus.PENDING);
         trace.setCreatedAt(1L);
@@ -260,7 +259,6 @@ class AuthenticationCompletionServiceTest {
         AuthTrace trace = trace();
         trace.setAuthenticationPluginId("system_plugin_password");
         trace.setAuthenticationPluginInstanceId("password");
-        trace.setAuthenticationPluginInstanceUuid("auth_uuid_password");
         return trace;
     }
 
@@ -268,7 +266,6 @@ class AuthenticationCompletionServiceTest {
         AuthTrace trace = trace();
         trace.setAuthenticationPluginId("system_plugin_email_code");
         trace.setAuthenticationPluginInstanceId("email-code");
-        trace.setAuthenticationPluginInstanceUuid("auth_uuid_email_code");
         return trace;
     }
 
@@ -288,7 +285,6 @@ class AuthenticationCompletionServiceTest {
         AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
         auth.setAuthenticationPluginInstanceId(authenticationPluginInstanceId);
         auth.setAuthenticationPluginId(pluginId);
-        auth.setAuthenticationPluginInstanceUuid(uuid);
         auth.setEnabled(true);
         return auth;
     }

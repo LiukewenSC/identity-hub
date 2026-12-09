@@ -11,9 +11,6 @@ public class AuthInfoDto {
     /** 认证源展示名称。 */
     private String name;
 
-    /** 认证源 UUID。 */
-    private String authenticationPluginInstanceUuid;
-
     /** 认证源业务标识。 */
     private String authenticationPluginInstanceId;
 
@@ -41,14 +38,6 @@ public class AuthInfoDto {
 
     public void setName(String name) {
         this.name = name;
-    }
-
-    public String getAuthenticationPluginInstanceUuid() {
-        return authenticationPluginInstanceUuid;
-    }
-
-    public void setAuthenticationPluginInstanceUuid(String authenticationPluginInstanceUuid) {
-        this.authenticationPluginInstanceUuid = authenticationPluginInstanceUuid;
     }
 
     public String getAuthenticationPluginInstanceId() {

@@ -37,7 +37,7 @@ class SamlResponseBuilderTest {
 
     @BeforeEach
     void setUp() {
-        keyService = new SamlIdpKeyService(SamlTestSupport.sqlite(tempDir.resolve("response.db")));
+        keyService = new SamlIdpKeyService(SamlTestSupport.mysql());
         builder = new SamlResponseBuilder(keyService);
     }
 

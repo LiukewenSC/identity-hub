@@ -17,11 +17,8 @@ public final class AuthTraceView {
     /** 轨迹所属登录态 ID。 */
     private final String loginStateId;
 
-    /** 轨迹所属认证源实例对外标识。 */
+    /** 轨迹所属认证源实例业务标识。 */
     private final String authenticationPluginInstanceId;
-
-    /** 轨迹所属认证源实例 UUID。 */
-    private final String authenticationPluginInstanceUuid;
 
     /** 发起认证时携带的回调地址。 */
     private final String redirectUri;
@@ -33,12 +30,10 @@ public final class AuthTraceView {
     private final long expiresAt;
 
     public AuthTraceView(String traceId, String loginStateId, String authenticationPluginInstanceId,
-                         String authenticationPluginInstanceUuid, String redirectUri,
-                         long createdAt, long expiresAt) {
+                         String redirectUri, long createdAt, long expiresAt) {
         this.traceId = traceId;
         this.loginStateId = loginStateId;
         this.authenticationPluginInstanceId = authenticationPluginInstanceId;
-        this.authenticationPluginInstanceUuid = authenticationPluginInstanceUuid;
         this.redirectUri = redirectUri;
         this.createdAt = createdAt;
         this.expiresAt = expiresAt;
@@ -54,10 +49,6 @@ public final class AuthTraceView {
 
     public String getAuthenticationPluginInstanceId() {
         return authenticationPluginInstanceId;
-    }
-
-    public String getAuthenticationPluginInstanceUuid() {
-        return authenticationPluginInstanceUuid;
     }
 
     public String getRedirectUri() {

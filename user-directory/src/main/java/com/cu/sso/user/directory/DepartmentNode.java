@@ -1,5 +1,7 @@
 package com.cu.sso.user.directory;
 
+import com.cu.sso.core.json.JsonLongString;
+
 import java.util.List;
 
 /**
@@ -9,10 +11,10 @@ import java.util.List;
  * @since 2026-12-08
  */
 public record DepartmentNode(
-        long id,
+        @JsonLongString long id,
         String deptCode,
         String name,
-        long parentId,
+        @JsonLongString Long parentId,
         int sortOrder,
         boolean archived,
         int userCount,

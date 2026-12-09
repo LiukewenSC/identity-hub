@@ -136,8 +136,8 @@ public class LoginFlowEngine {
                 // 复制已有认证源列表后再追加，避免直接修改仓储返回的列表对象。
                 List<String> authIds = session.getFinishAuthIds() != null
                         ? new ArrayList<>(session.getFinishAuthIds()) : new ArrayList<>();
-                if (loginState.getStep1AuthnSourceUuid() != null) {
-                    authIds.add(loginState.getStep1AuthnSourceUuid());
+                if (loginState.getStep1AuthnSourceId() != null) {
+                    authIds.add(loginState.getStep1AuthnSourceId());
                 }
                 session.setFinishAuthIds(authIds);
                 session.setLastLoginTime(Instant.now().getEpochSecond());
@@ -166,8 +166,8 @@ public class LoginFlowEngine {
 
         // 记录本次登录实际使用的第一步认证源，供会话审计或后续安全判断使用。
         List<String> authIds = new ArrayList<>();
-        if (loginState.getStep1AuthnSourceUuid() != null) {
-            authIds.add(loginState.getStep1AuthnSourceUuid());
+        if (loginState.getStep1AuthnSourceId() != null) {
+            authIds.add(loginState.getStep1AuthnSourceId());
         }
 
         LoginSession session = new LoginSession();

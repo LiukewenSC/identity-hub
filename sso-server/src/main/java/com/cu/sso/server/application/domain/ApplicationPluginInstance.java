@@ -8,8 +8,8 @@ package com.cu.sso.server.application.domain;
  */
 public class ApplicationPluginInstance {
 
-    /** 应用实例 UUID；由服务端生成。 */
-    private String applicationPluginInstanceUuid;
+    /** 雪花主键，仅内部关联使用。 */
+    private Long id;
 
     /** 应用实例业务标识；管理端与登录态使用，创建后不可变。 */
     private String applicationPluginInstanceId;
@@ -35,12 +35,12 @@ public class ApplicationPluginInstance {
     public ApplicationPluginInstance() {
     }
 
-    public String getApplicationPluginInstanceUuid() {
-        return applicationPluginInstanceUuid;
+    public Long getId() {
+        return id;
     }
 
-    public void setApplicationPluginInstanceUuid(String applicationPluginInstanceUuid) {
-        this.applicationPluginInstanceUuid = applicationPluginInstanceUuid;
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getApplicationPluginInstanceId() {

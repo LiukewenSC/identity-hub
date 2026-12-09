@@ -330,7 +330,6 @@ class AuthenticateControllerUnifiedEndpointTest {
         trace.setTraceId("trace-1");
         trace.setAuthenticationPluginId(pluginId);
         trace.setAuthenticationPluginInstanceId(instanceId);
-        trace.setAuthenticationPluginInstanceUuid(uuid);
         trace.setLoginStateId("login-1");
         trace.setStatus(TraceStatus.PENDING);
         trace.setCreatedAt(1L);
@@ -340,7 +339,6 @@ class AuthenticateControllerUnifiedEndpointTest {
 
     private AuthenticationPluginInstance instance(String instanceId, String pluginId, String uuid) {
         AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
-        auth.setAuthenticationPluginInstanceUuid(uuid);
         auth.setAuthenticationPluginInstanceId(instanceId);
         auth.setAuthenticationPluginId(pluginId);
         auth.setEnabled(true);

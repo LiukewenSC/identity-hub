@@ -29,10 +29,10 @@ class MybatisUdUserRepositoryTest {
         MybatisTestSupport.Context context = context();
         JdbcClient jdbcClient = context.jdbcClient();
         jdbcClient.sql("""
-                INSERT INTO ud_user (employee_no, username, name, nick_name, email, phone, create_time, update_time)
+                INSERT INTO ud_user (id, employee_no, username, name, nick_name, email, phone, create_time, update_time)
                 VALUES
-                    ('E0001', 'admin', 'Administrator', 'Admin', 'admin@example.com', '13800000001', 1, 1),
-                    ('E0002', 'user1', 'Test User One', 'User One', 'user1@example.com', '13800000002', 1, 1)
+                    (1, 'E0001', 'admin', 'Administrator', 'Admin', 'admin@example.com', '13800000001', 1, 1),
+                    (2, 'E0002', 'user1', 'Test User One', 'User One', 'user1@example.com', '13800000002', 1, 1)
                 """).update();
 
         MybatisUdUserRepository repository = repository(context);
@@ -53,21 +53,21 @@ class MybatisUdUserRepositoryTest {
         MybatisTestSupport.Context context = context();
         JdbcClient jdbcClient = context.jdbcClient();
         jdbcClient.sql("""
-                INSERT INTO ud_user (employee_no, username, phone, create_time, update_time)
-                VALUES ('E0001', 'admin', '13800000001', 1, 1)
+                INSERT INTO ud_user (id, employee_no, username, phone, create_time, update_time)
+                VALUES (1, 'E0001', 'admin', '13800000001', 1, 1)
                 """).update();
 
         assertThatThrownBy(() -> jdbcClient.sql("""
-                INSERT INTO ud_user (employee_no, username, phone, create_time, update_time)
-                VALUES ('E0002', 'user1', '13800000001', 1, 1)
+                INSERT INTO ud_user (id, employee_no, username, phone, create_time, update_time)
+                VALUES (2, 'E0002', 'user1', '13800000001', 1, 1)
                 """).update())
                 .isInstanceOf(DataAccessException.class);
 
         jdbcClient.sql("""
-                INSERT INTO ud_user (employee_no, username, phone, create_time, update_time)
+                INSERT INTO ud_user (id, employee_no, username, phone, create_time, update_time)
                 VALUES
-                    ('E0003', 'null1', NULL, 1, 1),
-                    ('E0004', 'null2', NULL, 1, 1)
+                    (3, 'E0003', 'null1', NULL, 1, 1),
+                    (4, 'E0004', 'null2', NULL, 1, 1)
                 """).update();
 
         MybatisUdUserRepository repository = repository(context);
@@ -85,7 +85,7 @@ class MybatisUdUserRepositoryTest {
     private MybatisTestSupport.Context context() {
         try {
             Path database = Files.createTempFile(tempDir, "ud-user-mapping", ".db");
-            return MybatisTestSupport.sqlite(database, UdUserMapper.class);
+            return MybatisTestSupport.mysql(UdUserMapper.class);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

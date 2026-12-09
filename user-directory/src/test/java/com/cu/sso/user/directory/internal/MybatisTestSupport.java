@@ -1,23 +1,24 @@
 package com.cu.sso.user.directory.internal;
 
+import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
+import com.cu.sso.test.support.MySqlTestSchema;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.sql.DataSource;
-import java.nio.file.Path;
 
 /**
- * user-directory 测试用 MyBatis 上下文：在临时 SQLite 库上初始化用户目录 schema、
- * 注册 Mapper，并提供与生产一致的 SqlSessionTemplate 和事务管理器。
+ * user-directory 测试用 MyBatis 上下文：在固定 MySQL 实例的独立 schema 上
+ * 执行中央 schema/data，注册 Mapper，并提供与生产一致的 SqlSessionTemplate
+ * 和事务管理器。
  *
  * @author kewen
  * @since 2026-12-09
@@ -28,23 +29,23 @@ public final class MybatisTestSupport {
     }
 
     /**
-     * 创建基于临时 SQLite 文件的 MyBatis 上下文。
+     * 创建基于独立 MySQL schema 的 MyBatis 上下文。
      *
-     * @param database    临时数据库文件路径
      * @param mapperTypes 需要注册的 Mapper 接口
      * @return 测试上下文
      */
-    public static Context sqlite(Path database, Class<?>... mapperTypes) {
-        DriverManagerDataSource dataSource = new DriverManagerDataSource(
-                "jdbc:sqlite:" + database.toAbsolutePath());
+    public static Context mysql(Class<?>... mapperTypes) {
+        MySqlTestSchema schema = MySqlTestSchema.createSchemaOnly();
+        DataSource dataSource = schema.dataSource();
         JdbcClient jdbcClient = JdbcClient.create(dataSource);
-        new UserDirectorySchemaInitializer(jdbcClient).initialize();
 
         MybatisConfiguration configuration = new MybatisConfiguration();
         configuration.setMapUnderscoreToCamelCase(true);
         GlobalConfig globalConfig = new GlobalConfig();
         globalConfig.setBanner(false);
-        globalConfig.setDbConfig(new GlobalConfig.DbConfig());
+        GlobalConfig.DbConfig dbConfig = new GlobalConfig.DbConfig();
+        dbConfig.setIdType(IdType.ASSIGN_ID);
+        globalConfig.setDbConfig(dbConfig);
         GlobalConfigUtils.setGlobalConfig(configuration, globalConfig);
         for (Class<?> mapperType : mapperTypes) {
             configuration.addMapper(mapperType);
@@ -62,6 +63,7 @@ public final class MybatisTestSupport {
                     new SqlSessionTemplate(sqlSessionFactory),
                     new DataSourceTransactionManager(dataSource));
         } catch (Exception e) {
+            schema.close();
             throw new IllegalStateException("Unable to create MyBatis test context", e);
         }
     }
@@ -69,7 +71,7 @@ public final class MybatisTestSupport {
     /**
      * 测试上下文：DataSource、JdbcClient、Mapper 代理和事务管理器。
      *
-     * @param dataSource         SQLite 数据源
+     * @param dataSource         MySQL 数据源
      * @param jdbcClient         schema 初始化和断言查询使用
      * @param sqlSessionTemplate Mapper 代理入口
      * @param transactionManager 事务管理器

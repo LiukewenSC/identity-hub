@@ -251,8 +251,8 @@ public class LoginServiceImpl implements LoginService {
         }
         loginState.setStage(LoginStage.WAIT_STEP1_AUTHN);
         // 清除第一步与第二步认证结果、用户身份以及相关标记，防止后续流程误用旧结果。
-        loginState.setStep1AuthnSourceUuid(null);
-        loginState.setStep2AuthnSourceUuid(null);
+        loginState.setStep1AuthnSourceId(null);
+        loginState.setStep2AuthnSourceId(null);
         loginState.setRequire2Fa(false);
         loginState.setRequireStep2Authns(null);
         loginState.setRequireSetPassword(false);
@@ -291,7 +291,6 @@ public class LoginServiceImpl implements LoginService {
             }
             AuthInfoDto dto = new AuthInfoDto();
             dto.setName(auth.getName());
-            dto.setAuthenticationPluginInstanceUuid(auth.getAuthenticationPluginInstanceUuid());
             dto.setAuthenticationPluginInstanceId(auth.getAuthenticationPluginInstanceId());
             dto.setAuthenticationPluginId(auth.getAuthenticationPluginId());
             dto.setAuthType(pluginOpt.get().authType().name());
@@ -299,11 +298,11 @@ public class LoginServiceImpl implements LoginService {
             dto.setEnabled(auth.isEnabled());
             dto.setAutoLogin(false);
             items.add(dto);
-            // 同步收集 UUID 白名单，发起认证时会再次校验，防止跳过列表直接选择认证源。
-            uuids.add(auth.getAuthenticationPluginInstanceUuid());
+            // 同步收集业务标识白名单，发起认证时会再次校验，防止跳过列表直接选择认证源。
+            uuids.add(auth.getAuthenticationPluginInstanceId());
         }
 
-        // 白名单随登录态持久化；空列表表示本次没有可选认证源，也不限制具体 UUID。
+        // 白名单随登录态持久化；空列表表示本次没有可选认证源，也不限制具体业务标识。
         loginState.setRequireStep1Authns(uuids);
         if (!loginStateStore.replace(loginState, context.revision())) {
             // 非关键更新冲突时重读一次并重试，避免前端重复点击造成无意义失败。
@@ -337,7 +336,7 @@ public class LoginServiceImpl implements LoginService {
         // 非空白名单才做限制；未调用过 list_first_authns 时不阻断直接发起认证。
         if (loginState.getRequireStep1Authns() != null
                 && !loginState.getRequireStep1Authns().isEmpty()
-                && !loginState.getRequireStep1Authns().contains(instance.getAuthenticationPluginInstanceUuid())) {
+                && !loginState.getRequireStep1Authns().contains(instance.getAuthenticationPluginInstanceId())) {
             throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
         }
 
@@ -353,7 +352,6 @@ public class LoginServiceImpl implements LoginService {
         AuthTrace trace = new AuthTrace();
         trace.setTraceId(traceId);
         trace.setAuthenticationPluginId(instance.getAuthenticationPluginId());
-        trace.setAuthenticationPluginInstanceUuid(instance.getAuthenticationPluginInstanceUuid());
         trace.setAuthenticationPluginInstanceId(instance.getAuthenticationPluginInstanceId());
         trace.setLoginStateId(loginState.getLoginStateId());
         trace.setRedirectUri(redirectUri);
@@ -401,7 +399,7 @@ public class LoginServiceImpl implements LoginService {
         // 认证源还必须属于当前登录态允许的第一步认证源范围。
         if (loginState.getRequireStep1Authns() != null
                 && !loginState.getRequireStep1Authns().isEmpty()
-                && !loginState.getRequireStep1Authns().contains(trace.getAuthenticationPluginInstanceUuid())) {
+                && !loginState.getRequireStep1Authns().contains(trace.getAuthenticationPluginInstanceId())) {
             throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
         }
 
@@ -423,7 +421,7 @@ public class LoginServiceImpl implements LoginService {
         }
 
         // 把已确认的认证源与用户身份写入登录态，供状态机和结果阶段使用。
-        loginState.setStep1AuthnSourceUuid(trace.getAuthenticationPluginInstanceUuid());
+        loginState.setStep1AuthnSourceId(trace.getAuthenticationPluginInstanceId());
         loginState.setUserId(account.getId());
 
         // 从第一步认证继续推进：Demo 会跳过 2FA 与改密，直接建立会话并进入 LOGIN_COMPLETE。

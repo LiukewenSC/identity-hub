@@ -8,6 +8,7 @@ import com.cu.sso.server.authentication.repository.mybatis.entity.Authentication
 import com.cu.sso.server.authentication.repository.mybatis.mapper.AuthenticationPluginInstanceMapper;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -57,37 +58,35 @@ public class MybatisAuthenticationPluginInstanceRepository implements Authentica
     }
 
     @Override
-    public Optional<AuthenticationPluginInstance> findByAuthenticationPluginInstanceUuid(
-            String authenticationPluginInstanceUuid) {
-        return findOne(Wrappers.<AuthenticationPluginInstanceEntity>lambdaQuery()
-                .eq(AuthenticationPluginInstanceEntity::getAuthenticationPluginInstanceUuid,
-                        authenticationPluginInstanceUuid));
-    }
-
-    @Override
     public void updateAuthPluginAttributes(String authenticationPluginInstanceId, String authPluginAttributes) {
         mapper.update(null, Wrappers.<AuthenticationPluginInstanceEntity>lambdaUpdate()
                 .eq(AuthenticationPluginInstanceEntity::getAuthenticationPluginInstanceId,
                         authenticationPluginInstanceId)
-                .set(AuthenticationPluginInstanceEntity::getAuthPluginAttributes, authPluginAttributes));
+                .set(AuthenticationPluginInstanceEntity::getAuthPluginAttributes, authPluginAttributes)
+                .set(AuthenticationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
     @Override
     public void insert(AuthenticationPluginInstance instance) {
-        mapper.insert(toEntity(instance));
+        long now = Instant.now().toEpochMilli();
+        AuthenticationPluginInstanceEntity entity = toEntity(instance);
+        entity.setCreateTime(now);
+        entity.setUpdateTime(now);
+        mapper.insert(entity);
     }
 
     @Override
     public void update(AuthenticationPluginInstance instance) {
         mapper.update(null, Wrappers.<AuthenticationPluginInstanceEntity>lambdaUpdate()
-                .eq(AuthenticationPluginInstanceEntity::getAuthenticationPluginInstanceUuid,
-                        instance.getAuthenticationPluginInstanceUuid())
+                .eq(AuthenticationPluginInstanceEntity::getAuthenticationPluginInstanceId,
+                        instance.getAuthenticationPluginInstanceId())
                 .set(AuthenticationPluginInstanceEntity::getName, instance.getName())
                 .set(AuthenticationPluginInstanceEntity::getSecurityLevel, instance.getSecurityLevel())
                 .set(AuthenticationPluginInstanceEntity::isEnabled, instance.isEnabled())
                 .set(AuthenticationPluginInstanceEntity::getDisplayOrder, instance.getDisplayOrder())
                 .set(AuthenticationPluginInstanceEntity::getAuthPluginAttributes, instance.getAuthPluginAttributes())
-                .set(AuthenticationPluginInstanceEntity::getUserFieldMapping, instance.getUserFieldMapping()));
+                .set(AuthenticationPluginInstanceEntity::getUserFieldMapping, instance.getUserFieldMapping())
+                .set(AuthenticationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
     @Override
@@ -95,7 +94,8 @@ public class MybatisAuthenticationPluginInstanceRepository implements Authentica
         mapper.update(null, Wrappers.<AuthenticationPluginInstanceEntity>lambdaUpdate()
                 .eq(AuthenticationPluginInstanceEntity::getAuthenticationPluginInstanceId,
                         authenticationPluginInstanceId)
-                .set(AuthenticationPluginInstanceEntity::isEnabled, enabled));
+                .set(AuthenticationPluginInstanceEntity::isEnabled, enabled)
+                .set(AuthenticationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
     @Override
@@ -119,7 +119,7 @@ public class MybatisAuthenticationPluginInstanceRepository implements Authentica
 
     private AuthenticationPluginInstance toDomain(AuthenticationPluginInstanceEntity entity) {
         AuthenticationPluginInstance instance = new AuthenticationPluginInstance();
-        instance.setAuthenticationPluginInstanceUuid(entity.getAuthenticationPluginInstanceUuid());
+        instance.setId(entity.getId());
         instance.setAuthenticationPluginInstanceId(entity.getAuthenticationPluginInstanceId());
         instance.setAuthenticationPluginId(entity.getAuthenticationPluginId());
         instance.setName(entity.getName());
@@ -133,7 +133,7 @@ public class MybatisAuthenticationPluginInstanceRepository implements Authentica
 
     private AuthenticationPluginInstanceEntity toEntity(AuthenticationPluginInstance instance) {
         AuthenticationPluginInstanceEntity entity = new AuthenticationPluginInstanceEntity();
-        entity.setAuthenticationPluginInstanceUuid(instance.getAuthenticationPluginInstanceUuid());
+        entity.setId(instance.getId());
         entity.setAuthenticationPluginInstanceId(instance.getAuthenticationPluginInstanceId());
         entity.setAuthenticationPluginId(instance.getAuthenticationPluginId());
         entity.setName(instance.getName());

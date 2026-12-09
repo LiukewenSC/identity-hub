@@ -141,7 +141,6 @@ class AuthenticateControllerVerificationCodeTest {
         trace.setTraceId("trace-1");
         trace.setAuthenticationPluginId("system_plugin_email_code");
         trace.setAuthenticationPluginInstanceId("email-code");
-        trace.setAuthenticationPluginInstanceUuid("auth_uuid_email_code");
         trace.setLoginStateId("login-1");
         trace.setStatus(TraceStatus.PENDING);
         trace.setCreatedAt(1L);
@@ -151,7 +150,6 @@ class AuthenticateControllerVerificationCodeTest {
 
     private AuthenticationPluginInstance instance() {
         AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
-        auth.setAuthenticationPluginInstanceUuid("auth_uuid_email_code");
         auth.setAuthenticationPluginInstanceId("email-code");
         auth.setAuthenticationPluginId("system_plugin_email_code");
         auth.setEnabled(true);

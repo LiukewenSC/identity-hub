@@ -6,7 +6,7 @@
 
 - `kw-idp-simple` 已启动：`http://localhost:9010`。
 - identity-hub 已构建并启动：`http://localhost:9001`。
-- 本地已安装 `sqlite3`，或准备一个可执行的 sqlite3 路径。
+- 本地已安装 MySQL 客户端 `mysql`，或准备一个可执行的 mysql 路径。
 - IdP 测试账号：`admin / admin123`；identity-hub 本地种子账号 `admin` 已存在。
 
 ## 2. 在 kw-idp-simple 创建 SAML 应用
@@ -29,7 +29,7 @@
 }
 ```
 
-也可以直接写 IdP 的 SQLite 数据库，但需要先停止 IdP 或处理写锁。应用创建后记下主键 `application.id`。
+也可以直接写 IdP 的 MySQL 数据库，但需要先停止 IdP 或处理写锁。应用创建后记下主键 `application.id`。
 
 ## 3. 获取 IdP 签名证书
 
@@ -47,7 +47,7 @@ curl "http://localhost:9010/saml/metadata?id=<applicationId>"
 
 ## 4. 配置 identity-hub 的 SAML 认证源实例
 
-`data.sql` 已经默认种入一个启用状态的 `saml` 实例，直接使用本地 `kw-idp-simple` 的 `identity-hub-sp` 应用（当前 application id=6）和它的公开签名证书。全新数据库或删除旧 `data/login-demo.db` 后启动即可直接联调，不需要手工执行 SQL。
+`data.sql` 已经默认种入一个启用状态的 `saml` 实例，直接使用本地 `kw-idp-simple` 的 `identity-hub-sp` 应用（当前 application id=6）和它的公开签名证书。全新数据库或删除旧 `identity_hub 数据库` 后启动即可直接联调，不需要手工执行 SQL。
 
 日常修改优先使用管理端：
 
@@ -65,17 +65,13 @@ curl "http://localhost:9010/saml/metadata?id=<applicationId>"
 只有在需要初始化 SQL 或排查管理端问题时，才参考以下等价 SQL：
 
 ```sql
-INSERT OR REPLACE INTO authentication_plugin_instance
-  (authentication_plugin_instance_uuid, authentication_plugin_instance_id,
-   authentication_plugin_id, name, security_level, enabled, display_order,
-   auth_plugin_attributes, user_field_mapping)
-VALUES
-  ('auth_uuid_saml', 'saml', 'system_plugin_saml', 'SAML Login', 5, 1, 4,
-   '{"idpEntityId":"idp-demo3","idpSsoUrl":"http://localhost:9010/saml/sso","spEntityId":"identity-hub-sp","acsUrl":"http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback","idpCertificate":"<证书>","nameIdFormat":"urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified","displayNameAttribute":"displayName"}',
-   'username');
+UPDATE authentication_plugin_instance
+SET auth_plugin_attributes = '{"idpEntityId":"idp-demo3","idpSsoUrl":"http://localhost:9010/saml/sso","spEntityId":"identity-hub-sp","acsUrl":"http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback","idpCertificate":"<证书>","nameIdFormat":"urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified","displayNameAttribute":"displayName"}',
+    update_time = UNIX_TIMESTAMP() * 1000
+WHERE authentication_plugin_instance_id = 'saml';
 ```
 
-如果 identity-hub 正在运行，SQLite 使用 WAL 模式，直接插入即可；插入后下一次 `list_first_authns` 会读到新实例。若遇到写锁，停止 identity-hub 后插入再启动。
+如果 identity-hub 正在运行，直接执行更新即可；下一次 `list_first_authns` 会读到新配置。
 
 ## 5. 构建前端
 
@@ -95,7 +91,7 @@ npm run build
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/saml-live-e2e.ps1 `
-  -SqliteExe "C:\path\to\sqlite3.exe"
+  -MySqlExe "mysql"
 ```
 
 脚本会：
@@ -127,7 +123,7 @@ IdP 重新生成证书后：
 
 1. 重新访问 `/saml/metadata?id=<applicationId>` 获取新证书。
 2. 优先在 identity-hub 管理端修改 `saml` 实例的 `idpCertificate` 并保存；也可以运行 `scripts/saml-live-e2e.ps1` 自动同步。
-3. 如果希望全新数据库仍带最新证书，同时更新 `sso-server/src/main/resources/db/data.sql` 中的默认证书。
+3. 如果希望全新数据库仍带最新证书，同时更新 `relation/sql/data.sql` 中的默认证书。
 4. 重新发起认证。旧证书签名的断言会被拒绝。
 
 ## 8. 常见问题

@@ -18,6 +18,8 @@ import com.cu.sso.server.login.service.ListAuthResult;
 import com.cu.sso.server.login.service.LoginInitResult;
 import com.cu.sso.server.login.service.LoginService;
 import com.nimbusds.jwt.JWTClaimsSet;
+import com.cu.sso.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -47,11 +49,21 @@ import static org.mockito.Mockito.when;
 @SpringBootTest
 class OidcAuthenticationPluginInstanceTest {
 
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
     @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) throws Exception {
-        Path database = Files.createTempFile("oidc-instance", ".db");
-        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
+        registry.add("spring.datasource.username", SCHEMA::username);
+        registry.add("spring.datasource.password", SCHEMA::password);
+        registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
         registry.add("spring.sql.init.mode", () -> "always");
+    }
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
     }
 
     @MockitoBean
@@ -130,9 +142,9 @@ class OidcAuthenticationPluginInstanceTest {
 
         assertThat(resultA.getUsername()).isEqualTo("admin");
         assertThat(resultB.getUsername()).isEqualTo("user1");
-        assertThat(resultA.getUserId()).isEqualTo(1L);
+        assertThat(resultA.getUserId()).isEqualTo(30001L);
         assertThat(resultA.getEmployeeNo()).isEqualTo("E0001");
-        assertThat(resultB.getUserId()).isEqualTo(2L);
+        assertThat(resultB.getUserId()).isEqualTo(30002L);
         assertThat(resultB.getEmployeeNo()).isEqualTo("E0002");
 
         verify(tokenClient).exchangeCode(org.mockito.ArgumentMatchers.argThat(
@@ -155,12 +167,13 @@ class OidcAuthenticationPluginInstanceTest {
     private void insertOidcInstanceB() {
         jdbcClient.sql("""
                 INSERT INTO authentication_plugin_instance
-                    (authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id, name,
-                     security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
-                VALUES ('auth_uuid_oidc_b', 'oidc_b', 'system_plugin_oidc', 'OIDC Instance B',
+                    (id, authentication_plugin_instance_id, authentication_plugin_id, name,
+                     security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping,
+                     create_time, update_time)
+                VALUES (70003, 'oidc_b', 'system_plugin_oidc', 'OIDC Instance B',
                         6, 1, 3,
                         '{"issuer":"http://localhost:9011","clientId":"instance-b-client","clientSecret":"secret-b","redirectUri":"http://localhost:9001/api/bff/v2.0/public/authenticate/oidc_b/callback","scopes":["openid"]}',
-                        'email')
+                        'email', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000)
                 """).update();
     }
 

@@ -10,8 +10,8 @@ package com.cu.sso.server.notification.domain;
  */
 public class NotificationPluginInstance {
 
-    /** 通知源 UUID，由服务端生成。 */
-    private String notificationPluginInstanceUuid;
+    /** 雪花主键，仅内部关联使用。 */
+    private Long id;
 
     /** 通知源业务标识，管理接口按此查找。 */
     private String notificationPluginInstanceId;
@@ -28,12 +28,12 @@ public class NotificationPluginInstance {
     /** 插件私有配置 JSON，由具体通知插件解释。 */
     private String notificationPluginAttributes;
 
-    public String getNotificationPluginInstanceUuid() {
-        return notificationPluginInstanceUuid;
+    public Long getId() {
+        return id;
     }
 
-    public void setNotificationPluginInstanceUuid(String notificationPluginInstanceUuid) {
-        this.notificationPluginInstanceUuid = notificationPluginInstanceUuid;
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getNotificationPluginInstanceId() {

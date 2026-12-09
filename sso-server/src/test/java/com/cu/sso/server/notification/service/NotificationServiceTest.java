@@ -13,10 +13,10 @@ import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.notification.domain.NotificationPluginInstance;
 import com.cu.sso.server.notification.repository.NotificationPluginInstanceRepository;
 import com.cu.sso.server.notification.repository.NotificationSettingRepository;
+import com.cu.sso.test.support.MySqlTestSchema;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,7 +25,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -51,7 +50,7 @@ class NotificationServiceTest {
         instanceRepository = new InMemoryInstanceRepository();
         settingRepository = new InMemorySettingRepository();
         transactionManager = new DataSourceTransactionManager(
-                new DriverManagerDataSource("jdbc:sqlite::memory:"));
+                MySqlTestSchema.create().dataSource());
     }
 
     @Test
@@ -379,7 +378,6 @@ class NotificationServiceTest {
 
     private NotificationPluginInstance instance(String instanceId, String pluginId, boolean enabled) {
         NotificationPluginInstance instance = new NotificationPluginInstance();
-        instance.setNotificationPluginInstanceUuid(UUID.randomUUID().toString());
         instance.setNotificationPluginInstanceId(instanceId);
         instance.setNotificationPluginId(pluginId);
         instance.setName(instanceId);

@@ -8,6 +8,7 @@ import com.cu.sso.server.notification.repository.mybatis.entity.NotificationPlug
 import com.cu.sso.server.notification.repository.mybatis.mapper.NotificationPluginInstanceMapper;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -63,24 +64,30 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
 
     @Override
     public void insert(NotificationPluginInstance instance) {
-        mapper.insert(toEntity(instance));
+        long now = Instant.now().toEpochMilli();
+        NotificationPluginInstanceEntity entity = toEntity(instance);
+        entity.setCreateTime(now);
+        entity.setUpdateTime(now);
+        mapper.insert(entity);
     }
 
     @Override
     public void update(NotificationPluginInstance instance) {
         mapper.update(null, Wrappers.<NotificationPluginInstanceEntity>lambdaUpdate()
-                .eq(NotificationPluginInstanceEntity::getNotificationPluginInstanceUuid,
-                        instance.getNotificationPluginInstanceUuid())
+                .eq(NotificationPluginInstanceEntity::getNotificationPluginInstanceId,
+                        instance.getNotificationPluginInstanceId())
                 .set(NotificationPluginInstanceEntity::getName, instance.getName())
                 .set(NotificationPluginInstanceEntity::getNotificationPluginAttributes,
-                        instance.getNotificationPluginAttributes()));
+                        instance.getNotificationPluginAttributes())
+                .set(NotificationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
     @Override
     public void updateEnabled(String notificationPluginInstanceId, boolean enabled) {
         mapper.update(null, Wrappers.<NotificationPluginInstanceEntity>lambdaUpdate()
                 .eq(NotificationPluginInstanceEntity::getNotificationPluginInstanceId, notificationPluginInstanceId)
-                .set(NotificationPluginInstanceEntity::isEnabled, enabled));
+                .set(NotificationPluginInstanceEntity::isEnabled, enabled)
+                .set(NotificationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
     @Override
@@ -97,7 +104,7 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
 
     private NotificationPluginInstance toDomain(NotificationPluginInstanceEntity entity) {
         NotificationPluginInstance instance = new NotificationPluginInstance();
-        instance.setNotificationPluginInstanceUuid(entity.getNotificationPluginInstanceUuid());
+        instance.setId(entity.getId());
         instance.setNotificationPluginInstanceId(entity.getNotificationPluginInstanceId());
         instance.setNotificationPluginId(entity.getNotificationPluginId());
         instance.setName(entity.getName());
@@ -108,7 +115,7 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
 
     private NotificationPluginInstanceEntity toEntity(NotificationPluginInstance instance) {
         NotificationPluginInstanceEntity entity = new NotificationPluginInstanceEntity();
-        entity.setNotificationPluginInstanceUuid(instance.getNotificationPluginInstanceUuid());
+        entity.setId(instance.getId());
         entity.setNotificationPluginInstanceId(instance.getNotificationPluginInstanceId());
         entity.setNotificationPluginId(instance.getNotificationPluginId());
         entity.setName(instance.getName());

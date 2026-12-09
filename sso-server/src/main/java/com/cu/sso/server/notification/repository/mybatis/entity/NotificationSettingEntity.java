@@ -13,12 +13,29 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @TableName("notification_setting")
 public class NotificationSettingEntity {
 
+    /** 雪花主键。 */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    private Long id;
+
     /** 设置键。 */
-    @TableId(value = "setting_key", type = IdType.INPUT)
     private String settingKey;
 
     /** 设置值。 */
     private String settingValue;
+
+    /** 创建时间，毫秒。 */
+    private long createTime;
+
+    /** 更新时间，毫秒。 */
+    private long updateTime;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
 
     public String getSettingKey() {
         return settingKey;
@@ -34,5 +51,21 @@ public class NotificationSettingEntity {
 
     public void setSettingValue(String settingValue) {
         this.settingValue = settingValue;
+    }
+
+    public long getCreateTime() {
+        return createTime;
+    }
+
+    public void setCreateTime(long createTime) {
+        this.createTime = createTime;
+    }
+
+    public long getUpdateTime() {
+        return updateTime;
+    }
+
+    public void setUpdateTime(long updateTime) {
+        this.updateTime = updateTime;
     }
 }

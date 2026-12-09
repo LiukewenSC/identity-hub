@@ -26,6 +26,7 @@
 
     <modules>
         <module>identity-hub-core</module>
+        <module>test-support</module>
         <module>authentication-plugin-core</module>
         <module>notification-plugin-core</module>
         <module>notification-plugin-email</module>
@@ -44,6 +45,15 @@
     </modules>
 
     <build>
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+            </testResource>
+            <testResource>
+                <directory>${maven.multiModuleProjectDirectory}/relation/sql</directory>
+                <targetPath>relation/sql</targetPath>
+            </testResource>
+        </testResources>
         <plugins>
             <!-- 注释规范校验：规则见 config/checkstyle/checkstyle.xml -->
             <plugin>

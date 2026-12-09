@@ -13,8 +13,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @TableName("ud_user")
 public class UdUserEntity {
 
-    /** 内部数字主键，由 SQLite 自增。 */
-    @TableId(value = "id", type = IdType.AUTO)
+    /** 内部数字主键，由雪花算法生成。 */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     /** 稳定工号。 */
@@ -47,10 +47,10 @@ public class UdUserEntity {
     /** 是否归档。 */
     private boolean archived;
 
-    /** 创建时间，秒级时间戳。 */
+    /** 创建时间，毫秒级时间戳。 */
     private long createTime;
 
-    /** 更新时间，秒级时间戳。 */
+    /** 更新时间，毫秒级时间戳。 */
     private long updateTime;
 
     public Long getId() {

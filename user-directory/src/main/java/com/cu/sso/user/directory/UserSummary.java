@@ -1,5 +1,7 @@
 package com.cu.sso.user.directory;
 
+import com.cu.sso.core.json.JsonLongString;
+
 /**
  * 用户管理列表项：包含身份、账号状态和主部门信息。
  *
@@ -7,7 +9,7 @@ package com.cu.sso.user.directory;
  * @since 2026-12-08
  */
 public record UserSummary(
-        long id,
+        @JsonLongString long id,
         String employeeNo,
         String username,
         String name,
@@ -19,7 +21,7 @@ public record UserSummary(
         boolean enabled,
         boolean locked,
         boolean archived,
-        Long primaryDeptId,
+        @JsonLongString Long primaryDeptId,
         String primaryDeptCode,
         String primaryDeptName,
         int partTimeDeptCount) {

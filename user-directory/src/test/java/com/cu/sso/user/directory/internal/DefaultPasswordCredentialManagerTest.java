@@ -1,5 +1,6 @@
 package com.cu.sso.user.directory.internal;
 
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.cu.sso.user.directory.internal.mapper.UdUserCredentialMapper;
 import com.cu.sso.user.directory.internal.mapper.UdUserMapper;
 import com.cu.sso.user.directory.internal.repository.MybatisPasswordCredentialRepository;
@@ -96,9 +97,10 @@ class DefaultPasswordCredentialManagerTest {
 
     private long insertUser(JdbcClient jdbcClient, String employeeNo, String username) {
         jdbcClient.sql("""
-                        INSERT INTO ud_user (employee_no, username, create_time, update_time)
-                        VALUES (:employeeNo, :username, 1, 1)
+                        INSERT INTO ud_user (id, employee_no, username, create_time, update_time)
+                        VALUES (:id, :employeeNo, :username, 1, 1)
                         """)
+                .param("id", IdWorker.getId())
                 .param("employeeNo", employeeNo)
                 .param("username", username)
                 .update();
@@ -111,7 +113,7 @@ class DefaultPasswordCredentialManagerTest {
     private MybatisTestSupport.Context context() {
         try {
             Path database = Files.createTempFile(tempDir, "ud-credential", ".db");
-            return MybatisTestSupport.sqlite(database, UdUserMapper.class, UdUserCredentialMapper.class);
+            return MybatisTestSupport.mysql(UdUserMapper.class, UdUserCredentialMapper.class);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

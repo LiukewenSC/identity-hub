@@ -131,7 +131,7 @@ public final class MybatisUserManagementRepository implements UserManagementRepo
             case LOCKED -> update.set(UdUserEntity::isLocked, value);
             case ARCHIVED -> update.set(UdUserEntity::isArchived, value);
         }
-        update.set(UdUserEntity::getUpdateTime, Instant.now().getEpochSecond());
+        update.set(UdUserEntity::getUpdateTime, Instant.now().toEpochMilli());
         userMapper.update(null, update);
     }
 

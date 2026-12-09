@@ -138,7 +138,7 @@ class OidcPluginTest {
         when(contextStore.findByState("state-1")).thenReturn(Optional.of(context()));
 
         AuthTraceView otherTrace = new AuthTraceView("trace-2", "login-1", "oidc",
-                "auth_uuid_oidc", null, 0L, Long.MAX_VALUE);
+                null, 0L, Long.MAX_VALUE);
 
         assertThatThrownBy(() -> plugin.evaluateCallback(request(Map.of("state", "state-1")), otherTrace))
                 .isInstanceOf(AuthenticationException.class);
@@ -162,7 +162,7 @@ class OidcPluginTest {
     }
 
     private AuthTraceView traceView() {
-        return new AuthTraceView("trace-1", "login-1", "oidc", "auth_uuid_oidc",
+        return new AuthTraceView("trace-1", "login-1", "oidc",
                 null, 0L, Long.MAX_VALUE);
     }
 

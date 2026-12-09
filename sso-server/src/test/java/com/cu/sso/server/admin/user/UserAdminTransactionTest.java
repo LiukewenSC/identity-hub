@@ -4,6 +4,8 @@ import com.cu.sso.server.login.store.LoginSessionStore;
 import com.cu.sso.user.directory.CreateUserCommand;
 import com.cu.sso.user.directory.UserDetail;
 import com.cu.sso.user.directory.UserManagement;
+import com.cu.sso.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,11 +34,21 @@ import static org.mockito.Mockito.when;
 @SpringBootTest
 class UserAdminTransactionTest {
 
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
     @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) throws Exception {
-        Path database = Files.createTempFile("user-admin-transaction", ".db");
-        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
+        registry.add("spring.datasource.username", SCHEMA::username);
+        registry.add("spring.datasource.password", SCHEMA::password);
+        registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
         registry.add("spring.sql.init.mode", () -> "always");
+    }
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
     }
 
     @Autowired

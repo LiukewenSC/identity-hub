@@ -6,6 +6,8 @@ import com.cu.sso.server.login.service.ListAuthResult;
 import com.cu.sso.server.login.store.LoginStateStore;
 import com.cu.sso.server.login.service.LoginInitResult;
 import com.cu.sso.server.login.service.LoginService;
+import com.cu.sso.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -26,11 +28,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 class DefaultSamlSourceSeedTest {
 
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
     @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) throws Exception {
-        Path database = Files.createTempFile("default-saml-seed", ".db");
-        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
+        registry.add("spring.datasource.username", SCHEMA::username);
+        registry.add("spring.datasource.password", SCHEMA::password);
+        registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
         registry.add("spring.sql.init.mode", () -> "always");
+    }
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
     }
 
     @Autowired

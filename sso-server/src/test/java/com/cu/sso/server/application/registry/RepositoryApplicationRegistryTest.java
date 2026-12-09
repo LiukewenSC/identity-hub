@@ -81,8 +81,7 @@ class RepositoryApplicationRegistryTest {
     private Fixture fixture() {
         try {
             Path database = Files.createTempFile(tempDir, "application-registry", ".db");
-            MybatisTestSupport.Context context = MybatisTestSupport.sqlite(
-                    database, ApplicationPluginInstanceMapper.class);
+            MybatisTestSupport.Context context = MybatisTestSupport.mysql(ApplicationPluginInstanceMapper.class);
             MybatisApplicationPluginInstanceRepository repository = new MybatisApplicationPluginInstanceRepository(
                     context.mapper(ApplicationPluginInstanceMapper.class));
             return new Fixture(context.jdbcClient(), new RepositoryApplicationRegistry(repository));

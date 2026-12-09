@@ -1,5 +1,7 @@
 package com.cu.sso.server.admin.user.dto;
 
+import com.cu.sso.core.json.JsonLongString;
+
 import java.util.List;
 
 /**
@@ -18,6 +20,6 @@ public record CreateUserRequest(
         Integer gender,
         Boolean enabled,
         String password,
-        Long primaryDeptId,
-        List<Long> partTimeDeptIds) {
+        @JsonLongString Long primaryDeptId,
+        @JsonLongString List<Long> partTimeDeptIds) {
 }

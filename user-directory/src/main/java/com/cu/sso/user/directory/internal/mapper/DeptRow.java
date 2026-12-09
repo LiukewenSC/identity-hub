@@ -17,8 +17,8 @@ public class DeptRow {
     /** 部门名称。 */
     private String name;
 
-    /** 父部门数字 ID。 */
-    private long parentId;
+    /** 父部门数字 ID；根部门为 null。 */
+    private Long parentId;
 
     /** 展示排序。 */
     private int sortOrder;
@@ -29,10 +29,10 @@ public class DeptRow {
     /** 关联用户数。 */
     private int userCount;
 
-    /** 创建时间，秒级时间戳。 */
+    /** 创建时间，毫秒级时间戳。 */
     private long createdAt;
 
-    /** 更新时间，秒级时间戳。 */
+    /** 更新时间，毫秒级时间戳。 */
     private long updatedAt;
 
     public long getId() {
@@ -59,11 +59,11 @@ public class DeptRow {
         this.name = name;
     }
 
-    public long getParentId() {
+    public Long getParentId() {
         return parentId;
     }
 
-    public void setParentId(long parentId) {
+    public void setParentId(Long parentId) {
         this.parentId = parentId;
     }
 

@@ -20,7 +20,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -99,7 +98,7 @@ public class AuthenticationSourceAdminService {
     /**
      * 创建认证源实例。
      * 流程：校验宿主字段 → 确认插件已加载且 schema 可用 → 按 schema 校验插件配置
-     * → 生成 UUID 落库 → 重新读取并返回字段级详情。
+     * → 由仓储生成雪花主键落库 → 重新读取并返回字段级详情。
      *
      * @throws BusinessException 字段非法、实例已存在或插件配置校验失败时抛出
      */
@@ -129,7 +128,6 @@ public class AuthenticationSourceAdminService {
         ObjectNode attributes = buildForCreate(schema, configValues);
 
         AuthenticationPluginInstance instance = new AuthenticationPluginInstance();
-        instance.setAuthenticationPluginInstanceUuid(UUID.randomUUID().toString());
         instance.setAuthenticationPluginInstanceId(instanceId);
         instance.setAuthenticationPluginId(pluginId);
         instance.setName(name);

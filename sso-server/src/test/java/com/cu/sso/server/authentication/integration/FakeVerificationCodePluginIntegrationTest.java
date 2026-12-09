@@ -23,6 +23,8 @@ import com.cu.sso.server.login.service.ListAuthResult;
 import com.cu.sso.server.login.service.LoginInitResult;
 import com.cu.sso.server.login.service.LoginService;
 import com.cu.sso.server.authentication.service.AuthenticationCompletionService;
+import com.cu.sso.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -52,11 +54,21 @@ import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 @Import(FakeVerificationCodePluginIntegrationTest.FakePluginConfiguration.class)
 class FakeVerificationCodePluginIntegrationTest {
 
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
     @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) throws Exception {
-        Path database = Files.createTempFile("fake-verification-code-plugin", ".db");
-        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
+        registry.add("spring.datasource.username", SCHEMA::username);
+        registry.add("spring.datasource.password", SCHEMA::password);
+        registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
         registry.add("spring.sql.init.mode", () -> "always");
+    }
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
     }
 
     @Autowired
@@ -126,10 +138,12 @@ class FakeVerificationCodePluginIntegrationTest {
     private void insertInstance() {
         jdbcClient.sql("""
                 INSERT INTO authentication_plugin_instance
-                    (authentication_plugin_instance_uuid, authentication_plugin_instance_id, authentication_plugin_id, name,
-                     security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping)
-                VALUES ('auth_fake_email_code', 'fake_email_code', 'system_plugin_fake_email_code',
-                        'Fake Email Code', 5, 1, 3, '{}', 'email')
+                    (id, authentication_plugin_instance_id, authentication_plugin_id, name,
+                     security_level, enabled, display_order, auth_plugin_attributes, user_field_mapping,
+                     create_time, update_time)
+                VALUES (70002, 'fake_email_code', 'system_plugin_fake_email_code',
+                        'Fake Email Code', 5, 1, 3, '{}', 'email',
+                        UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000)
                 """).update();
     }
 
@@ -168,7 +182,7 @@ class FakeVerificationCodePluginIntegrationTest {
         @Override
         public AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace) {
             if ("123456".equals(request.getCode())) {
-                return AuthResult.success("admin", 1L, "E0001", "Administrator");
+                return AuthResult.success("admin", 30001L, "E0001", "Administrator");
             }
             throw AuthenticationException.failed(AuthenticationPluginErrors.VERIFICATION_CODE_INVALID);
         }

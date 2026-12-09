@@ -1,5 +1,7 @@
 package com.cu.sso.server.admin.department.dto;
 
+import com.cu.sso.core.json.JsonLongString;
+
 /**
  * 修改部门请求：字段为空时保留原值，部门编码不可修改。
  *
@@ -8,6 +10,6 @@ package com.cu.sso.server.admin.department.dto;
  */
 public record UpdateDepartmentRequest(
         String name,
-        Long parentId,
+        @JsonLongString Long parentId,
         Integer sortOrder) {
 }

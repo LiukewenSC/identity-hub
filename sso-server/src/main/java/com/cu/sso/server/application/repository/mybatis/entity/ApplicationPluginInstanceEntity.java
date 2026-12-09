@@ -16,9 +16,9 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @TableName("application_plugin_instance")
 public class ApplicationPluginInstanceEntity {
 
-    /** 应用实例 UUID，主键由服务层生成。 */
-    @TableId(value = "application_plugin_instance_uuid", type = IdType.INPUT)
-    private String applicationPluginInstanceUuid;
+    /** 雪花主键。 */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    private Long id;
 
     /** 应用实例业务标识。 */
     private String applicationPluginInstanceId;
@@ -42,12 +42,18 @@ public class ApplicationPluginInstanceEntity {
     /** 插件私有配置 JSON。 */
     private String applicationPluginAttributes;
 
-    public String getApplicationPluginInstanceUuid() {
-        return applicationPluginInstanceUuid;
+    /** 创建时间，毫秒。 */
+    private long createTime;
+
+    /** 更新时间，毫秒。 */
+    private long updateTime;
+
+    public Long getId() {
+        return id;
     }
 
-    public void setApplicationPluginInstanceUuid(String applicationPluginInstanceUuid) {
-        this.applicationPluginInstanceUuid = applicationPluginInstanceUuid;
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getApplicationPluginInstanceId() {
@@ -104,5 +110,21 @@ public class ApplicationPluginInstanceEntity {
 
     public void setApplicationPluginAttributes(String applicationPluginAttributes) {
         this.applicationPluginAttributes = applicationPluginAttributes;
+    }
+
+    public long getCreateTime() {
+        return createTime;
+    }
+
+    public void setCreateTime(long createTime) {
+        this.createTime = createTime;
+    }
+
+    public long getUpdateTime() {
+        return updateTime;
+    }
+
+    public void setUpdateTime(long updateTime) {
+        this.updateTime = updateTime;
     }
 }

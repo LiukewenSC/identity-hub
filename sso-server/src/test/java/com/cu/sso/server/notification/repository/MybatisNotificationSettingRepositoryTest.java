@@ -80,8 +80,7 @@ class MybatisNotificationSettingRepositoryTest {
     private MybatisNotificationSettingRepository repository() {
         try {
             Path database = Files.createTempFile(tempDir, "notification-setting", ".db");
-            MybatisTestSupport.Context context = MybatisTestSupport.sqlite(
-                    database, NotificationSettingMapper.class);
+            MybatisTestSupport.Context context = MybatisTestSupport.mysql(NotificationSettingMapper.class);
             return new MybatisNotificationSettingRepository(
                     context.mapper(NotificationSettingMapper.class));
         } catch (Exception e) {

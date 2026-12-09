@@ -6,7 +6,7 @@ import org.apache.ibatis.annotations.Insert;
 
 /**
  * notification_setting 键值表的 Mapper：BaseMapper 提供按键读取和删除，
- * upsert 使用 SQLite 的 ON CONFLICT 语义保留原子写入。
+ * upsert 使用 MySQL 的 ON DUPLICATE KEY UPDATE 语义保留原子写入。
  *
  * @author kewen
  * @since 2026-12-09
@@ -20,9 +20,13 @@ public interface NotificationSettingMapper extends BaseMapper<NotificationSettin
      * @return 影响行数
      */
     @Insert("""
-            INSERT INTO notification_setting (setting_key, setting_value)
-            VALUES (#{settingKey}, #{settingValue})
-            ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value
+            INSERT INTO notification_setting
+              (id, setting_key, setting_value, create_time, update_time)
+            VALUES
+              (#{id}, #{settingKey}, #{settingValue}, #{createTime}, #{updateTime}) AS new
+            ON DUPLICATE KEY UPDATE
+              setting_value = new.setting_value,
+              update_time = new.update_time
             """)
     int upsert(NotificationSettingEntity entity);
 }

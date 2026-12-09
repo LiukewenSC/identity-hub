@@ -33,6 +33,13 @@ public interface OrganizationRepository {
     List<DepartmentSummary> list(boolean includeArchived);
 
     /**
+     * 查询根部门 ID；根部门按 `dept_code=ROOT` 定位。
+     *
+     * @return 根部门 ID
+     */
+    long findRootDeptId();
+
+    /**
      * 查询部门详情。
      *
      * @param id 部门 ID
@@ -41,10 +48,10 @@ public interface OrganizationRepository {
     Optional<DepartmentDetail> findDetail(long id);
 
     /**
-     * 插入部门并返回自增主键。
+     * 插入部门并返回雪花主键。
      *
      * @param command 创建命令
-     * @param now     写入时间
+     * @param now     写入时间，毫秒
      * @return 新部门 ID
      */
     long createDepartment(CreateDepartmentCommand command, long now);
@@ -78,12 +85,12 @@ public interface OrganizationRepository {
     /**
      * 判断同一父部门下名称是否已存在。
      *
-     * @param parentId  父部门 ID
+     * @param parentId  父部门 ID；根部门为 null
      * @param name      部门名称
      * @param excludeId 需要排除的部门 ID；为空表示不排除
      * @return 是否冲突
      */
-    boolean existsSiblingName(long parentId, String name, Long excludeId);
+    boolean existsSiblingName(Long parentId, String name, Long excludeId);
 
     /**
      * 统计直接子部门数量。

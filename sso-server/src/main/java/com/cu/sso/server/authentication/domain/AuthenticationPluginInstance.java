@@ -8,8 +8,8 @@ package com.cu.sso.server.authentication.domain;
  */
 public class AuthenticationPluginInstance {
 
-    /** 认证源 UUID；登录态的认证源白名单存储该值。 */
-    private String authenticationPluginInstanceUuid;
+    /** 雪花主键，仅内部关联使用。 */
+    private Long id;
 
     /** 认证源业务标识；begin_auth 按此查找认证源。 */
     private String authenticationPluginInstanceId;
@@ -38,12 +38,12 @@ public class AuthenticationPluginInstance {
     public AuthenticationPluginInstance() {
     }
 
-    public String getAuthenticationPluginInstanceUuid() {
-        return authenticationPluginInstanceUuid;
+    public Long getId() {
+        return id;
     }
 
-    public void setAuthenticationPluginInstanceUuid(String authenticationPluginInstanceUuid) {
-        this.authenticationPluginInstanceUuid = authenticationPluginInstanceUuid;
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getAuthenticationPluginInstanceId() {

@@ -1,5 +1,6 @@
 package com.cu.sso.user.directory.internal.repository;
 
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.cu.sso.user.directory.PasswordCredential;
 import com.cu.sso.user.directory.internal.entity.UdUserCredentialEntity;
@@ -47,13 +48,13 @@ public final class MybatisPasswordCredentialRepository implements PasswordCreden
 
     @Override
     public void upsertPassword(long userId, String passwordHash) {
-        long now = Instant.now().getEpochSecond();
-        credentialMapper.upsertPassword(userId, passwordHash, now, now);
+        long now = Instant.now().toEpochMilli();
+        credentialMapper.upsertPassword(IdWorker.getId(), userId, passwordHash, now, now);
     }
 
     @Override
     public void upsertEnabled(long userId, boolean enabled) {
-        long now = Instant.now().getEpochSecond();
-        credentialMapper.upsertEnabled(userId, enabled, now, now);
+        long now = Instant.now().toEpochMilli();
+        credentialMapper.upsertEnabled(IdWorker.getId(), userId, enabled, now, now);
     }
 }

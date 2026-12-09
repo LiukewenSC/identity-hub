@@ -32,8 +32,11 @@ class MybatisNotificationPluginInstanceRepositoryTest {
         JdbcClient jdbcClient = context().jdbcClient();
 
         List<String> names = jdbcClient.sql("""
-                        SELECT name FROM sqlite_master
-                        WHERE type IN ('table', 'index')
+                        SELECT table_name AS name FROM information_schema.tables
+                        WHERE table_schema = DATABASE()
+                        UNION ALL
+                        SELECT index_name AS name FROM information_schema.statistics
+                        WHERE table_schema = DATABASE()
                         """)
                 .query(String.class)
                 .list();
@@ -41,7 +44,7 @@ class MybatisNotificationPluginInstanceRepositoryTest {
         assertThat(names).contains(
                 "notification_plugin_instance",
                 "notification_setting",
-                "ux_notification_plugin_instance_enabled");
+                "uk_notification_plugin_enabled");
     }
 
     @Test
@@ -131,7 +134,7 @@ class MybatisNotificationPluginInstanceRepositoryTest {
     private MybatisTestSupport.Context context() {
         try {
             Path database = Files.createTempFile(tempDir, "notification-plugin-instance", ".db");
-            return MybatisTestSupport.sqlite(database, NotificationPluginInstanceMapper.class);
+            return MybatisTestSupport.mysql(NotificationPluginInstanceMapper.class);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -140,7 +143,6 @@ class MybatisNotificationPluginInstanceRepositoryTest {
     private NotificationPluginInstance instance(String instanceId, String pluginId,
                                                 String name, boolean enabled) {
         NotificationPluginInstance instance = new NotificationPluginInstance();
-        instance.setNotificationPluginInstanceUuid(UUID.randomUUID().toString());
         instance.setNotificationPluginInstanceId(instanceId);
         instance.setNotificationPluginId(pluginId);
         instance.setName(name);

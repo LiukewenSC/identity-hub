@@ -39,7 +39,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 通知管理接口测试夹具：使用临时 SQLite 库、真实仓储和真实插件 schema，
+ * 通知管理接口测试夹具：使用临时 MySQL 库、真实仓储和真实插件 schema，
  * 发送器替换为记录替身，避免测试依赖外部 SMTP 或短信网络。
  *
  * @author kewen
@@ -54,8 +54,8 @@ public final class NotificationAdminTestFixture {
 
     public static Context context(Path tempDir) throws Exception {
         Path database = Files.createTempFile(tempDir, "notification-admin", ".db");
-        MybatisTestSupport.Context mybatis = MybatisTestSupport.sqlite(
-                database, NotificationPluginInstanceMapper.class, NotificationSettingMapper.class);
+        MybatisTestSupport.Context mybatis = MybatisTestSupport.mysql(
+                NotificationPluginInstanceMapper.class, NotificationSettingMapper.class);
         NotificationPluginInstanceRepository instanceRepository =
                 new MybatisNotificationPluginInstanceRepository(
                         mybatis.mapper(NotificationPluginInstanceMapper.class));

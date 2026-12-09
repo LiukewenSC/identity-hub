@@ -12,6 +12,8 @@ import com.cu.sso.server.login.service.LoginService;
 import com.cu.sso.server.authentication.store.AuthTraceStore;
 import com.cu.sso.server.login.store.LoginSessionStore;
 import com.cu.sso.server.login.store.LoginStateStore;
+import com.cu.sso.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,8 +24,6 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -45,11 +45,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest
 class LoginFinishTransactionTest {
 
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
     @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) throws Exception {
-        Path database = Files.createTempFile("login-finish-transaction", ".db");
-        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
+        registry.add("spring.datasource.username", SCHEMA::username);
+        registry.add("spring.datasource.password", SCHEMA::password);
+        registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
         registry.add("spring.sql.init.mode", () -> "always");
+    }
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
     }
 
     @Autowired
@@ -161,7 +171,10 @@ class LoginFinishTransactionTest {
 
     @Test
     void flowStateTablesDoNotExistInDatabase() {
-        List<String> tables = jdbcClient.sql("SELECT name FROM sqlite_master WHERE type = 'table'")
+        List<String> tables = jdbcClient.sql("""
+                        SELECT table_name FROM information_schema.tables
+                        WHERE table_schema = DATABASE()
+                        """)
                 .query(String.class)
                 .list();
 
@@ -185,7 +198,7 @@ class LoginFinishTransactionTest {
                     context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
                     BeginAuthResult begin = loginService.beginFirstAuth(context, "password", null);
                     TestAuthTraces.markAuthenticated(authTraceStore, begin.getTraceId(),
-                            "admin", 1L, "Administrator", null);
+                            "admin", 30001L, "Administrator", null);
 
                     MockHttpServletResponse finishResponse = new MockHttpServletResponse();
                     loginService.finishFirstAuth(context, begin.getTraceId(),
@@ -216,7 +229,7 @@ class LoginFinishTransactionTest {
         context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
         BeginAuthResult begin = loginService.beginFirstAuth(context, "password", null);
         TestAuthTraces.markAuthenticated(
-                authTraceStore, begin.getTraceId(), "admin", 1L, "Administrator", null);
+                authTraceStore, begin.getTraceId(), "admin", 30001L, "Administrator", null);
         return new PreparedFlow(context, begin.getTraceId());
     }
 

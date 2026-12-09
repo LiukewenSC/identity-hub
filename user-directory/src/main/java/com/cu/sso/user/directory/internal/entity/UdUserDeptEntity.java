@@ -14,8 +14,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @TableName("ud_user_dept")
 public class UdUserDeptEntity {
 
-    /** 内部数字主键。 */
-    @TableId(value = "id", type = IdType.AUTO)
+    /** 内部数字主键，由雪花算法生成。 */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
     private Long id;
 
     /** 用户数字 ID。 */
@@ -28,10 +28,10 @@ public class UdUserDeptEntity {
     @TableField("is_primary")
     private boolean primaryAssignment;
 
-    /** 创建时间，秒级时间戳。 */
+    /** 创建时间，毫秒级时间戳。 */
     private long createTime;
 
-    /** 更新时间，秒级时间戳。 */
+    /** 更新时间，毫秒级时间戳。 */
     private long updateTime;
 
     public Long getId() {

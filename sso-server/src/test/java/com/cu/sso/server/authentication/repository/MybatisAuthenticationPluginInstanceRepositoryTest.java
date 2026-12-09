@@ -35,7 +35,6 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
         assertThat(oidc.getAuthenticationPluginId()).isEqualTo("system_plugin_oidc");
         assertThat(oidc.getAuthPluginAttributes()).contains("instance-a-client");
         assertThat(oidc.getUserFieldMapping()).isEqualTo("username");
-        assertThat(repository.findByAuthenticationPluginInstanceUuid("auth_uuid_oidc")).isPresent();
         assertThat(repository.findAll()).extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
                 .containsExactly("password", "oidc", "email-code", "saml", "sms-code");
     }
@@ -69,7 +68,6 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
         MybatisAuthenticationPluginInstanceRepository repository = repository();
 
         AuthenticationPluginInstance created = new AuthenticationPluginInstance();
-        created.setAuthenticationPluginInstanceUuid("auth_uuid_custom");
         created.setAuthenticationPluginInstanceId("custom");
         created.setAuthenticationPluginId("system_plugin_password");
         created.setName("Custom Login");
@@ -108,7 +106,6 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
         assertThat(repository.existsByInstanceId("custom")).isFalse();
         assertThat(repository.findByAuthenticationPluginInstanceId("custom")).isEmpty();
 
-        created.setAuthenticationPluginInstanceUuid("auth_uuid_custom_2");
         created.setEnabled(true);
         repository.insert(created);
         assertThat(repository.existsByInstanceId("custom")).isTrue();
@@ -117,8 +114,8 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
     private MybatisAuthenticationPluginInstanceRepository repository() {
         try {
             Path database = Files.createTempFile(tempDir, "authentication-plugin-instance", ".db");
-            MybatisTestSupport.Context context = MybatisTestSupport.sqlite(
-                    database, AuthenticationPluginInstanceMapper.class);
+            MybatisTestSupport.Context context = MybatisTestSupport.mysql(
+                    AuthenticationPluginInstanceMapper.class);
             context.jdbcClient().sql("""
                             UPDATE authentication_plugin_instance
                             SET auth_plugin_attributes = '{"clientId":"instance-a-client"}'

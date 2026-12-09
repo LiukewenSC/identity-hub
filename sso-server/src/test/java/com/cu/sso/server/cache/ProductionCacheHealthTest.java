@@ -1,6 +1,8 @@
 package com.cu.sso.server.cache;
 
 import com.cu.sso.server.IdentityHubServerApp;
+import com.cu.sso.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.io.TempDir;
@@ -31,8 +33,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIf("localRedisAvailable")
 class ProductionCacheHealthTest {
 
-    @TempDir
-    Path tempDir;
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
+    }
 
     static boolean localRedisAvailable() {
         try (Socket socket = new Socket()) {
@@ -46,12 +52,14 @@ class ProductionCacheHealthTest {
     @Test
     void productionProfileStartsWithRedisAndReportsHealthy() throws Exception {
         String keyPrefix = "ih-health-" + UUID.randomUUID();
-        Path database = Files.createTempFile(tempDir, "prod-health", ".db");
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(IdentityHubServerApp.class)
                 .run("--spring.profiles.active=prod",
                         "--server.port=0",
-                        "--spring.datasource.url=jdbc:sqlite:" + database.toAbsolutePath(),
+                        "--spring.datasource.url=" + SCHEMA.jdbcUrl(),
+                        "--spring.datasource.username=" + SCHEMA.username(),
+                        "--spring.datasource.password=" + SCHEMA.password(),
                         "--spring.sql.init.mode=always",
+                        "--spring.datasource.hikari.maximum-pool-size=1",
                         "--identity-hub.cache.key-prefix=" + keyPrefix,
                         "--spring.data.redis.host=localhost",
                         "--spring.data.redis.port=6379",

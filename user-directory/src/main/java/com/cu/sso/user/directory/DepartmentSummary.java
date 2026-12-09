@@ -1,5 +1,7 @@
 package com.cu.sso.user.directory;
 
+import com.cu.sso.core.json.JsonLongString;
+
 /**
  * 部门扁平视图：供用户表单选择和部门列表展示。
  *
@@ -7,10 +9,10 @@ package com.cu.sso.user.directory;
  * @since 2026-12-08
  */
 public record DepartmentSummary(
-        long id,
+        @JsonLongString long id,
         String deptCode,
         String name,
-        long parentId,
+        @JsonLongString Long parentId,
         int sortOrder,
         boolean archived,
         int userCount) {

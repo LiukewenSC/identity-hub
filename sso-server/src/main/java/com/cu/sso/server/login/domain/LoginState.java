@@ -35,20 +35,20 @@ public class LoginState {
     /** 认证轮次：undo 时递增，用于使旧认证轨迹失效。 */
     private int authEpoch;
 
-    /** 本登录态允许的第一步认证源 UUID 白名单；list_first_authns 时写入。 */
+    /** 本登录态允许的第一步认证源业务标识白名单；list_first_authns 时写入。 */
     private List<String> requireStep1Authns;
 
-    /** 第一步认证所选认证源的 UUID。 */
-    private String step1AuthnSourceUuid;
+    /** 第一步认证所选认证源的业务标识。 */
+    private String step1AuthnSourceId;
 
     /** 是否需要第二步认证（2FA）；仅状态机内部置位，Demo 恒为 false，且不经 LoginSteps 暴露给前端。 */
     private boolean require2Fa;
 
-    /** 本登录态允许的第二步认证源 UUID 列表。 */
+    /** 本登录态允许的第二步认证源业务标识列表。 */
     private List<String> requireStep2Authns;
 
-    /** 第二步认证所选认证源的 UUID。 */
-    private String step2AuthnSourceUuid;
+    /** 第二步认证所选认证源的业务标识。 */
+    private String step2AuthnSourceId;
 
     /** 是否需要强制修改密码；Demo 恒为 false。 */
     private boolean requireSetPassword;
@@ -143,12 +143,12 @@ public class LoginState {
         this.requireStep1Authns = requireStep1Authns;
     }
 
-    public String getStep1AuthnSourceUuid() {
-        return step1AuthnSourceUuid;
+    public String getStep1AuthnSourceId() {
+        return step1AuthnSourceId;
     }
 
-    public void setStep1AuthnSourceUuid(String step1AuthnSourceUuid) {
-        this.step1AuthnSourceUuid = step1AuthnSourceUuid;
+    public void setStep1AuthnSourceId(String step1AuthnSourceId) {
+        this.step1AuthnSourceId = step1AuthnSourceId;
     }
 
     public boolean isRequire2Fa() {
@@ -167,12 +167,12 @@ public class LoginState {
         this.requireStep2Authns = requireStep2Authns;
     }
 
-    public String getStep2AuthnSourceUuid() {
-        return step2AuthnSourceUuid;
+    public String getStep2AuthnSourceId() {
+        return step2AuthnSourceId;
     }
 
-    public void setStep2AuthnSourceUuid(String step2AuthnSourceUuid) {
-        this.step2AuthnSourceUuid = step2AuthnSourceUuid;
+    public void setStep2AuthnSourceId(String step2AuthnSourceId) {
+        this.step2AuthnSourceId = step2AuthnSourceId;
     }
 
     public boolean isRequireSetPassword() {

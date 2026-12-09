@@ -17,7 +17,6 @@ import com.cu.sso.server.application.repository.ApplicationPluginInstanceReposit
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -87,7 +86,7 @@ public class ApplicationPluginInstanceAdminService {
 
     /**
      * 创建应用实例：校验宿主字段 → 确认插件已加载且 schema 可用 → 按 schema 校验配置
-     * → 生成 UUID 落库 → 重新读取并返回字段级详情。
+     * → 由仓储生成雪花主键落库 → 重新读取并返回字段级详情。
      *
      * @throws BusinessException 请求为空、字段非法、实例已存在或配置不符合 schema 时抛出
      */
@@ -122,7 +121,6 @@ public class ApplicationPluginInstanceAdminService {
         ObjectNode attributes = buildForCreate(schema, configValues);
 
         ApplicationPluginInstance instance = new ApplicationPluginInstance();
-        instance.setApplicationPluginInstanceUuid(UUID.randomUUID().toString());
         instance.setApplicationPluginInstanceId(instanceId);
         instance.setApplicationPluginId(pluginId);
         instance.setApplicationPluginInstanceKey(instanceKey);

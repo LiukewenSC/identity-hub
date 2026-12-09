@@ -23,7 +23,7 @@ import java.util.Optional;
 
 /**
  * 管理接口测试夹具：用内存仓储和真实 schema catalog 构造服务与 MockMvc，
- * 避免测试依赖外部 SQLite 文件，同时保留与生产一致的 schema 校验路径。
+ * 避免测试依赖外部数据库文件，同时保留与生产一致的 schema 校验路径。
  */
 final class AdminTestFixture {
 
@@ -176,13 +176,6 @@ final class AdminTestFixture {
         }
 
         @Override
-        public Optional<AuthenticationPluginInstance> findByAuthenticationPluginInstanceUuid(String uuid) {
-            return byInstanceId.values().stream()
-                    .filter(instance -> instance.getAuthenticationPluginInstanceUuid().equals(uuid))
-                    .findFirst();
-        }
-
-        @Override
         public void updateAuthPluginAttributes(String instanceId, String attributes) {
             AuthenticationPluginInstance instance = byInstanceId.get(instanceId);
             if (instance != null) {
@@ -198,8 +191,8 @@ final class AdminTestFixture {
         @Override
         public void update(AuthenticationPluginInstance instance) {
             byInstanceId.values().stream()
-                    .filter(existing -> existing.getAuthenticationPluginInstanceUuid()
-                            .equals(instance.getAuthenticationPluginInstanceUuid()))
+                    .filter(existing -> existing.getAuthenticationPluginInstanceId()
+                            .equals(instance.getAuthenticationPluginInstanceId()))
                     .findFirst()
                     .ifPresent(existing -> byInstanceId.put(existing.getAuthenticationPluginInstanceId(), instance));
         }

@@ -46,7 +46,7 @@ class SamlApplicationPluginTest {
         application = SamlTestSupport.application(
                 "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED);
         SamlIdpKeyService keyService = new SamlIdpKeyService(
-                SamlTestSupport.sqlite(tempDir.resolve("plugin.db")));
+                SamlTestSupport.mysql());
         SamlApplicationConfigParser configParser = new SamlApplicationConfigParser(new ObjectMapper());
         plugin = new SamlApplicationPlugin(
                 configParser,
@@ -169,7 +169,7 @@ class SamlApplicationPluginTest {
     void rejectsUnknownUserAtFinish() {
         ApplicationUserDirectory emptyDirectory = uuid -> Optional.empty();
         SamlIdpKeyService keyService = new SamlIdpKeyService(
-                SamlTestSupport.sqlite(tempDir.resolve("empty-user.db")));
+                SamlTestSupport.mysql());
         SamlApplicationPlugin emptyUserPlugin = new SamlApplicationPlugin(
                 new SamlApplicationConfigParser(new ObjectMapper()),
                 new SamlAuthnRequestParser(),

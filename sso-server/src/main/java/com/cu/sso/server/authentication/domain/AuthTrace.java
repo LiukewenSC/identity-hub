@@ -15,9 +15,6 @@ public class AuthTrace {
     /** 认证插件 ID，例如 system_plugin_password。 */
     private String authenticationPluginId;
 
-    /** 认证源 UUID（对应 authentication_plugin_instance 表）。 */
-    private String authenticationPluginInstanceUuid;
-
     /** 认证源业务标识，由前端发起认证时传入。 */
     private String authenticationPluginInstanceId;
 
@@ -71,14 +68,6 @@ public class AuthTrace {
 
     public void setAuthenticationPluginId(String authenticationPluginId) {
         this.authenticationPluginId = authenticationPluginId;
-    }
-
-    public String getAuthenticationPluginInstanceUuid() {
-        return authenticationPluginInstanceUuid;
-    }
-
-    public void setAuthenticationPluginInstanceUuid(String authenticationPluginInstanceUuid) {
-        this.authenticationPluginInstanceUuid = authenticationPluginInstanceUuid;
     }
 
     public String getAuthenticationPluginInstanceId() {

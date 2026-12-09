@@ -79,7 +79,6 @@ class OidcSensitiveDataTest {
         trace.setTraceId("trace-1");
         trace.setAuthenticationPluginId("system_plugin_oidc");
         trace.setAuthenticationPluginInstanceId("oidc");
-        trace.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
         trace.setLoginStateId("login-1");
         trace.setStatus(TraceStatus.PENDING);
         trace.setCreatedAt(1L);
@@ -89,7 +88,6 @@ class OidcSensitiveDataTest {
 
     private AuthenticationPluginInstance instance() {
         AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
-        auth.setAuthenticationPluginInstanceUuid("auth_uuid_oidc");
         auth.setAuthenticationPluginInstanceId("oidc");
         auth.setAuthenticationPluginId("system_plugin_oidc");
         auth.setName("OIDC Login");

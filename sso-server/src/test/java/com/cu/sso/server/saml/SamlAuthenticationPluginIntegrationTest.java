@@ -21,6 +21,8 @@ import com.cu.sso.server.login.service.ListAuthResult;
 import com.cu.sso.server.login.service.LoginInitResult;
 import com.cu.sso.server.login.service.LoginService;
 import com.cu.sso.server.authentication.service.AuthenticationCompletionService;
+import com.cu.sso.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -50,11 +52,21 @@ class SamlAuthenticationPluginIntegrationTest {
     private static final String ACS_URL =
             "http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback";
 
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
     @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) throws Exception {
-        Path database = Files.createTempFile("saml-integration", ".db");
-        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
+        registry.add("spring.datasource.username", SCHEMA::username);
+        registry.add("spring.datasource.password", SCHEMA::password);
+        registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
         registry.add("spring.sql.init.mode", () -> "always");
+    }
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
     }
 
     @Autowired
@@ -113,11 +125,11 @@ class SamlAuthenticationPluginIntegrationTest {
                 Map.of("saml_relay_state", relayState));
 
         assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getUserId()).isEqualTo(1L);
+        assertThat(result.getUserId()).isEqualTo(30001L);
         assertThat(result.getEmployeeNo()).isEqualTo("E0001");
         AuthTrace trace = authTraceStore.findById(begin.getTraceId()).orElseThrow().value();
         assertThat(trace.isAuthSuccess()).isTrue();
-        assertThat(trace.getUserId()).isEqualTo(1L);
+        assertThat(trace.getUserId()).isEqualTo(30001L);
 
         loginService.finishFirstAuth(context, begin.getTraceId(), request, response);
         var finished = TestLoginStates.state(loginStateStore, init.getLoginStateId());
@@ -224,12 +236,16 @@ class SamlAuthenticationPluginIntegrationTest {
                 }
                 """.formatted(IDP_ENTITY_ID, SP_ENTITY_ID, ACS_URL, idp.certificateBase64());
         jdbcClient.sql("""
-                INSERT OR REPLACE INTO authentication_plugin_instance
-                    (authentication_plugin_instance_uuid, authentication_plugin_instance_id,
-                     authentication_plugin_id, name, security_level, enabled, display_order,
-                     auth_plugin_attributes, user_field_mapping)
-                VALUES ('auth_uuid_saml', 'saml', :pluginId, 'SAML Login', 5, 1, 3,
-                        :attributes, 'username')
+                UPDATE authentication_plugin_instance
+                SET authentication_plugin_id = :pluginId,
+                    name = 'SAML Login',
+                    security_level = 5,
+                    enabled = 1,
+                    display_order = 3,
+                    auth_plugin_attributes = :attributes,
+                    user_field_mapping = 'username',
+                    update_time = UNIX_TIMESTAMP() * 1000
+                WHERE authentication_plugin_instance_id = 'saml'
                 """)
                 .param("pluginId", SAML_PLUGIN_ID)
                 .param("attributes", attributes)

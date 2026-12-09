@@ -21,6 +21,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import com.cu.sso.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,11 +40,21 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest
 class ApplicationPluginIntegrationTest {
 
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
     @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) throws Exception {
-        Path database = Files.createTempFile("application-plugin-integration", ".db");
-        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
+        registry.add("spring.datasource.username", SCHEMA::username);
+        registry.add("spring.datasource.password", SCHEMA::password);
+        registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
         registry.add("spring.sql.init.mode", () -> "always");
+    }
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
     }
 
     @Autowired
@@ -89,7 +101,7 @@ class ApplicationPluginIntegrationTest {
 
         BeginAuthResult begin = loginService.beginFirstAuth(context, "password", null);
         TestAuthTraces.markAuthenticated(
-                authTraceStore, begin.getTraceId(), "admin", 1L, "Administrator", null);
+                authTraceStore, begin.getTraceId(), "admin", 30001L, "Administrator", null);
 
         MockHttpServletResponse finishResponse = new MockHttpServletResponse();
         loginService.finishFirstAuth(context, begin.getTraceId(), loginRequest, finishResponse);
@@ -156,7 +168,7 @@ class ApplicationPluginIntegrationTest {
 
         BeginAuthResult begin = loginService.beginFirstAuth(context, "password", null);
         TestAuthTraces.markAuthenticated(
-                authTraceStore, begin.getTraceId(), "admin", 1L, "Administrator", null);
+                authTraceStore, begin.getTraceId(), "admin", 30001L, "Administrator", null);
 
         MockHttpServletResponse finishResponse = new MockHttpServletResponse();
         loginService.finishFirstAuth(context, begin.getTraceId(), loginRequest, finishResponse);

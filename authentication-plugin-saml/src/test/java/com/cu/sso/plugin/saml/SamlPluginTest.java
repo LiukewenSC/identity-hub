@@ -260,7 +260,7 @@ class SamlPluginTest {
     }
 
     private AuthTraceView traceView(String traceId) {
-        return new AuthTraceView(traceId, "login-1", "saml-instance", "auth_uuid_saml",
+        return new AuthTraceView(traceId, "login-1", "saml-instance",
                 null, 0L, Long.MAX_VALUE);
     }
 

@@ -1,5 +1,7 @@
 package com.cu.sso.user.directory;
 
+import com.cu.sso.core.json.JsonLongString;
+
 /**
  * 用户目录对外暴露的只读身份视图：包含数字主键、稳定工号、身份字段和账号状态，
  * 刻意不包含密码哈希等凭据材料。
@@ -10,6 +12,7 @@ package com.cu.sso.user.directory;
 public final class UserView {
 
     /** 用户数字主键，只用于系统内部关联。 */
+    @JsonLongString
     private final long id;
 
     /** 对外稳定工号。 */

@@ -15,9 +15,9 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @TableName("authentication_plugin_instance")
 public class AuthenticationPluginInstanceEntity {
 
-    /** 认证源 UUID，主键由服务层生成。 */
-    @TableId(value = "authentication_plugin_instance_uuid", type = IdType.INPUT)
-    private String authenticationPluginInstanceUuid;
+    /** 雪花主键。 */
+    @TableId(value = "id", type = IdType.ASSIGN_ID)
+    private Long id;
 
     /** 认证源业务标识。 */
     private String authenticationPluginInstanceId;
@@ -43,12 +43,18 @@ public class AuthenticationPluginInstanceEntity {
     /** 本地账号字段映射。 */
     private String userFieldMapping;
 
-    public String getAuthenticationPluginInstanceUuid() {
-        return authenticationPluginInstanceUuid;
+    /** 创建时间，毫秒。 */
+    private long createTime;
+
+    /** 更新时间，毫秒。 */
+    private long updateTime;
+
+    public Long getId() {
+        return id;
     }
 
-    public void setAuthenticationPluginInstanceUuid(String authenticationPluginInstanceUuid) {
-        this.authenticationPluginInstanceUuid = authenticationPluginInstanceUuid;
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public String getAuthenticationPluginInstanceId() {
@@ -113,5 +119,21 @@ public class AuthenticationPluginInstanceEntity {
 
     public void setUserFieldMapping(String userFieldMapping) {
         this.userFieldMapping = userFieldMapping;
+    }
+
+    public long getCreateTime() {
+        return createTime;
+    }
+
+    public void setCreateTime(long createTime) {
+        this.createTime = createTime;
+    }
+
+    public long getUpdateTime() {
+        return updateTime;
+    }
+
+    public void setUpdateTime(long updateTime) {
+        this.updateTime = updateTime;
     }
 }

@@ -22,7 +22,7 @@
         <button class="admin-btn admin-btn-small" @click="$emit('create-child', node)">新建子部门</button>
         <button class="admin-btn admin-btn-small" @click="$emit('edit', node)">修改</button>
         <button
-          v-if="node.id !== 0 && !node.archived"
+          v-if="String(node.id) !== '0' && !node.archived"
           class="admin-btn admin-btn-small admin-btn-danger"
           @click="$emit('archive', node)"
         >

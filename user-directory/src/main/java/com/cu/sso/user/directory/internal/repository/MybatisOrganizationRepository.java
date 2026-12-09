@@ -26,7 +26,7 @@ import java.util.Optional;
  */
 public final class MybatisOrganizationRepository implements OrganizationRepository {
 
-    private static final long ROOT_DEPT_ID = 0L;
+    private static final String ROOT_DEPT_CODE = "ROOT";
 
     /** 部门 Mapper。 */
     private final UdDeptMapper deptMapper;
@@ -40,15 +40,25 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
     }
 
     @Override
+    public long findRootDeptId() {
+        UdDeptEntity root = deptMapper.selectOne(Wrappers.<UdDeptEntity>lambdaQuery()
+                .eq(UdDeptEntity::getDeptCode, ROOT_DEPT_CODE));
+        if (root == null) {
+            throw new IllegalStateException("ROOT department is missing");
+        }
+        return root.getId();
+    }
+
+    @Override
     public List<DepartmentNode> tree(boolean includeArchived) {
         List<DeptRow> rows = deptMapper.listDeptRows(includeArchived);
         Map<Long, List<DeptRow>> childrenByParent = new LinkedHashMap<>();
         DeptRow root = null;
         for (DeptRow row : rows) {
-            if (row.getId() == ROOT_DEPT_ID) {
+            if (ROOT_DEPT_CODE.equals(row.getDeptCode())) {
                 root = row;
             } else {
-                // 根部门的 parent_id 也是 0，不能把自己放进自己的 children，否则递归会自循环。
+                // 根部门 parent_id 为 NULL，不能把它放进自己的 children，否则递归会自循环。
                 childrenByParent.computeIfAbsent(row.getParentId(), key -> new ArrayList<>()).add(row);
             }
         }
@@ -82,7 +92,7 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
         UdDeptEntity entity = new UdDeptEntity();
         entity.setDeptCode(command.deptCode().trim());
         entity.setName(command.name().trim());
-        entity.setParentId(command.parentId() == null ? ROOT_DEPT_ID : command.parentId());
+        entity.setParentId(command.parentId() == null ? findRootDeptId() : command.parentId());
         entity.setSortOrder(command.sortOrder() == null ? 0 : command.sortOrder());
         entity.setArchived(false);
         entity.setCreateTime(now);
@@ -117,11 +127,16 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
     }
 
     @Override
-    public boolean existsSiblingName(long parentId, String name, Long excludeId) {
-        return deptMapper.selectCount(Wrappers.<UdDeptEntity>lambdaQuery()
-                .eq(UdDeptEntity::getParentId, parentId)
+    public boolean existsSiblingName(Long parentId, String name, Long excludeId) {
+        var query = Wrappers.<UdDeptEntity>lambdaQuery()
                 .eq(UdDeptEntity::getName, name)
-                .ne(excludeId != null, UdDeptEntity::getId, excludeId)) > 0;
+                .ne(excludeId != null, UdDeptEntity::getId, excludeId);
+        if (parentId == null) {
+            query.isNull(UdDeptEntity::getParentId);
+        } else {
+            query.eq(UdDeptEntity::getParentId, parentId);
+        }
+        return deptMapper.selectCount(query) > 0;
     }
 
     @Override

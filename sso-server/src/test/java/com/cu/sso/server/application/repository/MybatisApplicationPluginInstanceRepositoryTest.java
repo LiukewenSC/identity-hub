@@ -113,8 +113,7 @@ class MybatisApplicationPluginInstanceRepositoryTest {
     private MybatisApplicationPluginInstanceRepository repository() {
         try {
             Path database = Files.createTempFile(tempDir, "application-plugin-instance", ".db");
-            MybatisTestSupport.Context context = MybatisTestSupport.sqlite(
-                    database, ApplicationPluginInstanceMapper.class);
+            MybatisTestSupport.Context context = MybatisTestSupport.mysql(ApplicationPluginInstanceMapper.class);
             return new MybatisApplicationPluginInstanceRepository(
                     context.mapper(ApplicationPluginInstanceMapper.class));
         } catch (Exception e) {
@@ -124,7 +123,6 @@ class MybatisApplicationPluginInstanceRepositoryTest {
 
     private ApplicationPluginInstance instance(String instanceId, String pluginId, String key, boolean isDefault) {
         ApplicationPluginInstance instance = new ApplicationPluginInstance();
-        instance.setApplicationPluginInstanceUuid(UUID.randomUUID().toString());
         instance.setApplicationPluginInstanceId(instanceId);
         instance.setApplicationPluginId(pluginId);
         instance.setApplicationPluginInstanceKey(key);

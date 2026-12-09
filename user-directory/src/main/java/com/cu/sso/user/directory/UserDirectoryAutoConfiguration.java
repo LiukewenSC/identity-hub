@@ -5,8 +5,6 @@ import com.cu.sso.user.directory.internal.DefaultOrganizationManagement;
 import com.cu.sso.user.directory.internal.DefaultPasswordCredentialManager;
 import com.cu.sso.user.directory.internal.DefaultUserDirectory;
 import com.cu.sso.user.directory.internal.DefaultUserManagement;
-import com.cu.sso.user.directory.internal.UserDirectorySchemaInitializer;
-import com.cu.sso.user.directory.internal.UserDirectorySeeder;
 import com.cu.sso.user.directory.internal.repository.OrganizationRepository;
 import com.cu.sso.user.directory.internal.repository.PasswordCredentialRepository;
 import com.cu.sso.user.directory.internal.repository.UdUserRepository;
@@ -39,30 +37,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 @ConditionalOnClass({JdbcClient.class, BaseMapper.class})
 @Import(UserDirectoryPersistenceConfiguration.class)
 public class UserDirectoryAutoConfiguration {
-
-    /**
-     * 创建用户目录建表初始化器。
-     *
-     * @param jdbcClient 建表和索引初始化使用的 JDBC 客户端
-     * @return 建表初始化器
-     */
-    @Bean
-    public UserDirectorySchemaInitializer userDirectorySchemaInitializer(JdbcClient jdbcClient) {
-        return new UserDirectorySchemaInitializer(jdbcClient);
-    }
-
-    /**
-     * 创建演示种子数据播种器。
-     *
-     * @param jdbcClient      种子 SQL 使用的 JDBC 客户端
-     * @param schemaInitializer 建表初始化器，确保播种前结构已存在
-     * @return 种子数据播种器
-     */
-    @Bean
-    public UserDirectorySeeder userDirectorySeeder(JdbcClient jdbcClient,
-                                                   UserDirectorySchemaInitializer schemaInitializer) {
-        return new UserDirectorySeeder(jdbcClient, schemaInitializer);
-    }
 
     /**
      * 创建用户身份目录。

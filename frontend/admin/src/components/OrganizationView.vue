@@ -72,7 +72,7 @@ const error = ref('')
 const formVisible = ref(false)
 const mode = ref('create')
 const editingDepartment = ref(null)
-const parentId = ref(0)
+const parentId = ref('0')
 const saving = ref(false)
 const formError = ref('')
 
@@ -107,7 +107,7 @@ function handleApiError(requestError) {
 function openCreate(parent) {
   mode.value = 'create'
   editingDepartment.value = null
-  parentId.value = parent?.id ?? 0
+  parentId.value = parent?.id ?? '0'
   formError.value = ''
   formVisible.value = true
 }
@@ -117,7 +117,7 @@ async function openEdit(node) {
   try {
     const response = await getDepartment(node.id)
     editingDepartment.value = response.data.data
-    parentId.value = editingDepartment.value.parentId
+    parentId.value = editingDepartment.value.parentId ?? '0'
     mode.value = 'edit'
     formVisible.value = true
   } catch (requestError) {

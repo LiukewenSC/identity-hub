@@ -27,7 +27,7 @@ identity-hub (聚合父工程, packaging=pom)
 | 依赖 | 所在模块 | 原因 |
 |---|---|---|
 | `spring-boot-starter-web/jdbc/validation` | `sso-server` | 主流程与 Web 层 |
-| `sqlite-jdbc` | `sso-server`（插件模块仅 test 作用域） | 数据源由宿主提供 |
+| `mysql-connector-j` | `sso-server`（插件模块仅 test 作用域） | MySQL 驱动 |
 | `spring-security-crypto` | `user-directory` | Spring Security `PasswordEncoder`（委托编码器，默认 bcrypt）由用户目录统一持有 |
 | `nimbus-jose-jwt` | `authentication-plugin-oidc` | 只有 OIDC 插件解析 JWT |
 | `opensaml-saml-api`、`opensaml-saml-impl` | `authentication-plugin-saml` | 只有 SAML 插件解析/校验 SAML XML 与签名 |
@@ -47,7 +47,25 @@ mvn test                       # 全部模块测试
 java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar
 ```
 
-在**仓库根目录**运行。SQLite 数据文件与本地演示密钥按工作目录相对路径解析（`./data/login-demo.db`、`data/oidc-client-secret.txt`）；`sso-server/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl sso-server spring-boot:run` 同样有效。
+在**仓库根目录**运行。数据库只支持 MySQL 8；首次启动前需创建数据库并配置连接：
+
+```bash
+mysql -uroot -p -e "CREATE DATABASE identity_hub CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;"
+export IDENTITY_HUB_DB_URL='jdbc:mysql://localhost:3306/identity_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false'
+export IDENTITY_HUB_DB_USERNAME=root
+export IDENTITY_HUB_DB_PASSWORD=your-password
+```
+
+初始化脚本统一放在 `relation/sql/schema.sql` 与 `relation/sql/data.sql`，由 Maven 打包到 `classpath:relation/sql` 后交给 `spring.sql.init` 执行。运行时主键使用雪花 `BIGINT`，种子 ID 使用 `10000-99999` 保留区段，根部门 `id=0`。`sso-server/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl sso-server spring-boot:run` 同样有效。
+
+测试连接固定 MySQL 实例，每个测试类自动创建独立 schema：
+
+```bash
+export IDENTITY_HUB_TEST_MYSQL_URL='jdbc:mysql://localhost:3306'
+export IDENTITY_HUB_TEST_MYSQL_USER=root
+export IDENTITY_HUB_TEST_MYSQL_PASSWORD=your-password
+mvn test
+```
 
 启动后访问 `http://localhost:9001/` 即为无需认证的首页，可从首页进入：
 
@@ -59,7 +77,7 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 
 ### 用户目录与旧库处理
 
-`user-directory` 启动时创建 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept`，并预置 `id=0` 的根部门。旧版 `ud_account` 单表不会自动迁移：检测到旧表时启动失败，请删除 `data/login-demo.db` 后重建（开发库不提供自动迁移）。
+`ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 的表结构、索引和演示种子统一由 `relation/sql` 维护，`user-directory` 只负责数据访问与业务校验。开发阶段表结构变化时直接删除并重建 MySQL 数据库，不提供自动迁移。
 
 演示账号的工号为 `E0001`（admin）、`E0002`（user1）、`E0003`（kewen）；OIDC `sub`、SAML NameID 和认证源映射均使用工号，不再使用 UUID。
 
@@ -110,7 +128,9 @@ export IDENTITY_HUB_ADMIN_TOKEN=dev-token
 ```bash
 java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar \
   --server.port=9002 \
-  "--spring.datasource.url=jdbc:sqlite:./data/login-demo-9002.db?journal_mode=WAL&busy_timeout=5000&foreign_keys=true" \
+  --spring.datasource.url="jdbc:mysql://localhost:3306/identity_hub_9002?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false" \
+  --spring.datasource.username=root \
+  --spring.datasource.password=your-password \
   --login-demo.admin-token=dev-token \
   --login-demo.frontend-base-url=http://localhost:9002/frontend/login/
 ```
@@ -123,6 +143,8 @@ npm install
 npm run build        # 同时构建登录页与管理页
 npm run dev:admin    # 管理页开发服务器，默认 5174
 ```
+
+管理端返回的雪花 ID（用户、部门、父部门等）以字符串形式传输，避免 JavaScript 精度丢失；前端表单直接按字符串处理。多实例部署时必须为每个实例设置不同的 `IDENTITY_HUB_SNOWFLAKE_WORKER_ID` 与 `IDENTITY_HUB_SNOWFLAKE_DATACENTER_ID`。
 
 ## SAML 认证源
 
@@ -266,7 +288,7 @@ POST /api/bff/v2.0/public/authenticate/{authenticationPluginInstanceId}/authenti
 1. 新建 Maven 模块，父工程指向 `identity-hub`，依赖只声明 `authentication-plugin-core` 加协议自身所需的库。
 2. 实现 `com.cu.sso.plugin.core.AuthenticationPlugin` 的分支接口：内联表单实现 `InlineAuthenticationPlugin`，跳转外部 IdP 实现 `RedirectAuthenticationPlugin`（必须实现 `resolveTraceId` 与 `evaluateCallback` 两个阶段），邮箱/短信/通知等验证码方式实现 `VerificationCodeAuthenticationPlugin`（发送与校验两阶段）。
 3. 需要宿主能力时依赖契约而不是主模块：本地账号解析用 `UserDirectory`，凭据校验用 `PasswordValidationService`，数据源与宿主参数从 `initialize(PluginBootstrap)` 拿。
-4. 插件自己的表在 `initialize()` 里用宿主 `DataSource` 建（`CREATE TABLE IF NOT EXISTS`），不要往主模块 `schema.sql` 加内容。
+4. 插件不得建表：所有表结构统一在 `relation/sql/schema.sql` 维护；插件的临时状态走宿主 scoped cache，需要持久状态时使用宿主提供的存储契约。
 5. 用 `@AutoConfiguration` 声明 Bean 并在 `@Bean` 方法里调用 `plugin.initialize(bootstrap)`，然后注册到 `src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`。
 6. 在主模块 `sso-server/pom.xml` 加一条依赖即可。不改主模块源码、不改 `application.yml`、不扩组件扫描范围。
 7. 在 `authentication_plugin_instance` 里插入一条实例记录，`authentication_plugin_id` 填插件的 `authenticationPluginId()`，私有配置放 `auth_plugin_attributes`。
@@ -274,6 +296,7 @@ POST /api/bff/v2.0/public/authenticate/{authenticationPluginInstanceId}/authenti
 ### 插件必须遵守的约束
 
 - 不得依赖主模块 artifact，也不得引用主模块的领域实体、仓储、服务、配置类或异常类型。
+- 不得执行 `CREATE TABLE`、`ALTER TABLE`、`DROP TABLE` 等 DDL；表结构由宿主中央 schema 拥有。
 - 不得读写 `auth_trace`。认证轨迹的核验与回填由宿主的 `AuthenticationCompletionService` 独占。
 - 不得自建数据库连接池，不得裸调 `DataSource.getConnection()`。必须经 `JdbcTemplate` / `DataSourceUtils` 取连接，否则插件的写入会脱离宿主事务，出现"协议上下文已消费但轨迹未认证成功"。
 - 失败一律抛 `AuthenticationPluginException`（携带 `PluginErrorCode` 与对外错误码），不要抛宿主异常类型。

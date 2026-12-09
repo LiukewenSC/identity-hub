@@ -20,6 +20,8 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Base64;
 import org.junit.jupiter.api.AfterEach;
+import com.cu.sso.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
 import org.opensaml.core.xml.io.Unmarshaller;
@@ -59,11 +61,21 @@ class SamlApplicationIntegrationTest {
     private static final String ACS = "http://localhost:8080/login/saml2/sso/identity-hub-saml";
     private static final String IDP_BASE_URL = "http://localhost:9001";
 
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
     @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) throws Exception {
-        Path database = Files.createTempFile("saml-application-integration", ".db");
-        registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + database.toAbsolutePath());
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
+        registry.add("spring.datasource.username", SCHEMA::username);
+        registry.add("spring.datasource.password", SCHEMA::password);
+        registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
         registry.add("spring.sql.init.mode", () -> "always");
+    }
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
     }
 
     @Autowired
@@ -153,7 +165,7 @@ class SamlApplicationIntegrationTest {
                 loginStateStore, context.state().getLoginStateId());
         BeginAuthResult begin = loginService.beginFirstAuth(refreshed, "password", null);
         TestAuthTraces.markAuthenticated(
-                authTraceStore, begin.getTraceId(), "admin", 1L, "Administrator", null);
+                authTraceStore, begin.getTraceId(), "admin", 30001L, "Administrator", null);
 
         MockHttpServletRequest loginRequest = new MockHttpServletRequest(
                 "GET", "/api/open/v2.0/public/login/finish_first_auth");

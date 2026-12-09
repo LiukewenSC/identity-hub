@@ -251,7 +251,7 @@ class EmailCodePluginTest {
     }
 
     private AuthTraceView traceView() {
-        return new AuthTraceView("trace-1", "login-1", "email-code", "auth_uuid_email_code",
+        return new AuthTraceView("trace-1", "login-1", "email-code",
                 null, 1000, 4600);
     }
 

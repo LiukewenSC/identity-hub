@@ -98,7 +98,7 @@ public final class DefaultUserManagement implements UserManagement {
 
         long offset = (long) (page - 1) * size;
         List<UserSummary> items = userRepository.findUsers(criteria, size, offset);
-        return new UserPage(items, total, page, size);
+        return new UserPage(items, Math.toIntExact(total), page, size);
     }
 
     @Override
@@ -134,7 +134,7 @@ public final class DefaultUserManagement implements UserManagement {
             requireNoUserConflict(UserUniqueField.PHONE, phone, null);
         }
 
-        long now = Instant.now().getEpochSecond();
+        long now = Instant.now().toEpochMilli();
         try {
             long id = Objects.requireNonNull(transactionTemplate.execute(status -> {
                 long userId = userRepository.insertUser(new UserCreateRow(
@@ -176,7 +176,7 @@ public final class DefaultUserManagement implements UserManagement {
             requireNoUserConflict(UserUniqueField.PHONE, phone, id);
         }
 
-        long now = Instant.now().getEpochSecond();
+        long now = Instant.now().toEpochMilli();
         try {
             transactionTemplate.executeWithoutResult(status -> {
                 userRepository.updateUserProfile(id, new UserProfileUpdate(

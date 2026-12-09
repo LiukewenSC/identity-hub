@@ -32,7 +32,7 @@ class CredentialAuthenticationPluginTest {
             new AuthenticationPluginInstanceView("sms-code", "system_plugin_sms_code", "SMS Login", "{}");
 
     private static final AuthTraceView TRACE_VIEW =
-            new AuthTraceView("trace-1", "login-1", "sms-code", "auth_uuid_sms_code",
+            new AuthTraceView("trace-1", "login-1", "sms-code",
                     null, 1L, 4102444800L);
 
     @Test

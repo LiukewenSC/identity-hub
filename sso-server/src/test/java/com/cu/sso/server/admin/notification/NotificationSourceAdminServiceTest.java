@@ -350,7 +350,6 @@ class NotificationSourceAdminServiceTest {
 
     private void insertEnabledInstance(String instanceId, String pluginId) {
         NotificationPluginInstance instance = new NotificationPluginInstance();
-        instance.setNotificationPluginInstanceUuid(UUID.randomUUID().toString());
         instance.setNotificationPluginInstanceId(instanceId);
         instance.setNotificationPluginId(pluginId);
         instance.setName(instanceId);

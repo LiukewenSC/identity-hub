@@ -10,7 +10,9 @@ import com.cu.sso.server.login.service.LoginInitResult;
 import com.cu.sso.server.login.service.LoginService;
 import com.cu.sso.server.authentication.store.AuthTraceStore;
 import com.cu.sso.server.login.store.LoginStateStore;
+import com.cu.sso.test.support.MySqlTestSchema;
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.io.TempDir;
@@ -41,8 +43,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIf("localRedisAvailable")
 class RedisMultiInstanceLoginTest {
 
-    @TempDir
-    Path tempDir;
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
+    }
 
     static boolean localRedisAvailable() {
         try (Socket socket = new Socket()) {
@@ -72,7 +78,7 @@ class RedisMultiInstanceLoginTest {
             context = TestLoginStates.context(stateStoreA, init.getLoginStateId());
             BeginAuthResult begin = loginA.beginFirstAuth(context, "password", null);
             TestAuthTraces.markAuthenticated(traceStoreA, begin.getTraceId(),
-                    "admin", 1L, "Administrator", null);
+                    "admin", 30001L, "Administrator", null);
 
             // 实例 B 从共享 Redis 读取同一登录态与轨迹，完成第一步认证并写入会话。
             LoginStateContext contextB = TestLoginStates.context(
@@ -103,12 +109,14 @@ class RedisMultiInstanceLoginTest {
         }
     }
 
-    private ConfigurableApplicationContext start(String keyPrefix) throws IOException {
-        Path database = Files.createTempFile(tempDir, "multi-instance", ".db");
+    private ConfigurableApplicationContext start(String keyPrefix) {
         return new SpringApplicationBuilder(IdentityHubServerApp.class)
                 .web(WebApplicationType.NONE)
-                .run("--spring.datasource.url=jdbc:sqlite:" + database.toAbsolutePath(),
+                .run("--spring.datasource.url=" + SCHEMA.jdbcUrl(),
+                        "--spring.datasource.username=" + SCHEMA.username(),
+                        "--spring.datasource.password=" + SCHEMA.password(),
                         "--spring.sql.init.mode=always",
+                        "--spring.datasource.hikari.maximum-pool-size=1",
                         "--identity-hub.cache.provider=redis",
                         "--identity-hub.cache.key-prefix=" + keyPrefix,
                         "--spring.data.redis.host=localhost",

@@ -114,14 +114,14 @@ class DefaultOrganizationManagementTest {
                 new CreateDepartmentCommand("D001", "研发部", 0L, 1));
 
         jdbcClient.sql("""
-                        INSERT INTO ud_user (employee_no, username, create_time, update_time)
-                        VALUES ('E0001', 'admin', 1, 1)
+                        INSERT INTO ud_user (id, employee_no, username, create_time, update_time)
+                        VALUES (1, 'E0001', 'admin', 1, 1)
                         """).update();
         long userId = jdbcClient.sql("SELECT id FROM ud_user WHERE employee_no = 'E0001'")
                 .query(Long.class).single();
         jdbcClient.sql("""
-                        INSERT INTO ud_user_dept (user_id, dept_id, is_primary, create_time, update_time)
-                        VALUES (:userId, :deptId, 1, 1, 1)
+                        INSERT INTO ud_user_dept (id, user_id, dept_id, is_primary, create_time, update_time)
+                        VALUES (1, :userId, :deptId, 1, 1, 1)
                         """).param("userId", userId).param("deptId", dept.id()).update();
 
         assertThatThrownBy(() -> fixture.management().archiveDepartment(dept.id()))
@@ -132,8 +132,8 @@ class DefaultOrganizationManagementTest {
 
     private Fixture fixture() throws Exception {
         Path database = Files.createTempFile(tempDir, "ud-org", ".db");
-        MybatisTestSupport.Context context = MybatisTestSupport.sqlite(
-                database, UdDeptMapper.class, UdUserDeptMapper.class);
+        MybatisTestSupport.Context context = MybatisTestSupport.mysql(
+                UdDeptMapper.class, UdUserDeptMapper.class);
         JdbcClient jdbcClient = context.jdbcClient();
         OrganizationManagement management = new DefaultOrganizationManagement(
                 new MybatisOrganizationRepository(

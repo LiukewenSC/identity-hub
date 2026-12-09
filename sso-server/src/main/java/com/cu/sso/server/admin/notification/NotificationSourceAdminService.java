@@ -36,7 +36,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.regex.Pattern;
 import com.cu.sso.server.error.CommonErrors;
 import com.cu.sso.server.notification.error.NotificationSourceErrors;
@@ -235,7 +234,6 @@ public class NotificationSourceAdminService {
         ObjectNode attributes = buildForCreate(schema, configValues);
 
         NotificationPluginInstance instance = new NotificationPluginInstance();
-        instance.setNotificationPluginInstanceUuid(UUID.randomUUID().toString());
         instance.setNotificationPluginInstanceId(instanceId);
         instance.setNotificationPluginId(pluginId);
         instance.setName(name);

@@ -1,5 +1,7 @@
 package com.cu.sso.user.directory;
 
+import com.cu.sso.core.json.JsonLongString;
+
 import java.util.List;
 
 /**
@@ -10,7 +12,7 @@ import java.util.List;
  */
 public record UserPage(
         List<UserSummary> items,
-        long total,
+        int total,
         int page,
         int size) {
 }

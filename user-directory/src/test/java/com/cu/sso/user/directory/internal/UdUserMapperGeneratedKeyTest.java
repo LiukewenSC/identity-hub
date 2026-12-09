@@ -11,7 +11,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 验证 SQLite 下 ud_user 自增主键能回填到实体。
+ * 验证 MySQL 下 ud_user 雪花主键能回填到实体。
  *
  * @author kewen
  * @since 2026-12-09
@@ -44,7 +44,7 @@ class UdUserMapperGeneratedKeyTest {
     private MybatisTestSupport.Context context() {
         try {
             Path database = Files.createTempFile(tempDir, "ud-generated-key", ".db");
-            return MybatisTestSupport.sqlite(database, UdUserMapper.class);
+            return MybatisTestSupport.mysql(UdUserMapper.class);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

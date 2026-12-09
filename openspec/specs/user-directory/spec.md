@@ -93,26 +93,26 @@
 - **AND** MUST 通过用户目录的字段查询定位账号
 - **AND** 用户目录 MUST NOT 解释协议主体
 
-### Requirement: 用户表初始化与种子数据由用户目录负责
+### Requirement: 用户表结构必须由中央数据库基线维护
 
-`user-directory` SHALL 负责 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 的建表、索引和演示种子数据初始化。宿主建表脚本和种子脚本 MUST NOT 再包含这些表、根部门或用户种子数据。
+系统 SHALL 由中央 `relation/sql/schema.sql` 创建 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 及其索引和唯一键；`data.sql` SHALL 写入根部门与演示种子。`user-directory` MUST 保留用户、凭据和组织数据的数据访问、业务校验与事务职责。
 
 #### Scenario: 全新数据库启动
 
-- **WHEN** 应用连接一个全新的数据库并启动
-- **THEN** `user-directory` MUST 创建四张表及其唯一索引
-- **AND** MUST 写入 `id=0` 的根部门和演示用户、凭据、部门关系
+- **WHEN** 应用连接一个全新的 MySQL 数据库并启动
+- **THEN** 中央 `schema.sql` MUST 创建四张表及其索引
+- **AND** 中央 `data.sql` MUST 写入 `id=0` 的根部门、演示用户、凭据和部门关系
 
-#### Scenario: 宿主建表脚本不再拥有用户表
+#### Scenario: user-directory 不再建表或播种
 
-- **WHEN** 检查宿主的建表脚本和种子脚本
-- **THEN** 它们 MUST NOT 创建 `ud_user`、`ud_user_credential`、`ud_dept` 或 `ud_user_dept`
-- **AND** MUST NOT 插入用户、凭据或部门数据
+- **WHEN** 检查 `user-directory` 模块源码
+- **THEN** MUST NOT 包含建表、索引或演示种子 SQL
+- **AND** 该模块 MUST 只保留数据访问和业务校验实现
 
 #### Scenario: 旧账号表结构
 
 - **WHEN** 应用连接一个仍使用旧 `ud_account` 结构的数据库
-- **THEN** 启动 MUST 失败并给出重建演示库的明确提示
+- **THEN** 启动 MUST 失败并给出重建开发数据库的明确提示
 - **AND** MUST NOT 在旧表上静默运行新查询
 
 ### Requirement: 非空手机号必须唯一映射本地账号

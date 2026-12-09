@@ -27,7 +27,7 @@ class PluginContractViewTest {
 
     @Test
     void traceViewExposesNoStatusOrIdentityFields() {
-        assertEquals(Set.of("traceId", "loginStateId", "authenticationPluginInstanceId", "authenticationPluginInstanceUuid",
+        assertEquals(Set.of("traceId", "loginStateId", "authenticationPluginInstanceId",
                 "redirectUri", "createdAt", "expiresAt"), accessorNames(AuthTraceView.class));
         assertReadonly(AuthTraceView.class);
     }

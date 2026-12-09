@@ -21,8 +21,8 @@
 
     <div class="admin-field">
       <label for="dept-parent">父部门</label>
-      <select id="dept-parent" v-model.number="form.parentId" :disabled="isRoot">
-        <option :value="0">根组织</option>
+      <select id="dept-parent" v-model="form.parentId" :disabled="isRoot">
+        <option value="0">根组织</option>
         <option
           v-for="dept in parentOptions"
           :key="dept.id"
@@ -55,7 +55,7 @@ const props = defineProps({
   department: { type: Object, default: null },
   departments: { type: Array, default: () => [] },
   mode: { type: String, default: 'create' },
-  parentId: { type: Number, default: 0 },
+  parentId: { type: String, default: '0' },
   saving: { type: Boolean, default: false },
   error: { type: String, default: '' }
 })
@@ -65,11 +65,11 @@ const emit = defineEmits(['submit', 'cancel'])
 const form = reactive({
   deptCode: '',
   name: '',
-  parentId: 0,
+  parentId: '0',
   sortOrder: 0
 })
 
-const isRoot = computed(() => props.mode === 'edit' && props.department?.id === 0)
+const isRoot = computed(() => props.mode === 'edit' && String(props.department?.id) === '0')
 
 const parentOptions = computed(() =>
   props.departments.filter((dept) => dept.id !== props.department?.id)
@@ -83,13 +83,13 @@ watch(() => props.department, (department) => {
   if (!department) {
     form.deptCode = ''
     form.name = ''
-    form.parentId = props.parentId ?? 0
+    form.parentId = props.parentId ?? '0'
     form.sortOrder = 0
     return
   }
   form.deptCode = department.deptCode || ''
   form.name = department.name || ''
-  form.parentId = department.parentId ?? 0
+  form.parentId = department.parentId ?? '0'
   form.sortOrder = department.sortOrder ?? 0
 }, { immediate: true })
 
