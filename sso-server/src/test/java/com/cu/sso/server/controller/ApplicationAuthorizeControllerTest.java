@@ -17,6 +17,7 @@ import com.cu.sso.server.model.LoginSteps;
 import com.cu.sso.server.store.LoginStateStore;
 import com.cu.sso.server.service.LoginInitResult;
 import com.cu.sso.server.service.LoginService;
+import com.cu.sso.server.service.impl.LoginStateBindingService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +49,7 @@ class ApplicationAuthorizeControllerTest {
     private LoginService loginService;
     private LoginStateStore loginStateStore;
     private ApplicationSessionViewFactory sessionViewFactory;
+    private LoginStateBindingService loginStateBindingService;
     private ApplicationPlugin plugin;
     private ApplicationPluginInstanceView application;
     private MockMvc mockMvc;
@@ -59,13 +61,14 @@ class ApplicationAuthorizeControllerTest {
         loginService = mock(LoginService.class);
         loginStateStore = mock(LoginStateStore.class);
         sessionViewFactory = mock(ApplicationSessionViewFactory.class);
+        loginStateBindingService = mock(LoginStateBindingService.class);
         plugin = mock(ApplicationPlugin.class);
         application = new ApplicationPluginInstanceView("app_oidc", "client_50d901b5844247df", "oidc",
                 "OIDC App", "{}");
 
         ApplicationAuthorizationService service = new ApplicationAuthorizationService(
                 pluginRegistry, applicationRegistry, loginService, loginStateStore,
-                sessionViewFactory);
+                sessionViewFactory, loginStateBindingService);
         mockMvc = MockMvcBuilders.standaloneSetup(new ApplicationAuthorizeController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -143,6 +146,7 @@ class ApplicationAuthorizeControllerTest {
 
         assertThat(state.getStage()).isEqualTo(LoginStage.FINISHED);
         verify(loginStateStore).replace(state, "rev");
+        verify(loginStateBindingService).clear(eq(state), any());
     }
 
     private LoginState loginState(LoginStage stage) {

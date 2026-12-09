@@ -6,6 +6,7 @@ import org.springframework.web.client.RestClient;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,8 +44,8 @@ class OidcTokenClientTest {
             OidcPluginConfig config = OidcPluginConfig.fromJson("""
                     {
                       "issuer":"http://localhost:9010",
-                      "clientId":"client-1",
-                      "clientSecret":"secret-1",
+                      "clientId":"client:1",
+                      "clientSecret":"secret 1",
                       "redirectUri":"http://localhost:9001/callback"
                     }
                     """);
@@ -58,6 +59,9 @@ class OidcTokenClientTest {
 
             assertThat(response.getIdToken()).isEqualTo("id-token-1");
             assertThat(authorization.get()).startsWith("Basic ");
+            String decoded = new String(Base64.getDecoder().decode(
+                    authorization.get().substring("Basic ".length())), StandardCharsets.UTF_8);
+            assertThat(decoded).isEqualTo("client%3A1:secret+1");
             assertThat(body.get()).contains("grant_type=authorization_code");
             assertThat(body.get()).contains("code=code-1");
             assertThat(body.get()).contains("redirect_uri=http%3A%2F%2Flocalhost%3A9001%2Fcallback");

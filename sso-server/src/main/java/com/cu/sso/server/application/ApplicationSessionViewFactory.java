@@ -4,7 +4,6 @@ import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.KeyValue;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.LoginState;
 import com.cu.sso.server.model.SpCodePayload;
 import com.cu.sso.user.directory.UserDirectory;
@@ -12,6 +11,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
+import com.cu.sso.server.exception.LoginErrors;
 
 /**
  * 把宿主登录态与通用应用视图转换为应用插件可消费的会话视图。
@@ -67,7 +67,7 @@ public class ApplicationSessionViewFactory {
         try {
             return objectMapper.readValue(json, SpCodePayload.class);
         } catch (JacksonException e) {
-            throw new BusinessException(ErrorCode.INVALID_SP_CODE, "Failed to parse spCodePayload");
+            throw new BusinessException(LoginErrors.INVALID_SP_CODE, "Failed to parse spCodePayload");
         }
     }
 

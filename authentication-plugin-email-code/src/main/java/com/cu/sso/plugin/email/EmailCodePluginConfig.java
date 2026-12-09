@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.email;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -15,8 +15,6 @@ import tools.jackson.databind.ObjectMapper;
 public final class EmailCodePluginConfig {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-
-    private static final String INVALID_CONFIG = "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG";
 
     private static final int DEFAULT_CODE_LENGTH = 6;
     private static final int DEFAULT_CODE_TTL_SECONDS = 300;
@@ -65,7 +63,7 @@ public final class EmailCodePluginConfig {
      *
      * @param json 实例 attributes 中的 JSON 配置
      * @return 校验后的不可变配置
-     * @throws AuthenticationPluginException 配置缺失、格式非法或加密参数冲突时抛出
+     * @throws AuthenticationException 配置缺失、格式非法或加密参数冲突时抛出
      */
     public static EmailCodePluginConfig fromJson(String json) {
         try {
@@ -106,7 +104,7 @@ public final class EmailCodePluginConfig {
             return new EmailCodePluginConfig(smtpHost, smtpPort, smtpSsl, smtpStarttls,
                     smtpUsername, smtpPassword, smtpTimeoutMillis, fromAddress, fromName,
                     subject, codeLength, codeTtlSeconds, resendIntervalSeconds, maxAttempts);
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
             throw invalidConfig();
@@ -170,9 +168,9 @@ public final class EmailCodePluginConfig {
         return value.asBoolean();
     }
 
-    private static AuthenticationPluginException invalidConfig() {
-        return new AuthenticationPluginException(
-                PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, INVALID_CONFIG);
+    private static AuthenticationException invalidConfig() {
+        return AuthenticationException.config(
+                AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
     }
 
     public String getSmtpHost() {

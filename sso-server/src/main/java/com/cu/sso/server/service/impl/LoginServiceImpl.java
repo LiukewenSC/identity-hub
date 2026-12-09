@@ -1,5 +1,7 @@
 package com.cu.sso.server.service.impl;
 
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
+import com.cu.sso.user.directory.UserErrors;
 import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
 import com.cu.sso.application.core.host.ApplicationRegistry;
@@ -16,7 +18,6 @@ import com.cu.sso.server.controller.dto.FetchResultResponse;
 import com.cu.sso.server.controller.dto.FinishAuthResult;
 import com.cu.sso.server.controller.dto.LogoutResponse;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthInfoDto;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
@@ -51,6 +52,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.cu.sso.server.exception.ApplicationInstanceErrors;
+import com.cu.sso.server.exception.AuthenticationSourceErrors;
+import com.cu.sso.server.exception.LoginErrors;
 
 /**
  * 登录流程服务实现：负责登录态创建与缓存、认证源校验、轨迹核验、
@@ -151,13 +155,13 @@ public class LoginServiceImpl implements LoginService {
             SpCodePayload payload = spCodeCipher.decrypt(spCode);
             ApplicationPluginInstanceView application = applicationRegistry
                     .findByApplicationPluginInstanceId(payload.getApplicationPluginInstanceId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND,
+                    .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APP_NOT_FOUND,
                             "Application not found: " + payload.getApplicationPluginInstanceId()));
             return createLoginState(application, payload, request, response);
         }
 
         ApplicationPluginInstanceView defaultApplication = applicationRegistry.findDefault()
-                .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND, "Default application not found"));
+                .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APP_NOT_FOUND, "Default application not found"));
         return createLoginState(defaultApplication, null, request, response);
     }
 
@@ -240,7 +244,7 @@ public class LoginServiceImpl implements LoginService {
         LoginState loginState = context.state();
         // 撤销只允许发生在已进入第二步认证时；其他阶段没有可回退的第一步结果。
         if (loginState.getStage() != LoginStage.WAIT_STEP2_AUTHN) {
-            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "Can only undo from WAIT_STEP2_AUTHN");
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "Can only undo from WAIT_STEP2_AUTHN");
         }
         loginState.setStage(LoginStage.WAIT_STEP1_AUTHN);
         // 清除第一步与第二步认证结果、用户身份以及相关标记，防止后续流程误用旧结果。
@@ -256,7 +260,7 @@ public class LoginServiceImpl implements LoginService {
         // 白名单也清空，下一次 list_first_authns 会按最新认证源配置重新生成。
         loginState.setRequireStep1Authns(null);
         if (!loginStateStore.replace(loginState, context.revision())) {
-            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
         }
         return LoginSteps.fromLoginState(loginState);
     }
@@ -266,7 +270,7 @@ public class LoginServiceImpl implements LoginService {
     public ListAuthResult listFirstAuthns(LoginStateContext context) {
         LoginState loginState = context.state();
         if (loginState.getStage() != LoginStage.WAIT_STEP1_AUTHN) {
-            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "list_first_authns requires WAIT_STEP1_AUTHN");
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "list_first_authns requires WAIT_STEP1_AUTHN");
         }
         List<AuthenticationPluginInstance> instances = instanceRepository.findAll();
         List<AuthInfoDto> items = new ArrayList<>();
@@ -301,10 +305,10 @@ public class LoginServiceImpl implements LoginService {
         if (!loginStateStore.replace(loginState, context.revision())) {
             // 非关键更新冲突时重读一次并重试，避免前端重复点击造成无意义失败。
             CacheEntry<LoginState> fresh = loginStateStore.findById(loginState.getLoginStateId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_LOGIN_STATE));
+                    .orElseThrow(() -> new BusinessException(LoginErrors.INVALID_LOGIN_STATE));
             fresh.value().setRequireStep1Authns(uuids);
             if (!loginStateStore.replace(fresh.value(), fresh.revision())) {
-                throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+                throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
             }
         }
         return new ListAuthResult(5, items);
@@ -316,27 +320,27 @@ public class LoginServiceImpl implements LoginService {
                                           String redirectUri) {
         LoginState loginState = context.state();
         if (loginState.getStage() != LoginStage.WAIT_STEP1_AUTHN) {
-            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "begin_first_auth requires WAIT_STEP1_AUTHN");
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "begin_first_auth requires WAIT_STEP1_AUTHN");
         }
 
         // 按对外认证源 ID 找配置，并确认该源仍处于启用状态。
         AuthenticationPluginInstance instance = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
+                .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
                         "Authentication plugin instance not found: " + authenticationPluginInstanceId));
         if (!instance.isEnabled()) {
-            throw new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
         }
 
         // 非空白名单才做限制；未调用过 list_first_authns 时不阻断直接发起认证。
         if (loginState.getRequireStep1Authns() != null
                 && !loginState.getRequireStep1Authns().isEmpty()
                 && !loginState.getRequireStep1Authns().contains(instance.getAuthenticationPluginInstanceUuid())) {
-            throw new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
         }
 
         // 认证插件实例只是配置，实际认证行为由 authenticationPluginId 对应的插件实现。
         AuthenticationPlugin plugin = pluginRegistry.findByAuthenticationPluginId(instance.getAuthenticationPluginId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.PLUGIN_NOT_FOUND,
+                .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.PLUGIN_NOT_FOUND,
                         "Plugin not found: " + instance.getAuthenticationPluginId()));
 
         // 先创建可回调、可查询的认证轨迹，再让插件生成跳转地址或内联认证入口。
@@ -368,51 +372,51 @@ public class LoginServiceImpl implements LoginService {
                                             HttpServletRequest request, HttpServletResponse response) {
         LoginState loginState = context.state();
         if (loginState.getStage() != LoginStage.WAIT_STEP1_AUTHN) {
-            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "finish_first_auth requires WAIT_STEP1_AUTHN");
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "finish_first_auth requires WAIT_STEP1_AUTHN");
         }
 
         // 轨迹不存在或已过期时统一报登录轨迹失效。
         AuthTrace trace = authTraceStore.findById(traceId)
                 .map(CacheEntry::value)
-                .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED));
+                .orElseThrow(() -> new BusinessException(LoginErrors.LOGIN_TRACE_ID_EXPIRED));
 
         // 只有回调已写入成功结果的轨迹才能进入登录流程。
         if (!trace.isAuthSuccess()) {
-            throw new BusinessException(ErrorCode.AUTHENTICATION_FAILED);
+            throw new BusinessException(AuthenticationPluginErrors.AUTHENTICATION_FAILED);
         }
 
         // 防止拿其他登录态产生的成功轨迹完成当前登录。
         if (!loginState.getLoginStateId().equals(trace.getLoginStateId())) {
-            throw new BusinessException(ErrorCode.TRACE_NOT_MATCH_LOGIN_STATE);
+            throw new BusinessException(LoginErrors.TRACE_NOT_MATCH_LOGIN_STATE);
         }
 
         // undo 后旧轨迹的 epoch 已过期，不能再用于完成当前登录。
         if (trace.getAuthEpoch() != loginState.getAuthEpoch()) {
-            throw new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED);
+            throw new BusinessException(LoginErrors.LOGIN_TRACE_ID_EXPIRED);
         }
 
         // 认证源还必须属于当前登录态允许的第一步认证源范围。
         if (loginState.getRequireStep1Authns() != null
                 && !loginState.getRequireStep1Authns().isEmpty()
                 && !loginState.getRequireStep1Authns().contains(trace.getAuthenticationPluginInstanceUuid())) {
-            throw new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
         }
 
         // 先确认本地账号仍可用，再提交登录态，避免账号异常时提前推进流程。
         Long traceUserId = trace.getUserId();
         if (traceUserId == null) {
-            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+            throw new BusinessException(UserErrors.USER_NOT_FOUND);
         }
         UserView account = userDirectory.findById(traceUserId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(UserErrors.USER_NOT_FOUND));
         if (!account.isEnabled()) {
-            throw new BusinessException(ErrorCode.USER_IS_NOT_ENABLED);
+            throw new BusinessException(UserErrors.USER_IS_NOT_ENABLED);
         }
         if (account.isLocked()) {
-            throw new BusinessException(ErrorCode.USER_IS_LOCKED);
+            throw new BusinessException(UserErrors.USER_IS_LOCKED);
         }
         if (account.isArchived()) {
-            throw new BusinessException(ErrorCode.USER_IS_ARCHIVED);
+            throw new BusinessException(UserErrors.USER_IS_ARCHIVED);
         }
 
         // 把已确认的认证源与用户身份写入登录态，供状态机和结果阶段使用。
@@ -427,7 +431,7 @@ public class LoginServiceImpl implements LoginService {
 
         // 登录态 CAS 是唯一提交点；会话和轨迹是派生物，失败只会留下 TTL 孤儿。
         if (!loginStateStore.replace(loginState, context.revision())) {
-            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
         }
 
         // 提交成功后清理轨迹；删除失败不影响阶段与重放保护，由 TTL 兜底。
@@ -452,16 +456,16 @@ public class LoginServiceImpl implements LoginService {
                                            HttpServletRequest request, HttpServletResponse response) {
         LoginState loginState = context.state();
         if (loginState.getStage() != LoginStage.LOGIN_COMPLETE) {
-            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "fetch_result requires LOGIN_COMPLETE");
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "fetch_result requires LOGIN_COMPLETE");
         }
 
         // 按登录态记录的应用解析所属插件；应用在登录期间被停用时不允许继续签发协议凭据。
         ApplicationPluginInstanceView application = applicationRegistry
                 .findByApplicationPluginInstanceId(loginState.getApplicationPluginInstanceId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APP_NOT_FOUND));
         ApplicationPlugin plugin = applicationPluginRegistry
                 .findByApplicationPluginId(application.getApplicationPluginId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_PLUGIN_NOT_FOUND,
+                .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_NOT_FOUND,
                         "Application plugin not found: " + application.getApplicationPluginId()));
 
         ApplicationSessionView sessionView = sessionViewFactory.from(loginState, application);
@@ -470,7 +474,7 @@ public class LoginServiceImpl implements LoginService {
         // 先生成结果再结束登录态，确保终态只在成功取得 CSRD 后提交。
         loginState.setStage(LoginStage.FINISHED);
         if (!loginStateStore.replace(loginState, context.revision())) {
-            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
         }
         loginStateBindingService.clear(loginState, response);
 

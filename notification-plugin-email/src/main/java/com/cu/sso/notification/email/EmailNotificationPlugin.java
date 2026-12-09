@@ -2,7 +2,7 @@ package com.cu.sso.notification.email;
 
 import com.cu.sso.notification.core.SystemNotificationPlugin;
 import com.cu.sso.notification.core.UserNotificationPlugin;
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
 import com.cu.sso.notification.core.model.SystemNotificationMessage;
@@ -49,7 +49,7 @@ public class EmailNotificationPlugin implements UserNotificationPlugin, SystemNo
         EmailNotificationConfig config = EmailNotificationConfig.fromJson(instance.getAttributes());
         String recipient = normalizeRecipient(message.recipient());
         if (!EmailAddressValidator.isValid(recipient)) {
-            throw new NotificationPluginException(NotificationErrorCode.INVALID_RECIPIENT);
+            throw NotificationPluginException.invalidRecipient(NotificationPluginErrors.INVALID_RECIPIENT);
         }
         sender.send(config, new UserNotificationMessage(
                 recipient, message.title(), message.content()));
@@ -61,10 +61,10 @@ public class EmailNotificationPlugin implements UserNotificationPlugin, SystemNo
         String recipient = normalizeRecipient(message.recipient());
         // 系统通知的收件人来自管理员设置，缺失属于配置问题而不是调用方参数问题。
         if (recipient.isBlank()) {
-            throw new NotificationPluginException(NotificationErrorCode.INVALID_CONFIG);
+            throw NotificationPluginException.invalidConfig(NotificationPluginErrors.INVALID_CONFIG);
         }
         if (!EmailAddressValidator.isValid(recipient)) {
-            throw new NotificationPluginException(NotificationErrorCode.INVALID_RECIPIENT);
+            throw NotificationPluginException.invalidRecipient(NotificationPluginErrors.INVALID_RECIPIENT);
         }
         sender.send(config, new UserNotificationMessage(
                 recipient, message.title(), message.content()));

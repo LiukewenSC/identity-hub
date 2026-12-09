@@ -1,8 +1,7 @@
 package com.cu.sso.server.oidc;
 
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.server.controller.RedirectCallbackController;
 import com.cu.sso.server.config.AppProperties;
@@ -26,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 
 /**
  * 验证回调失败时的跳转与日志不泄露授权码、state 等协议材料。
@@ -44,8 +44,8 @@ class OidcSensitiveDataTest {
         when(plugin.resolveTraceId(any(RedirectCallbackRequest.class)))
                 .thenReturn(Optional.of("trace-1"));
         when(plugin.evaluateCallback(any(RedirectCallbackRequest.class), any()))
-                .thenThrow(new AuthenticationPluginException(
-                        PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_INVALID_ID_TOKEN"));
+                .thenThrow(AuthenticationException.failed(
+                        AuthenticationPluginErrors.OIDC_INVALID_ID_TOKEN));
 
         AuthTraceStore traceStore = mock(AuthTraceStore.class);
         when(traceStore.findById("trace-1")).thenReturn(Optional.of(new CacheEntry<>(pendingTrace(), "rev")));

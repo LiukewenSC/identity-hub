@@ -1,15 +1,14 @@
 package com.cu.sso.plugin.oidc;
 
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.model.AuthResult;
+import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.AuthType;
-import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.nimbusds.jwt.JWTClaimsSet;
 import java.util.Map;
@@ -102,8 +101,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
         Map<String, String> parameters = request.getParameters();
         String state = requireBrowserBoundState(request);
         if (parameters.containsKey("error")) {
-            return AuthResult.failure(PluginErrorCode.AUTHENTICATION_FAILED,
-                    "OIDC authorization was not completed");
+            throw AuthenticationException.failed(AuthenticationPluginErrors.AUTHENTICATION_FAILED);
         }
         String code = parameters.get("code");
         if (code == null || code.isBlank()) {
@@ -120,8 +118,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
         OidcTokenResponse tokenResponse = tokenClient.exchangeCode(config, code, context.getCodeVerifier());
         JWTClaimsSet claims = idTokenValidator.validate(config, tokenResponse.getIdToken(), context.getNonce());
         AuthenticatedPrincipal principal = externalIdentityResolver.resolve(instanceView, claims.getSubject())
-                .orElseThrow(() -> new AuthenticationPluginException(
-                        PluginErrorCode.AUTHENTICATION_FAILED, "AUTHENTICATION_FAILED"));
+                .orElseThrow(() -> AuthenticationException.failed(AuthenticationPluginErrors.AUTHENTICATION_FAILED));
 
         Object nameClaim = claims.getClaim("name");
         String displayName = nameClaim instanceof String name ? name : null;
@@ -171,8 +168,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
         return oidcAuthContextStore.findByState(state).orElseThrow(this::invalidState);
     }
 
-    private AuthenticationPluginException invalidState() {
-        return new AuthenticationPluginException(
-                PluginErrorCode.INVALID_PROTOCOL_STATE, "OIDC_INVALID_STATE");
+    private AuthenticationException invalidState() {
+        return AuthenticationException.invalidRequest(AuthenticationPluginErrors.OIDC_INVALID_STATE);
     }
 }

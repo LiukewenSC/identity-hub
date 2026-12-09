@@ -2,7 +2,7 @@ package com.cu.sso.notification.email;
 
 import com.cu.sso.notification.core.SystemNotificationPlugin;
 import com.cu.sso.notification.core.UserNotificationPlugin;
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
 import com.cu.sso.notification.core.model.SystemNotificationMessage;
@@ -46,8 +46,8 @@ class EmailNotificationPluginTest {
         assertThatThrownBy(() -> plugin.send(instance(),
                 new UserNotificationMessage("not-an-email", "Title", "Body")))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.INVALID_RECIPIENT);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_RECIPIENT.code());
         assertThat(sender.message).isNull();
     }
 
@@ -61,8 +61,8 @@ class EmailNotificationPluginTest {
         assertThatThrownBy(() -> plugin.send(instance,
                 new UserNotificationMessage("user@example.com", "Title", "Body")))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.INVALID_CONFIG);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_CONFIG.code());
         assertThat(sender.message).isNull();
     }
 
@@ -97,8 +97,8 @@ class EmailNotificationPluginTest {
         assertThatThrownBy(() -> plugin.send(instance(),
                 new SystemNotificationMessage(" ", "System Alert", "Body")))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.INVALID_CONFIG);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_CONFIG.code());
         assertThat(sender.message).isNull();
     }
 
@@ -110,8 +110,8 @@ class EmailNotificationPluginTest {
         assertThatThrownBy(() -> plugin.send(instance(),
                 new SystemNotificationMessage("not-an-email", "System Alert", "Body")))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.INVALID_RECIPIENT);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_RECIPIENT.code());
         assertThat(sender.message).isNull();
     }
 

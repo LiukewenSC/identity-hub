@@ -71,9 +71,14 @@ public class OAuth2ProtocolSupport {
         return code;
     }
 
-    /** 消费授权码；不存在、过期或已被使用返回空。 */
-    public Optional<OAuth2AuthorizationCode> consumeAuthorizationCode(String code) {
-        return authorizationCodeStore.consume(code);
+    /** 只读查询授权码；不存在、过期或不属于该插件返回空。 */
+    public Optional<OAuth2AuthorizationCode> findAuthorizationCode(String code, String applicationPluginId) {
+        return authorizationCodeStore.find(code, applicationPluginId);
+    }
+
+    /** 消费授权码；不存在、过期、已被使用或不属于该插件返回空。 */
+    public Optional<OAuth2AuthorizationCode> consumeAuthorizationCode(String code, String applicationPluginId) {
+        return authorizationCodeStore.consume(code, applicationPluginId);
     }
 
     /** 为已消费的授权码签发 access token。 */

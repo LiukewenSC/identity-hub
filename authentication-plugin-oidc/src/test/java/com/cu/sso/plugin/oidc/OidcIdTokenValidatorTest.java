@@ -1,6 +1,6 @@
 package com.cu.sso.plugin.oidc;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
@@ -56,16 +56,16 @@ class OidcIdTokenValidatorTest {
 
         assertThatThrownBy(() -> validator.validate(config, token(key, "http://localhost:9011",
                 config.getClientId(), Instant.now().plusSeconds(300), "nonce-1"), "nonce-1"))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
         assertThatThrownBy(() -> validator.validate(config, token(key, config.getIssuer(),
                 "other-client", Instant.now().plusSeconds(300), "nonce-1"), "nonce-1"))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
         assertThatThrownBy(() -> validator.validate(config, token(key, config.getIssuer(),
                 config.getClientId(), Instant.now().minusSeconds(10), "nonce-1"), "nonce-1"))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
         assertThatThrownBy(() -> validator.validate(config, token(key, config.getIssuer(),
                 config.getClientId(), Instant.now().plusSeconds(300), "nonce-2"), "nonce-1"))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     @Test
@@ -75,7 +75,7 @@ class OidcIdTokenValidatorTest {
 
         assertThatThrownBy(() -> validator.validate(config, token(otherKey, config.getIssuer(),
                 config.getClientId(), Instant.now().plusSeconds(300), "nonce-1"), "nonce-1"))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     private static OidcPluginConfig config(String issuer, String clientId) {

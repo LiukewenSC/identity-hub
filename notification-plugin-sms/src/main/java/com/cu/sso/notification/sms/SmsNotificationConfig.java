@@ -1,6 +1,6 @@
 package com.cu.sso.notification.sms;
 
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -80,7 +80,7 @@ public final class SmsNotificationConfig {
     }
 
     private static NotificationPluginException invalidConfig() {
-        return new NotificationPluginException(NotificationErrorCode.INVALID_CONFIG);
+        return NotificationPluginException.invalidConfig(NotificationPluginErrors.INVALID_CONFIG);
     }
 
     public String getProvider() {

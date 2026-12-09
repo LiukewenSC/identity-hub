@@ -1,7 +1,6 @@
 package com.cu.sso.server.resolver;
 
 import com.cu.sso.core.cache.CacheEntry;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.exception.LoginStateException;
 import com.cu.sso.server.filter.CachedBodyRequestWrapper;
 import com.cu.sso.server.model.LoginStage;
@@ -20,6 +19,7 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import com.cu.sso.server.exception.LoginErrors;
 
 /**
  * 登录态参数解析器：从 GET 查询参数或 POST JSON body 中提取 loginStateId，
@@ -73,7 +73,7 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
                                   NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
         HttpServletRequest request = webRequest.getNativeRequest(HttpServletRequest.class);
         if (request == null) {
-            throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE, "Unable to obtain HttpServletRequest");
+            throw new LoginStateException(LoginErrors.INVALID_LOGIN_STATE, "Unable to obtain HttpServletRequest");
         }
 
         // 1. 按请求方法提取登录态 ID；GET 只读查询参数，POST 只读 JSON body。
@@ -86,22 +86,22 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
 
         // 2. 只接受 LS_ 前缀，提前拒绝明显伪造或缺失的 ID。
         if (loginStateId == null || !loginStateId.startsWith("LS_")) {
-            throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE_FORMAT);
+            throw new LoginStateException(LoginErrors.INVALID_LOGIN_STATE_FORMAT);
         }
 
         // 3. 缓存读取同时按 TTL 过滤，已过期与不存在都会按无效登录态处理。
         CacheEntry<LoginState> entry = loginStateStore.findById(loginStateId)
-                .orElseThrow(() -> new LoginStateException(ErrorCode.INVALID_LOGIN_STATE));
+                .orElseThrow(() -> new LoginStateException(LoginErrors.INVALID_LOGIN_STATE));
         LoginState loginState = entry.value();
 
         // 4. FINISHED 表示结果已被消费，不能再次查询步骤或继续操作。
         if (LoginStage.isFinal(loginState.getStage())) {
-            throw new LoginStateException(ErrorCode.LOGIN_STATE_ALREADY_FINISHED);
+            throw new LoginStateException(LoginErrors.LOGIN_STATE_ALREADY_FINISHED);
         }
 
         // 登录态必须由发起浏览器的 HttpOnly Cookie 持有者继续操作。
         if (!loginStateBindingService.verify(loginState, request)) {
-            throw new LoginStateException(ErrorCode.INVALID_LOGIN_STATE,
+            throw new LoginStateException(LoginErrors.INVALID_LOGIN_STATE,
                     "Login flow does not belong to this browser");
         }
 
@@ -109,11 +109,11 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
         if (loginState.getBindSessionId() != null) {
             String cookieSessionId = sessionCookieManager.readSessionId(request);
             if (cookieSessionId == null || !cookieSessionId.equals(loginState.getBindSessionId())) {
-                throw new LoginStateException(ErrorCode.SESSION_BINDING_MISMATCH);
+                throw new LoginStateException(LoginErrors.SESSION_BINDING_MISMATCH);
             }
             // 再查一次会话，防止 cookie 虽匹配但缓存中的会话已过期、被删除或被用户撤销。
             if (loginSessionStore.findById(cookieSessionId).isEmpty()) {
-                throw new LoginStateException(ErrorCode.SESSION_NOT_FOUND);
+                throw new LoginStateException(LoginErrors.SESSION_NOT_FOUND);
             }
         }
 

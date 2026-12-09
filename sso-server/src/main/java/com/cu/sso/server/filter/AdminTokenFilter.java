@@ -1,7 +1,10 @@
 package com.cu.sso.server.filter;
 
+import com.cu.sso.core.exception.ErrorCategory;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.server.config.AppProperties;
-import com.cu.sso.server.exception.ErrorCode;
+import com.cu.sso.server.exception.BusinessException;
+import com.cu.sso.server.exception.CommonErrors;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,7 +20,7 @@ import java.security.MessageDigest;
 /**
  * 管理接口静态令牌过滤器：只拦截 /api/admin/**，校验 X-Admin-Token。
  * 未配置令牌时整体禁用管理接口；令牌不匹配时返回 401，不提示任何令牌内容。
- * 顺序在 CsrfFilter 之前，管理面不依赖 cookie-based CSRF。
+ * 失败由 FilterExceptionBridge 交给 GlobalExceptionHandler 统一输出。
  *
  * @author kewen
  * @since 2026-12-07
@@ -48,15 +51,13 @@ public class AdminTokenFilter extends OncePerRequestFilter {
 
         // 未配置令牌时整体关闭管理面，避免“默认无鉴权”被误用；公开登录不受影响。
         if (expected == null || expected.isBlank()) {
-            writeError(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE, ErrorCode.ADMIN_API_DISABLED);
-            return;
+            throw new BusinessException(CommonErrors.ADMIN_API_DISABLED, ErrorCategory.UNAVAILABLE, null);
         }
 
         String actual = request.getHeader(HEADER);
         // 缺失和错误统一返回 401，不区分具体原因，也不回显令牌内容。
         if (actual == null || !constantTimeEquals(expected, actual)) {
-            writeError(response, HttpServletResponse.SC_UNAUTHORIZED, ErrorCode.INVALID_ADMIN_TOKEN);
-            return;
+            throw new AuthenticationException(CommonErrors.INVALID_ADMIN_TOKEN);
         }
 
         filterChain.doFilter(request, response);
@@ -66,12 +67,5 @@ public class AdminTokenFilter extends OncePerRequestFilter {
     private boolean constantTimeEquals(String expected, String actual) {
         return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
                 actual.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private void writeError(HttpServletResponse response, int status, ErrorCode errorCode) throws IOException {
-        response.setStatus(status);
-        response.setContentType("application/json;charset=UTF-8");
-        response.getWriter().write("{\"success\":false,\"code\":\"" + errorCode.getCode()
-                + "\",\"message\":\"" + errorCode.getMessage() + "\"}");
     }
 }

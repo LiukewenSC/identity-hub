@@ -14,7 +14,7 @@ public class ApiResult<T> {
     /** 是否成功。 */
     private boolean success;
 
-    /** 业务状态码；成功固定为 200，失败使用 ErrorCode 的 code。 */
+    /** 业务状态码；成功固定为 200，失败使用错误定义的 code。 */
     private String code;
 
     /** 提示消息；成功固定为 OK，失败使用错误码消息或自定义消息。 */

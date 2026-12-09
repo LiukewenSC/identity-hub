@@ -1,11 +1,12 @@
 package com.cu.sso.plugin.core;
 
+import com.cu.sso.core.exception.ErrorCategory;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.model.AuthCredential;
 import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import org.junit.jupiter.api.Test;
@@ -13,10 +14,10 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 验证统一凭据插件契约：密码/验证码凭据的转换、类型校验与必填字段校验
@@ -41,7 +42,8 @@ class CredentialAuthenticationPluginTest {
         AuthResult result = plugin.authenticate(
                 request(AuthCredential.password("admin", "admin123")), TRACE_VIEW);
 
-        assertTrue(result.isSuccess());
+        assertNotNull(result);
+        assertEquals("admin", result.getUsername());
         assertEquals("trace-1", plugin.received.getTraceId());
         assertEquals("admin", plugin.received.getUsername());
         assertEquals("admin123", plugin.received.getPassword());
@@ -53,11 +55,12 @@ class CredentialAuthenticationPluginTest {
     void inlinePluginRejectsWrongCredentialType() {
         FakeInlinePlugin plugin = new FakeInlinePlugin();
 
-        AuthenticationPluginException error = assertThrows(AuthenticationPluginException.class,
+        AuthenticationException error = assertThrows(AuthenticationException.class,
                 () -> plugin.authenticate(
                         request(AuthCredential.verificationCode("13900000003", "123456")), TRACE_VIEW));
 
-        assertEquals("INVALID_CREDENTIAL", error.getWireCode());
+        assertEquals("INVALID_CREDENTIAL", error.getCode());
+        assertEquals(ErrorCategory.USAGE, error.getCategory());
         assertNull(plugin.received);
     }
 
@@ -67,10 +70,11 @@ class CredentialAuthenticationPluginTest {
         AuthCredential credential = new AuthCredential(
                 AuthCredential.TYPE_PASSWORD, Map.of("username", "admin"));
 
-        AuthenticationPluginException error = assertThrows(AuthenticationPluginException.class,
+        AuthenticationException error = assertThrows(AuthenticationException.class,
                 () -> plugin.authenticate(request(credential), TRACE_VIEW));
 
-        assertEquals("INVALID_CREDENTIAL", error.getWireCode());
+        assertEquals("INVALID_CREDENTIAL", error.getCode());
+        assertEquals(ErrorCategory.USAGE, error.getCategory());
         assertNull(plugin.received);
     }
 
@@ -81,7 +85,8 @@ class CredentialAuthenticationPluginTest {
         AuthResult result = plugin.authenticate(
                 request(AuthCredential.verificationCode("13900000003", "123456")), TRACE_VIEW);
 
-        assertTrue(result.isSuccess());
+        assertNotNull(result);
+        assertEquals("admin", result.getUsername());
         assertEquals("13900000003", plugin.received.getDestination());
         assertEquals("123456", plugin.received.getCode());
         assertSame(INSTANCE_VIEW, plugin.received.getAuthenticationPluginInstanceView());
@@ -92,11 +97,12 @@ class CredentialAuthenticationPluginTest {
     void verificationCodePluginRejectsWrongCredentialType() {
         FakeCodePlugin plugin = new FakeCodePlugin();
 
-        AuthenticationPluginException error = assertThrows(AuthenticationPluginException.class,
+        AuthenticationException error = assertThrows(AuthenticationException.class,
                 () -> plugin.authenticate(
                         request(AuthCredential.password("admin", "admin123")), TRACE_VIEW));
 
-        assertEquals("INVALID_CREDENTIAL", error.getWireCode());
+        assertEquals("INVALID_CREDENTIAL", error.getCode());
+        assertEquals(ErrorCategory.USAGE, error.getCategory());
         assertNull(plugin.received);
     }
 
@@ -106,10 +112,11 @@ class CredentialAuthenticationPluginTest {
         AuthCredential credential = new AuthCredential(
                 AuthCredential.TYPE_VERIFICATION_CODE, Map.of("destination", "13900000003"));
 
-        AuthenticationPluginException error = assertThrows(AuthenticationPluginException.class,
+        AuthenticationException error = assertThrows(AuthenticationException.class,
                 () -> plugin.authenticate(request(credential), TRACE_VIEW));
 
-        assertEquals("INVALID_CREDENTIAL", error.getWireCode());
+        assertEquals("INVALID_CREDENTIAL", error.getCode());
+        assertEquals(ErrorCategory.USAGE, error.getCategory());
         assertNull(plugin.received);
     }
 

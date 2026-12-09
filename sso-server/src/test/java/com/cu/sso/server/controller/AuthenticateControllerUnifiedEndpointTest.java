@@ -6,8 +6,7 @@ import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
 import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
@@ -33,6 +32,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 
 /**
  * 验证统一凭据提交端点：密码/验证码成功、插件侧凭据拒绝、插件类型不匹配与轨迹失效。
@@ -230,8 +230,8 @@ class AuthenticateControllerUnifiedEndpointTest {
     void returnsPluginFailureWithoutRecordingIdentity() throws Exception {
         when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(emailTrace())));
         when(codePlugin.authenticate(any(AuthCredentialRequest.class), any()))
-                .thenReturn(AuthResult.failure(
-                        PluginErrorCode.VERIFICATION_CODE_INVALID, "Invalid code"));
+                .thenThrow(AuthenticationException.failed(
+                        AuthenticationPluginErrors.VERIFICATION_CODE_INVALID));
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/email-code/authenticate")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -240,7 +240,7 @@ class AuthenticateControllerUnifiedEndpointTest {
                                   "type":"verification_code",
                                   "values":{"destination":"user@example.com","code":"000000"}}}
                                 """))
-                .andExpect(status().isOk())
+                .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value("VERIFICATION_CODE_INVALID"));
 
@@ -287,14 +287,14 @@ class AuthenticateControllerUnifiedEndpointTest {
 
     private void stubCredentialFailure(InlineAuthenticationPlugin plugin) {
         when(plugin.authenticate(any(AuthCredentialRequest.class), any()))
-                .thenThrow(new AuthenticationPluginException(
-                        PluginErrorCode.INVALID_CREDENTIAL, "INVALID_CREDENTIAL"));
+                .thenThrow(AuthenticationException.invalidRequest(
+                        AuthenticationPluginErrors.INVALID_CREDENTIAL));
     }
 
     private void stubCredentialFailure(VerificationCodeAuthenticationPlugin plugin) {
         when(plugin.authenticate(any(AuthCredentialRequest.class), any()))
-                .thenThrow(new AuthenticationPluginException(
-                        PluginErrorCode.INVALID_CREDENTIAL, "INVALID_CREDENTIAL"));
+                .thenThrow(AuthenticationException.invalidRequest(
+                        AuthenticationPluginErrors.INVALID_CREDENTIAL));
     }
 
     private void stubPasswordSuccess() {

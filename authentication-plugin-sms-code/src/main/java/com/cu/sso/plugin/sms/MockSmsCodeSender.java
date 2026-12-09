@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.sms;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -48,8 +48,7 @@ public class MockSmsCodeSender implements SmsCodeSender {
             Files.writeString(outboxDir.resolve(fileName), content, StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch (IOException e) {
-            throw new AuthenticationPluginException(
-                    PluginErrorCode.SMS_SEND_FAILED, "SMS_SEND_FAILED");
+            throw AuthenticationException.channelFailure(AuthenticationPluginErrors.SMS_SEND_FAILED);
         }
     }
 

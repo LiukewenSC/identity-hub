@@ -4,14 +4,15 @@ import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.plugin.core.CredentialAuthenticationPlugin;
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthCredential;
 import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
+import com.cu.sso.server.exception.LoginErrors;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
@@ -20,9 +21,7 @@ import com.cu.sso.server.store.AuthTraceStore;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * 认证完成编排：宿主独占认证轨迹的核验与回填。
@@ -50,14 +49,11 @@ public class AuthenticationCompletionService {
         RedirectCallbackRequest request = new RedirectCallbackRequest(
                 PluginParamsConverter.toAuthenticationPluginInstanceView(auth), parameters, cookies);
         String traceId = plugin.resolveTraceId(request)
-                .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED));
+                .orElseThrow(() -> new BusinessException(LoginErrors.LOGIN_TRACE_ID_EXPIRED));
         CacheEntry<AuthTrace> entry = loadTraceEntry(traceId, plugin.authenticationPluginId(), auth);
         AuthTrace trace = entry.value();
 
         AuthResult result = plugin.evaluateCallback(request, PluginParamsConverter.toTraceView(trace));
-        if (!result.isSuccess()) {
-            return result;
-        }
         recordAuthenticated(trace, entry.revision(), result);
         result.setTraceId(trace.getTraceId());
         result.setLoginStateId(trace.getLoginStateId());
@@ -95,9 +91,6 @@ public class AuthenticationCompletionService {
         AuthCredentialRequest request = new AuthCredentialRequest(
                 traceId, PluginParamsConverter.toAuthenticationPluginInstanceView(auth), credential);
         AuthResult result = plugin.authenticate(request, PluginParamsConverter.toTraceView(trace));
-        if (!result.isSuccess()) {
-            return result;
-        }
         recordAuthenticated(trace, entry.revision(), result);
         result.setTraceId(trace.getTraceId());
         result.setLoginStateId(trace.getLoginStateId());
@@ -122,13 +115,13 @@ public class AuthenticationCompletionService {
     public CacheEntry<AuthTrace> loadTraceEntry(String traceId, String authenticationPluginId,
                                                 AuthenticationPluginInstance auth) {
         CacheEntry<AuthTrace> entry = authTraceStore.findById(traceId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED));
+                .orElseThrow(() -> new BusinessException(LoginErrors.LOGIN_TRACE_ID_EXPIRED));
         AuthTrace trace = entry.value();
         if (trace.getStatus() != TraceStatus.PENDING
                 || trace.getExpiresAt() <= Instant.now().getEpochSecond()
                 || !authenticationPluginId.equals(trace.getAuthenticationPluginId())
                 || !auth.getAuthenticationPluginInstanceId().equals(trace.getAuthenticationPluginInstanceId())) {
-            throw new BusinessException(ErrorCode.LOGIN_TRACE_ID_EXPIRED);
+            throw new BusinessException(LoginErrors.LOGIN_TRACE_ID_EXPIRED);
         }
         return entry;
     }
@@ -146,20 +139,8 @@ public class AuthenticationCompletionService {
         trace.setAuthSuccess(true);
         trace.setStatus(TraceStatus.AUTHENTICATED);
         if (!authTraceStore.replace(trace, revision)) {
-            throw new BusinessException(ErrorCode.AUTHENTICATION_FAILED);
+            throw AuthenticationException.failed(AuthenticationPluginErrors.AUTHENTICATION_FAILED);
         }
     }
 
-    /** 契约异常按插件给出的对外错误码归一为宿主业务异常。 */
-    public static BusinessException toBusinessException(AuthenticationPluginException e) {
-        return new BusinessException(resolveErrorCode(e.getWireCode()), e.getMessage());
-    }
-
-    /** 按错误码字符串匹配既有 ErrorCode，未匹配时退化为通用认证失败。 */
-    public static ErrorCode resolveErrorCode(String code) {
-        Optional<ErrorCode> matched = Arrays.stream(ErrorCode.values())
-                .filter(value -> value.getCode().equals(code))
-                .findFirst();
-        return matched.orElse(ErrorCode.AUTHENTICATION_FAILED);
-    }
 }

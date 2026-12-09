@@ -2,6 +2,7 @@ package com.cu.sso.user.directory.internal;
 
 import com.cu.sso.user.directory.CreateDepartmentCommand;
 import com.cu.sso.user.directory.DepartmentDetail;
+import com.cu.sso.user.directory.DepartmentErrors;
 import com.cu.sso.user.directory.DepartmentNode;
 import com.cu.sso.user.directory.DepartmentSummary;
 import com.cu.sso.user.directory.OrganizationManagement;
@@ -87,7 +88,7 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
         int sortOrder = command.sortOrder() == null ? existing.sortOrder() : command.sortOrder();
 
         if (id == ROOT_DEPT_ID && parentId != ROOT_DEPT_ID) {
-            throw new UserDirectoryException(UserDirectoryException.Code.ROOT_DEPARTMENT_IMMUTABLE,
+            throw new UserDirectoryException(DepartmentErrors.ROOT_DEPARTMENT_IMMUTABLE,
                     "parentId", "root department cannot be moved");
         }
         if (parentId != existing.parentId()) {
@@ -105,7 +106,7 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
     @Override
     public DepartmentDetail archiveDepartment(long id) {
         if (id == ROOT_DEPT_ID) {
-            throw new UserDirectoryException(UserDirectoryException.Code.ROOT_DEPARTMENT_IMMUTABLE,
+            throw new UserDirectoryException(DepartmentErrors.ROOT_DEPARTMENT_IMMUTABLE,
                     "id", "root department cannot be archived");
         }
         DepartmentDetail existing = loadDetail(id);
@@ -114,12 +115,12 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
         }
         long childCount = organizationRepository.countChildren(id);
         if (childCount > 0) {
-            throw new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_HAS_CHILDREN,
+            throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_HAS_CHILDREN,
                     "id", "department still has children: " + childCount);
         }
         long userCount = organizationRepository.countUsers(id);
         if (userCount > 0) {
-            throw new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_HAS_USERS,
+            throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_HAS_USERS,
                     "id", "department still has users: " + userCount);
         }
 
@@ -131,29 +132,29 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
     private DepartmentDetail loadDetail(long id) {
         return organizationRepository.findDetail(id)
                 .orElseThrow(() -> new UserDirectoryException(
-                        UserDirectoryException.Code.DEPARTMENT_NOT_FOUND, "id", "department not found"));
+                        DepartmentErrors.DEPARTMENT_NOT_FOUND, "id", "department not found"));
     }
 
     private void requireCodeUnique(String deptCode, Long excludeId) {
         if (organizationRepository.existsCode(deptCode, excludeId)) {
-            throw new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_ALREADY_EXISTS,
+            throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_ALREADY_EXISTS,
                     "deptCode", "department code already exists");
         }
     }
 
     private void requireSiblingNameUnique(long parentId, String name, Long excludeId) {
         if (organizationRepository.existsSiblingName(parentId, name, excludeId)) {
-            throw new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_ALREADY_EXISTS,
+            throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_ALREADY_EXISTS,
                     "name", "sibling department name already exists");
         }
     }
 
     private void requireParentAvailable(long parentId) {
         DepartmentDetail parent = organizationRepository.findDetail(parentId).orElseThrow(() ->
-                new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_NOT_FOUND,
+                new UserDirectoryException(DepartmentErrors.DEPARTMENT_NOT_FOUND,
                         "parentId", "parent department not found"));
         if (parent.archived()) {
-            throw new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_NOT_FOUND,
+            throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_NOT_FOUND,
                     "parentId", "parent department is archived");
         }
     }
@@ -164,11 +165,11 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
         long current = parentId;
         while (current != ROOT_DEPT_ID) {
             if (current == departmentId) {
-                throw new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_CYCLE,
+                throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_CYCLE,
                         "parentId", "moving department would create a cycle");
             }
             if (!visited.add(current)) {
-                throw new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_CYCLE,
+                throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_CYCLE,
                         "parentId", "existing department hierarchy contains a cycle");
             }
             DepartmentDetail dept = organizationRepository.findDetail(current).orElse(null);
@@ -178,7 +179,7 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
             current = dept.parentId();
         }
         if (parentId == departmentId) {
-            throw new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_CYCLE,
+            throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_CYCLE,
                     "parentId", "department cannot be its own parent");
         }
     }
@@ -195,6 +196,6 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
     }
 
     private UserDirectoryException fieldError(String field, String error) {
-        return new UserDirectoryException(UserDirectoryException.Code.INVALID_FIELD, field, field + ": " + error);
+        return new UserDirectoryException(DepartmentErrors.INVALID_DEPARTMENT_FIELD, field, field + ": " + error);
     }
 }

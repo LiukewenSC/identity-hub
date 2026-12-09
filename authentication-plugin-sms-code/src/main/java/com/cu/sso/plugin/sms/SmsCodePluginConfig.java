@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.sms;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -15,8 +15,6 @@ import tools.jackson.databind.ObjectMapper;
 public final class SmsCodePluginConfig {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-
-    private static final String INVALID_CONFIG = "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG";
 
     private static final String PROVIDER_MOCK = "mock";
     private static final String REGION_CN = "CN";
@@ -63,7 +61,7 @@ public final class SmsCodePluginConfig {
      *
      * @param json 实例私有配置 JSON
      * @return 解析后的配置
-     * @throws AuthenticationPluginException 配置缺失、格式非法或模板缺少 {code} 时抛出
+     * @throws AuthenticationException 配置缺失、格式非法或模板缺少 {code} 时抛出
      */
     public static SmsCodePluginConfig fromJson(String json) {
         try {
@@ -102,7 +100,7 @@ public final class SmsCodePluginConfig {
             return new SmsCodePluginConfig(provider, phoneRegion, codeLength, codeTtlSeconds,
                     resendIntervalSeconds, phoneResendIntervalSeconds, maxPerPhonePerDay,
                     dailySendLimit, maxAttempts, messageTemplate);
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
             throw invalidConfig();
@@ -152,9 +150,9 @@ public final class SmsCodePluginConfig {
         return parsed;
     }
 
-    private static AuthenticationPluginException invalidConfig() {
-        return new AuthenticationPluginException(
-                PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, INVALID_CONFIG);
+    private static AuthenticationException invalidConfig() {
+        return AuthenticationException.config(
+                AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
     }
 
     public String getProvider() {

@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.saml;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -49,7 +49,7 @@ public final class SamlPluginConfig {
      *
      * @param json 实例 attributes 中的 JSON 配置
      * @return 校验后的不可变配置
-     * @throws AuthenticationPluginException 必填字段缺失、证书非法或格式错误时抛出
+     * @throws AuthenticationException 必填字段缺失、证书非法或格式错误时抛出
      */
     public static SamlPluginConfig fromJson(String json) {
         try {
@@ -70,7 +70,7 @@ public final class SamlPluginConfig {
                     DEFAULT_DISPLAY_NAME_ATTRIBUTE);
             return new SamlPluginConfig(idpEntityId, idpSsoUrl, spEntityId, acsUrl,
                     idpCertificate, nameIdFormat, displayNameAttribute);
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
             throw invalidConfig();
@@ -106,10 +106,9 @@ public final class SamlPluginConfig {
         return (X509Certificate) factory.generateCertificate(new ByteArrayInputStream(decoded));
     }
 
-    private static AuthenticationPluginException invalidConfig() {
-        return new AuthenticationPluginException(
-                PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG,
-                "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
+    private static AuthenticationException invalidConfig() {
+        return AuthenticationException.config(
+                AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
     }
 
     public String getIdpEntityId() {

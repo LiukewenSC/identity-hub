@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.oidc;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -29,7 +29,7 @@ public class OidcJwksClient {
     private final Map<String, JWKSet> cachedByJwksUri = new ConcurrentHashMap<>();
 
     public OidcJwksClient(OidcDiscoveryClient discoveryClient) {
-        this(discoveryClient, RestClient.create());
+        this(discoveryClient, OidcHttpClients.create());
     }
 
     OidcJwksClient(OidcDiscoveryClient discoveryClient, RestClient restClient) {
@@ -40,7 +40,7 @@ public class OidcJwksClient {
     /**
      * 返回 kid 对应的 RSA 公钥，缓存未命中时刷新该 jwks_uri 的密钥集。
      *
-     * @throws AuthenticationPluginException 密钥集不可用或不存在匹配的 RSA 公钥时抛出
+     * @throws AuthenticationException 密钥集不可用或不存在匹配的 RSA 公钥时抛出
      */
     public RSAKey getRsaKey(OidcPluginConfig config, String keyId) {
         String jwksUri = discoveryClient.getDocument(config).getJwksUri();
@@ -52,7 +52,7 @@ public class OidcJwksClient {
             key = refreshed.getKeyByKeyId(keyId);
         }
         if (!(key instanceof RSAKey rsaKey)) {
-            throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_JWKS_FAILED");
+            throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_JWKS_FAILED);
         }
         return rsaKey;
     }
@@ -66,13 +66,13 @@ public class OidcJwksClient {
                     .retrieve()
                     .body(String.class);
             if (body == null || body.isBlank()) {
-                throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_JWKS_FAILED");
+                throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_JWKS_FAILED);
             }
             return JWKSet.parse(body);
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
-            throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_JWKS_FAILED");
+            throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_JWKS_FAILED);
         }
     }
 }

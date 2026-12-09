@@ -1,15 +1,16 @@
 package com.cu.sso.plugin.email;
 
+import com.cu.sso.core.exception.ErrorDefinition;
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
-import com.cu.sso.user.directory.UserView;
 import com.cu.sso.user.directory.UserDirectory;
+import com.cu.sso.user.directory.UserView;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -26,12 +27,6 @@ import java.util.Optional;
 public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
 
     private static final int FALLBACK_TRACE_TTL_SECONDS = 3600;
-
-    private static final String AUTHENTICATION_FAILED = "AUTHENTICATION_FAILED";
-    private static final String USER_NOT_FOUND = "USER_NOT_FOUND";
-    private static final String USER_IS_LOCKED = "USER_IS_LOCKED";
-    private static final String USER_IS_NOT_ENABLED = "USER_IS_NOT_ENABLED";
-    private static final String USER_IS_ARCHIVED = "USER_IS_ARCHIVED";
 
     private final UserDirectory userDirectory;
     private final EmailCodeChallengeStore challengeStore;
@@ -103,8 +98,7 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
                 request.getAuthenticationPluginInstanceView().getAttributes());
         String email = normalizeEmail(request.getDestination());
         if (!EmailAddressValidator.isValid(email)) {
-            throw new AuthenticationPluginException(
-                    PluginErrorCode.INVALID_EMAIL_ADDRESS, "INVALID_EMAIL_ADDRESS");
+            throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_EMAIL_ADDRESS);
         }
 
         Optional<UserView> user = userDirectory.findByEmail(email);
@@ -114,16 +108,15 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         }
         UserView account = user.get();
         if (!isAccountUsable(account)) {
-            throw new AuthenticationPluginException(
-                    PluginErrorCode.AUTHENTICATION_FAILED, accountStatusWireCode(account));
+            throw AuthenticationException.failed(accountStatusError(account));
         }
 
         long now = Instant.now(clock).getEpochSecond();
         Optional<EmailCodeChallenge> existing = challengeStore.findByTraceId(trace.getTraceId());
         if (existing.isPresent()
                 && existing.get().getLastSentAt() + config.getResendIntervalSeconds() > now) {
-            throw new AuthenticationPluginException(
-                    PluginErrorCode.VERIFICATION_CODE_RESEND_TOO_SOON, "VERIFICATION_CODE_RESEND_TOO_SOON");
+            throw AuthenticationException.invalidRequest(
+                    AuthenticationPluginErrors.VERIFICATION_CODE_RESEND_TOO_SOON);
         }
 
         String code = codeGenerator.generate(config.getCodeLength());
@@ -145,10 +138,10 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         } catch (RuntimeException e) {
             // 邮件未发出时删除刚写入的挑战，避免用户拿到一个永远不会到达的验证码状态。
             challengeStore.deleteByTraceId(trace.getTraceId());
-            if (e instanceof AuthenticationPluginException pluginException) {
-                throw pluginException;
+            if (e instanceof AuthenticationException authenticationException) {
+                throw authenticationException;
             }
-            throw new AuthenticationPluginException(PluginErrorCode.EMAIL_SEND_FAILED, "EMAIL_SEND_FAILED");
+            throw AuthenticationException.channelFailure(AuthenticationPluginErrors.EMAIL_SEND_FAILED);
         }
         return config.getResendIntervalSeconds();
     }
@@ -159,52 +152,49 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
                 request.getAuthenticationPluginInstanceView().getAttributes());
         String email = normalizeEmail(request.getDestination());
         if (!EmailAddressValidator.isValid(email)) {
-            return AuthResult.failure(PluginErrorCode.INVALID_EMAIL_ADDRESS,
-                    "INVALID_EMAIL_ADDRESS", AUTHENTICATION_FAILED);
+            throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_EMAIL_ADDRESS);
         }
         String code = request.getCode() == null ? "" : request.getCode().trim();
         if (!code.matches("\\d{" + config.getCodeLength() + "}")) {
-            return invalidCode();
+            throw invalidCode();
         }
 
         Optional<EmailCodeChallenge> existing = challengeStore.findByTraceId(trace.getTraceId());
         if (existing.isEmpty()) {
-            return invalidCode();
+            throw invalidCode();
         }
         EmailCodeChallenge challenge = existing.get();
         long now = Instant.now(clock).getEpochSecond();
         if (challenge.getExpiresAt() <= now) {
-            return AuthResult.failure(PluginErrorCode.VERIFICATION_CODE_EXPIRED,
-                    "VERIFICATION_CODE_EXPIRED", AUTHENTICATION_FAILED);
+            throw AuthenticationException.failed(AuthenticationPluginErrors.VERIFICATION_CODE_EXPIRED);
         }
         if (challenge.getAttempts() >= config.getMaxAttempts()) {
-            return attemptsExceeded();
+            throw attemptsExceeded();
         }
         if (challenge.getConsumedAt() != null) {
-            return invalidCode();
+            throw invalidCode();
         }
 
         if (!email.equals(challenge.getEmail())) {
             challengeStore.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
-            return attemptsOrInvalid(trace.getTraceId(), config);
+            throw attemptsOrInvalid(trace.getTraceId(), config);
         }
         if (!codeHasher.matches(challenge.getCodeSalt(), code, challenge.getCodeHash())) {
             challengeStore.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
-            return attemptsOrInvalid(trace.getTraceId(), config);
+            throw attemptsOrInvalid(trace.getTraceId(), config);
         }
 
         Optional<UserView> user = userDirectory.findByEmail(email);
         if (user.isEmpty()) {
-            return invalidCode();
+            throw invalidCode();
         }
         UserView account = user.get();
         if (!isAccountUsable(account)) {
-            return AuthResult.failure(PluginErrorCode.AUTHENTICATION_FAILED,
-                    accountStatusWireCode(account), AUTHENTICATION_FAILED);
+            throw AuthenticationException.failed(accountStatusError(account));
         }
 
         if (challengeStore.consume(trace.getTraceId(), now) != 1) {
-            return invalidCode();
+            throw invalidCode();
         }
         AuthResult result = AuthResult.success(account.getUsername(), account.getId(),
                 account.getEmployeeNo(), account.getDisplayName());
@@ -212,38 +202,36 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         return result;
     }
 
-    private AuthResult attemptsOrInvalid(String traceId, EmailCodePluginConfig config) {
+    private AuthenticationException attemptsOrInvalid(String traceId, EmailCodePluginConfig config) {
         return challengeStore.findByTraceId(traceId)
                 .filter(challenge -> challenge.getAttempts() >= config.getMaxAttempts())
                 .map(challenge -> attemptsExceeded())
                 .orElseGet(this::invalidCode);
     }
 
-    private AuthResult invalidCode() {
-        return AuthResult.failure(PluginErrorCode.VERIFICATION_CODE_INVALID,
-                "VERIFICATION_CODE_INVALID", AUTHENTICATION_FAILED);
+    private AuthenticationException invalidCode() {
+        return AuthenticationException.failed(AuthenticationPluginErrors.VERIFICATION_CODE_INVALID);
     }
 
-    private AuthResult attemptsExceeded() {
-        return AuthResult.failure(PluginErrorCode.VERIFICATION_CODE_ATTEMPTS_EXCEEDED,
-                "VERIFICATION_CODE_ATTEMPTS_EXCEEDED", AUTHENTICATION_FAILED);
+    private AuthenticationException attemptsExceeded() {
+        return AuthenticationException.failed(AuthenticationPluginErrors.VERIFICATION_CODE_ATTEMPTS_EXCEEDED);
     }
 
     private boolean isAccountUsable(UserView account) {
         return account.isEnabled() && !account.isLocked() && !account.isArchived();
     }
 
-    private String accountStatusWireCode(UserView account) {
+    private ErrorDefinition accountStatusError(UserView account) {
         if (account.isLocked()) {
-            return USER_IS_LOCKED;
+            return AuthenticationPluginErrors.USER_IS_LOCKED;
         }
         if (!account.isEnabled()) {
-            return USER_IS_NOT_ENABLED;
+            return AuthenticationPluginErrors.USER_IS_NOT_ENABLED;
         }
         if (account.isArchived()) {
-            return USER_IS_ARCHIVED;
+            return AuthenticationPluginErrors.USER_IS_ARCHIVED;
         }
-        return USER_NOT_FOUND;
+        return AuthenticationPluginErrors.USER_NOT_FOUND;
     }
 
     private String normalizeEmail(String email) {

@@ -1,6 +1,6 @@
 package com.cu.sso.plugin.sms;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -111,8 +111,8 @@ class SmsCodePluginConfigTest {
 
     private void assertInvalid(String json) {
         assertThatThrownBy(() -> SmsCodePluginConfig.fromJson(json))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
+                        .isEqualTo("INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG"));
     }
 }

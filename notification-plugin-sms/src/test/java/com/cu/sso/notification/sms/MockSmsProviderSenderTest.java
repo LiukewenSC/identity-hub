@@ -1,6 +1,6 @@
 package com.cu.sso.notification.sms;
 
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -54,8 +54,8 @@ class MockSmsProviderSenderTest {
 
         assertThatThrownBy(() -> sender.send(config(), "13800000000", "body"))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.SEND_FAILED);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.SEND_FAILED.code());
     }
 
     private SmsNotificationConfig config() {

@@ -1,6 +1,6 @@
 package com.cu.sso.notification.sms;
 
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import org.junit.jupiter.api.Test;
 
@@ -49,7 +49,7 @@ class SmsNotificationConfigTest {
     private void assertInvalid(String json) {
         assertThatThrownBy(() -> SmsNotificationConfig.fromJson(json))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.INVALID_CONFIG);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_CONFIG.code());
     }
 }

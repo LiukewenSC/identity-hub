@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.cu.sso.user.directory.DepartmentErrors;
 
 /**
  * 验证组织机构管理接口的树查询、创建、修改、归档和错误映射。
@@ -69,7 +70,7 @@ class DepartmentAdminControllerTest {
     @Test
     void mapsDuplicateDepartmentCode() throws Exception {
         when(organizationManagement.createDepartment(any())).thenThrow(new UserDirectoryException(
-                UserDirectoryException.Code.DEPARTMENT_ALREADY_EXISTS, "deptCode", "department code already exists"));
+                DepartmentErrors.DEPARTMENT_ALREADY_EXISTS, "deptCode", "department code already exists"));
 
         mvc.perform(post("/api/admin/v1/departments")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -82,7 +83,7 @@ class DepartmentAdminControllerTest {
     void mapsCycleOnMove() throws Exception {
         when(organizationManagement.updateDepartment(org.mockito.ArgumentMatchers.anyLong(), any()))
                 .thenThrow(new UserDirectoryException(
-                UserDirectoryException.Code.DEPARTMENT_CYCLE, "parentId", "moving department would create a cycle"));
+                DepartmentErrors.DEPARTMENT_CYCLE, "parentId", "moving department would create a cycle"));
 
         mvc.perform(put("/api/admin/v1/departments/1")
                         .contentType(MediaType.APPLICATION_JSON)

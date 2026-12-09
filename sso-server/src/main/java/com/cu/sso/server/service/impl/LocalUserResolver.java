@@ -1,16 +1,17 @@
 package com.cu.sso.server.service.impl;
 
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.user.directory.UserDirectory;
 import com.cu.sso.user.directory.UserView;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
+import com.cu.sso.server.exception.AuthenticationSourceErrors;
 
 /**
  * 外部主体解析服务：把 OIDC sub 或 SAML NameID 按实例配置映射到本地账号字段。
@@ -39,7 +40,7 @@ public class LocalUserResolver implements ExternalIdentityResolver {
     public Optional<AuthenticatedPrincipal> resolve(AuthenticationPluginInstanceView instanceView, String externalSubject) {
         AuthenticationPluginInstance auth = instanceRepository
                 .findByAuthenticationPluginInstanceId(instanceView.getAuthenticationPluginInstanceId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND));
         return find(externalSubject, auth.getUserFieldMapping())
                 .map(account -> new AuthenticatedPrincipal(
                         account.getId(), account.getEmployeeNo(), account.getUsername(), account.getDisplayName()));
@@ -59,13 +60,13 @@ public class LocalUserResolver implements ExternalIdentityResolver {
             case "username" -> userDirectory.findByUsername(sub);
             case "email" -> userDirectory.findByEmail(sub);
             case "phone" -> userDirectory.findByPhone(sub);
-            default -> throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
+            default -> throw new BusinessException(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
         };
     }
 
     /** 按白名单字段解析本地账号；未命中或非法配置时拒绝认证。 */
     public UserView resolve(String sub, String userFieldMapping) {
         return find(sub, userFieldMapping)
-                .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_FAILED));
+                .orElseThrow(() -> new BusinessException(AuthenticationPluginErrors.AUTHENTICATION_FAILED));
     }
 }

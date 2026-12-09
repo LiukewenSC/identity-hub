@@ -5,6 +5,7 @@ import com.cu.sso.application.core.model.ApplicationUserView;
 import com.cu.sso.user.directory.DepartmentAssignment;
 import com.cu.sso.user.directory.UserDetail;
 import com.cu.sso.user.directory.UserDirectoryException;
+import com.cu.sso.user.directory.UserErrors;
 import com.cu.sso.user.directory.UserManagement;
 import org.springframework.stereotype.Component;
 
@@ -37,7 +38,7 @@ public class DefaultApplicationUserDirectory implements ApplicationUserDirectory
         try {
             return Optional.of(toView(userManagement.getUser(userId)));
         } catch (UserDirectoryException e) {
-            if (e.getCode() == UserDirectoryException.Code.USER_NOT_FOUND) {
+            if (UserErrors.USER_NOT_FOUND.code().equals(e.getCode())) {
                 return Optional.empty();
             }
             throw e;

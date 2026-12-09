@@ -6,7 +6,7 @@ import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.nimbusds.jwt.JWTClaimsSet;
 import java.util.Map;
@@ -91,7 +91,6 @@ class OidcPluginTest {
         AuthResult result = plugin.evaluateCallback(
                 request(Map.of("state", "state-1", "code", "code-1")), traceView());
 
-        assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
         assertThat(result.getUserId()).isEqualTo(1L);
         assertThat(result.getEmployeeNo()).isEqualTo("E0001");
@@ -108,7 +107,7 @@ class OidcPluginTest {
 
         assertThatThrownBy(() -> plugin.evaluateCallback(
                 request(Map.of("state", "bad-state", "code", "code-1")), traceView()))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
         verify(tokenClient, never()).exchangeCode(any(), any(), any());
     }
 
@@ -118,7 +117,7 @@ class OidcPluginTest {
                 Map.of("state", "state-1", "code", "code-1"), Map.of("oidc_state", "other-state"));
 
         assertThatThrownBy(() -> plugin.evaluateCallback(request, traceView()))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
         verify(contextStore, never()).findByState(any());
     }
 
@@ -126,10 +125,11 @@ class OidcPluginTest {
     void mapsIdpErrorToFailureWithoutExchangingCode() {
         when(contextStore.findByState("state-1")).thenReturn(Optional.of(context()));
 
-        AuthResult result = plugin.evaluateCallback(
-                request(Map.of("state", "state-1", "error", "access_denied")), traceView());
-
-        assertThat(result.isSuccess()).isFalse();
+        assertThatThrownBy(() -> plugin.evaluateCallback(
+                request(Map.of("state", "state-1", "error", "access_denied")), traceView()))
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
+                        .isEqualTo("AUTHENTICATION_FAILED"));
         verify(tokenClient, never()).exchangeCode(any(), any(), any());
     }
 
@@ -141,7 +141,7 @@ class OidcPluginTest {
                 "auth_uuid_oidc", null, 0L, Long.MAX_VALUE);
 
         assertThatThrownBy(() -> plugin.evaluateCallback(request(Map.of("state", "state-1")), otherTrace))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
         verify(tokenClient, never()).exchangeCode(any(), any(), any());
     }
 

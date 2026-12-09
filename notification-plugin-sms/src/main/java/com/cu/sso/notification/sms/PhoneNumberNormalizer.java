@@ -1,6 +1,6 @@
 package com.cu.sso.notification.sms;
 
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 
 import java.util.regex.Pattern;
@@ -46,6 +46,6 @@ public final class PhoneNumberNormalizer {
     }
 
     private NotificationPluginException invalidRecipient() {
-        return new NotificationPluginException(NotificationErrorCode.INVALID_RECIPIENT);
+        return NotificationPluginException.invalidRecipient(NotificationPluginErrors.INVALID_RECIPIENT);
     }
 }

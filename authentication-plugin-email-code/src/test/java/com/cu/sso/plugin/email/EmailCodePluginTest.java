@@ -1,10 +1,10 @@
 package com.cu.sso.plugin.email;
 
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import com.cu.sso.user.directory.UserView;
 import com.cu.sso.user.directory.UserDirectory;
@@ -21,6 +21,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -89,10 +91,8 @@ class EmailCodePluginTest {
     void sendLockedAccountRejectedWithoutSending() {
         users.add(user("user@example.com", "admin", "Administrator", true, true, false));
 
-        assertThatThrownBy(() -> plugin.sendCode(sendRequest("user@example.com"), traceView()))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("USER_IS_LOCKED");
+        assertAuthFailure(() -> plugin.sendCode(sendRequest("user@example.com"), traceView()),
+                "USER_IS_LOCKED");
         assertThat(sender.messages).isEmpty();
         assertThat(challenges.findByTraceId("trace-1")).isEmpty();
     }
@@ -102,10 +102,8 @@ class EmailCodePluginTest {
         users.add(user("user@example.com", "admin", "Administrator", true, false, false));
         plugin.sendCode(sendRequest("user@example.com"), traceView());
 
-        assertThatThrownBy(() -> plugin.sendCode(sendRequest("user@example.com"), traceView()))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("VERIFICATION_CODE_RESEND_TOO_SOON");
+        assertAuthFailure(() -> plugin.sendCode(sendRequest("user@example.com"), traceView()),
+                "VERIFICATION_CODE_RESEND_TOO_SOON");
         assertThat(sender.messages).hasSize(1);
     }
 
@@ -129,13 +127,10 @@ class EmailCodePluginTest {
     @Test
     void sendCleansChallengeWhenMailFails() {
         users.add(user("user@example.com", "admin", "Administrator", true, false, false));
-        sender.failure = new AuthenticationPluginException(
-                PluginErrorCode.EMAIL_SEND_FAILED, "EMAIL_SEND_FAILED");
+        sender.failure = AuthenticationException.channelFailure(AuthenticationPluginErrors.EMAIL_SEND_FAILED);
 
-        assertThatThrownBy(() -> plugin.sendCode(sendRequest("user@example.com"), traceView()))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("EMAIL_SEND_FAILED");
+        assertAuthFailure(() -> plugin.sendCode(sendRequest("user@example.com"), traceView()),
+                "EMAIL_SEND_FAILED");
         assertThat(challenges.findByTraceId("trace-1")).isEmpty();
     }
 
@@ -147,7 +142,6 @@ class EmailCodePluginTest {
 
         AuthResult result = plugin.verifyCode(verifyRequest("user@example.com", code), traceView());
 
-        assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
         assertThat(result.getUserId()).isEqualTo(1L);
         assertThat(result.getEmployeeNo()).isEqualTo("E_admin");
@@ -155,9 +149,8 @@ class EmailCodePluginTest {
         assertThat(result.getExternalSubject()).isEqualTo("user@example.com");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isEqualTo(1000);
 
-        AuthResult replay = plugin.verifyCode(verifyRequest("user@example.com", code), traceView());
-        assertThat(replay.isSuccess()).isFalse();
-        assertThat(replay.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", code), traceView()),
+                "VERIFICATION_CODE_INVALID");
     }
 
     @Test
@@ -167,10 +160,8 @@ class EmailCodePluginTest {
         String code = extractCode(sender.messages.get(0).body());
         String wrong = "000000".equals(code) ? "111111" : "000000";
 
-        AuthResult result = plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView());
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView()),
+                "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isEqualTo(1);
     }
 
@@ -181,10 +172,8 @@ class EmailCodePluginTest {
         String code = extractCode(sender.messages.get(0).body());
         clock.advanceSeconds(301);
 
-        AuthResult result = plugin.verifyCode(verifyRequest("user@example.com", code), traceView());
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_EXPIRED");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", code), traceView()),
+                "VERIFICATION_CODE_EXPIRED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
     }
 
@@ -195,17 +184,16 @@ class EmailCodePluginTest {
         String code = extractCode(sender.messages.get(0).body());
         String wrong = "000000".equals(code) ? "111111" : "000000";
 
-        plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView());
-        plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView());
-        AuthResult third = plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView());
-
-        assertThat(third.isSuccess()).isFalse();
-        assertThat(third.getErrorCode()).isEqualTo("VERIFICATION_CODE_ATTEMPTS_EXCEEDED");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView()),
+                "VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView()),
+                "VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView()),
+                "VERIFICATION_CODE_ATTEMPTS_EXCEEDED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNotNull();
 
-        AuthResult afterLimit = plugin.verifyCode(verifyRequest("user@example.com", code), traceView());
-        assertThat(afterLimit.isSuccess()).isFalse();
-        assertThat(afterLimit.getErrorCode()).isEqualTo("VERIFICATION_CODE_ATTEMPTS_EXCEEDED");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", code), traceView()),
+                "VERIFICATION_CODE_ATTEMPTS_EXCEEDED");
     }
 
     @Test
@@ -215,10 +203,8 @@ class EmailCodePluginTest {
         plugin.sendCode(sendRequest("user@example.com"), traceView());
         String code = extractCode(sender.messages.get(0).body());
 
-        AuthResult result = plugin.verifyCode(verifyRequest("other@example.com", code), traceView());
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("other@example.com", code), traceView()),
+                "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isEqualTo(1);
     }
 
@@ -229,10 +215,8 @@ class EmailCodePluginTest {
         String code = extractCode(sender.messages.get(0).body());
         users.add(user("user@example.com", "admin", "Administrator", true, true, false));
 
-        AuthResult result = plugin.verifyCode(verifyRequest("user@example.com", code), traceView());
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("USER_IS_LOCKED");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", code), traceView()),
+                "USER_IS_LOCKED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
     }
 
@@ -241,11 +225,16 @@ class EmailCodePluginTest {
         users.add(user("user@example.com", "admin", "Administrator", true, false, false));
         plugin.sendCode(sendRequest("user@example.com"), traceView());
 
-        AuthResult result = plugin.verifyCode(verifyRequest("user@example.com", "abc"), traceView());
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", "abc"), traceView()),
+                "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isZero();
+    }
+
+    private void assertAuthFailure(ThrowingCallable executable, String expectedCode) {
+        assertThatThrownBy(executable)
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
+                        .isEqualTo(expectedCode));
     }
 
     private VerificationCodeRequest sendRequest(String email) {

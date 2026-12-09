@@ -1,6 +1,6 @@
 package com.cu.sso.plugin.saml;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.opensaml.saml.saml2.core.Response;
@@ -41,7 +41,7 @@ class SamlSignatureValidatorTest {
         Response response = parse(signedResponse(false, false));
 
         assertThatThrownBy(() -> new SamlSignatureValidator().validate(response, SamlTestSupport.config(idp)))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     @Test
@@ -54,7 +54,7 @@ class SamlSignatureValidatorTest {
 
         Response response = parse(tampered);
         assertThatThrownBy(() -> new SamlSignatureValidator().validate(response, SamlTestSupport.config(idp)))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     @Test
@@ -62,7 +62,7 @@ class SamlSignatureValidatorTest {
         Response response = parse(signedResponse(true, false));
 
         assertThatThrownBy(() -> new SamlSignatureValidator().validate(response, SamlTestSupport.config(otherIdp)))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     private String signedResponse(boolean signAssertion, boolean signResponse) {

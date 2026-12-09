@@ -249,31 +249,32 @@
 
 ### Requirement: SAML 失败必须映射为宿主错误语义
 
-插件失败 MUST 使用契约定义的 `AuthenticationPluginException` 与插件错误码表达；协议状态无效、配置非法与认证失败 MUST 分别映射为宿主可理解的错误。插件抛出的未预期运行时异常 MUST 被宿主归一为通用认证失败。宿主 MUST NOT 因 SAML 失败回退到其他认证源。
+SAML 插件失败 MUST 使用认证契约定义的 `AuthenticationException` 携带模块内错误定义与失败分类表达；错误定义 MUST 包含稳定错误码与安全提示消息。协议状态无效 MUST 映射为请求非法（400），认证源配置非法 MUST 映射为系统失败（500），认证未通过 MUST 映射为认证失败（401）。插件抛出的未预期运行时异常 MUST 被宿主归一为系统失败。宿主 MUST NOT 因 SAML 失败回退到其他认证源。
 
 #### Scenario: 协议状态无效映射为 INVALID_PROTOCOL_STATE
 
 - **WHEN** RelayState 缺失、Cookie 不匹配或协议上下文无效
-- **THEN** 插件 MUST 以协议状态无效语义失败
-- **AND** 宿主 MUST 将其映射为可理解的认证失败错误
+- **THEN** 插件 MUST 以协议状态无效错误定义抛出认证异常
+- **AND** 宿主 MUST 返回 HTTP 400 与 `INVALID_PROTOCOL_STATE`
 
 #### Scenario: 配置非法映射为配置错误
 
 - **WHEN** SAML 实例配置缺失或 JSON 格式非法
-- **THEN** 插件 MUST 以认证源配置非法语义失败
-- **AND** 宿主 MUST 返回配置非法错误
+- **THEN** 插件 MUST 以认证源配置非法错误定义抛出认证异常
+- **AND** 宿主 MUST 返回 HTTP 500 与配置非法错误码
+- **AND** 响应 MUST NOT 回显配置内容
 
 #### Scenario: 未预期异常归一为认证失败
 
 - **WHEN** 插件在执行期间抛出契约之外的运行时异常
-- **THEN** 宿主 MUST 将其归一为通用认证失败
+- **THEN** 宿主 MUST 返回 HTTP 500 与系统失败错误码
 - **AND** MUST NOT 回填成功身份或建立会话
 
 #### Scenario: 不得回退到其他插件
 
-- **WHEN** SAML 认证失败的实例没有可用配置或协议校验未通过
-- **THEN** 系统 MUST 终止本次认证
-- **AND** MUST NOT 回退到密码或其他认证源
+- **WHEN** SAML 认证失败或协议校验失败
+- **THEN** 宿主 MUST NOT 回退到其他认证源
+- **AND** MUST NOT 使用其他插件的结果回填认证轨迹
 
 ### Requirement: kw-idp-simple 联调必须覆盖完整 SP 发起流程
 

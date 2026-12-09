@@ -7,7 +7,7 @@ import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -45,7 +45,7 @@ class OidcPluginSensitiveDataTest {
                 plugin.evaluateCallback(new RedirectCallbackRequest(instanceView(),
                         Map.of("code", "sensitive-code", "state", "sensitive-state"),
                         Map.of("oidc_state", "sensitive-state")), traceView());
-            } catch (AuthenticationPluginException ignored) {
+            } catch (AuthenticationException ignored) {
                 // 预期失败，仅检查日志不泄露协议材料。
             }
 

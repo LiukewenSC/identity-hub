@@ -1,12 +1,16 @@
 package com.cu.sso.plugin.oidc;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 /**
  * OIDC 授权码交换客户端，使用 client_secret_basic 调用 IdP 令牌端点。
@@ -23,7 +27,7 @@ public class OidcTokenClient {
     private final RestClient restClient;
 
     public OidcTokenClient(OidcDiscoveryClient discoveryClient) {
-        this(discoveryClient, RestClient.create());
+        this(discoveryClient, OidcHttpClients.create());
     }
 
     OidcTokenClient(OidcDiscoveryClient discoveryClient, RestClient restClient) {
@@ -34,7 +38,7 @@ public class OidcTokenClient {
     /**
      * 使用授权码、精确 redirect_uri 与 PKCE verifier 交换令牌，并拒绝错误响应。
      *
-     * @throws AuthenticationPluginException 令牌端点返回错误或响应缺少 id_token 时抛出
+     * @throws AuthenticationException 令牌端点返回错误或响应缺少 id_token 时抛出
      */
     public OidcTokenResponse exchangeCode(OidcPluginConfig config, String code, String codeVerifier) {
         String tokenEndpoint = discoveryClient.getDocument(config).getTokenEndpoint();
@@ -53,20 +57,25 @@ public class OidcTokenClient {
                     .retrieve()
                     .body(OidcTokenResponse.class);
             if (response == null || response.getError() != null || response.getIdToken() == null) {
-                throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_TOKEN_EXCHANGE_FAILED");
+                throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_TOKEN_EXCHANGE_FAILED);
             }
             return response;
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_TOKEN_EXCHANGE_FAILED");
+            throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_TOKEN_EXCHANGE_FAILED);
         }
     }
 
-    /** 生成 OAuth2 client_secret_basic 认证头。 */
+    /** 生成 OAuth2 client_secret_basic 认证头；凭据按 RFC 6749 先做 form-urlencoded。 */
     private String basicAuthorization(OidcPluginConfig config) {
-        String credentials = config.getClientId() + ":" + config.getClientSecret();
-        return "Basic " + java.util.Base64.getEncoder()
-                .encodeToString(credentials.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        String credentials = formEncode(config.getClientId()) + ":" + formEncode(config.getClientSecret());
+        return "Basic " + Base64.getEncoder()
+                .encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** 按 application/x-www-form-urlencoded 编码 Basic 凭据。 */
+    private String formEncode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }

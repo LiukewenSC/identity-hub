@@ -1,6 +1,6 @@
 package com.cu.sso.plugin.oidc;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
@@ -68,7 +68,7 @@ class OidcDiscoveryAndJwksClientTest {
             assertThat(jwksRequests).hasValue(1);
 
             assertThatThrownBy(() -> jwksClient.getRsaKey(config, "missing"))
-                    .isInstanceOf(AuthenticationPluginException.class);
+                    .isInstanceOf(AuthenticationException.class);
             assertThat(jwksRequests).hasValue(2);
         } finally {
             server.stop(0);

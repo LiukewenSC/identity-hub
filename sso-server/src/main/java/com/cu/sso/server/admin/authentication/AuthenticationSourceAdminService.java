@@ -1,5 +1,6 @@
 package com.cu.sso.server.admin.authentication;
 
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.server.admin.authentication.dto.AuthenticationSourceDetail;
@@ -12,9 +13,7 @@ import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigField;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
-import com.cu.sso.server.admin.pluginconfig.PluginConfigValidationException;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import java.util.Comparator;
@@ -26,6 +25,8 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
+import com.cu.sso.server.exception.AuthenticationSourceErrors;
+import com.cu.sso.server.exception.CommonErrors;
 
 /**
  * 认证源管理服务：插件目录、认证源 CRUD、启用/禁用，以及 schema 驱动的配置校验。
@@ -105,7 +106,7 @@ public class AuthenticationSourceAdminService {
     @Transactional
     public AuthenticationSourceDetail create(CreateAuthenticationSourceRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
 
         // 宿主字段：实例 ID、插件 ID、名称、安全等级、排序、启用状态、用户映射。
@@ -118,7 +119,7 @@ public class AuthenticationSourceAdminService {
         String userFieldMapping = normalizeUserFieldMapping(request.userFieldMapping());
 
         if (instanceRepository.existsByInstanceId(instanceId)) {
-            throw new BusinessException(ErrorCode.AUTHENTICATION_SOURCE_ALREADY_EXISTS,
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_SOURCE_ALREADY_EXISTS,
                     "authenticationPluginInstanceId: ALREADY_EXISTS");
         }
 
@@ -153,7 +154,7 @@ public class AuthenticationSourceAdminService {
     @Transactional
     public AuthenticationSourceDetail update(String instanceId, UpdateAuthenticationSourceRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
         AuthenticationPluginInstance instance = load(instanceId);
 
@@ -201,7 +202,7 @@ public class AuthenticationSourceAdminService {
     @Transactional
     public AuthenticationSourceSummary setEnabled(String instanceId, Boolean enabled) {
         if (enabled == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "enabled: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "enabled: REQUIRED");
         }
         AuthenticationPluginInstance instance = load(instanceId);
         instanceRepository.updateEnabled(instance.getAuthenticationPluginInstanceId(), enabled);
@@ -221,7 +222,7 @@ public class AuthenticationSourceAdminService {
     /** 懒加载实例；不存在统一映射为 AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND。 */
     private AuthenticationPluginInstance load(String instanceId) {
         return instanceRepository.findByAuthenticationPluginInstanceId(instanceId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND));
     }
 
     /** 列表摘要不包含任何配置值，只暴露宿主字段和插件展示信息。 */
@@ -257,7 +258,7 @@ public class AuthenticationSourceAdminService {
                 configValues = configCodec.visibleValues(descriptor.schema(), instance.getAuthPluginAttributes());
                 secretStates = configCodec.secretStates(descriptor.schema(), instance.getAuthPluginAttributes());
             } catch (IllegalArgumentException e) {
-                throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
+                throw new BusinessException(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
             }
         }
 
@@ -279,13 +280,12 @@ public class AuthenticationSourceAdminService {
     /** 把共享 codec 的字段级异常映射为认证源配置错误码。 */
     private ObjectNode buildForCreate(PluginConfigSchema schema, Map<String, Object> configValues) {
         try {
-            return configCodec.buildForCreate(schema, configValues);
-        } catch (PluginConfigValidationException e) {
-            throw fieldError(e.getField(), e.getError());
+            return configCodec.buildForCreate(schema, configValues,
+                    AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
         } catch (IllegalArgumentException e) {
-            throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
+            throw new BusinessException(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
         } catch (IllegalStateException e) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, e.getMessage());
+            throw new BusinessException(CommonErrors.INTERNAL_ERROR, e.getMessage());
         }
     }
 
@@ -294,13 +294,12 @@ public class AuthenticationSourceAdminService {
                                       String existingAttributes,
                                       Map<String, Object> configValues) {
         try {
-            return configCodec.mergeForUpdate(schema, existingAttributes, configValues);
-        } catch (PluginConfigValidationException e) {
-            throw fieldError(e.getField(), e.getError());
+            return configCodec.mergeForUpdate(schema, existingAttributes, configValues,
+                    AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
         } catch (IllegalArgumentException e) {
-            throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
+            throw new BusinessException(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
         } catch (IllegalStateException e) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, e.getMessage());
+            throw new BusinessException(CommonErrors.INTERNAL_ERROR, e.getMessage());
         }
     }
 
@@ -316,7 +315,7 @@ public class AuthenticationSourceAdminService {
     /** 实例业务 ID 会进入公开回调路径，必须是 URL 安全且稳定的。 */
     private String requireInstanceId(String instanceId) {
         if (instanceId == null || !INSTANCE_ID_PATTERN.matcher(instanceId).matches()) {
-            throw new BusinessException(ErrorCode.INVALID_AUTHENTICATION_SOURCE_ID,
+            throw new BusinessException(AuthenticationSourceErrors.INVALID_AUTHENTICATION_SOURCE_ID,
                     "authenticationPluginInstanceId: INVALID");
         }
         return instanceId;
@@ -325,10 +324,10 @@ public class AuthenticationSourceAdminService {
     /** 插件必须当前已加载；未加载的插件不能新建实例。 */
     private String requirePluginId(String pluginId) {
         if (pluginId == null || pluginId.isBlank()) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "authenticationPluginId: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "authenticationPluginId: REQUIRED");
         }
         if (pluginRegistry.findByAuthenticationPluginId(pluginId).isEmpty()) {
-            throw new BusinessException(ErrorCode.PLUGIN_NOT_FOUND, "authenticationPluginId: PLUGIN_NOT_LOADED");
+            throw new BusinessException(AuthenticationSourceErrors.PLUGIN_NOT_FOUND, "authenticationPluginId: PLUGIN_NOT_LOADED");
         }
         return pluginId;
     }
@@ -360,7 +359,7 @@ public class AuthenticationSourceAdminService {
 
     /** 字段级错误只携带字段 key 与错误类型，绝不回显提交值。 */
     private BusinessException fieldError(String field, String error) {
-        return new BusinessException(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG,
+        return new BusinessException(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG,
                 field + ": " + error);
     }
 }

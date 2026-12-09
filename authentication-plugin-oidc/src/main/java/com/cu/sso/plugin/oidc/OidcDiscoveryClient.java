@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.oidc;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
@@ -32,7 +32,7 @@ public class OidcDiscoveryClient {
     private final Map<String, OidcDiscoveryDocument> documentsByIssuer = new ConcurrentHashMap<>();
 
     public OidcDiscoveryClient() {
-        this(RestClient.create());
+        this(OidcHttpClients.create());
     }
 
     OidcDiscoveryClient(RestClient restClient) {
@@ -53,17 +53,17 @@ public class OidcDiscoveryClient {
                     .retrieve()
                     .body(String.class);
             if (body == null || body.isBlank()) {
-                throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_DISCOVERY_FAILED");
+                throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_DISCOVERY_FAILED);
             }
             OidcDiscoveryDocument loaded = OBJECT_MAPPER.readValue(body, OidcDiscoveryDocument.class);
             if (!issuer.equals(loaded.getIssuer())) {
-                throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_DISCOVERY_FAILED");
+                throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_DISCOVERY_FAILED);
             }
             return loaded;
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
-            throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_DISCOVERY_FAILED");
+            throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_DISCOVERY_FAILED);
         }
     }
 }

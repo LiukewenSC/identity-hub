@@ -1,8 +1,8 @@
 package com.cu.sso.server.service.impl;
 
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.user.directory.UserDirectory;
@@ -49,12 +49,12 @@ class LocalUserResolverTest {
     void rejectsLegacyUuidAndIdMapping() {
         assertThatThrownBy(() -> resolver.resolve("usr_admin_001", "uuid"))
                 .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
+                .extracting(e -> ((BusinessException) e).getCode())
+                .isEqualTo(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG.code());
         assertThatThrownBy(() -> resolver.resolve("1", "id"))
                 .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
+                .extracting(e -> ((BusinessException) e).getCode())
+                .isEqualTo(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG.code());
     }
 
     @Test
@@ -72,16 +72,16 @@ class LocalUserResolverTest {
 
         assertThatThrownBy(() -> resolver.resolve("missing", "username"))
                 .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.AUTHENTICATION_FAILED);
+                .extracting(e -> ((BusinessException) e).getCode())
+                .isEqualTo(AuthenticationPluginErrors.AUTHENTICATION_FAILED.code());
     }
 
     @Test
     void rejectsUnknownFieldWithoutQuery() {
         assertThatThrownBy(() -> resolver.resolve("admin", "password_hash"))
                 .isInstanceOf(BusinessException.class)
-                .extracting(e -> ((BusinessException) e).getErrorCode())
-                .isEqualTo(ErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
+                .extracting(e -> ((BusinessException) e).getCode())
+                .isEqualTo(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG.code());
         verify(userDirectory, never()).findByUsername("admin");
     }
 

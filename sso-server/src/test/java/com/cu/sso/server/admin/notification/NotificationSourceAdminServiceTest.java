@@ -1,5 +1,6 @@
 package com.cu.sso.server.admin.notification;
 
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationCategory;
 import com.cu.sso.notification.core.model.UserNotificationMessage;
 import com.cu.sso.server.admin.notification.dto.CreateNotificationSourceRequest;
@@ -8,7 +9,6 @@ import com.cu.sso.server.admin.notification.dto.SetDefaultUserNotificationPlugin
 import com.cu.sso.server.admin.notification.dto.TestNotificationRequest;
 import com.cu.sso.server.admin.notification.dto.UpdateNotificationSourceRequest;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.NotificationPluginInstance;
 import com.cu.sso.server.notification.NotificationSendResult;
 import com.cu.sso.server.notification.SystemNotificationRequest;
@@ -25,6 +25,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import com.cu.sso.server.exception.CommonErrors;
+import com.cu.sso.server.exception.NotificationSourceErrors;
 
 /**
  * 验证通知源管理的创建即禁用、单启用、两个默认源、系统收件人、密钥和测试发送行为。
@@ -62,14 +64,14 @@ class NotificationSourceAdminServiceTest {
         createEmail("email-primary", "Email Primary", "secret");
 
         assertCode(() -> createEmail("email-primary", "Duplicate", "secret"),
-                ErrorCode.NOTIFICATION_SOURCE_ALREADY_EXISTS);
+                NotificationSourceErrors.NOTIFICATION_SOURCE_ALREADY_EXISTS);
         assertCode(() -> context.adminService().create(new CreateNotificationSourceRequest(
                         "email-unknown", "system_notify_missing", "Unknown", Map.of())),
-                ErrorCode.NOTIFICATION_PLUGIN_NOT_FOUND);
+                NotificationSourceErrors.NOTIFICATION_PLUGIN_NOT_FOUND);
         assertCode(() -> context.adminService().create(new CreateNotificationSourceRequest(
                         "Email-Upper", "system_notify_email", "Name",
                         NotificationAdminTestFixture.emailConfig("secret"))),
-                ErrorCode.INVALID_NOTIFICATION_SOURCE_ID);
+                NotificationSourceErrors.INVALID_NOTIFICATION_SOURCE_ID);
     }
 
     @Test
@@ -79,7 +81,7 @@ class NotificationSourceAdminServiceTest {
 
         assertThat(context.adminService().setEnabled("email-primary", true).enabled()).isTrue();
         assertCode(() -> context.adminService().setEnabled("email-backup", true),
-                ErrorCode.NOTIFICATION_SOURCE_ALREADY_ENABLED);
+                NotificationSourceErrors.NOTIFICATION_SOURCE_ALREADY_ENABLED);
         assertThat(context.adminService().setEnabled("email-primary", true).enabled()).isTrue();
 
         assertThat(context.adminService().setEnabled("email-primary", false).enabled()).isFalse();
@@ -93,7 +95,7 @@ class NotificationSourceAdminServiceTest {
 
         assertCode(() -> context.adminService().setDefaultUserPlugin(
                         new SetDefaultUserNotificationPluginRequest("system_notify_email")),
-                ErrorCode.NOTIFICATION_SOURCE_NOT_ENABLED);
+                NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_ENABLED);
 
         context.adminService().setEnabled("email-primary", true);
         context.adminService().setDefaultUserPlugin(
@@ -112,14 +114,14 @@ class NotificationSourceAdminServiceTest {
         context.adminService().setEnabled("email-backup", false);
         assertCode(() -> context.notificationService().sendUser(new UserNotificationRequest(null,
                         new UserNotificationMessage("user@example.com", "Title", "Body"))),
-                ErrorCode.NOTIFICATION_SOURCE_NOT_ENABLED);
+                NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_ENABLED);
         assertThat(context.adminService().getSettings().defaultUserNotificationPluginId())
                 .isEqualTo("system_notify_email");
 
         context.adminService().setDefaultUserPlugin(new SetDefaultUserNotificationPluginRequest(null));
         assertCode(() -> context.notificationService().sendUser(new UserNotificationRequest(null,
                         new UserNotificationMessage("user@example.com", "Title", "Body"))),
-                ErrorCode.NOTIFICATION_DEFAULT_NOT_CONFIGURED);
+                NotificationSourceErrors.NOTIFICATION_DEFAULT_NOT_CONFIGURED);
     }
 
     @Test
@@ -129,7 +131,7 @@ class NotificationSourceAdminServiceTest {
 
         assertCode(() -> context.adminService().setDefaultSystemPlugin(
                         new SetDefaultSystemNotificationPluginRequest("system_notify_email", null)),
-                ErrorCode.MISSING_PARAMS);
+                CommonErrors.MISSING_PARAMS);
 
         context.adminService().setDefaultSystemPlugin(
                 new SetDefaultSystemNotificationPluginRequest("system_notify_email", "admin@example.com"));
@@ -149,7 +151,7 @@ class NotificationSourceAdminServiceTest {
         assertThat(context.adminService().getSettings().defaultSystemNotificationRecipient()).isNull();
         assertCode(() -> context.notificationService().sendSystem(
                         new SystemNotificationRequest(null, "Admin Login", "Body")),
-                ErrorCode.NOTIFICATION_DEFAULT_NOT_CONFIGURED);
+                NotificationSourceErrors.NOTIFICATION_DEFAULT_NOT_CONFIGURED);
     }
 
     @Test
@@ -179,7 +181,7 @@ class NotificationSourceAdminServiceTest {
 
         assertCode(() -> context.adminService().setDefaultSystemPlugin(
                         new SetDefaultSystemNotificationPluginRequest("system_notify_sms", null)),
-                ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+                NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
     }
 
     @Test
@@ -207,7 +209,7 @@ class NotificationSourceAdminServiceTest {
     void rejectsDefaultForUnknownPlugin() {
         assertCode(() -> context.adminService().setDefaultUserPlugin(
                         new SetDefaultUserNotificationPluginRequest("system_notify_missing")),
-                ErrorCode.NOTIFICATION_PLUGIN_NOT_FOUND);
+                NotificationSourceErrors.NOTIFICATION_PLUGIN_NOT_FOUND);
     }
 
     @Test
@@ -230,7 +232,7 @@ class NotificationSourceAdminServiceTest {
 
         assertCode(() -> context.adminService().testSend("email-primary",
                         new TestNotificationRequest(null, "user@example.com", "Title", "Body")),
-                ErrorCode.MISSING_PARAMS);
+                CommonErrors.MISSING_PARAMS);
 
         context.adminService().testSend("email-primary",
                 new TestNotificationRequest(NotificationCategory.USER,
@@ -251,7 +253,7 @@ class NotificationSourceAdminServiceTest {
         assertCode(() -> context.adminService().testSend("sms-mock",
                         new TestNotificationRequest(NotificationCategory.SYSTEM,
                                 "13800000000", "Title", "Body")),
-                ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+                NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
     }
 
     @Test
@@ -260,14 +262,14 @@ class NotificationSourceAdminServiceTest {
 
         assertCode(() -> context.adminService().testSend("sms-mock",
                         new TestNotificationRequest(null, "12345", null, "Body")),
-                ErrorCode.INVALID_NOTIFICATION_RECIPIENT);
+                NotificationPluginErrors.INVALID_RECIPIENT);
     }
 
     @Test
     void testSendRejectsUnknownInstance() {
         assertCode(() -> context.adminService().testSend("missing",
                         new TestNotificationRequest(null, "user@example.com", "Title", "Body")),
-                ErrorCode.NOTIFICATION_SOURCE_NOT_FOUND);
+                NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_FOUND);
     }
 
     @Test
@@ -303,16 +305,16 @@ class NotificationSourceAdminServiceTest {
                 () -> context.adminService().update("email-primary",
                         new UpdateNotificationSourceRequest("other", null, null, Map.of())),
                 BusinessException.class);
-        assertThat(instanceIdError.getErrorCode())
-                .isEqualTo(ErrorCode.INVALID_NOTIFICATION_SOURCE_CONFIG);
+        assertThat(instanceIdError.getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_CONFIG.code());
         assertThat(instanceIdError.getMessage()).contains("IMMUTABLE");
 
         BusinessException pluginIdError = catchThrowableOfType(
                 () -> context.adminService().update("email-primary",
                         new UpdateNotificationSourceRequest(null, "system_notify_sms", null, Map.of())),
                 BusinessException.class);
-        assertThat(pluginIdError.getErrorCode())
-                .isEqualTo(ErrorCode.INVALID_NOTIFICATION_SOURCE_CONFIG);
+        assertThat(pluginIdError.getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_CONFIG.code());
         assertThat(pluginIdError.getMessage()).contains("IMMUTABLE");
     }
 
@@ -330,7 +332,7 @@ class NotificationSourceAdminServiceTest {
                 .isEqualTo("system_notify_email");
         assertCode(() -> context.notificationService().sendUser(new UserNotificationRequest(null,
                         new UserNotificationMessage("user@example.com", "Title", "Body"))),
-                ErrorCode.NOTIFICATION_SOURCE_NOT_ENABLED);
+                NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_ENABLED);
     }
 
     private com.cu.sso.server.admin.notification.dto.NotificationSourceDetail createEmail(
@@ -357,8 +359,9 @@ class NotificationSourceAdminServiceTest {
         context.instanceRepository().insert(instance);
     }
 
-    private void assertCode(Runnable action, ErrorCode expected) {
-        BusinessException error = catchThrowableOfType(action::run, BusinessException.class);
-        assertThat(error.getErrorCode()).isEqualTo(expected);
+    private void assertCode(Runnable action, com.cu.sso.core.exception.ErrorDefinition expected) {
+        com.cu.sso.core.exception.IdentityHubException error =
+                catchThrowableOfType(action::run, com.cu.sso.core.exception.IdentityHubException.class);
+        assertThat(error.getCode()).isEqualTo(expected.code());
     }
 }

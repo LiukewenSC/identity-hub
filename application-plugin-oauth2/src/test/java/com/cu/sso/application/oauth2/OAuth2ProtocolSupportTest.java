@@ -26,8 +26,20 @@ class OAuth2ProtocolSupportTest {
         String code = support.issueAuthorizationCode("oauth2", "client", 1L, "/callback",
                 "state", "session", "{\"scope\":\"openid\"}");
 
-        assertThat(support.consumeAuthorizationCode(code)).isPresent();
-        assertThat(support.consumeAuthorizationCode(code)).isEmpty();
+        assertThat(support.consumeAuthorizationCode(code, "oauth2")).isPresent();
+        assertThat(support.consumeAuthorizationCode(code, "oauth2")).isEmpty();
+    }
+
+    @Test
+    void authorizationCodeIsIsolatedByApplicationPlugin() {
+        OAuth2ProtocolSupport support = support(300, 3600);
+        String code = support.issueAuthorizationCode("oauth2", "client", 1L, "/callback",
+                "state", "session", "{}");
+
+        assertThat(support.findAuthorizationCode(code, "oauth2")).isPresent();
+        assertThat(support.findAuthorizationCode(code, "oidc")).isEmpty();
+        assertThat(support.consumeAuthorizationCode(code, "oidc")).isEmpty();
+        assertThat(support.findAuthorizationCode(code, "oauth2")).isPresent();
     }
 
     @Test
@@ -36,7 +48,7 @@ class OAuth2ProtocolSupportTest {
         String code = support.issueAuthorizationCode("oauth2", "client", 1L, "/callback",
                 "state", "session", "{}");
 
-        assertThat(support.consumeAuthorizationCode(code)).isEmpty();
+        assertThat(support.consumeAuthorizationCode(code, "oauth2")).isEmpty();
     }
 
     @Test
@@ -48,7 +60,7 @@ class OAuth2ProtocolSupportTest {
         try (ExecutorService executor = Executors.newFixedThreadPool(8)) {
             List<Callable<Boolean>> tasks = new ArrayList<>();
             for (int i = 0; i < 16; i++) {
-                tasks.add(() -> support.consumeAuthorizationCode(code).isPresent());
+                tasks.add(() -> support.consumeAuthorizationCode(code, "oauth2").isPresent());
             }
             List<Future<Boolean>> results = executor.invokeAll(tasks);
             long winners = 0;

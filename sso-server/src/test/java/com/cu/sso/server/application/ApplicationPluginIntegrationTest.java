@@ -169,6 +169,17 @@ class ApplicationPluginIntegrationTest {
                 .filter(parameter -> "code".equals(parameter.getKey()))
                 .findFirst().orElseThrow().getValue();
 
+        // OAuth2 token 端点不能读取或消费 OIDC 插件签发的授权码。
+        Map<String, String> crossPluginParams = new HashMap<>();
+        crossPluginParams.put("grant_type", "authorization_code");
+        crossPluginParams.put("code", code);
+        crossPluginParams.put("client_id", "demo_app");
+        crossPluginParams.put("client_secret", "demo_secret");
+        crossPluginParams.put("redirect_uri", "/sp/callback");
+        assertThatThrownBy(() -> tokenEndpointService.exchange("oauth2", crossPluginParams, null))
+                .isInstanceOf(OAuth2EndpointException.class)
+                .hasMessageContaining("Invalid or expired authorization code");
+
         Map<String, String> tokenParams = new HashMap<>();
         tokenParams.put("grant_type", "authorization_code");
         tokenParams.put("code", code);

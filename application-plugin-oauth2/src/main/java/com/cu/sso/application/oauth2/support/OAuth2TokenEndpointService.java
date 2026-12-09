@@ -32,8 +32,8 @@ public class OAuth2TokenEndpointService {
     }
 
     /**
-     * 执行 authorization_code 兑换。先认证客户端，再消费授权码，
-     * 失败时不消耗合法客户端尚未使用的授权码。
+     * 执行 authorization_code 兑换。先认证客户端，再只读校验授权码绑定，
+     * 全部通过后才原子消费；绑定校验失败不会消耗合法客户端尚未使用的授权码。
      *
      * @throws OAuth2EndpointException 授权类型、客户端凭据或授权码校验失败时抛出
      */
@@ -71,12 +71,13 @@ public class OAuth2TokenEndpointService {
             throw new OAuth2EndpointException("invalid_client", "Invalid client_secret", 400);
         }
 
-        // 4. 消费一次性授权码；缓存 getAndDelete 保证只有一个并发请求能成功。
+        // 4. 先只读加载授权码，完成插件、客户端与回调地址校验；校验失败不消费。
         String codeValue = parameters.get("code");
         if (codeValue == null || codeValue.isBlank()) {
             throw new OAuth2EndpointException("invalid_grant", "Authorization code is required", 400);
         }
-        Optional<OAuth2AuthorizationCode> codeOpt = protocolSupport.consumeAuthorizationCode(codeValue);
+        Optional<OAuth2AuthorizationCode> codeOpt =
+                protocolSupport.findAuthorizationCode(codeValue, applicationPluginId);
         if (codeOpt.isEmpty()) {
             throw new OAuth2EndpointException("invalid_grant", "Invalid or expired authorization code", 400);
         }
@@ -90,14 +91,22 @@ public class OAuth2TokenEndpointService {
             throw new OAuth2EndpointException("invalid_grant", "Code was issued to a different client", 400);
         }
         String redirectUri = parameters.get("redirect_uri");
-        if (redirectUri != null && !redirectUri.equals(code.getRedirectUri())) {
+        if (redirectUri == null || !redirectUri.equals(code.getRedirectUri())) {
             throw new OAuth2EndpointException("invalid_grant", "redirect_uri mismatch", 400);
         }
 
-        // 6. 签发 access token，并保留授权码中的用户与客户端用于 userinfo。
+        // 6. 校验通过后再原子消费；并发兑换只有一个请求能成功。
+        Optional<OAuth2AuthorizationCode> consumed =
+                protocolSupport.consumeAuthorizationCode(codeValue, applicationPluginId);
+        if (consumed.isEmpty()) {
+            throw new OAuth2EndpointException("invalid_grant", "Invalid or expired authorization code", 400);
+        }
+        OAuth2AuthorizationCode consumedCode = consumed.get();
+
+        // 7. 签发 access token，并保留授权码中的用户与客户端用于 userinfo。
         OAuth2AccessToken accessToken = protocolSupport.issueAccessToken(
-                applicationPluginId, clientId, code.getUserId(), null);
-        return new TokenExchangeResult(code, accessToken);
+                applicationPluginId, clientId, consumedCode.getUserId(), null);
+        return new TokenExchangeResult(consumedCode, accessToken);
     }
 
     /** token 端点成功结果。 */

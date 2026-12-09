@@ -1,7 +1,6 @@
 package com.cu.sso.plugin.saml;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.opensaml.saml.saml2.core.Response;
@@ -57,8 +56,8 @@ class SamlResponseParserTest {
 
     private void assertPluginFailure(String encoded) {
         assertThatThrownBy(() -> new SamlResponseParser().parse(encoded))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .satisfies(error -> assertThat(((AuthenticationPluginException) error).getErrorCode())
-                        .isEqualTo(PluginErrorCode.AUTHENTICATION_FAILED));
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
+                        .isEqualTo("SAML_INVALID_RESPONSE"));
     }
 }

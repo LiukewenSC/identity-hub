@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.sms;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 
 import java.util.regex.Pattern;
 
@@ -45,13 +45,12 @@ public final class PhoneNumberNormalizer {
         try {
             normalize(rawPhone, region);
             return true;
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             return false;
         }
     }
 
-    private AuthenticationPluginException invalidPhone() {
-        return new AuthenticationPluginException(
-                PluginErrorCode.INVALID_PHONE_NUMBER, "INVALID_PHONE_NUMBER");
+    private AuthenticationException invalidPhone() {
+        return AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_PHONE_NUMBER);
     }
 }

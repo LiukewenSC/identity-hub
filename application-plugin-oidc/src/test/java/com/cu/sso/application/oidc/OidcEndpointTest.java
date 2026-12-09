@@ -133,12 +133,14 @@ class OidcEndpointTest {
         tokenMvc.perform(post("/application/oidc/token")
                         .header("Authorization", basic)
                         .param("grant_type", "authorization_code")
-                        .param("code", code))
+                        .param("code", code)
+                        .param("redirect_uri", "http://localhost:8080/callback"))
                 .andExpect(status().isOk());
         tokenMvc.perform(post("/application/oidc/token")
                         .header("Authorization", basic)
                         .param("grant_type", "authorization_code")
-                        .param("code", code))
+                        .param("code", code)
+                        .param("redirect_uri", "http://localhost:8080/callback"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("invalid_grant"));
     }

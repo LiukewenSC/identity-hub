@@ -2,6 +2,7 @@ package com.cu.sso.user.directory.internal;
 
 import com.cu.sso.user.directory.CreateDepartmentCommand;
 import com.cu.sso.user.directory.DepartmentDetail;
+import com.cu.sso.user.directory.DepartmentErrors;
 import com.cu.sso.user.directory.DepartmentNode;
 import com.cu.sso.user.directory.DepartmentSummary;
 import com.cu.sso.user.directory.OrganizationManagement;
@@ -63,7 +64,7 @@ class DefaultOrganizationManagementTest {
         assertThatThrownBy(() -> management.archiveDepartment(rd.id()))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
-                .isEqualTo(UserDirectoryException.Code.DEPARTMENT_HAS_CHILDREN);
+                .isEqualTo(DepartmentErrors.DEPARTMENT_HAS_CHILDREN.code());
         assertThat(ops.id()).isPositive();
     }
 
@@ -79,30 +80,30 @@ class DefaultOrganizationManagementTest {
                 new CreateDepartmentCommand("D001", "另一个研发部", 0L, 2)))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
-                .isEqualTo(UserDirectoryException.Code.DEPARTMENT_ALREADY_EXISTS);
+                .isEqualTo(DepartmentErrors.DEPARTMENT_ALREADY_EXISTS.code());
 
         assertThatThrownBy(() -> management.createDepartment(
                 new CreateDepartmentCommand("D002", "研发部", 0L, 2)))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
-                .isEqualTo(UserDirectoryException.Code.DEPARTMENT_ALREADY_EXISTS);
+                .isEqualTo(DepartmentErrors.DEPARTMENT_ALREADY_EXISTS.code());
 
         assertThatThrownBy(() -> management.updateDepartment(
                 rd.id(), new UpdateDepartmentCommand(null, sub.id(), null)))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
-                .isEqualTo(UserDirectoryException.Code.DEPARTMENT_CYCLE);
+                .isEqualTo(DepartmentErrors.DEPARTMENT_CYCLE.code());
 
         assertThatThrownBy(() -> management.updateDepartment(
                 rd.id(), new UpdateDepartmentCommand(null, rd.id(), null)))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
-                .isEqualTo(UserDirectoryException.Code.DEPARTMENT_CYCLE);
+                .isEqualTo(DepartmentErrors.DEPARTMENT_CYCLE.code());
 
         assertThatThrownBy(() -> management.archiveDepartment(0L))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
-                .isEqualTo(UserDirectoryException.Code.ROOT_DEPARTMENT_IMMUTABLE);
+                .isEqualTo(DepartmentErrors.ROOT_DEPARTMENT_IMMUTABLE.code());
     }
 
     @Test
@@ -126,7 +127,7 @@ class DefaultOrganizationManagementTest {
         assertThatThrownBy(() -> fixture.management().archiveDepartment(dept.id()))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
-                .isEqualTo(UserDirectoryException.Code.DEPARTMENT_HAS_USERS);
+                .isEqualTo(DepartmentErrors.DEPARTMENT_HAS_USERS.code());
     }
 
     private Fixture fixture() throws Exception {

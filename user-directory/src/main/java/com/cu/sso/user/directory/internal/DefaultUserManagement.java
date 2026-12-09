@@ -2,10 +2,12 @@ package com.cu.sso.user.directory.internal;
 
 import com.cu.sso.user.directory.CreateUserCommand;
 import com.cu.sso.user.directory.DepartmentDetail;
+import com.cu.sso.user.directory.DepartmentErrors;
 import com.cu.sso.user.directory.PasswordCredentialManager;
 import com.cu.sso.user.directory.UpdateUserCommand;
 import com.cu.sso.user.directory.UserDetail;
 import com.cu.sso.user.directory.UserDirectoryException;
+import com.cu.sso.user.directory.UserErrors;
 import com.cu.sso.user.directory.UserManagement;
 import com.cu.sso.user.directory.UserPage;
 import com.cu.sso.user.directory.UserQuery;
@@ -103,7 +105,7 @@ public final class DefaultUserManagement implements UserManagement {
     public UserDetail getUser(long id) {
         return userRepository.findUserDetail(id)
                 .orElseThrow(() -> new UserDirectoryException(
-                        UserDirectoryException.Code.USER_NOT_FOUND, "id", "user not found"));
+                        UserErrors.USER_NOT_FOUND, "id", "user not found"));
     }
 
     @Override
@@ -242,16 +244,16 @@ public final class DefaultUserManagement implements UserManagement {
         for (Long deptId : partTimeDeptIds) {
             if (!allIds.add(deptId)) {
                 throw new UserDirectoryException(
-                        UserDirectoryException.Code.DUPLICATE_DEPARTMENT_ASSIGNMENT,
+                        UserErrors.DUPLICATE_DEPARTMENT_ASSIGNMENT,
                         "deptIds", "duplicate department assignment");
             }
         }
         for (Long deptId : allIds) {
             DepartmentDetail dept = organizationRepository.findDetail(deptId).orElseThrow(() ->
                     new UserDirectoryException(
-                            UserDirectoryException.Code.DEPARTMENT_NOT_FOUND, "deptId", "department not found"));
+                            DepartmentErrors.DEPARTMENT_NOT_FOUND, "deptId", "department not found"));
             if (dept.archived()) {
-                throw new UserDirectoryException(UserDirectoryException.Code.DEPARTMENT_NOT_FOUND,
+                throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_NOT_FOUND,
                         "deptId", "department is archived");
             }
         }
@@ -266,7 +268,7 @@ public final class DefaultUserManagement implements UserManagement {
 
     private void requireNoUserConflict(UserUniqueField field, String value, Long excludeId) {
         if (userRepository.existsByUniqueField(field, value, excludeId)) {
-            throw new UserDirectoryException(UserDirectoryException.Code.USER_ALREADY_EXISTS,
+            throw new UserDirectoryException(UserErrors.USER_ALREADY_EXISTS,
                     fieldName(field), fieldName(field) + " already exists");
         }
     }
@@ -282,7 +284,7 @@ public final class DefaultUserManagement implements UserManagement {
 
     private void requireUser(long id) {
         if (!userRepository.existsById(id)) {
-            throw new UserDirectoryException(UserDirectoryException.Code.USER_NOT_FOUND,
+            throw new UserDirectoryException(UserErrors.USER_NOT_FOUND,
                     "id", "user not found");
         }
     }
@@ -347,28 +349,28 @@ public final class DefaultUserManagement implements UserManagement {
     }
 
     private UserDirectoryException fieldError(String field, String error) {
-        return new UserDirectoryException(UserDirectoryException.Code.INVALID_FIELD, field, field + ": " + error);
+        return new UserDirectoryException(UserErrors.INVALID_USER_FIELD, field, field + ": " + error);
     }
 
     private UserDirectoryException mapConstraint(DataAccessException exception) {
         String message = exception.getMessage() == null ? "" : exception.getMessage().toLowerCase();
         if (message.contains("employee_no")) {
-            return new UserDirectoryException(UserDirectoryException.Code.USER_ALREADY_EXISTS,
+            return new UserDirectoryException(UserErrors.USER_ALREADY_EXISTS,
                     "employeeNo", "employeeNo already exists");
         }
         if (message.contains("username")) {
-            return new UserDirectoryException(UserDirectoryException.Code.USER_ALREADY_EXISTS,
+            return new UserDirectoryException(UserErrors.USER_ALREADY_EXISTS,
                     "username", "username already exists");
         }
         if (message.contains("email")) {
-            return new UserDirectoryException(UserDirectoryException.Code.USER_ALREADY_EXISTS,
+            return new UserDirectoryException(UserErrors.USER_ALREADY_EXISTS,
                     "email", "email already exists");
         }
         if (message.contains("phone")) {
-            return new UserDirectoryException(UserDirectoryException.Code.USER_ALREADY_EXISTS,
+            return new UserDirectoryException(UserErrors.USER_ALREADY_EXISTS,
                     "phone", "phone already exists");
         }
-        return new UserDirectoryException(UserDirectoryException.Code.USER_ALREADY_EXISTS,
+        return new UserDirectoryException(UserErrors.USER_ALREADY_EXISTS,
                 null, "user already exists");
     }
 }

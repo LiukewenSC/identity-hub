@@ -2,7 +2,6 @@ package com.cu.sso.server.controller;
 
 import com.cu.sso.server.controller.dto.FetchResultResponse;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.ApiResult;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginStateContext;
@@ -13,6 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.cu.sso.server.exception.LoginErrors;
 
 /**
  * 登录结果端点：登录完成后取出跨站跳转指令（CSRD）。
@@ -42,7 +42,7 @@ public class LoginResultController {
             HttpServletRequest request, HttpServletResponse response) {
         // 控制器先做阶段防御，服务层仍会重复校验，保证其他调用入口也不能提前消费结果。
         if (context.state().getStage() != LoginStage.LOGIN_COMPLETE) {
-            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED, "fetch_result requires LOGIN_COMPLETE");
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "fetch_result requires LOGIN_COMPLETE");
         }
         // 生成 CSRD 会写入一次性授权码，服务内部通过登录态 CAS 标记为 FINISHED。
         return ApiResult.ok(loginService.fetchResult(context, request, response));

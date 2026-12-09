@@ -1,8 +1,12 @@
 package com.cu.sso.notification.core.model;
 
+import com.cu.sso.core.exception.ErrorCategory;
+import com.cu.sso.core.exception.ErrorDefinition;
+import com.cu.sso.core.exception.IdentityHubException;
+
 /**
- * 通知插件抛出的契约异常。宿主按 {@link NotificationErrorCode} 映射为统一业务错误，
- * 插件本身不得引用宿主的异常与错误码类型。
+ * 通知插件契约异常：统一承载配置非法、收件人非法与发送失败。
+ * 失败分类由工厂方法决定，插件只提供稳定错误定义。
  *
  * <p>异常消息不得包含收件人明文、消息正文、SMTP 主机、用户名、密码、
  * 短信 provider 密钥或提供方原始响应。</p>
@@ -10,51 +14,50 @@ package com.cu.sso.notification.core.model;
  * @author kewen
  * @since 2026-12-07
  */
-public class NotificationPluginException extends RuntimeException {
+public class NotificationPluginException extends IdentityHubException {
 
-    /** 失败的契约语义分类。 */
-    private final NotificationErrorCode errorCode;
-
-    /** 对外错误码；插件可指定渠道专有的稳定取值。 */
-    private final String wireCode;
-
-    /**
-     * 按契约分类抛出，对外错误码取该分类默认值。
-     *
-     * @param errorCode 契约错误分类
-     */
-    public NotificationPluginException(NotificationErrorCode errorCode) {
-        this(errorCode, errorCode.getDefaultCode(), null);
+    private NotificationPluginException(ErrorDefinition definition, ErrorCategory category, String detail) {
+        super(definition, category, detail);
     }
 
     /**
-     * 按契约分类与提示语抛出，对外错误码取该分类默认值。
+     * 构造配置非法异常（400）。
      *
-     * @param errorCode 契约错误分类
-     * @param message   提示语；不得包含敏感信息
+     * @param definition 稳定错误定义
+     * @return 配置非法异常
      */
-    public NotificationPluginException(NotificationErrorCode errorCode, String message) {
-        this(errorCode, errorCode.getDefaultCode(), message);
+    public static NotificationPluginException invalidConfig(ErrorDefinition definition) {
+        return new NotificationPluginException(definition, ErrorCategory.BUSINESS, null);
     }
 
     /**
-     * 按契约分类、对外错误码与提示语抛出。
+     * 构造收件人非法异常（400）。
      *
-     * @param errorCode 契约错误分类
-     * @param wireCode  对外错误码
-     * @param message   提示语；不得包含敏感信息
+     * @param definition 稳定错误定义
+     * @return 收件人非法异常
      */
-    public NotificationPluginException(NotificationErrorCode errorCode, String wireCode, String message) {
-        super(message == null ? errorCode.getDefaultCode() : message);
-        this.errorCode = errorCode;
-        this.wireCode = wireCode == null ? errorCode.getDefaultCode() : wireCode;
+    public static NotificationPluginException invalidRecipient(ErrorDefinition definition) {
+        return new NotificationPluginException(definition, ErrorCategory.BUSINESS, null);
     }
 
-    public NotificationErrorCode getErrorCode() {
-        return errorCode;
+    /**
+     * 构造发送失败异常（500）。
+     *
+     * @param definition 稳定错误定义
+     * @return 发送失败异常
+     */
+    public static NotificationPluginException sendFailed(ErrorDefinition definition) {
+        return new NotificationPluginException(definition, ErrorCategory.SYSTEM, null);
     }
 
-    public String getWireCode() {
-        return wireCode;
+    /**
+     * 构造发送失败异常（500），附带仅供日志的诊断细节。
+     *
+     * @param definition 稳定错误定义
+     * @param detail     仅供日志的诊断细节
+     * @return 发送失败异常
+     */
+    public static NotificationPluginException sendFailed(ErrorDefinition definition, String detail) {
+        return new NotificationPluginException(definition, ErrorCategory.SYSTEM, detail);
     }
 }

@@ -1,7 +1,6 @@
 package com.cu.sso.plugin.saml;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.Response;
 import org.opensaml.saml.security.impl.SAMLSignatureProfileValidator;
@@ -54,13 +53,11 @@ public class SamlSignatureValidator {
             new SAMLSignatureProfileValidator().validate(signature);
             SignatureValidator.validate(signature, credential);
         } catch (Exception e) {
-            throw new AuthenticationPluginException(
-                    PluginErrorCode.AUTHENTICATION_FAILED, "SAML_SIGNATURE_INVALID");
+            throw AuthenticationException.failed(SamlPluginErrors.SAML_SIGNATURE_INVALID);
         }
     }
 
-    private AuthenticationPluginException signatureRequired() {
-        return new AuthenticationPluginException(
-                PluginErrorCode.AUTHENTICATION_FAILED, "SAML_SIGNATURE_REQUIRED");
+    private AuthenticationException signatureRequired() {
+        return AuthenticationException.failed(SamlPluginErrors.SAML_SIGNATURE_REQUIRED);
     }
 }

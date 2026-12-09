@@ -1,16 +1,17 @@
 package com.cu.sso.server.notification;
 
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.NotificationPlugin;
 import com.cu.sso.notification.core.NotificationPluginRegistry;
 import com.cu.sso.notification.core.SystemNotificationPlugin;
 import com.cu.sso.notification.core.UserNotificationPlugin;
-import com.cu.sso.notification.core.model.NotificationErrorCode;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
 import com.cu.sso.notification.core.model.SystemNotificationMessage;
 import com.cu.sso.notification.core.model.UserNotificationMessage;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
+import com.cu.sso.server.exception.CommonErrors;
+import com.cu.sso.server.exception.NotificationSourceErrors;
 import com.cu.sso.server.model.NotificationPluginInstance;
 import com.cu.sso.server.repository.NotificationPluginInstanceRepository;
 import com.cu.sso.server.repository.NotificationSettingRepository;
@@ -24,7 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.Optional;
 
 /**
- * 通知发送编排：按用户/系统类别解析插件与启用实例、做宿主通用校验、调用插件并把契约错误映射为宿主错误。
+ * 通知发送编排：按用户/系统类别解析插件与启用实例、做宿主通用校验、调用插件并记录契约错误。
  *
  * <p>通知发送涉及 SMTP / 短信等外部 I/O，因此发送过程强制在无事务上下文中执行，
  * 避免外部超时拖长调用方数据库事务。收件人格式、provider 配置等渠道语义由插件解释。</p>
@@ -114,24 +115,10 @@ public class NotificationService {
                 status -> doSendSystemToInstance(notificationPluginInstanceId, message));
     }
 
-    /**
-     * 把插件契约错误映射为宿主错误码；管理面异常处理也复用它。
-     *
-     * @param errorCode 插件契约错误分类
-     * @return 宿主错误码
-     */
-    public static ErrorCode resolveErrorCode(NotificationErrorCode errorCode) {
-        return switch (errorCode) {
-            case INVALID_CONFIG -> ErrorCode.INVALID_NOTIFICATION_SOURCE_CONFIG;
-            case INVALID_RECIPIENT -> ErrorCode.INVALID_NOTIFICATION_RECIPIENT;
-            case SEND_FAILED -> ErrorCode.NOTIFICATION_SEND_FAILED;
-        };
-    }
-
     /** 解析默认或指定插件，再调用用户通知能力。 */
     private NotificationSendResult doSendUser(UserNotificationRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
         requireUserMessage(request.message());
 
@@ -139,7 +126,7 @@ public class NotificationService {
                 settingRepository.findDefaultUserNotificationPluginId());
         NotificationPlugin plugin = requirePlugin(pluginId);
         if (!(plugin instanceof UserNotificationPlugin userPlugin)) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
         }
 
         NotificationPluginInstance instance = enabledInstance(pluginId);
@@ -150,7 +137,7 @@ public class NotificationService {
     /** 解析默认或指定插件，再调用系统通知能力并注入管理员配置的收件人。 */
     private NotificationSendResult doSendSystem(SystemNotificationRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
         requireSystemContent(request.title(), request.content());
 
@@ -158,13 +145,13 @@ public class NotificationService {
                 settingRepository.findDefaultSystemNotificationPluginId());
         NotificationPlugin plugin = requirePlugin(pluginId);
         if (!(plugin instanceof SystemNotificationPlugin systemPlugin)) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
         }
 
         NotificationPluginInstance instance = enabledInstance(pluginId);
         String recipient = settingRepository.findDefaultSystemNotificationRecipient().orElse(null);
         if (systemPlugin.requiresSystemRecipient() && isBlank(recipient)) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_SYSTEM_RECIPIENT_NOT_CONFIGURED);
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_SYSTEM_RECIPIENT_NOT_CONFIGURED);
         }
 
         SystemNotificationMessage message = new SystemNotificationMessage(
@@ -181,7 +168,7 @@ public class NotificationService {
         NotificationPluginInstance instance = loadInstance(notificationPluginInstanceId);
         NotificationPlugin plugin = requirePlugin(instance.getNotificationPluginId());
         if (!(plugin instanceof UserNotificationPlugin userPlugin)) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
         }
         NotificationPluginInstanceView view = viewOf(instance);
         return dispatch(instance, () -> userPlugin.send(view, message));
@@ -195,10 +182,10 @@ public class NotificationService {
         NotificationPluginInstance instance = loadInstance(notificationPluginInstanceId);
         NotificationPlugin plugin = requirePlugin(instance.getNotificationPluginId());
         if (!(plugin instanceof SystemNotificationPlugin systemPlugin)) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
         }
         if (systemPlugin.requiresSystemRecipient() && isBlank(message.recipient())) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "message.recipient: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "message.recipient: REQUIRED");
         }
         NotificationPluginInstanceView view = viewOf(instance);
         return dispatch(instance, () -> systemPlugin.send(view, message));
@@ -211,19 +198,18 @@ public class NotificationService {
             return new NotificationSendResult(
                     instance.getNotificationPluginId(), instance.getNotificationPluginInstanceId());
         } catch (NotificationPluginException e) {
-            ErrorCode mapped = resolveErrorCode(e.getErrorCode());
             log.warn("Notification plugin error: plugin={}, instance={}, code={}",
                     instance.getNotificationPluginId(),
                     instance.getNotificationPluginInstanceId(),
-                    mapped.getCode());
-            throw new BusinessException(mapped);
+                    e.getCode());
+            throw e;
         } catch (RuntimeException e) {
             // 未预期异常统一归一为发送失败；不记录异常消息，避免提供方原始错误进入日志。
             log.warn("Notification send failed: plugin={}, instance={}, code={}",
                     instance.getNotificationPluginId(),
                     instance.getNotificationPluginInstanceId(),
-                    ErrorCode.NOTIFICATION_SEND_FAILED.getCode());
-            throw new BusinessException(ErrorCode.NOTIFICATION_SEND_FAILED);
+                    NotificationPluginErrors.SEND_FAILED.code());
+            throw NotificationPluginException.sendFailed(NotificationPluginErrors.SEND_FAILED);
         }
     }
 
@@ -232,22 +218,22 @@ public class NotificationService {
             return requestedPluginId;
         }
         return defaultPluginId.orElseThrow(
-                () -> new BusinessException(ErrorCode.NOTIFICATION_DEFAULT_NOT_CONFIGURED));
+                () -> new BusinessException(NotificationSourceErrors.NOTIFICATION_DEFAULT_NOT_CONFIGURED));
     }
 
     private NotificationPlugin requirePlugin(String pluginId) {
         return pluginRegistry.findByNotificationPluginId(pluginId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_NOT_FOUND));
     }
 
     private NotificationPluginInstance enabledInstance(String pluginId) {
         return instanceRepository.findEnabledByPluginId(pluginId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOTIFICATION_SOURCE_NOT_ENABLED));
+                .orElseThrow(() -> new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_ENABLED));
     }
 
     private NotificationPluginInstance loadInstance(String notificationPluginInstanceId) {
         return instanceRepository.findByInstanceIdIncludingDisabled(notificationPluginInstanceId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOTIFICATION_SOURCE_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_FOUND));
     }
 
     private NotificationPluginInstanceView viewOf(NotificationPluginInstance instance) {
@@ -261,36 +247,36 @@ public class NotificationService {
     /** 宿主通用校验：用户通知要求消息、收件人和正文非空；格式由插件校验。 */
     private void requireUserMessage(UserNotificationMessage message) {
         if (message == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "message: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "message: REQUIRED");
         }
         if (isBlank(message.recipient())) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "message.recipient: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "message.recipient: REQUIRED");
         }
         if (isBlank(message.content())) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "message.content: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "message.content: REQUIRED");
         }
     }
 
     /** 宿主通用校验：系统通知要求消息、标题和正文非空；收件人由设置或测试请求提供。 */
     private void requireSystemMessage(SystemNotificationMessage message) {
         if (message == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "message: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "message: REQUIRED");
         }
         requireSystemContent(message.title(), message.content());
     }
 
     private void requireSystemContent(String title, String content) {
         if (isBlank(title)) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "message.title: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "message.title: REQUIRED");
         }
         if (isBlank(content)) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "message.content: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "message.content: REQUIRED");
         }
     }
 
     private void requireInstanceId(String notificationPluginInstanceId) {
         if (isBlank(notificationPluginInstanceId)) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS,
+            throw new BusinessException(CommonErrors.MISSING_PARAMS,
                     "notificationPluginInstanceId: REQUIRED");
         }
     }
