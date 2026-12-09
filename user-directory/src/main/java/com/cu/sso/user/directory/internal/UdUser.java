@@ -9,31 +9,36 @@ package com.cu.sso.user.directory.internal;
  */
 public final class UdUser {
 
+    /** 内部数字 ID，仅模块内部关联使用。 */
     private final long id;
+
+    /** 稳定工号，对外身份键。 */
     private final String employeeNo;
+
+    /** 用户名，登录与展示使用。 */
     private final String username;
+
+    /** 姓名。 */
     private final String name;
+
+    /** 昵称，优先用于显示名。 */
     private final String nickName;
+
+    /** 邮箱，可为空。 */
     private final String email;
+
+    /** 手机号，可为空。 */
     private final String phone;
+
+    /** 是否启用。 */
     private final boolean enabled;
+
+    /** 是否被管理员锁定。 */
     private final boolean locked;
+
+    /** 是否归档。 */
     private final boolean archived;
 
-    /**
-     * 创建用户领域对象。
-     *
-     * @param id         内部数字 ID
-     * @param employeeNo 工号
-     * @param username   用户名
-     * @param name       姓名
-     * @param nickName   昵称
-     * @param email      邮箱
-     * @param phone      手机号
-     * @param enabled    是否启用
-     * @param locked     是否锁定
-     * @param archived   是否归档
-     */
     public UdUser(long id, String employeeNo, String username, String name, String nickName, String email,
                   String phone, boolean enabled, boolean locked, boolean archived) {
         this.id = id;

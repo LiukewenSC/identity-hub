@@ -29,16 +29,12 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
 
     private static final long ROOT_DEPT_ID = 0L;
 
+    /** 组织机构仓储。 */
     private final OrganizationRepository organizationRepository;
 
+    /** 部门写入的事务模板。 */
     private final TransactionTemplate transactionTemplate;
 
-    /**
-     * 创建组织机构管理实现。
-     *
-     * @param organizationRepository 组织机构仓储
-     * @param transactionManager     事务管理器
-     */
     public DefaultOrganizationManagement(OrganizationRepository organizationRepository,
                                          PlatformTransactionManager transactionManager) {
         this.organizationRepository = organizationRepository;

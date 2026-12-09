@@ -41,22 +41,18 @@ public final class DefaultUserManagement implements UserManagement {
 
     private static final int MAX_PAGE_SIZE = 200;
 
+    /** 用户管理仓储。 */
     private final UserManagementRepository userRepository;
 
+    /** 组织机构仓储，用于部门存在性和后代校验。 */
     private final OrganizationRepository organizationRepository;
 
+    /** 密码凭据管理器。 */
     private final PasswordCredentialManager credentialManager;
 
+    /** 账号、凭据和部门关系的事务模板。 */
     private final TransactionTemplate transactionTemplate;
 
-    /**
-     * 创建用户管理实现。
-     *
-     * @param userRepository         用户管理仓储
-     * @param organizationRepository 组织机构仓储
-     * @param credentialManager      密码凭据管理器
-     * @param transactionManager     事务管理器
-     */
     public DefaultUserManagement(UserManagementRepository userRepository,
                                  OrganizationRepository organizationRepository,
                                  PasswordCredentialManager credentialManager,

@@ -1,27 +1,56 @@
 package com.cu.sso.user.directory.internal.mapper;
 
 /**
- * 用户列表联表查询的原始行：由 Mapper 填充，再由用户管理服务转换为 UserSummary。
+ * 用户列表联表查询的原始行：由 Mapper 填充，再由用户管理仓储转换为 UserSummary。
  *
  * @author kewen
  * @since 2026-12-09
  */
 public class UserSummaryRow {
 
+    /** 用户数字 ID。 */
     private long id;
+
+    /** 工号。 */
     private String employeeNo;
+
+    /** 用户名。 */
     private String username;
+
+    /** 姓名。 */
     private String name;
+
+    /** 昵称。 */
     private String nickName;
+
+    /** 邮箱。 */
     private String email;
+
+    /** 手机号。 */
     private String phone;
+
+    /** 性别。 */
     private Integer gender;
+
+    /** 是否启用。 */
     private boolean enabled;
+
+    /** 是否锁定。 */
     private boolean locked;
+
+    /** 是否归档。 */
     private boolean archived;
+
+    /** 主部门数字 ID；没有主部门时为空。 */
     private Long primaryDeptId;
+
+    /** 主部门编码。 */
     private String primaryDeptCode;
+
+    /** 主部门名称。 */
     private String primaryDeptName;
+
+    /** 兼职部门数量。 */
     private int partTimeCount;
 
     public long getId() {

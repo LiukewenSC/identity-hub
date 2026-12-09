@@ -13,16 +13,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  */
 public final class DefaultPasswordCredentialManager implements PasswordCredentialManager {
 
+    /** 密码凭据仓储。 */
     private final PasswordCredentialRepository credentialRepository;
 
+    /** 密码编码器，只接收并输出哈希。 */
     private final PasswordEncoder passwordEncoder;
 
-    /**
-     * 创建密码凭据管理器。
-     *
-     * @param credentialRepository 密码凭据仓储
-     * @param passwordEncoder      密码编码器
-     */
     public DefaultPasswordCredentialManager(PasswordCredentialRepository credentialRepository,
                                             PasswordEncoder passwordEncoder) {
         this.credentialRepository = credentialRepository;

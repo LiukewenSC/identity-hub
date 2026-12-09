@@ -8,14 +8,31 @@ package com.cu.sso.user.directory.internal.mapper;
  */
 public class DeptRow {
 
+    /** 部门数字 ID。 */
     private long id;
+
+    /** 稳定部门编码。 */
     private String deptCode;
+
+    /** 部门名称。 */
     private String name;
+
+    /** 父部门数字 ID。 */
     private long parentId;
+
+    /** 展示排序。 */
     private int sortOrder;
+
+    /** 是否归档。 */
     private boolean archived;
+
+    /** 关联用户数。 */
     private int userCount;
+
+    /** 创建时间，秒级时间戳。 */
     private long createdAt;
+
+    /** 更新时间，秒级时间戳。 */
     private long updatedAt;
 
     public long getId() {

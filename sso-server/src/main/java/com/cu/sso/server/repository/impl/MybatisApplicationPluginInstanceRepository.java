@@ -24,11 +24,6 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
     /** 应用实例 Mapper。 */
     private final ApplicationPluginInstanceMapper mapper;
 
-    /**
-     * 创建应用插件实例仓储实现。
-     *
-     * @param mapper 应用插件实例 Mapper
-     */
     public MybatisApplicationPluginInstanceRepository(ApplicationPluginInstanceMapper mapper) {
         this.mapper = mapper;
     }

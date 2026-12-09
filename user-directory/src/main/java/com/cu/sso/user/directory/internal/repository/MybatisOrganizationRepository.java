@@ -28,16 +28,12 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
 
     private static final long ROOT_DEPT_ID = 0L;
 
+    /** 部门 Mapper。 */
     private final UdDeptMapper deptMapper;
 
+    /** 用户部门关系 Mapper。 */
     private final UdUserDeptMapper userDeptMapper;
 
-    /**
-     * 创建组织机构仓储实现。
-     *
-     * @param deptMapper     部门 Mapper
-     * @param userDeptMapper 用户部门关系 Mapper
-     */
     public MybatisOrganizationRepository(UdDeptMapper deptMapper, UdUserDeptMapper userDeptMapper) {
         this.deptMapper = deptMapper;
         this.userDeptMapper = userDeptMapper;

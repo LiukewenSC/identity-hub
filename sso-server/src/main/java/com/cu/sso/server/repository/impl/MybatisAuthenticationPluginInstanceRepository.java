@@ -24,11 +24,6 @@ public class MybatisAuthenticationPluginInstanceRepository implements Authentica
     /** 认证源 Mapper。 */
     private final AuthenticationPluginInstanceMapper mapper;
 
-    /**
-     * 创建认证源仓储实现。
-     *
-     * @param mapper 认证源实例 Mapper
-     */
     public MybatisAuthenticationPluginInstanceRepository(AuthenticationPluginInstanceMapper mapper) {
         this.mapper = mapper;
     }

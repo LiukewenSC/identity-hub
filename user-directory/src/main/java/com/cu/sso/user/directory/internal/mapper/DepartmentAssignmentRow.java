@@ -8,9 +8,16 @@ package com.cu.sso.user.directory.internal.mapper;
  */
 public class DepartmentAssignmentRow {
 
+    /** 部门数字 ID。 */
     private long id;
+
+    /** 部门编码。 */
     private String deptCode;
+
+    /** 部门名称。 */
     private String deptName;
+
+    /** 是否主部门。 */
     private boolean primaryFlag;
 
     public long getId() {

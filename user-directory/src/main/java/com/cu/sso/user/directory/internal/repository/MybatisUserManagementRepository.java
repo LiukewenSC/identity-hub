@@ -27,19 +27,15 @@ import java.util.Optional;
  */
 public final class MybatisUserManagementRepository implements UserManagementRepository {
 
+    /** 用户 Mapper。 */
     private final UdUserMapper userMapper;
 
+    /** 凭据 Mapper。 */
     private final UdUserCredentialMapper credentialMapper;
 
+    /** 用户部门关系 Mapper。 */
     private final UdUserDeptMapper userDeptMapper;
 
-    /**
-     * 创建用户管理仓储实现。
-     *
-     * @param userMapper       用户 Mapper
-     * @param credentialMapper 凭据 Mapper
-     * @param userDeptMapper   用户部门关系 Mapper
-     */
     public MybatisUserManagementRepository(UdUserMapper userMapper,
                                            UdUserCredentialMapper credentialMapper,
                                            UdUserDeptMapper userDeptMapper) {

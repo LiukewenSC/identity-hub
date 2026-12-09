@@ -17,13 +17,9 @@ import java.util.Optional;
  */
 public final class MybatisUdUserRepository implements UdUserRepository {
 
+    /** 用户 Mapper。 */
     private final UdUserMapper mapper;
 
-    /**
-     * 创建用户账号仓储实现。
-     *
-     * @param mapper 用户 Mapper
-     */
     public MybatisUdUserRepository(UdUserMapper mapper) {
         this.mapper = mapper;
     }

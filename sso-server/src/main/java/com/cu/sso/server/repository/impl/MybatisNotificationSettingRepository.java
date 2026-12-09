@@ -20,11 +20,6 @@ public class MybatisNotificationSettingRepository implements NotificationSetting
     /** 通知设置 Mapper。 */
     private final NotificationSettingMapper mapper;
 
-    /**
-     * 创建通知设置仓储实现。
-     *
-     * @param mapper 通知设置 Mapper
-     */
     public MybatisNotificationSettingRepository(NotificationSettingMapper mapper) {
         this.mapper = mapper;
     }
