@@ -1,6 +1,6 @@
 package com.cu.sso.server.admin.application;
 
-import com.cu.sso.server.model.ApplicationPluginInstance;
+import com.cu.sso.server.application.domain.ApplicationPluginInstance;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;

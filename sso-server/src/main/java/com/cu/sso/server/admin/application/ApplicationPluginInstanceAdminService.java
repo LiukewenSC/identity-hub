@@ -11,9 +11,9 @@ import com.cu.sso.server.admin.application.schema.ApplicationPluginConfigSchemaC
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
-import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.model.ApplicationPluginInstance;
-import com.cu.sso.server.repository.ApplicationPluginInstanceRepository;
+import com.cu.sso.server.error.BusinessException;
+import com.cu.sso.server.application.domain.ApplicationPluginInstance;
+import com.cu.sso.server.application.repository.ApplicationPluginInstanceRepository;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +22,8 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
-import com.cu.sso.server.exception.ApplicationInstanceErrors;
-import com.cu.sso.server.exception.CommonErrors;
+import com.cu.sso.server.application.error.ApplicationInstanceErrors;
+import com.cu.sso.server.error.CommonErrors;
 
 /**
  * 应用插件实例管理服务：插件目录、实例 CRUD、启用/禁用、默认应用与 schema 驱动的配置校验。

@@ -2,9 +2,9 @@ package com.cu.sso.server.admin.user;
 
 import com.cu.sso.server.admin.user.dto.CreateUserRequest;
 import com.cu.sso.server.admin.user.dto.UpdateUserRequest;
-import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.CommonErrors;
-import com.cu.sso.server.store.LoginSessionStore;
+import com.cu.sso.server.error.BusinessException;
+import com.cu.sso.server.error.CommonErrors;
+import com.cu.sso.server.login.store.LoginSessionStore;
 import com.cu.sso.user.directory.CreateUserCommand;
 import com.cu.sso.user.directory.UpdateUserCommand;
 import com.cu.sso.user.directory.UserDetail;

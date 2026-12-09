@@ -1,7 +1,7 @@
 package com.cu.sso.server.admin.pluginconfig;
 
 import com.cu.sso.core.exception.ErrorDefinition;
-import com.cu.sso.server.exception.BusinessException;
+import com.cu.sso.server.error.BusinessException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

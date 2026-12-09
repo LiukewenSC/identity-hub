@@ -1,6 +1,8 @@
 package com.cu.sso.server.application;
 
-import com.cu.sso.server.service.impl.LoginServiceImpl;
+import com.cu.sso.server.application.service.ApplicationAuthorizationService;
+
+import com.cu.sso.server.login.service.LoginServiceImpl;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;

@@ -2,8 +2,8 @@ package com.cu.sso.server.admin.department;
 
 import com.cu.sso.server.admin.department.dto.CreateDepartmentRequest;
 import com.cu.sso.server.admin.department.dto.UpdateDepartmentRequest;
-import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.CommonErrors;
+import com.cu.sso.server.error.BusinessException;
+import com.cu.sso.server.error.CommonErrors;
 import com.cu.sso.user.directory.CreateDepartmentCommand;
 import com.cu.sso.user.directory.DepartmentDetail;
 import com.cu.sso.user.directory.DepartmentNode;

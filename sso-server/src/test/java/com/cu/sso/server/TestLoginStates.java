@@ -1,9 +1,9 @@
 package com.cu.sso.server;
 
 import com.cu.sso.core.cache.CacheEntry;
-import com.cu.sso.server.model.LoginState;
-import com.cu.sso.server.model.LoginStateContext;
-import com.cu.sso.server.store.LoginStateStore;
+import com.cu.sso.server.login.domain.LoginState;
+import com.cu.sso.server.login.domain.LoginStateContext;
+import com.cu.sso.server.login.store.LoginStateStore;
 
 /**
  * 测试辅助：从缓存 Store 加载登录态与 revision。

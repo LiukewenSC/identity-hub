@@ -1,19 +1,21 @@
 package com.cu.sso.server.application;
 
+import com.cu.sso.server.application.service.ApplicationAuthorizationService;
+
 import com.cu.sso.application.oauth2.support.OAuth2EndpointException;
 import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
 import com.cu.sso.application.oauth2.support.OAuth2UserInfoService;
 import com.cu.sso.application.oidc.OidcTokenService;
-import com.cu.sso.server.controller.dto.FetchResultResponse;
+import com.cu.sso.server.login.service.FetchResultResponse;
 import com.cu.sso.server.TestAuthTraces;
 import com.cu.sso.server.TestLoginStates;
-import com.cu.sso.server.model.LoginStage;
-import com.cu.sso.server.model.LoginStateContext;
-import com.cu.sso.server.service.BeginAuthResult;
-import com.cu.sso.server.service.LoginInitResult;
-import com.cu.sso.server.service.LoginService;
-import com.cu.sso.server.store.AuthTraceStore;
-import com.cu.sso.server.store.LoginStateStore;
+import com.cu.sso.server.login.domain.LoginStage;
+import com.cu.sso.server.login.domain.LoginStateContext;
+import com.cu.sso.server.login.service.BeginAuthResult;
+import com.cu.sso.server.login.service.LoginInitResult;
+import com.cu.sso.server.login.service.LoginService;
+import com.cu.sso.server.authentication.store.AuthTraceStore;
+import com.cu.sso.server.login.store.LoginStateStore;
 import jakarta.servlet.http.Cookie;
 import java.nio.file.Files;
 import java.nio.file.Path;

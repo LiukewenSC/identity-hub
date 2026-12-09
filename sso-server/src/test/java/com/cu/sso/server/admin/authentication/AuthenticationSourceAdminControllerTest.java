@@ -1,6 +1,6 @@
 package com.cu.sso.server.admin.authentication;
 
-import com.cu.sso.server.model.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;

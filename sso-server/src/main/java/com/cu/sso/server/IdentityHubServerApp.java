@@ -1,6 +1,5 @@
 package com.cu.sso.server;
 
-import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -11,7 +10,6 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * @since 2026-09-25
  */
 @SpringBootApplication
-@MapperScan("com.cu.sso.server.repository.mybatis.mapper")
 public class IdentityHubServerApp {
 
     /**

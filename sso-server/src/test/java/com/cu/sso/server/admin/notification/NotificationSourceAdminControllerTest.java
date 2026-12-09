@@ -1,9 +1,9 @@
 package com.cu.sso.server.admin.notification;
 
 import com.cu.sso.server.config.AppProperties;
-import com.cu.sso.server.controller.GlobalExceptionHandler;
-import com.cu.sso.server.filter.AdminTokenFilter;
-import com.cu.sso.server.filter.FilterTestSupport;
+import com.cu.sso.server.web.error.GlobalExceptionHandler;
+import com.cu.sso.server.admin.security.AdminTokenFilter;
+import com.cu.sso.server.web.filter.FilterTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

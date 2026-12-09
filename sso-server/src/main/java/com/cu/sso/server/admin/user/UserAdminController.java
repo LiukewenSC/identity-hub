@@ -7,7 +7,7 @@ import com.cu.sso.server.admin.user.dto.EnableUserRequest;
 import com.cu.sso.server.admin.user.dto.LockUserRequest;
 import com.cu.sso.server.admin.user.dto.ResetPasswordRequest;
 import com.cu.sso.server.admin.user.dto.UpdateUserRequest;
-import com.cu.sso.server.model.ApiResult;
+import com.cu.sso.server.web.api.ApiResult;
 import com.cu.sso.user.directory.UserDetail;
 import com.cu.sso.user.directory.UserPage;
 import com.cu.sso.user.directory.UserQuery;

@@ -1,11 +1,11 @@
 package com.cu.sso.server.saml;
 
 import com.cu.sso.server.TestLoginStates;
-import com.cu.sso.server.model.LoginStateContext;
-import com.cu.sso.server.service.ListAuthResult;
-import com.cu.sso.server.store.LoginStateStore;
-import com.cu.sso.server.service.LoginInitResult;
-import com.cu.sso.server.service.LoginService;
+import com.cu.sso.server.login.domain.LoginStateContext;
+import com.cu.sso.server.login.service.ListAuthResult;
+import com.cu.sso.server.login.store.LoginStateStore;
+import com.cu.sso.server.login.service.LoginInitResult;
+import com.cu.sso.server.login.service.LoginService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

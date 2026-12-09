@@ -1,6 +1,6 @@
 package com.cu.sso.server.admin.user;
 
-import com.cu.sso.server.store.LoginSessionStore;
+import com.cu.sso.server.login.store.LoginSessionStore;
 import com.cu.sso.user.directory.CreateUserCommand;
 import com.cu.sso.user.directory.UserDetail;
 import com.cu.sso.user.directory.UserManagement;

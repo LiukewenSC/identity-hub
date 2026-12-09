@@ -2,7 +2,7 @@ package com.cu.sso.server.admin.department;
 
 import com.cu.sso.server.admin.department.dto.CreateDepartmentRequest;
 import com.cu.sso.server.admin.department.dto.UpdateDepartmentRequest;
-import com.cu.sso.server.model.ApiResult;
+import com.cu.sso.server.web.api.ApiResult;
 import com.cu.sso.user.directory.DepartmentDetail;
 import com.cu.sso.user.directory.DepartmentNode;
 import com.cu.sso.user.directory.DepartmentSummary;

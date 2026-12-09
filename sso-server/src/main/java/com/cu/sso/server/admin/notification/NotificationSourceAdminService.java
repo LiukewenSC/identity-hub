@@ -21,12 +21,12 @@ import com.cu.sso.server.admin.notification.schema.NotificationPluginConfigSchem
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
-import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.model.NotificationPluginInstance;
-import com.cu.sso.server.notification.NotificationSendResult;
-import com.cu.sso.server.notification.NotificationService;
-import com.cu.sso.server.repository.NotificationPluginInstanceRepository;
-import com.cu.sso.server.repository.NotificationSettingRepository;
+import com.cu.sso.server.error.BusinessException;
+import com.cu.sso.server.notification.domain.NotificationPluginInstance;
+import com.cu.sso.server.notification.service.NotificationSendResult;
+import com.cu.sso.server.notification.service.NotificationService;
+import com.cu.sso.server.notification.repository.NotificationPluginInstanceRepository;
+import com.cu.sso.server.notification.repository.NotificationSettingRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,8 +38,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import com.cu.sso.server.exception.CommonErrors;
-import com.cu.sso.server.exception.NotificationSourceErrors;
+import com.cu.sso.server.error.CommonErrors;
+import com.cu.sso.server.notification.error.NotificationSourceErrors;
 
 /**
  * 通知源管理服务：插件目录、通知源 CRUD、单启用约束、默认插件和测试发送。

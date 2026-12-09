@@ -13,9 +13,9 @@ import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigField;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
-import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.model.AuthenticationPluginInstance;
-import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
+import com.cu.sso.server.error.BusinessException;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.repository.AuthenticationPluginInstanceRepository;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
-import com.cu.sso.server.exception.AuthenticationSourceErrors;
-import com.cu.sso.server.exception.CommonErrors;
+import com.cu.sso.server.authentication.error.AuthenticationSourceErrors;
+import com.cu.sso.server.error.CommonErrors;
 
 /**
  * 认证源管理服务：插件目录、认证源 CRUD、启用/禁用，以及 schema 驱动的配置校验。

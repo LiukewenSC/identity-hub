@@ -1,7 +1,7 @@
 package com.cu.sso.server.admin.user;
 
-import com.cu.sso.server.controller.GlobalExceptionHandler;
-import com.cu.sso.server.store.LoginSessionStore;
+import com.cu.sso.server.web.error.GlobalExceptionHandler;
+import com.cu.sso.server.login.store.LoginSessionStore;
 import com.cu.sso.user.directory.DepartmentAssignment;
 import com.cu.sso.user.directory.UserDetail;
 import com.cu.sso.user.directory.UserDirectoryException;

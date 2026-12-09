@@ -7,7 +7,7 @@ import com.cu.sso.server.admin.application.dto.CreateApplicationPluginInstanceRe
 import com.cu.sso.server.admin.application.dto.EnableApplicationPluginInstanceRequest;
 import com.cu.sso.server.admin.application.dto.SetDefaultApplicationPluginInstanceRequest;
 import com.cu.sso.server.admin.application.dto.UpdateApplicationPluginInstanceRequest;
-import com.cu.sso.server.model.ApiResult;
+import com.cu.sso.server.web.api.ApiResult;
 import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;

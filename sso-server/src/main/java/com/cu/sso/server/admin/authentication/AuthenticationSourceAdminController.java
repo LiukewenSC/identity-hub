@@ -6,7 +6,7 @@ import com.cu.sso.server.admin.authentication.dto.CreateAuthenticationSourceRequ
 import com.cu.sso.server.admin.authentication.dto.EnableAuthenticationSourceRequest;
 import com.cu.sso.server.admin.authentication.dto.PluginCatalogItem;
 import com.cu.sso.server.admin.authentication.dto.UpdateAuthenticationSourceRequest;
-import com.cu.sso.server.model.ApiResult;
+import com.cu.sso.server.web.api.ApiResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;

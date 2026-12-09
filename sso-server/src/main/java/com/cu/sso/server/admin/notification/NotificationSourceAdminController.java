@@ -10,8 +10,8 @@ import com.cu.sso.server.admin.notification.dto.SetDefaultSystemNotificationPlug
 import com.cu.sso.server.admin.notification.dto.SetDefaultUserNotificationPluginRequest;
 import com.cu.sso.server.admin.notification.dto.TestNotificationRequest;
 import com.cu.sso.server.admin.notification.dto.UpdateNotificationSourceRequest;
-import com.cu.sso.server.model.ApiResult;
-import com.cu.sso.server.notification.NotificationSendResult;
+import com.cu.sso.server.web.api.ApiResult;
+import com.cu.sso.server.notification.service.NotificationSendResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;

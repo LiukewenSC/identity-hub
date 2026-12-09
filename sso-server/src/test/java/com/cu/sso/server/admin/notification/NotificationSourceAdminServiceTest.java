@@ -8,11 +8,11 @@ import com.cu.sso.server.admin.notification.dto.SetDefaultSystemNotificationPlug
 import com.cu.sso.server.admin.notification.dto.SetDefaultUserNotificationPluginRequest;
 import com.cu.sso.server.admin.notification.dto.TestNotificationRequest;
 import com.cu.sso.server.admin.notification.dto.UpdateNotificationSourceRequest;
-import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.model.NotificationPluginInstance;
-import com.cu.sso.server.notification.NotificationSendResult;
-import com.cu.sso.server.notification.SystemNotificationRequest;
-import com.cu.sso.server.notification.UserNotificationRequest;
+import com.cu.sso.server.error.BusinessException;
+import com.cu.sso.server.notification.domain.NotificationPluginInstance;
+import com.cu.sso.server.notification.service.NotificationSendResult;
+import com.cu.sso.server.notification.service.SystemNotificationRequest;
+import com.cu.sso.server.notification.service.UserNotificationRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,8 +25,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
-import com.cu.sso.server.exception.CommonErrors;
-import com.cu.sso.server.exception.NotificationSourceErrors;
+import com.cu.sso.server.error.CommonErrors;
+import com.cu.sso.server.notification.error.NotificationSourceErrors;
 
 /**
  * 验证通知源管理的创建即禁用、单启用、两个默认源、系统收件人、密钥和测试发送行为。

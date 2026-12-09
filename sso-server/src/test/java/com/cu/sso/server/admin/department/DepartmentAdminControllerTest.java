@@ -1,6 +1,6 @@
 package com.cu.sso.server.admin.department;
 
-import com.cu.sso.server.controller.GlobalExceptionHandler;
+import com.cu.sso.server.web.error.GlobalExceptionHandler;
 import com.cu.sso.user.directory.DepartmentDetail;
 import com.cu.sso.user.directory.DepartmentNode;
 import com.cu.sso.user.directory.OrganizationManagement;
