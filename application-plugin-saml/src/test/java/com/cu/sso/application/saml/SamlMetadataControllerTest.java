@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -32,7 +33,7 @@ class SamlMetadataControllerTest {
 
     @BeforeEach
     void setUp() {
-        keyService = new SamlIdpKeyService(SamlTestSupport.mysql());
+        keyService = new SamlIdpKeyService(SamlTestSupport.stateStore(), new ObjectMapper());
         mockMvc = MockMvcBuilders
                 .standaloneSetup(new SamlMetadataController(keyService))
                 .build();

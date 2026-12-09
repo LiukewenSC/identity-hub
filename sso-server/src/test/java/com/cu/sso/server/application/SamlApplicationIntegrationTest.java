@@ -2,6 +2,7 @@ package com.cu.sso.server.application;
 
 import com.cu.sso.server.application.service.ApplicationAuthorizationService;
 
+import com.cu.sso.application.core.host.ApplicationPluginStateStore;
 import com.cu.sso.application.saml.SamlIdpKeyService;
 import com.cu.sso.application.saml.SamlOpenSamlBootstrap;
 import com.cu.sso.application.saml.SamlXmlSupport;
@@ -45,6 +46,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.w3c.dom.Element;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -88,6 +90,8 @@ class SamlApplicationIntegrationTest {
     AuthTraceStore authTraceStore;
     @Autowired
     SamlIdpKeyService keyService;
+    @Autowired
+    ApplicationPluginStateStore stateStore;
 
     @AfterEach
     void tearDown() {
@@ -157,6 +161,15 @@ class SamlApplicationIntegrationTest {
         Assertion assertion = response.getAssertions().get(0);
         assertThat(assertion.getSubject().getNameID().getValue()).isEqualTo("admin");
         verifySignature(assertion);
+    }
+
+    @Test
+    void persistsSigningKeyInPluginStateAndReusesItAcrossInstances() {
+        assertThat(stateStore.get("saml", "global", "saml-idp-signing")).isPresent();
+
+        SamlIdpKeyService restarted = new SamlIdpKeyService(stateStore, new ObjectMapper());
+
+        assertThat(restarted.certificateBase64()).isEqualTo(keyService.certificateBase64());
     }
 
     private void completePasswordLogin(LoginStateContext context, Cookie bindingCookie) {

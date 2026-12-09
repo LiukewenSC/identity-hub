@@ -1,6 +1,6 @@
 package com.cu.sso.application.saml;
 
-import com.cu.sso.application.core.host.ApplicationPluginBootstrap;
+import com.cu.sso.application.core.host.ApplicationPluginStateStore;
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -22,10 +22,11 @@ public class SamlPluginAutoConfiguration {
         return new SamlApplicationConfigParser(objectMapper);
     }
 
-    /** IdP 签名密钥；构造时完成建表、加载或生成。 */
+    /** IdP 签名密钥；构造时从宿主状态存储加载或生成。 */
     @Bean
-    public SamlIdpKeyService samlIdpKeyService(ApplicationPluginBootstrap bootstrap) {
-        return new SamlIdpKeyService(bootstrap.dataSource());
+    public SamlIdpKeyService samlIdpKeyService(ApplicationPluginStateStore stateStore,
+                                               ObjectMapper objectMapper) {
+        return new SamlIdpKeyService(stateStore, objectMapper);
     }
 
     /** AuthnRequest 解析与校验。 */

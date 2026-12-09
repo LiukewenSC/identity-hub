@@ -4,11 +4,11 @@ import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
 import com.cu.sso.application.core.DefaultApplicationPluginRegistry;
 import com.cu.sso.application.core.host.ApplicationPluginBootstrap;
+import com.cu.sso.application.core.host.ApplicationPluginStateStore;
 import com.cu.sso.core.cache.CacheFactory;
 import com.cu.sso.server.config.AppProperties;
 import java.util.List;
 import java.util.Map;
-import javax.sql.DataSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -30,13 +30,15 @@ public class ApplicationPluginRegistryConfig {
 
     /**
      * 交付给应用插件的运行时上下文。短期协议状态通过 scoped cache 读写，
-     * 只有持久密钥等数据才使用同一个 DataSource。
+     * 持久状态通过宿主提供的 state store 读写，插件不再获得数据库入口。
      */
     @Bean
-    public ApplicationPluginBootstrap applicationPluginBootstrap(DataSource dataSource, AppProperties appProperties,
-                                                                 CacheFactory cacheFactory) {
-        return new ApplicationPluginBootstrap(dataSource, Map.of(
+    public ApplicationPluginBootstrap applicationPluginBootstrap(AppProperties appProperties,
+                                                                 CacheFactory cacheFactory,
+                                                                 ApplicationPluginStateStore stateStore) {
+        return new ApplicationPluginBootstrap(Map.of(
                 "authorization-code-ttl-seconds", String.valueOf(appProperties.getOauthCodeTtlSeconds()),
-                "access-token-ttl-seconds", String.valueOf(appProperties.getAccessTokenTtlSeconds())), cacheFactory);
+                "access-token-ttl-seconds", String.valueOf(appProperties.getAccessTokenTtlSeconds())),
+                cacheFactory, stateStore);
     }
 }

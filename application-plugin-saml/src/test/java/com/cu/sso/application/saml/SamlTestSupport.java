@@ -1,16 +1,15 @@
 package com.cu.sso.application.saml;
 
+import com.cu.sso.application.core.host.ApplicationPluginStateStore;
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationUserView;
-import com.cu.sso.test.support.MySqlTestSchema;
 import java.net.URI;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
-import javax.sql.DataSource;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
 import org.opensaml.core.xml.io.Unmarshaller;
 import org.opensaml.core.xml.io.UnmarshallerFactory;
@@ -43,8 +42,8 @@ final class SamlTestSupport {
     private SamlTestSupport() {
     }
 
-    static DataSource mysql() {
-        return MySqlTestSchema.create().dataSource();
+    static ApplicationPluginStateStore stateStore() {
+        return new InMemoryApplicationPluginStateStore();
     }
 
     static ApplicationPluginInstanceView application(String key, String acsUrl, String nameIdFormat) {

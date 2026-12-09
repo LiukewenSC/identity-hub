@@ -94,16 +94,24 @@ GET /application/saml/authorize?sp=<SP entityID>&RelayState=<optional>
 
 ## 签名密钥与轮换
 
-插件首次启动生成 RSA 2048 密钥与自签证书，保存到插件私有表 `saml_idp_signing_key`，后续启动复用同一密钥。metadata 与断言签名使用同一证书。
+插件首次启动生成 RSA 2048 密钥与自签证书，通过宿主状态存储写入中央 `plugin_state` 表：`plugin_id='saml'`、`state_scope='global'`、`state_key='saml-idp-signing'`。后续启动复用同一密钥，metadata 与断言签名使用同一证书。插件不直接访问数据库。
 
 轮换步骤：
 
 1. 停止 identity-hub。
-2. 删除 `saml_idp_signing_key` 中 `id = 1` 的行（或删除整个表让插件重建）。
+2. 删除 `plugin_state` 中的签名密钥行：
+
+   ```sql
+   DELETE FROM plugin_state
+   WHERE plugin_id = 'saml'
+     AND state_scope = 'global'
+     AND state_key = 'saml-idp-signing';
+   ```
+
 3. 启动 identity-hub，确认 metadata 中的证书已变化。
 4. 让 SP 重新拉取 metadata 并重启 SP。
 
-生产环境建议把签名密钥放入受控 keystore/HSM；当前数据库持久化方案用于本地与演示环境。
+生产环境建议把签名密钥放入受控 keystore/HSM；当前 `plugin_state` 持久化方案用于本地与演示环境。
 
 ## 本地联调脚本
 

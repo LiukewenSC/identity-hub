@@ -1,5 +1,6 @@
 package com.cu.sso.application.saml;
 
+import com.cu.sso.application.core.host.ApplicationPluginStateStore;
 import java.io.ByteArrayInputStream;
 import java.math.BigInteger;
 import java.security.KeyFactory;
@@ -15,8 +16,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Optional;
-import javax.sql.DataSource;
-import com.cu.sso.core.id.SnowflakeIdGenerator;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
@@ -24,32 +23,44 @@ import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
-import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
- * SAML IdP 签名密钥服务：首次启动生成 RSA 2048 自签证书并持久化，
+ * SAML IdP 签名密钥服务：首次启动生成 RSA 2048 自签证书并写入宿主持久状态，
  * 后续启动复用同一密钥，保证 metadata 中的证书不会随重启变化。
  *
- * <p>私钥保存在宿主中央 schema 的 `saml_idp_signing_key` 表中；本类不提供任何把私钥写入日志或响应的能力。</p>
+ * <p>私钥只以不透明状态值保存在宿主 {@code plugin_state}；本类不提供任何把私钥
+ * 写入日志或响应的能力。多实例并发首次启动通过 {@code putIfAbsent} 竞争，
+ * 未写入成功的节点读取获胜值，避免不同节点发布不同证书。</p>
  *
  * @author kewen
  * @since 2026-12-07
  */
 public class SamlIdpKeyService {
 
-    private static final String KEY_TYPE = "saml-idp-signing-key";
+    /** 插件标识。 */
+    private static final String PLUGIN_ID = SamlApplicationPlugin.PLUGIN_ID;
 
-    /** SAML 插件专用的雪花生成器；worker 使用与宿主不同的固定值。 */
-    private static final SnowflakeIdGenerator ID_GENERATOR = new SnowflakeIdGenerator(31, 1);
+    /** 当前只实现全局作用域；多租户后续使用 tenant:&lt;id&gt;。 */
+    private static final String STATE_SCOPE = "global";
 
-    /** 宿主数据访问。 */
-    private final JdbcClient jdbcClient;
+    /** SAML IdP 签名密钥的状态键。 */
+    private static final String STATE_KEY = "saml-idp-signing";
+
+    /** 宿主插件状态存储。 */
+    private final ApplicationPluginStateStore stateStore;
+
+    /** JSON 处理器。 */
+    private final ObjectMapper objectMapper;
 
     /** 当前签名密钥。 */
     private final SamlIdpKey key;
 
-    public SamlIdpKeyService(DataSource dataSource) {
-        this.jdbcClient = JdbcClient.create(dataSource);
+    public SamlIdpKeyService(ApplicationPluginStateStore stateStore, ObjectMapper objectMapper) {
+        this.stateStore = stateStore;
+        this.objectMapper = objectMapper;
         this.key = initialize();
     }
 
@@ -69,20 +80,21 @@ public class SamlIdpKeyService {
         if (existing.isPresent()) {
             return existing.get();
         }
-        return generateAndStore();
+        SamlIdpKey generated = generate();
+        if (stateStore.putIfAbsent(PLUGIN_ID, STATE_SCOPE, STATE_KEY, serialize(generated))) {
+            return generated;
+        }
+        // 并发启动时另一个节点可能先写入；必须以已持久化的密钥为准，避免证书分叉。
+        return find().orElseThrow(() -> new IllegalStateException("Unable to load SAML IdP signing key"));
     }
 
-    /** 从宿主持久表读取密钥。 */
+    /** 从宿主状态存储读取密钥。 */
     private Optional<SamlIdpKey> find() {
-        return jdbcClient.sql("SELECT private_key, certificate FROM saml_idp_signing_key WHERE key_type = :keyType")
-                .param("keyType", KEY_TYPE)
-                .query((rs, rowNum) -> new StoredKey(rs.getString("private_key"), rs.getString("certificate")))
-                .optional()
-                .map(stored -> parse(stored.privateKey(), stored.certificate()));
+        return stateStore.get(PLUGIN_ID, STATE_SCOPE, STATE_KEY).map(this::parse);
     }
 
-    /** 生成密钥与自签证书并写入插件私有表。 */
-    private SamlIdpKey generateAndStore() {
+    /** 生成 RSA 2048 密钥与自签证书。 */
+    private SamlIdpKey generate() {
         try {
             Security.addProvider(new BouncyCastleProvider());
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
@@ -103,33 +115,34 @@ public class SamlIdpKeyService {
             X509Certificate certificate = new JcaX509CertificateConverter()
                     .getCertificate(builder.build(signer));
 
-            String privateKeyBase64 = Base64.getEncoder().encodeToString(keyPair.getPrivate().getEncoded());
             String certificateBase64 = Base64.getEncoder().encodeToString(certificate.getEncoded());
-            long now = Instant.now().toEpochMilli();
-            jdbcClient.sql("""
-                            INSERT IGNORE INTO saml_idp_signing_key
-                              (id, key_type, private_key, certificate, create_time, update_time)
-                            VALUES (:id, :keyType, :privateKey, :certificate, :createTime, :updateTime)
-                            """)
-                    .param("id", ID_GENERATOR.nextId())
-                    .param("keyType", KEY_TYPE)
-                    .param("privateKey", privateKeyBase64)
-                    .param("certificate", certificateBase64)
-                    .param("createTime", now)
-                    .param("updateTime", now)
-                    .update();
-
-            // 并发启动时另一个实例可能先写入；以数据库中的值为准。
-            return find().orElseGet(() -> new SamlIdpKey(
-                    keyPair.getPrivate(), certificate, certificateBase64));
+            return new SamlIdpKey(keyPair.getPrivate(), certificate, certificateBase64);
         } catch (Exception e) {
             throw new IllegalStateException("Unable to initialize SAML IdP signing key", e);
         }
     }
 
-    /** 把数据库中的 Base64 私钥与证书还原为对象。 */
-    private SamlIdpKey parse(String privateKeyBase64, String certificateBase64) {
+    /** 把密钥序列化为不透明 JSON bundle；宿主不解释其内容。 */
+    private String serialize(SamlIdpKey key) {
+        ObjectNode root = objectMapper.createObjectNode();
+        root.put("privateKey", Base64.getEncoder().encodeToString(key.privateKey().getEncoded()));
+        root.put("certificate", key.certificateBase64());
         try {
+            return objectMapper.writeValueAsString(root);
+        } catch (Exception e) {
+            throw new IllegalStateException("Unable to persist SAML IdP signing key", e);
+        }
+    }
+
+    /** 把状态存储中的 JSON bundle 还原为密钥对象；失败不输出密钥内容。 */
+    private SamlIdpKey parse(String json) {
+        try {
+            JsonNode root = objectMapper.readTree(json);
+            if (root == null || !root.isObject()) {
+                throw new IllegalStateException("Invalid SAML IdP signing key");
+            }
+            String privateKeyBase64 = requiredText(root, "privateKey");
+            String certificateBase64 = requiredText(root, "certificate");
             byte[] privateKeyBytes = Base64.getDecoder().decode(privateKeyBase64);
             PrivateKey privateKey = KeyFactory.getInstance("RSA")
                     .generatePrivate(new PKCS8EncodedKeySpec(privateKeyBytes));
@@ -137,13 +150,19 @@ public class SamlIdpKeyService {
             X509Certificate certificate = (X509Certificate) CertificateFactory.getInstance("X.509")
                     .generateCertificate(new ByteArrayInputStream(certificateBytes));
             return new SamlIdpKey(privateKey, certificate, certificateBase64);
+        } catch (IllegalStateException e) {
+            throw e;
         } catch (Exception e) {
             throw new IllegalStateException("Unable to load SAML IdP signing key", e);
         }
     }
 
-    /** 数据库中的密钥原文。 */
-    private record StoredKey(String privateKey, String certificate) {
+    private String requiredText(JsonNode root, String field) {
+        JsonNode value = root.get(field);
+        if (value == null || !value.isString() || value.asString().isBlank()) {
+            throw new IllegalStateException("Invalid SAML IdP signing key");
+        }
+        return value.asString();
     }
 
     /**

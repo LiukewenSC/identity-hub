@@ -71,7 +71,7 @@ class DatabaseSchemaConventionTest {
                 "ud_user_credential",
                 "ud_dept",
                 "ud_user_dept",
-                "saml_idp_signing_key");
+                "plugin_state");
     }
 
     @Test

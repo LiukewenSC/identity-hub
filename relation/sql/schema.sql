@@ -149,14 +149,15 @@ CREATE TABLE IF NOT EXISTS ud_user_dept (
   KEY idx_ud_user_dept_dept_id (dept_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
--- 10. SAML IdP 签名密钥：由宿主 schema 拥有，插件只读写
-CREATE TABLE IF NOT EXISTS saml_idp_signing_key (
-  id          BIGINT      NOT NULL,
-  key_type    VARCHAR(64) NOT NULL,
-  private_key TEXT        NOT NULL,
-  certificate TEXT        NOT NULL,
-  create_time BIGINT      NOT NULL,
-  update_time BIGINT      NOT NULL,
+-- 10. 插件持久状态：由宿主 schema 拥有，插件通过 ApplicationPluginStateStore 读写
+CREATE TABLE IF NOT EXISTS plugin_state (
+  id          BIGINT       NOT NULL,
+  plugin_id   VARCHAR(64)  NOT NULL,
+  state_scope VARCHAR(64)  NOT NULL,
+  state_key   VARCHAR(128) NOT NULL,
+  state_value TEXT         NOT NULL,
+  create_time BIGINT       NOT NULL,
+  update_time BIGINT       NOT NULL,
   PRIMARY KEY (id),
-  UNIQUE KEY uk_saml_idp_signing_key_type (key_type)
+  UNIQUE KEY uk_plugin_state_key (plugin_id, state_scope, state_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.Attribute;
 import org.opensaml.saml.saml2.core.Response;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -37,7 +38,7 @@ class SamlResponseBuilderTest {
 
     @BeforeEach
     void setUp() {
-        keyService = new SamlIdpKeyService(SamlTestSupport.mysql());
+        keyService = new SamlIdpKeyService(SamlTestSupport.stateStore(), new ObjectMapper());
         builder = new SamlResponseBuilder(keyService);
     }
 
