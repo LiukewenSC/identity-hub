@@ -55,6 +55,12 @@
 
         <dependency>
             <groupId>com.cu</groupId>
+            <artifactId>notification-plugin-serverchan</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
             <artifactId>application-plugin-core</artifactId>
             <version>${project.version}</version>
         </dependency>

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "system_notify_serverchan",
+  "title": "ServerChan 通知配置",
+  "description": "Server酱 Max SendKey、标签与超时配置；同一插件可保存多份配置，但只允许一个启用实例",
+  "fields": [
+    {
+      "key": "sendKey",
+      "label": "SendKey",
+      "type": "text",
+      "required": true,
+      "secret": true,
+      "pattern": "^scx-[0-9]+-[A-Za-z0-9]{24}$",
+      "placeholder": "scx-<uid>-<24位base62>",
+      "help": "Server酱 Max SendKey，严格区分大小写；推送域名由其中的 uid 自动推导"
+    },
+    {
+      "key": "tags",
+      "label": "Tags",
+      "type": "string-list",
+      "required": false,
+      "itemPlaceholder": "生产",
+      "help": "每条推送附加的标签，最多 10 个，单个标签超过 32 字会被服务端截断"
+    },
+    {
+      "key": "timeoutMillis",
+      "label": "Timeout (ms)",
+      "type": "number",
+      "required": false,
+      "default": 5000,
+      "min": 1000,
+      "max": 60000
+    }
+  ]
+}
