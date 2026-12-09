@@ -81,9 +81,24 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 
 演示账号的工号为 `E0001`（admin）、`E0002`（user1）、`E0003`（kewen）；OIDC `sub`、SAML NameID 和认证源映射均使用工号，不再使用 UUID。
 
-### 用户与组织管理
+### 管理端导航与组织/人员工作台
 
-管理端新增「用户管理」「组织机构」两个 Tab，接口同样由 `X-Admin-Token` 保护：
+管理端入口 `/frontend/admin/`，使用 hash 路由和 5A 侧栏：
+
+- 账号管理 → 组织与人员：`#/accounts/org-users`
+- 认证管理 → 认证源：`#/authentication/sources`
+- 应用管理 → 应用实例：`#/applications/instances`
+- 设置 → 通知源：`#/settings/notifications`
+- 授权管理、审计管理、账号策略、登录策略、系统设置为“规划中”占位页。
+
+组织与人员工作台：
+
+- 左侧组织树选择部门，右侧人员列表默认包含下级；可切换“仅主部门”。
+- 新建用户自动预选当前部门为主部门；新建子部门自动预选当前部门为父部门。
+- 选中部门、含下级、关键字、状态、分页和仅主部门写入 URL，刷新或分享可还原。
+- 部门树显示主部门人数；`userCount` 等口径见下。
+
+管理接口同样由 `X-Admin-Token` 保护：
 
 - `GET/POST /api/admin/v1/users`
 - `GET/PUT /api/admin/v1/users/{id}`
@@ -95,11 +110,17 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 - `GET/POST /api/admin/v1/departments`
 - `GET/PUT/DELETE /api/admin/v1/departments/{id}`
 
+`GET /api/admin/v1/users` 支持 `primaryOnly=true`，只匹配主部门关系；默认匹配主部门和兼职部门。部门树、扁平列表和详情返回三类人数：
+
+- `userCount`：全部用户部门关联数（含兼职和归档用户），用于归档保护。
+- `primaryUserCount`：直接归属该部门且未归档的主部门用户数。
+- `subtreePrimaryUserCount`：该部门及全部未归档后代的主部门用户数，同一用户只计一次。
+
 用户必须有且只有一个主部门，可关联多个兼职部门；禁用、锁定或归档会立即删除该用户的登录会话。部门删除语义为归档，存在子部门或关联用户时拒绝。
 
 ## 认证源管理
 
-管理面入口：`/frontend/admin/`。管理接口统一挂在 `/api/admin/v1/**`，由 `X-Admin-Token` 保护。
+管理面入口：`/frontend/admin/#/authentication/sources`。管理接口统一挂在 `/api/admin/v1/**`，由 `X-Admin-Token` 保护。
 
 ```bash
 # 管理令牌；未设置时管理接口整体禁用，公开登录不受影响

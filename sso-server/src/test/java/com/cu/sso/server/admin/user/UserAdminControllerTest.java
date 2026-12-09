@@ -7,9 +7,11 @@ import com.cu.sso.user.directory.UserDetail;
 import com.cu.sso.user.directory.UserDirectoryException;
 import com.cu.sso.user.directory.UserManagement;
 import com.cu.sso.user.directory.UserPage;
+import com.cu.sso.user.directory.UserQuery;
 import com.cu.sso.user.directory.UserSummary;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -60,11 +62,16 @@ class UserAdminControllerTest {
                         .param("keyword", "admin")
                         .param("deptId", "10")
                         .param("includeDescendants", "true")
+                        .param("primaryOnly", "true")
                         .param("page", "1")
                         .param("size", "20"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].employeeNo").value("E0001"));
+
+        ArgumentCaptor<UserQuery> query = ArgumentCaptor.forClass(UserQuery.class);
+        verify(userManagement).listUsers(query.capture());
+        assertThat(query.getValue().primaryOnly()).isTrue();
     }
 
     @Test

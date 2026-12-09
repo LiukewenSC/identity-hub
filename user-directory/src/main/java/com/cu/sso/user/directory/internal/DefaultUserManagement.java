@@ -68,7 +68,7 @@ public final class DefaultUserManagement implements UserManagement {
     @Override
     public UserPage listUsers(UserQuery query) {
         UserQuery normalized = query == null
-                ? new UserQuery(null, null, false, null, null, null, null, null)
+                ? new UserQuery(null, null, false, null, null, null, null, null, null)
                 : query;
         int page = normalizePage(normalized.page());
         int size = normalizeSize(normalized.size());
@@ -87,6 +87,7 @@ public final class DefaultUserManagement implements UserManagement {
         UserListCriteria criteria = new UserListCriteria(
                 keyword == null ? null : "%" + keyword + "%",
                 deptIds,
+                Boolean.TRUE.equals(normalized.primaryOnly()),
                 enabled,
                 locked,
                 archived);

@@ -1,0 +1,110 @@
+import { createRouter, createWebHashHistory } from 'vue-router'
+import AdminPlaceholder from '../components/layout/AdminPlaceholder.vue'
+import OrgUserWorkspace from '../components/org/OrgUserWorkspace.vue'
+import ApplicationInstancesPage from '../views/ApplicationInstancesPage.vue'
+import AuthenticationSourcesPage from '../views/AuthenticationSourcesPage.vue'
+import NotificationSourcesPage from '../views/NotificationSourcesPage.vue'
+
+/**
+ * 管理端路由：hash 模式避免静态部署时需要 SPA fallback；
+ * 所有业务页面挂在 5A 菜单路径下。
+ */
+const routes = [
+  {
+    path: '/',
+    redirect: '/accounts/org-users'
+  },
+  {
+    path: '/accounts/org-users',
+    name: 'accounts-org-users',
+    component: OrgUserWorkspace,
+    meta: {
+      title: '组织与人员',
+      group: '账号管理',
+      description: '以组织树为上下文管理人员账号'
+    }
+  },
+  {
+    path: '/accounts/policy',
+    name: 'accounts-policy',
+    component: AdminPlaceholder,
+    meta: { title: '账号策略', group: '账号管理' }
+  },
+  {
+    path: '/authentication/sources',
+    name: 'authentication-sources',
+    component: AuthenticationSourcesPage,
+    meta: {
+      title: '认证源',
+      group: '认证管理',
+      description: '管理密码、OIDC、SAML、邮箱和短信认证源'
+    }
+  },
+  {
+    path: '/authentication/policy',
+    name: 'authentication-policy',
+    component: AdminPlaceholder,
+    meta: { title: '登录策略', group: '认证管理' }
+  },
+  {
+    path: '/authorization/roles',
+    name: 'authorization-roles',
+    component: AdminPlaceholder,
+    meta: { title: '角色与权限', group: '授权管理' }
+  },
+  {
+    path: '/authorization/apps',
+    name: 'authorization-apps',
+    component: AdminPlaceholder,
+    meta: { title: '应用授权', group: '授权管理' }
+  },
+  {
+    path: '/applications/instances',
+    name: 'application-instances',
+    component: ApplicationInstancesPage,
+    meta: {
+      title: '应用实例',
+      group: '应用管理',
+      description: '管理 OAuth2、OIDC 和 SAML 应用接入实例'
+    }
+  },
+  {
+    path: '/audit/logins',
+    name: 'audit-logins',
+    component: AdminPlaceholder,
+    meta: { title: '登录审计', group: '审计管理' }
+  },
+  {
+    path: '/audit/operations',
+    name: 'audit-operations',
+    component: AdminPlaceholder,
+    meta: { title: '操作日志', group: '审计管理' }
+  },
+  {
+    path: '/settings/notifications',
+    name: 'settings-notifications',
+    component: NotificationSourcesPage,
+    meta: {
+      title: '通知源',
+      group: '设置',
+      description: '管理邮件、短信通知源和默认通知配置'
+    }
+  },
+  {
+    path: '/settings/system',
+    name: 'settings-system',
+    component: AdminPlaceholder,
+    meta: { title: '系统设置', group: '设置' }
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/accounts/org-users'
+  }
+]
+
+const router = createRouter({
+  history: createWebHashHistory(),
+  routes
+})
+
+export default router

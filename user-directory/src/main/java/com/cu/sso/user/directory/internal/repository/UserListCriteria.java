@@ -7,6 +7,7 @@ import java.util.List;
  *
  * @param keywordPattern 已包裹通配符的搜索关键字；为空表示不过滤
  * @param deptIds        部门 ID 列表；为空表示不过滤
+ * @param primaryOnly    是否只匹配主部门关系
  * @param enabled        启用状态；为空表示不过滤
  * @param locked         锁定状态；为空表示不过滤
  * @param archived       归档状态
@@ -16,6 +17,7 @@ import java.util.List;
 public record UserListCriteria(
         String keywordPattern,
         List<Long> deptIds,
+        boolean primaryOnly,
         Integer enabled,
         Integer locked,
         int archived) {

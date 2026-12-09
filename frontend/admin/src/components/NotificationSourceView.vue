@@ -10,8 +10,8 @@
     <div v-if="loading" class="admin-empty">加载中…</div>
     <div v-else-if="groups.length === 0" class="admin-empty">没有已加载的通知插件。</div>
     <template v-else>
-      <section v-for="group in groups" :key="group.plugin.notificationPluginId" class="admin-section">
-        <div class="admin-group-header">
+      <section v-for="group in groups" :key="group.plugin.notificationPluginId" class="admin-card admin-notification-card">
+        <div class="admin-card-header admin-group-header">
           <div>
             <div class="admin-group-title">
               <h3>{{ group.plugin.displayName }}</h3>
@@ -70,161 +70,159 @@
           </div>
         </div>
 
-        <div v-if="group.sources.length === 0" class="admin-hint">该插件还没有配置。</div>
-        <div v-else class="admin-table-wrap">
-          <table class="admin-table">
-            <thead>
-              <tr>
-                <th>名称</th>
-                <th>状态</th>
-                <th>启用</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="source in group.sources" :key="source.notificationPluginInstanceId">
-                <td>
-                  <strong>{{ source.name }}</strong>
-                  <div class="admin-sub">{{ source.notificationPluginInstanceId }}</div>
-                </td>
-                <td>
-                  <span :class="['admin-badge', source.enabled ? 'admin-badge-on' : 'admin-badge-off']">
-                    {{ source.enabled ? '当前使用' : '未启用' }}
-                  </span>
-                </td>
-                <td>
-                  <label class="admin-checkbox">
-                    <input
-                      type="checkbox"
-                      :checked="source.enabled"
-                      :disabled="!source.enabled && !!group.enabledSource"
-                      @change="toggle(source, group, $event.target.checked)"
-                    />
-                    <span>{{ source.enabled ? '停用' : '启用' }}</span>
-                  </label>
-                  <div v-if="!source.enabled && group.enabledSource" class="admin-hint">
-                    请先停用当前配置
-                  </div>
-                </td>
-                <td class="admin-actions">
-                  <button class="admin-btn admin-btn-small" @click="openEdit(source)">编辑</button>
-                  <button class="admin-btn admin-btn-small" @click="openTest(source)">测试</button>
-                  <button class="admin-btn admin-btn-small admin-btn-danger" @click="remove(source)">
-                    删除
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="admin-card-body">
+          <div v-if="group.sources.length === 0" class="admin-hint">该插件还没有配置。</div>
+          <el-table v-else :data="group.sources" row-key="notificationPluginInstanceId">
+            <el-table-column label="名称" min-width="220">
+              <template #default="{ row }">
+                <div class="admin-primary-cell">
+                  <span class="admin-primary-text">{{ row.name }}</span>
+                  <span class="admin-secondary-text">{{ row.notificationPluginInstanceId }}</span>
+                </div>
+              </template>
+            </el-table-column>
+
+            <el-table-column label="状态" width="120">
+              <template #default="{ row }">
+                <el-tag :type="row.enabled ? 'success' : 'info'" round>
+                  {{ row.enabled ? '当前使用' : '未启用' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+
+            <el-table-column label="启用" width="160">
+              <template #default="{ row }">
+                <el-switch
+                  :model-value="row.enabled"
+                  :disabled="!row.enabled && !!group.enabledSource"
+                  @change="toggle(row, group, $event)"
+                />
+                <div v-if="!row.enabled && group.enabledSource" class="admin-hint">
+                  请先停用当前配置
+                </div>
+              </template>
+            </el-table-column>
+
+            <el-table-column label="操作" width="180" fixed="right" align="right">
+              <template #default="{ row }">
+                <div class="admin-actions">
+                  <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+                  <el-button link size="small" @click="openTest(row)">测试</el-button>
+                  <el-button link type="danger" size="small" @click="remove(row)">删除</el-button>
+                </div>
+              </template>
+            </el-table-column>
+          </el-table>
         </div>
       </section>
     </template>
 
-    <div v-if="formVisible" class="admin-modal-backdrop" @click.self="closeForm">
-      <div class="admin-modal">
-        <div class="admin-modal-header">
-          <h2>{{ mode === 'create' ? '新建通知源' : '编辑通知源' }}</h2>
-          <button class="admin-close" type="button" @click="closeForm">×</button>
+    <el-drawer
+      v-model="formVisible"
+      :title="mode === 'create' ? '新建通知源' : '编辑通知源'"
+      size="720px"
+      destroy-on-close
+      @closed="closeForm"
+    >
+      <NotificationSourceForm
+        :plugins="plugins"
+        :source="editingSource"
+        :mode="mode"
+        :preset-plugin-id="presetPluginId"
+        :saving="saving"
+        :error="formError"
+        @submit="save"
+        @cancel="closeForm"
+      />
+    </el-drawer>
+
+    <el-dialog
+      v-model="systemDefaultVisible"
+      :title="`设置系统通知默认：${systemDefaultPlugin?.displayName || ''}`"
+      width="460px"
+      destroy-on-close
+      @closed="closeSystemDefault"
+    >
+      <el-form class="admin-form" @submit.prevent="submitSystemDefault">
+        <div v-if="systemDefaultError" class="admin-error">{{ systemDefaultError }}</div>
+        <div class="admin-field">
+          <label for="system-default-recipient">系统通知收件人 <span class="admin-required">*</span></label>
+          <input
+            id="system-default-recipient"
+            v-model="systemDefaultRecipient"
+            type="text"
+            placeholder="admin@example.com"
+          />
+          <p class="admin-hint">该收件人只用于系统通知，不会改变用户通知的收件人。</p>
         </div>
-        <NotificationSourceForm
-          :plugins="plugins"
-          :source="editingSource"
-          :mode="mode"
-          :preset-plugin-id="presetPluginId"
-          :saving="saving"
-          :error="formError"
-          @submit="save"
-          @cancel="closeForm"
-        />
-      </div>
-    </div>
-
-    <div v-if="systemDefaultVisible" class="admin-modal-backdrop" @click.self="closeSystemDefault">
-      <div class="admin-modal">
-        <div class="admin-modal-header">
-          <h2>设置系统通知默认：{{ systemDefaultPlugin?.displayName }}</h2>
-          <button class="admin-close" type="button" @click="closeSystemDefault">×</button>
+        <div class="admin-form-actions">
+          <button type="button" class="admin-btn admin-btn-outline" @click="closeSystemDefault">取消</button>
+          <button type="submit" class="admin-btn admin-btn-primary" :disabled="systemDefaultSaving">
+            {{ systemDefaultSaving ? '保存中…' : '保存' }}
+          </button>
         </div>
-        <form class="admin-form" @submit.prevent="submitSystemDefault">
-          <div v-if="systemDefaultError" class="admin-error">{{ systemDefaultError }}</div>
-          <div class="admin-field">
-            <label for="system-default-recipient">系统通知收件人 <span class="admin-required">*</span></label>
-            <input
-              id="system-default-recipient"
-              v-model="systemDefaultRecipient"
-              type="text"
-              placeholder="admin@example.com"
-            />
-            <p class="admin-hint">该收件人只用于系统通知，不会改变用户通知的收件人。</p>
-          </div>
-          <div class="admin-form-actions">
-            <button type="button" class="admin-btn admin-btn-outline" @click="closeSystemDefault">取消</button>
-            <button type="submit" class="admin-btn admin-btn-primary" :disabled="systemDefaultSaving">
-              {{ systemDefaultSaving ? '保存中…' : '保存' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </el-form>
+    </el-dialog>
 
-    <div v-if="testVisible" class="admin-modal-backdrop" @click.self="closeTest">
-      <div class="admin-modal">
-        <div class="admin-modal-header">
-          <h2>测试发送：{{ testingSource?.name }}</h2>
-          <button class="admin-close" type="button" @click="closeTest">×</button>
+    <el-dialog
+      v-model="testVisible"
+      :title="`测试发送：${testingSource?.name || ''}`"
+      width="560px"
+      destroy-on-close
+      @closed="closeTest"
+    >
+      <el-form class="admin-form" @submit.prevent="submitTest">
+        <div v-if="testError" class="admin-error">{{ testError }}</div>
+        <div v-if="testResult" class="admin-warning">
+          已发送：{{ testResult.notificationPluginId }} / {{ testResult.notificationPluginInstanceId }}
         </div>
-        <form class="admin-form" @submit.prevent="submitTest">
-          <div v-if="testError" class="admin-error">{{ testError }}</div>
-          <div v-if="testResult" class="admin-warning">
-            已发送：{{ testResult.notificationPluginId }} / {{ testResult.notificationPluginInstanceId }}
-          </div>
 
-          <div v-if="isDualCapabilityTest" class="admin-field">
-            <label for="test-category">通知类别 <span class="admin-required">*</span></label>
-            <select id="test-category" v-model="testForm.category" @change="onTestCategoryChange">
-              <option :value="null" disabled>请选择</option>
-              <option value="USER">用户通知</option>
-              <option value="SYSTEM">系统通知</option>
-            </select>
-          </div>
+        <div v-if="isDualCapabilityTest" class="admin-field">
+          <label for="test-category">通知类别 <span class="admin-required">*</span></label>
+          <select id="test-category" v-model="testForm.category" @change="onTestCategoryChange">
+            <option :value="null" disabled>请选择</option>
+            <option value="USER">用户通知</option>
+            <option value="SYSTEM">系统通知</option>
+          </select>
+        </div>
 
-          <div v-if="testRecipientVisible" class="admin-field">
-            <label for="test-recipient">收件人 <span class="admin-required">*</span></label>
-            <input
-              id="test-recipient"
-              v-model="testForm.recipient"
-              type="text"
-              :placeholder="recipientPlaceholder"
-            />
-            <p class="admin-hint">{{ recipientHint }}</p>
-          </div>
+        <div v-if="testRecipientVisible" class="admin-field">
+          <label for="test-recipient">收件人 <span class="admin-required">*</span></label>
+          <input
+            id="test-recipient"
+            v-model="testForm.recipient"
+            type="text"
+            :placeholder="recipientPlaceholder"
+          />
+          <p class="admin-hint">{{ recipientHint }}</p>
+        </div>
 
-          <div class="admin-field">
-            <label for="test-title">标题</label>
-            <input id="test-title" v-model="testForm.title" type="text" placeholder="系统通知通常需要标题；短信可留空" />
-          </div>
+        <div class="admin-field">
+          <label for="test-title">标题</label>
+          <input id="test-title" v-model="testForm.title" type="text" placeholder="系统通知通常需要标题；短信可留空" />
+        </div>
 
-          <div class="admin-field">
-            <label for="test-content">正文 <span class="admin-required">*</span></label>
-            <textarea id="test-content" v-model="testForm.content" placeholder="通知正文"></textarea>
-          </div>
+        <div class="admin-field">
+          <label for="test-content">正文 <span class="admin-required">*</span></label>
+          <textarea id="test-content" v-model="testForm.content" placeholder="通知正文"></textarea>
+        </div>
 
-          <p class="admin-hint">测试发送不会启用实例，也不会改变默认通知源或系统收件人。</p>
+        <p class="admin-hint">测试发送不会启用实例，也不会改变默认通知源或系统收件人。</p>
 
-          <div class="admin-form-actions">
-            <button type="button" class="admin-btn admin-btn-outline" @click="closeTest">关闭</button>
-            <button type="submit" class="admin-btn admin-btn-primary" :disabled="testing || !canTest">
-              {{ testing ? '发送中…' : '发送' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div class="admin-form-actions">
+          <button type="button" class="admin-btn admin-btn-outline" @click="closeTest">关闭</button>
+          <button type="submit" class="admin-btn admin-btn-primary" :disabled="testing || !canTest">
+            {{ testing ? '发送中…' : '发送' }}
+          </button>
+        </div>
+      </el-form>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import NotificationSourceForm from './NotificationSourceForm.vue'
 import {
   createNotificationSource,
@@ -483,6 +481,7 @@ async function save(payload) {
       await updateNotificationSource(editingSource.value.notificationPluginInstanceId, payload)
     }
     closeForm()
+    ElMessage.success('通知源已保存')
     await loadAll()
   } catch (requestError) {
     if (requestError?.response?.status === 401 || requestError?.response?.status === 503) {
@@ -584,9 +583,18 @@ async function submitSystemDefault() {
 }
 
 async function remove(source) {
-  if (!window.confirm(`删除通知源“${source.name}”？该操作不可恢复。`)) return
+  try {
+    await ElMessageBox.confirm(
+      `删除通知源“${source.name}”？该操作不可恢复。`,
+      '删除通知源',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
   try {
     await deleteNotificationSource(source.notificationPluginInstanceId)
+    ElMessage.success('通知源已删除')
     await loadAll()
   } catch (requestError) {
     handleApiError(requestError)

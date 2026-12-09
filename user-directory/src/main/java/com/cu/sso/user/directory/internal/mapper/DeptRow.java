@@ -26,8 +26,11 @@ public class DeptRow {
     /** 是否归档。 */
     private boolean archived;
 
-    /** 关联用户数。 */
+    /** 关联用户数（含兼职和归档用户）。 */
     private int userCount;
+
+    /** 直接归属该部门且未归档的主部门用户数。 */
+    private int primaryUserCount;
 
     /** 创建时间，毫秒级时间戳。 */
     private long createdAt;
@@ -89,6 +92,14 @@ public class DeptRow {
 
     public void setUserCount(int userCount) {
         this.userCount = userCount;
+    }
+
+    public int getPrimaryUserCount() {
+        return primaryUserCount;
+    }
+
+    public void setPrimaryUserCount(int primaryUserCount) {
+        this.primaryUserCount = primaryUserCount;
     }
 
     public long getCreatedAt() {

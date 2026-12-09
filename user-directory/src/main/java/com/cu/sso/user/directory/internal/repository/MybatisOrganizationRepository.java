@@ -65,12 +65,18 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
         if (root == null) {
             return List.of();
         }
-        return List.of(toNode(root, childrenByParent));
+        return List.of(toNode(root, childrenByParent, new LinkedHashMap<>()));
     }
 
     @Override
     public List<DepartmentSummary> list(boolean includeArchived) {
-        return deptMapper.listDeptRows(includeArchived).stream()
+        List<DeptRow> rows = deptMapper.listDeptRows(includeArchived);
+        Map<Long, List<DeptRow>> childrenByParent = new LinkedHashMap<>();
+        for (DeptRow row : rows) {
+            childrenByParent.computeIfAbsent(row.getParentId(), key -> new ArrayList<>()).add(row);
+        }
+        Map<Long, Integer> subtreeCounts = new LinkedHashMap<>();
+        return rows.stream()
                 .map(row -> new DepartmentSummary(
                         row.getId(),
                         row.getDeptCode(),
@@ -78,13 +84,19 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
                         row.getParentId(),
                         row.getSortOrder(),
                         row.isArchived(),
-                        row.getUserCount()))
+                        row.getUserCount(),
+                        row.getPrimaryUserCount(),
+                        subtreePrimaryCount(row, childrenByParent, subtreeCounts)))
                 .toList();
     }
 
     @Override
     public Optional<DepartmentDetail> findDetail(long id) {
-        return Optional.ofNullable(deptMapper.findDeptRow(id)).map(this::toDetail);
+        DeptRow row = deptMapper.findDeptRow(id);
+        if (row == null) {
+            return Optional.empty();
+        }
+        return Optional.of(toDetail(row, deptMapper.countSubtreePrimaryUsers(id)));
     }
 
     @Override
@@ -156,9 +168,10 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
         return deptMapper.findDeptIdsWithDescendants(deptId);
     }
 
-    private DepartmentNode toNode(DeptRow row, Map<Long, List<DeptRow>> childrenByParent) {
+    private DepartmentNode toNode(DeptRow row, Map<Long, List<DeptRow>> childrenByParent,
+                                  Map<Long, Integer> subtreeCounts) {
         List<DepartmentNode> children = childrenByParent.getOrDefault(row.getId(), List.of()).stream()
-                .map(child -> toNode(child, childrenByParent))
+                .map(child -> toNode(child, childrenByParent, subtreeCounts))
                 .toList();
         return new DepartmentNode(
                 row.getId(),
@@ -168,10 +181,12 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
                 row.getSortOrder(),
                 row.isArchived(),
                 row.getUserCount(),
+                row.getPrimaryUserCount(),
+                subtreePrimaryCount(row, childrenByParent, subtreeCounts),
                 children);
     }
 
-    private DepartmentDetail toDetail(DeptRow row) {
+    private DepartmentDetail toDetail(DeptRow row, long subtreePrimaryUserCount) {
         return new DepartmentDetail(
                 row.getId(),
                 row.getDeptCode(),
@@ -180,7 +195,27 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
                 row.getSortOrder(),
                 row.isArchived(),
                 row.getUserCount(),
+                row.getPrimaryUserCount(),
+                Math.toIntExact(subtreePrimaryUserCount),
                 row.getCreatedAt(),
                 row.getUpdatedAt());
+    }
+
+    /**
+     * 自底向上汇总主部门人数。每个用户只有一个主部门，按子树求和即可去重；
+     * 缓存避免同一节点被重复计算。
+     */
+    private int subtreePrimaryCount(DeptRow row, Map<Long, List<DeptRow>> childrenByParent,
+                                    Map<Long, Integer> subtreeCounts) {
+        Integer cached = subtreeCounts.get(row.getId());
+        if (cached != null) {
+            return cached;
+        }
+        int total = row.getPrimaryUserCount();
+        for (DeptRow child : childrenByParent.getOrDefault(row.getId(), List.of())) {
+            total += subtreePrimaryCount(child, childrenByParent, subtreeCounts);
+        }
+        subtreeCounts.put(row.getId(), total);
+        return total;
     }
 }
