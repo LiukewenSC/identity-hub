@@ -1,0 +1,75 @@
+:root {
+  --admin-primary: #1a6dff;
+  --admin-primary-hover: #0f52cc;
+  --admin-primary-soft: rgba(26, 109, 255, 0.08);
+  --admin-canvas: #f5f7fa;
+  --admin-surface: #ffffff;
+  --admin-surface-muted: #f8fafc;
+  --admin-border: #e5e7eb;
+  --admin-border-strong: #d6dbe3;
+  --admin-text: #1d2129;
+  --admin-text-secondary: #6b7785;
+  --admin-text-tertiary: #9aa4b2;
+  --admin-success: #30a46c;
+  --admin-success-soft: #e9f9ee;
+  --admin-warning: #d97706;
+  --admin-warning-soft: #fff6e5;
+  --admin-danger: #e5484d;
+  --admin-danger-soft: #fff0f0;
+  --admin-radius-sm: 6px;
+  --admin-radius-md: 8px;
+  --admin-radius-lg: 10px;
+  --admin-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --admin-shadow-lg: 0 12px 32px rgba(16, 24, 40, 0.16);
+  --admin-sidebar-width: 240px;
+  --admin-sidebar-collapsed: 64px;
+  --admin-topbar-height: 56px;
+  --admin-org-panel-width: 320px;
+  --admin-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", sans-serif;
+  --admin-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--admin-font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--admin-text);
+  background: var(--admin-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+code,
+.mono {
+  font-family: var(--admin-font-mono);
+}
+
+::selection {
+  background: var(--admin-primary-soft);
+}

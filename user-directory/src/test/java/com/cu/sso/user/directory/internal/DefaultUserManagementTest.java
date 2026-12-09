@@ -176,34 +176,58 @@ class DefaultUserManagementTest {
         management.setArchived(archived.id(), true);
 
         UserPage keywordPage = management.listUsers(
-                new UserQuery("user1", null, false, null, null, null, 1, 10));
+                new UserQuery("user1", null, false, null, null, null, null, 1, 10));
         assertThat(keywordPage.items()).extracting(item -> item.employeeNo()).containsExactly("E0002");
         assertThat(keywordPage.total()).isEqualTo(1);
 
         UserPage directDept = management.listUsers(
-                new UserQuery(null, rd.id(), false, null, null, null, 1, 10));
+                new UserQuery(null, rd.id(), false, null, null, null, null, 1, 10));
         assertThat(directDept.items()).extracting(item -> item.employeeNo()).containsExactly("E0001");
 
         UserPage subtree = management.listUsers(
-                new UserQuery(null, rd.id(), true, null, null, null, 1, 10));
+                new UserQuery(null, rd.id(), true, null, null, null, null, 1, 10));
         assertThat(subtree.items()).extracting(item -> item.employeeNo())
                 .containsExactly("E0001", "E0002");
 
         UserPage archivedPage = management.listUsers(
-                new UserQuery(null, null, false, null, null, true, 1, 10));
+                new UserQuery(null, null, false, null, null, null, true, 1, 10));
         assertThat(archivedPage.items()).extracting(item -> item.employeeNo()).containsExactly("E0003");
 
         UserPage firstPage = management.listUsers(
-                new UserQuery(null, null, false, null, null, null, 1, 1));
+                new UserQuery(null, null, false, null, null, null, null, 1, 1));
         assertThat(firstPage.total()).isEqualTo(2);
         assertThat(firstPage.items()).hasSize(1);
         UserPage secondPage = management.listUsers(
-                new UserQuery(null, null, false, null, null, null, 2, 1));
+                new UserQuery(null, null, false, null, null, null, null, 2, 1));
         assertThat(secondPage.items()).hasSize(1);
         assertThat(secondPage.items().get(0).employeeNo()).isEqualTo("E0002");
 
         assertThat(admin.id()).isPositive();
         assertThat(user1.id()).isPositive();
+    }
+
+    @Test
+    void filtersByPrimaryDepartmentOnly() throws Exception {
+        Fixture fixture = fixture();
+        DepartmentDetail rd = createDept(fixture, "D001", "研发部", 0L);
+        DepartmentDetail ops = createDept(fixture, "D002", "运维部", 0L);
+        UserManagement management = fixture.userManagement();
+        management.createUser(new CreateUserCommand(
+                "E0001", "admin", "Administrator", "Admin", null, null, 1, true, null,
+                rd.id(), List.of(ops.id())));
+
+        UserPage anyRelation = management.listUsers(
+                new UserQuery(null, ops.id(), false, null, null, null, null, 1, 10));
+        assertThat(anyRelation.items()).extracting(item -> item.employeeNo()).containsExactly("E0001");
+
+        UserPage primaryOnlyOnPartTimeDept = management.listUsers(
+                new UserQuery(null, ops.id(), false, true, null, null, null, 1, 10));
+        assertThat(primaryOnlyOnPartTimeDept.items()).isEmpty();
+
+        UserPage primaryOnlyOnPrimaryDept = management.listUsers(
+                new UserQuery(null, rd.id(), false, true, null, null, null, 1, 10));
+        assertThat(primaryOnlyOnPrimaryDept.items()).extracting(item -> item.employeeNo())
+                .containsExactly("E0001");
     }
 
     @Test

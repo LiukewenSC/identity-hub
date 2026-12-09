@@ -17,6 +17,29 @@ http.interceptors.request.use((config) => {
   return config
 })
 
+let authErrorHandler = null
+
+/**
+ * 注册 401/503 的全局处理器，由管理端壳层统一回到令牌门禁或禁用提示。
+ *
+ * @param {(error: Error) => void} handler 处理器
+ */
+export function onAuthError(handler) {
+  authErrorHandler = handler
+}
+
+// 响应拦截器：401/503 交给壳层统一处理，业务视图只关心各自的错误。
+http.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status
+    if ((status === 401 || status === 503) && authErrorHandler) {
+      authErrorHandler(error)
+    }
+    return Promise.reject(error)
+  }
+)
+
 export function getToken() {
   return sessionStorage.getItem(TOKEN_KEY) || ''
 }
@@ -141,8 +164,8 @@ export function testNotificationSource(instanceId, payload) {
 
 // ── 用户管理 ──────────────────────────────────────────────────────
 
-export function listUsers(params = {}) {
-  return http.get('/users', { params })
+export function listUsers(params = {}, config = {}) {
+  return http.get('/users', { ...config, params })
 }
 
 export function getUser(id) {
@@ -204,5 +227,10 @@ export function archiveDepartment(id) {
 }
 
 export function errorMessage(error) {
-  return error?.response?.data?.message || error?.message || '请求失败'
+  const message = error?.response?.data?.message
+  if (message) return message
+  const status = error?.response?.status
+  if (status >= 500) return '服务暂时不可用，请稍后重试。'
+  if (error?.code === 'ECONNABORTED') return '请求超时，请稍后重试。'
+  return error?.message || '请求失败'
 }

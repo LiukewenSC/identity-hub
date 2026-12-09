@@ -1,5 +1,5 @@
 <template>
-  <form class="admin-form" @submit.prevent="submit">
+  <el-form class="admin-form" @submit.prevent="submit">
     <div v-if="error" class="admin-error">{{ error }}</div>
 
     <section class="admin-section">
@@ -100,7 +100,7 @@
         {{ saving ? '保存中…' : '保存' }}
       </button>
     </div>
-  </form>
+  </el-form>
 </template>
 
 <script setup>

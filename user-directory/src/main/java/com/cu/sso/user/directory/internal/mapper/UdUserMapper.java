@@ -19,13 +19,14 @@ public interface UdUserMapper extends BaseMapper<UdUserEntity> {
     /**
      * 分页查询用户列表，包含主部门和兼职部门数量。
      *
-     * @param keyword  已转义的模糊查询关键字；为空表示不过滤
-     * @param deptIds  部门 ID 列表；为空表示不过滤
-     * @param enabled  启用状态过滤；为空表示不过滤
-     * @param locked   锁定状态过滤；为空表示不过滤
-     * @param archived 归档状态过滤
-     * @param limit    每页条数
-     * @param offset   偏移量
+     * @param keyword     已转义的模糊查询关键字；为空表示不过滤
+     * @param deptIds     部门 ID 列表；为空表示不过滤
+     * @param primaryOnly 是否只匹配主部门关系
+     * @param enabled     启用状态过滤；为空表示不过滤
+     * @param locked      锁定状态过滤；为空表示不过滤
+     * @param archived    归档状态过滤
+     * @param limit       每页条数
+     * @param offset      偏移量
      * @return 用户列表行
      */
     @Select("""
@@ -44,8 +45,10 @@ public interface UdUserMapper extends BaseMapper<UdUserEntity> {
                      OR u.email LIKE #{keyword} OR u.phone LIKE #{keyword})
               </if>
               <if test="deptIds != null and deptIds.size() > 0">
-                AND u.id IN (SELECT user_id FROM ud_user_dept WHERE dept_id IN
-                  <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>)
+                AND u.id IN (SELECT user_id FROM ud_user_dept
+                  WHERE dept_id IN
+                  <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>
+                  <if test="primaryOnly"> AND is_primary = 1 </if>)
               </if>
               <if test="enabled != null"> AND u.enabled = #{enabled}</if>
               <if test="locked != null"> AND u.locked = #{locked}</if>
@@ -57,6 +60,7 @@ public interface UdUserMapper extends BaseMapper<UdUserEntity> {
             """)
     List<UserSummaryRow> listUsers(@Param("keyword") String keyword,
                                    @Param("deptIds") List<Long> deptIds,
+                                   @Param("primaryOnly") boolean primaryOnly,
                                    @Param("enabled") Integer enabled,
                                    @Param("locked") Integer locked,
                                    @Param("archived") int archived,
@@ -66,11 +70,12 @@ public interface UdUserMapper extends BaseMapper<UdUserEntity> {
     /**
      * 统计用户列表总数，过滤条件与 {@link #listUsers} 保持一致。
      *
-     * @param keyword  已转义的模糊查询关键字；为空表示不过滤
-     * @param deptIds  部门 ID 列表；为空表示不过滤
-     * @param enabled  启用状态过滤；为空表示不过滤
-     * @param locked   锁定状态过滤；为空表示不过滤
-     * @param archived 归档状态过滤
+     * @param keyword     已转义的模糊查询关键字；为空表示不过滤
+     * @param deptIds     部门 ID 列表；为空表示不过滤
+     * @param primaryOnly 是否只匹配主部门关系
+     * @param enabled     启用状态过滤；为空表示不过滤
+     * @param locked      锁定状态过滤；为空表示不过滤
+     * @param archived    归档状态过滤
      * @return 总数
      */
     @Select("""
@@ -84,8 +89,10 @@ public interface UdUserMapper extends BaseMapper<UdUserEntity> {
                      OR u.email LIKE #{keyword} OR u.phone LIKE #{keyword})
               </if>
               <if test="deptIds != null and deptIds.size() > 0">
-                AND u.id IN (SELECT user_id FROM ud_user_dept WHERE dept_id IN
-                  <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>)
+                AND u.id IN (SELECT user_id FROM ud_user_dept
+                  WHERE dept_id IN
+                  <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">#{deptId}</foreach>
+                  <if test="primaryOnly"> AND is_primary = 1 </if>)
               </if>
               <if test="enabled != null"> AND u.enabled = #{enabled}</if>
               <if test="locked != null"> AND u.locked = #{locked}</if>
@@ -95,6 +102,7 @@ public interface UdUserMapper extends BaseMapper<UdUserEntity> {
             """)
     long countUsers(@Param("keyword") String keyword,
                     @Param("deptIds") List<Long> deptIds,
+                    @Param("primaryOnly") boolean primaryOnly,
                     @Param("enabled") Integer enabled,
                     @Param("locked") Integer locked,
                     @Param("archived") int archived);

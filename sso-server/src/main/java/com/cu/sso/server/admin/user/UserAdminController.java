@@ -43,13 +43,14 @@ public class UserAdminController {
     public ApiResult<UserPage> list(@RequestParam(required = false) String keyword,
                                     @RequestParam(required = false) Long deptId,
                                     @RequestParam(defaultValue = "true") boolean includeDescendants,
+                                    @RequestParam(required = false) Boolean primaryOnly,
                                     @RequestParam(required = false) Boolean enabled,
                                     @RequestParam(required = false) Boolean locked,
                                     @RequestParam(required = false) Boolean archived,
                                     @RequestParam(required = false) Integer page,
                                     @RequestParam(required = false) Integer size) {
         return ApiResult.ok(adminService.list(new UserQuery(
-                keyword, deptId, includeDescendants, enabled, locked, archived, page, size)));
+                keyword, deptId, includeDescendants, primaryOnly, enabled, locked, archived, page, size)));
     }
 
     /** 查询用户详情，包含部门关系和凭据状态。 */

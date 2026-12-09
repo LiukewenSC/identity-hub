@@ -48,12 +48,14 @@ class DepartmentAdminControllerTest {
     @Test
     void returnsDepartmentTree() throws Exception {
         when(organizationManagement.tree(false)).thenReturn(List.of(
-                new DepartmentNode(0L, "ROOT", "根组织", 0L, 0, false, 3, List.of())));
+                new DepartmentNode(0L, "ROOT", "根组织", 0L, 0, false, 3, 3, 3, List.of())));
 
         mvc.perform(get("/api/admin/v1/departments/tree"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].deptCode").value("ROOT"))
-                .andExpect(jsonPath("$.data[0].id").value(0));
+                .andExpect(jsonPath("$.data[0].id").value(0))
+                .andExpect(jsonPath("$.data[0].primaryUserCount").value(3))
+                .andExpect(jsonPath("$.data[0].subtreePrimaryUserCount").value(3));
     }
 
     @Test
@@ -104,6 +106,6 @@ class DepartmentAdminControllerTest {
     }
 
     private DepartmentDetail detail() {
-        return new DepartmentDetail(1L, "D001", "研发部", 0L, 1, false, 0, 1, 1);
+        return new DepartmentDetail(1L, "D001", "研发部", 0L, 1, false, 0, 0, 0, 1, 1);
     }
 }
