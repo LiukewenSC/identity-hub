@@ -38,7 +38,7 @@ class OidcSensitiveDataTest {
         ObjectMapper objectMapper = new ObjectMapper();
         OAuth2TokenEndpointService shared = new OAuth2TokenEndpointService(
                 protocolSupport, registry, new OAuth2ApplicationConfigParser(objectMapper));
-        OidcKeyService keyService = new OidcKeyService();
+        OidcKeyService keyService = new OidcKeyService(new InMemoryApplicationPluginStateStore());
         ApplicationUserDirectory userDirectory = uuid -> Optional.empty();
         OidcTokenService tokenService = new OidcTokenService(
                 shared, protocolSupport, keyService, userDirectory, objectMapper, 300);

@@ -1,6 +1,7 @@
 package com.cu.sso.application.oidc;
 
 import com.cu.sso.application.core.host.ApplicationPluginBootstrap;
+import com.cu.sso.application.core.host.ApplicationPluginStateStore;
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
 import com.cu.sso.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
@@ -32,10 +33,10 @@ public class OidcPluginAutoConfiguration {
         return new OidcAuthorizationRequestParser(configParser);
     }
 
-    /** 进程内 RSA 签名密钥。 */
+    /** RSA 签名密钥；构造时从宿主状态存储加载或生成。 */
     @Bean
-    public OidcKeyService oidcKeyService() {
-        return new OidcKeyService();
+    public OidcKeyService oidcKeyService(ApplicationPluginStateStore stateStore) {
+        return new OidcKeyService(stateStore);
     }
 
     /** OIDC token 服务。 */

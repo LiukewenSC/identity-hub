@@ -46,7 +46,7 @@ class OidcEndpointTest {
     void setUp() {
         protocolSupport = new OAuth2ProtocolSupport(new MapCache(), 300, 3600);
         objectMapper = new ObjectMapper();
-        keyService = new OidcKeyService();
+        keyService = new OidcKeyService(new InMemoryApplicationPluginStateStore());
         application = new ApplicationPluginInstanceView("app_oidc", "client", "oidc", "OIDC App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"http://localhost:8080/callback\"],"
                         + "\"scopes\":[\"openid\",\"profile\"]}");

@@ -61,9 +61,29 @@ application_plugin_attributes =
 
    返回 `username=admin` 即闭环成功。已登录用户再次从 sample 发起 OIDC 登录时，identity-hub 会复用登录会话并直接签发授权码，不再要求输入密码。
 
+## 签名密钥与轮换
+
+`id_token` 使用 RS256 签名。插件首次启动生成 RSA 2048 密钥，通过宿主状态存储写入中央 `plugin_state` 表：`plugin_id='oidc'`、`state_scope='global'`、`state_key='oidc-id-token-signing'`。`kid` 使用 RFC 7638 JWK thumbprint；重启和多实例复用同一密钥与 JWKS。插件不直接访问数据库。
+
+轮换步骤：
+
+1. 停止 identity-hub。
+2. 删除 `plugin_state` 中的 OIDC 签名密钥行：
+
+   ```sql
+   DELETE FROM plugin_state
+   WHERE plugin_id = 'oidc'
+     AND state_scope = 'global'
+     AND state_key = 'oidc-id-token-signing';
+   ```
+
+3. 启动 identity-hub，确认 JWKS 中的 `kid` 与公钥已变化。
+4. 让 OIDC 客户端重新拉取 JWKS。
+
+当前是单密钥硬切换；多密钥 JWKS 重叠轮换属于后续增强。生产环境建议把私钥放入受控 keystore/HSM；当前 `plugin_state` 持久化方案用于本地与演示环境。
+
 ## 说明与限制
 
-- 签名密钥在进程内生成，重启后旧 `id_token` 失效；演示环境接受，后续可通过 `ApplicationPluginBootstrap.setting` 指向本地密钥文件。
 - 当前不实现 refresh token、RP-Initiated Logout、动态客户端注册与强制 PKCE。
 - 授权码、`nonce`、access token 保存在应用插件 scoped cache；授权码用 `getAndDelete` 一次性消费，不依赖数据库事务。
 - 敏感材料（授权码、令牌、`client_secret`、`nonce`、`state`）不得进入应用日志或错误响应。
