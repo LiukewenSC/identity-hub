@@ -1,6 +1,6 @@
 package com.cu.sso.notification.sms;
 
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import org.junit.jupiter.api.Test;
 
@@ -41,14 +41,14 @@ class PhoneNumberNormalizerTest {
     void rejectsUnsupportedRegion() {
         assertThatThrownBy(() -> normalizer.normalize("13800000000", "US"))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.INVALID_RECIPIENT);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_RECIPIENT.code());
     }
 
     private void assertInvalid(String phone) {
         assertThatThrownBy(() -> normalizer.normalize(phone, "CN"))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.INVALID_RECIPIENT);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_RECIPIENT.code());
     }
 }

@@ -1,6 +1,6 @@
 package com.cu.sso.notification.sms;
 
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
 import com.cu.sso.notification.core.model.UserNotificationMessage;
@@ -39,8 +39,8 @@ class SmsNotificationPluginTest {
         assertThatThrownBy(() -> plugin.send(instance("{\"provider\":\"mock\"}"),
                 new UserNotificationMessage("12345", null, "Body")))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.INVALID_RECIPIENT);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_RECIPIENT.code());
         assertThat(sender.phone).isNull();
     }
 
@@ -52,8 +52,8 @@ class SmsNotificationPluginTest {
         assertThatThrownBy(() -> plugin.send(instance("{\"provider\":\"aliyun\"}"),
                 new UserNotificationMessage("13800000000", null, "Body")))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.INVALID_CONFIG);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_CONFIG.code());
         assertThat(sender.phone).isNull();
     }
 
@@ -65,8 +65,8 @@ class SmsNotificationPluginTest {
         assertThatThrownBy(() -> plugin.send(instance("{\"provider\":\"mock\"}"),
                 new UserNotificationMessage("13800000000", null, "Body")))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.INVALID_CONFIG);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.INVALID_CONFIG.code());
     }
 
     @Test

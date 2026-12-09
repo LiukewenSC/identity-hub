@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.oidc;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
@@ -38,7 +38,7 @@ public class OidcTokenClient {
     /**
      * 使用授权码、精确 redirect_uri 与 PKCE verifier 交换令牌，并拒绝错误响应。
      *
-     * @throws AuthenticationPluginException 令牌端点返回错误或响应缺少 id_token 时抛出
+     * @throws AuthenticationException 令牌端点返回错误或响应缺少 id_token 时抛出
      */
     public OidcTokenResponse exchangeCode(OidcPluginConfig config, String code, String codeVerifier) {
         String tokenEndpoint = discoveryClient.getDocument(config).getTokenEndpoint();
@@ -57,13 +57,13 @@ public class OidcTokenClient {
                     .retrieve()
                     .body(OidcTokenResponse.class);
             if (response == null || response.getError() != null || response.getIdToken() == null) {
-                throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_TOKEN_EXCHANGE_FAILED");
+                throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_TOKEN_EXCHANGE_FAILED);
             }
             return response;
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "OIDC_TOKEN_EXCHANGE_FAILED");
+            throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_TOKEN_EXCHANGE_FAILED);
         }
     }
 

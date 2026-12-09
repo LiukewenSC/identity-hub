@@ -1,15 +1,16 @@
 package com.cu.sso.server.controller;
 
-import com.cu.sso.server.config.AppProperties;
-import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
-import com.cu.sso.server.model.AuthenticationPluginInstance;
-import com.cu.sso.plugin.core.model.AuthResult;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
+import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.server.config.AppProperties;
+import com.cu.sso.server.exception.BusinessException;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import jakarta.servlet.http.Cookie;
@@ -26,6 +27,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import com.cu.sso.server.exception.AuthenticationSourceErrors;
 
 /**
  * 跳转型认证协议回调控制器：按认证源实例分发给对应插件并跳转前端完成页。
@@ -90,34 +92,29 @@ public class RedirectCallbackController {
         RedirectAuthenticationPlugin plugin = null;
         try {
             AuthenticationPluginInstance auth = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
-                    .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
+                    .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
                             "Authentication plugin instance not found: " + authenticationPluginInstanceId));
             if (!auth.isEnabled()) {
-                throw new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
+                throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
             }
             AuthenticationPlugin authenticationPlugin = pluginRegistry
                     .findByAuthenticationPluginId(auth.getAuthenticationPluginId())
-                    .orElseThrow(() -> new BusinessException(ErrorCode.PLUGIN_NOT_FOUND,
+                    .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.PLUGIN_NOT_FOUND,
                             "Plugin not found: " + auth.getAuthenticationPluginId()));
             if (!(authenticationPlugin instanceof RedirectAuthenticationPlugin redirectPlugin)) {
-                throw new BusinessException(ErrorCode.PLUGIN_TYPE_MISMATCH);
+                throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
             }
             plugin = redirectPlugin;
             // 两阶段回调与轨迹回填由宿主编排服务在同一事务内完成。
             AuthResult result = completionService.completeRedirect(
                     redirectPlugin, auth, parameters, readCookies(request));
-            if (!result.isSuccess()) {
-                redirect(response, redirectUrl(result.getErrorCode(), null, null), plugin);
-                return;
-            }
             redirect(response, redirectUrl(null, result.getLoginStateId(), result.getTraceId()), plugin);
+        } catch (AuthenticationException e) {
+            redirect(response, redirectUrl(e.getCode(), null, null), plugin);
         } catch (BusinessException e) {
             redirect(response, redirectUrl(e.getCode(), null, null), plugin);
-        } catch (AuthenticationPluginException e) {
-            redirect(response, redirectUrl(AuthenticationCompletionService
-                    .toBusinessException(e).getCode(), null, null), plugin);
         } catch (RuntimeException e) {
-            redirect(response, redirectUrl(ErrorCode.AUTHENTICATION_FAILED.getCode(), null, null), plugin);
+            redirect(response, redirectUrl(AuthenticationPluginErrors.AUTHENTICATION_FAILED.code(), null, null), plugin);
         }
     }
 

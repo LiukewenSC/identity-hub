@@ -1,16 +1,15 @@
 package com.cu.sso.server.notification;
 
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.DefaultNotificationPluginRegistry;
 import com.cu.sso.notification.core.NotificationPlugin;
 import com.cu.sso.notification.core.SystemNotificationPlugin;
 import com.cu.sso.notification.core.UserNotificationPlugin;
-import com.cu.sso.notification.core.model.NotificationErrorCode;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
 import com.cu.sso.notification.core.model.SystemNotificationMessage;
 import com.cu.sso.notification.core.model.UserNotificationMessage;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.NotificationPluginInstance;
 import com.cu.sso.server.repository.NotificationPluginInstanceRepository;
 import com.cu.sso.server.repository.NotificationSettingRepository;
@@ -30,6 +29,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import com.cu.sso.server.exception.CommonErrors;
+import com.cu.sso.server.exception.NotificationSourceErrors;
 
 /**
  * 验证用户/系统通知的插件解析、默认源、系统收件人、错误映射、测试发送和事务边界。
@@ -125,7 +126,7 @@ class NotificationServiceTest {
                                 new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_DEFAULT_NOT_CONFIGURED);
+        assertThat(error.getCode()).isEqualTo(NotificationSourceErrors.NOTIFICATION_DEFAULT_NOT_CONFIGURED.code());
     }
 
     @Test
@@ -135,7 +136,7 @@ class NotificationServiceTest {
                         new SystemNotificationRequest(null, "Title", "Body")),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_DEFAULT_NOT_CONFIGURED);
+        assertThat(error.getCode()).isEqualTo(NotificationSourceErrors.NOTIFICATION_DEFAULT_NOT_CONFIGURED.code());
     }
 
     @Test
@@ -146,7 +147,7 @@ class NotificationServiceTest {
                                 new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_PLUGIN_NOT_FOUND);
+        assertThat(error.getCode()).isEqualTo(NotificationSourceErrors.NOTIFICATION_PLUGIN_NOT_FOUND.code());
     }
 
     @Test
@@ -157,7 +158,7 @@ class NotificationServiceTest {
                                 new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_SOURCE_NOT_ENABLED);
+        assertThat(error.getCode()).isEqualTo(NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_ENABLED.code());
     }
 
     @Test
@@ -171,7 +172,7 @@ class NotificationServiceTest {
                         new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+        assertThat(error.getCode()).isEqualTo(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED.code());
         assertThat(plugin.lastMessage).isNull();
     }
 
@@ -185,7 +186,7 @@ class NotificationServiceTest {
                         "system_notify_sms", "Title", "Body")),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+        assertThat(error.getCode()).isEqualTo(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED.code());
         assertThat(plugin.lastMessage).isNull();
     }
 
@@ -200,7 +201,7 @@ class NotificationServiceTest {
                         new UserNotificationMessage(" ", "Title", "Body"))),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.MISSING_PARAMS);
+        assertThat(error.getCode()).isEqualTo(CommonErrors.MISSING_PARAMS.code());
         assertThat(plugin.lastMessage).isNull();
     }
 
@@ -214,7 +215,7 @@ class NotificationServiceTest {
                         "system_notify_email", " ", "Body")),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.MISSING_PARAMS);
+        assertThat(error.getCode()).isEqualTo(CommonErrors.MISSING_PARAMS.code());
         assertThat(plugin.lastMessage).isNull();
     }
 
@@ -228,7 +229,7 @@ class NotificationServiceTest {
                 () -> service(plugin).sendSystem(new SystemNotificationRequest(null, "Title", "Body")),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_SYSTEM_RECIPIENT_NOT_CONFIGURED);
+        assertThat(error.getCode()).isEqualTo(NotificationSourceErrors.NOTIFICATION_SYSTEM_RECIPIENT_NOT_CONFIGURED.code());
         assertThat(plugin.lastMessage).isNull();
     }
 
@@ -249,34 +250,34 @@ class NotificationServiceTest {
     void mapsInvalidRecipientContractError() {
         FakeUserPlugin plugin = new FakeUserPlugin("system_notify_email");
         plugin.onSend = () -> {
-            throw new NotificationPluginException(NotificationErrorCode.INVALID_RECIPIENT);
+            throw NotificationPluginException.invalidRecipient(NotificationPluginErrors.INVALID_RECIPIENT);
         };
         instanceRepository.insert(instance("email-primary", "system_notify_email", true));
 
-        BusinessException error = catchThrowableOfType(
+        NotificationPluginException error = catchThrowableOfType(
                 () -> service(plugin).sendUser(new UserNotificationRequest(
                         "system_notify_email",
                         new UserNotificationMessage("invalid", "Title", "Body"))),
-                BusinessException.class);
+                NotificationPluginException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.INVALID_NOTIFICATION_RECIPIENT);
+        assertThat(error.getCode()).isEqualTo(NotificationPluginErrors.INVALID_RECIPIENT.code());
     }
 
     @Test
     void mapsSendFailureContractError() {
         FakeUserPlugin plugin = new FakeUserPlugin("system_notify_email");
         plugin.onSend = () -> {
-            throw new NotificationPluginException(NotificationErrorCode.SEND_FAILED);
+            throw NotificationPluginException.sendFailed(NotificationPluginErrors.SEND_FAILED);
         };
         instanceRepository.insert(instance("email-primary", "system_notify_email", true));
 
-        BusinessException error = catchThrowableOfType(
+        NotificationPluginException error = catchThrowableOfType(
                 () -> service(plugin).sendUser(new UserNotificationRequest(
                         "system_notify_email",
                         new UserNotificationMessage("user@example.com", "Title", "Body"))),
-                BusinessException.class);
+                NotificationPluginException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_SEND_FAILED);
+        assertThat(error.getCode()).isEqualTo(NotificationPluginErrors.SEND_FAILED.code());
     }
 
     @Test
@@ -287,13 +288,13 @@ class NotificationServiceTest {
         };
         instanceRepository.insert(instance("email-primary", "system_notify_email", true));
 
-        BusinessException error = catchThrowableOfType(
+        NotificationPluginException error = catchThrowableOfType(
                 () -> service(plugin).sendUser(new UserNotificationRequest(
                         "system_notify_email",
                         new UserNotificationMessage("user@example.com", "Title", "Body"))),
-                BusinessException.class);
+                NotificationPluginException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_SEND_FAILED);
+        assertThat(error.getCode()).isEqualTo(NotificationPluginErrors.SEND_FAILED.code());
         assertThat(error.getMessage()).doesNotContain("provider detail");
     }
 
@@ -337,7 +338,7 @@ class NotificationServiceTest {
                         new SystemNotificationMessage(" ", "Alert", "Body")),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.MISSING_PARAMS);
+        assertThat(error.getCode()).isEqualTo(CommonErrors.MISSING_PARAMS.code());
         assertThat(plugin.lastMessage).isNull();
     }
 
@@ -349,17 +350,7 @@ class NotificationServiceTest {
                         new UserNotificationMessage("user@example.com", "Title", "Body")),
                 BusinessException.class);
 
-        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.NOTIFICATION_SOURCE_NOT_FOUND);
-    }
-
-    @Test
-    void mapsPluginContractErrorCodesToHostCodes() {
-        assertThat(NotificationService.resolveErrorCode(NotificationErrorCode.INVALID_CONFIG))
-                .isEqualTo(ErrorCode.INVALID_NOTIFICATION_SOURCE_CONFIG);
-        assertThat(NotificationService.resolveErrorCode(NotificationErrorCode.INVALID_RECIPIENT))
-                .isEqualTo(ErrorCode.INVALID_NOTIFICATION_RECIPIENT);
-        assertThat(NotificationService.resolveErrorCode(NotificationErrorCode.SEND_FAILED))
-                .isEqualTo(ErrorCode.NOTIFICATION_SEND_FAILED);
+        assertThat(error.getCode()).isEqualTo(NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_FOUND.code());
     }
 
     @Test

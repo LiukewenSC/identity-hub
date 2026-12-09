@@ -11,9 +11,7 @@ import com.cu.sso.server.admin.application.schema.ApplicationPluginConfigSchemaC
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
-import com.cu.sso.server.admin.pluginconfig.PluginConfigValidationException;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.ApplicationPluginInstance;
 import com.cu.sso.server.repository.ApplicationPluginInstanceRepository;
 import java.util.Comparator;
@@ -24,6 +22,8 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
+import com.cu.sso.server.exception.ApplicationInstanceErrors;
+import com.cu.sso.server.exception.CommonErrors;
 
 /**
  * 应用插件实例管理服务：插件目录、实例 CRUD、启用/禁用、默认应用与 schema 驱动的配置校验。
@@ -94,7 +94,7 @@ public class ApplicationPluginInstanceAdminService {
     @Transactional
     public ApplicationPluginInstanceDetail create(CreateApplicationPluginInstanceRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
 
         String instanceId = requireInstanceId(request.applicationPluginInstanceId());
@@ -104,16 +104,16 @@ public class ApplicationPluginInstanceAdminService {
         boolean enabled = request.enabled() == null || request.enabled();
         boolean defaultApplication = Boolean.TRUE.equals(request.defaultApplication());
         if (defaultApplication && !enabled) {
-            throw new BusinessException(ErrorCode.APPLICATION_PLUGIN_INSTANCE_DISABLED,
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_DISABLED,
                     "defaultApplication: INSTANCE_DISABLED");
         }
 
         if (instanceRepository.existsByApplicationPluginInstanceId(instanceId)) {
-            throw new BusinessException(ErrorCode.APPLICATION_PLUGIN_INSTANCE_ALREADY_EXISTS,
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_ALREADY_EXISTS,
                     "applicationPluginInstanceId: ALREADY_EXISTS");
         }
         if (instanceRepository.existsByApplicationPluginIdAndKey(pluginId, instanceKey)) {
-            throw new BusinessException(ErrorCode.APPLICATION_PLUGIN_INSTANCE_ALREADY_EXISTS,
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_ALREADY_EXISTS,
                     "applicationPluginInstanceKey: ALREADY_EXISTS");
         }
 
@@ -149,7 +149,7 @@ public class ApplicationPluginInstanceAdminService {
     public ApplicationPluginInstanceDetail update(String instanceId,
                                                   UpdateApplicationPluginInstanceRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
         ApplicationPluginInstance instance = load(instanceId);
 
@@ -192,7 +192,7 @@ public class ApplicationPluginInstanceAdminService {
     @Transactional
     public ApplicationPluginInstanceSummary setEnabled(String instanceId, Boolean enabled) {
         if (enabled == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "enabled: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "enabled: REQUIRED");
         }
         ApplicationPluginInstance instance = load(instanceId);
         instanceRepository.updateEnabled(instance.getApplicationPluginInstanceId(), enabled);
@@ -208,12 +208,12 @@ public class ApplicationPluginInstanceAdminService {
     @Transactional
     public ApplicationPluginInstanceSummary setDefault(String instanceId, Boolean defaultApplication) {
         if (defaultApplication == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "defaultApplication: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "defaultApplication: REQUIRED");
         }
         ApplicationPluginInstance instance = load(instanceId);
         if (defaultApplication) {
             if (!instance.isEnabled()) {
-                throw new BusinessException(ErrorCode.APPLICATION_PLUGIN_INSTANCE_DISABLED,
+                throw new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_DISABLED,
                         "defaultApplication: INSTANCE_DISABLED");
             }
             instanceRepository.clearDefault();
@@ -233,7 +233,7 @@ public class ApplicationPluginInstanceAdminService {
     /** 懒加载实例；不存在统一映射为 APPLICATION_PLUGIN_INSTANCE_NOT_FOUND。 */
     private ApplicationPluginInstance load(String instanceId) {
         return instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled(instanceId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_PLUGIN_INSTANCE_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_NOT_FOUND));
     }
 
     private ApplicationPluginInstanceSummary toSummary(ApplicationPluginInstance instance) {
@@ -266,7 +266,7 @@ public class ApplicationPluginInstanceAdminService {
                 secretStates = configCodec.secretStates(
                         descriptor.schema(), instance.getApplicationPluginAttributes());
             } catch (IllegalArgumentException e) {
-                throw new BusinessException(ErrorCode.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
+                throw new BusinessException(ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
             }
         }
 
@@ -285,13 +285,12 @@ public class ApplicationPluginInstanceAdminService {
 
     private ObjectNode buildForCreate(PluginConfigSchema schema, Map<String, Object> configValues) {
         try {
-            return configCodec.buildForCreate(schema, configValues);
-        } catch (PluginConfigValidationException e) {
-            throw fieldError(e.getField(), e.getError());
+            return configCodec.buildForCreate(schema, configValues,
+                    ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG);
         } catch (IllegalArgumentException e) {
-            throw new BusinessException(ErrorCode.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
+            throw new BusinessException(ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
         } catch (IllegalStateException e) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, e.getMessage());
+            throw new BusinessException(CommonErrors.INTERNAL_ERROR, e.getMessage());
         }
     }
 
@@ -299,13 +298,12 @@ public class ApplicationPluginInstanceAdminService {
                                       String existingAttributes,
                                       Map<String, Object> configValues) {
         try {
-            return configCodec.mergeForUpdate(schema, existingAttributes, configValues);
-        } catch (PluginConfigValidationException e) {
-            throw fieldError(e.getField(), e.getError());
+            return configCodec.mergeForUpdate(schema, existingAttributes, configValues,
+                    ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG);
         } catch (IllegalArgumentException e) {
-            throw new BusinessException(ErrorCode.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
+            throw new BusinessException(ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
         } catch (IllegalStateException e) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, e.getMessage());
+            throw new BusinessException(CommonErrors.INTERNAL_ERROR, e.getMessage());
         }
     }
 
@@ -319,7 +317,7 @@ public class ApplicationPluginInstanceAdminService {
 
     private String requireInstanceId(String instanceId) {
         if (instanceId == null || !INSTANCE_ID_PATTERN.matcher(instanceId).matches()) {
-            throw new BusinessException(ErrorCode.INVALID_APPLICATION_PLUGIN_INSTANCE_ID,
+            throw new BusinessException(ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_ID,
                     "applicationPluginInstanceId: INVALID");
         }
         return instanceId;
@@ -327,10 +325,10 @@ public class ApplicationPluginInstanceAdminService {
 
     private String requirePluginId(String pluginId) {
         if (pluginId == null || pluginId.isBlank()) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "applicationPluginId: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "applicationPluginId: REQUIRED");
         }
         if (pluginRegistry.findByApplicationPluginId(pluginId).isEmpty()) {
-            throw new BusinessException(ErrorCode.APPLICATION_PLUGIN_NOT_FOUND,
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_NOT_FOUND,
                     "applicationPluginId: PLUGIN_NOT_LOADED");
         }
         return pluginId;
@@ -355,7 +353,7 @@ public class ApplicationPluginInstanceAdminService {
     }
 
     private BusinessException fieldError(String field, String error) {
-        return new BusinessException(ErrorCode.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG,
+        return new BusinessException(ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG,
                 field + ": " + error);
     }
 }

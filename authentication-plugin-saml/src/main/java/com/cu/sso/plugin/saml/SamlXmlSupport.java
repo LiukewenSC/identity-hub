@@ -1,7 +1,6 @@
 package com.cu.sso.plugin.saml;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.opensaml.core.xml.XMLObject;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
 import org.opensaml.core.xml.io.Marshaller;
@@ -102,7 +101,7 @@ public final class SamlXmlSupport {
         }
     }
 
-    private static AuthenticationPluginException invalidResponse() {
-        return new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "SAML_INVALID_RESPONSE");
+    private static AuthenticationException invalidResponse() {
+        return AuthenticationException.failed(SamlPluginErrors.SAML_INVALID_RESPONSE);
     }
 }

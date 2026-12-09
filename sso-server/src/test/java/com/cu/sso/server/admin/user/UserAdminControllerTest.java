@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import com.cu.sso.user.directory.UserErrors;
 
 /**
  * 验证用户管理接口的参数、错误映射、密码不回声和状态变更会话失效。
@@ -96,7 +97,7 @@ class UserAdminControllerTest {
     @Test
     void mapsDuplicateUserConflict() throws Exception {
         when(userManagement.createUser(any())).thenThrow(new UserDirectoryException(
-                UserDirectoryException.Code.USER_ALREADY_EXISTS, "employeeNo", "employeeNo already exists"));
+                UserErrors.USER_ALREADY_EXISTS, "employeeNo", "employeeNo already exists"));
 
         mvc.perform(post("/api/admin/v1/users")
                         .contentType(MediaType.APPLICATION_JSON)

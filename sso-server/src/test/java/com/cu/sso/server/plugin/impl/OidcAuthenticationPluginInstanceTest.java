@@ -128,9 +128,7 @@ class OidcAuthenticationPluginInstanceTest {
         AuthResult resultA = handleCallback(authA, locationA);
         AuthResult resultB = handleCallback(authB, locationB);
 
-        assertThat(resultA.isSuccess()).isTrue();
         assertThat(resultA.getUsername()).isEqualTo("admin");
-        assertThat(resultB.isSuccess()).isTrue();
         assertThat(resultB.getUsername()).isEqualTo("user1");
         assertThat(resultA.getUserId()).isEqualTo(1L);
         assertThat(resultA.getEmployeeNo()).isEqualTo("E0001");

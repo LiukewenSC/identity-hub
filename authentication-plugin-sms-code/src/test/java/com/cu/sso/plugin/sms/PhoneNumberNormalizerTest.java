@@ -1,6 +1,6 @@
 package com.cu.sso.plugin.sms;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,9 +30,9 @@ class PhoneNumberNormalizerTest {
                 "1390000000a", "+1 415 555 2671"}) {
             assertThat(normalizer.isValid(raw, "CN")).isFalse();
             assertThatThrownBy(() -> normalizer.normalize(raw, "CN"))
-                    .isInstanceOf(AuthenticationPluginException.class)
-                    .extracting("wireCode")
-                    .isEqualTo("INVALID_PHONE_NUMBER");
+                    .isInstanceOf(AuthenticationException.class)
+                    .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
+                            .isEqualTo("INVALID_PHONE_NUMBER"));
         }
     }
 

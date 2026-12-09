@@ -5,7 +5,7 @@ import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import org.junit.jupiter.api.BeforeAll;
@@ -80,10 +80,10 @@ class SamlPluginTest {
     void resolveTraceIdRejectsMissingOrMismatchedCookie() {
         assertThatThrownBy(() -> plugin.resolveTraceId(request(
                 Map.of("RelayState", "relay-1"), Map.of())))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
         assertThatThrownBy(() -> plugin.resolveTraceId(request(
                 Map.of("RelayState", "relay-1"), Map.of("saml_relay_state", "other"))))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
         verify(contextStore, never()).findByState(any());
     }
 
@@ -93,7 +93,7 @@ class SamlPluginTest {
 
         assertThatThrownBy(() -> plugin.resolveTraceId(request(
                 Map.of("RelayState", "relay-1"), Map.of("saml_relay_state", "relay-1"))))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     @Test
@@ -115,7 +115,6 @@ class SamlPluginTest {
                 "RelayState", "relay-1", "SAMLResponse", "response"),
                 Map.of("saml_relay_state", "relay-1")), traceView("trace-1"));
 
-        assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
         assertThat(result.getUserId()).isEqualTo(1L);
         assertThat(result.getEmployeeNo()).isEqualTo("E0001");
@@ -165,7 +164,7 @@ class SamlPluginTest {
         assertThatThrownBy(() -> plugin.evaluateCallback(request(Map.of(
                 "RelayState", "relay-1", "SAMLResponse", "response"),
                 Map.of("saml_relay_state", "relay-1")), traceView("trace-1")))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     @Test
@@ -175,7 +174,7 @@ class SamlPluginTest {
         assertThatThrownBy(() -> plugin.evaluateCallback(request(Map.of(
                 "RelayState", "relay-1", "SAMLResponse", "response"),
                 Map.of("saml_relay_state", "relay-1")), traceView("trace-1")))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
         verify(responseParser, never()).parse(any());
     }
 
@@ -185,7 +184,7 @@ class SamlPluginTest {
 
         assertThatThrownBy(() -> plugin.evaluateCallback(request(Map.of(
                 "RelayState", "relay-1"), Map.of("saml_relay_state", "relay-1")), traceView("trace-1")))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
         verify(responseParser, never()).parse(any());
     }
 
@@ -236,7 +235,6 @@ class SamlPluginTest {
                 "RelayState", "relay-1", "SAMLResponse", encoded),
                 Map.of("saml_relay_state", "relay-1")), traceView("trace-1"));
 
-        assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
         assertThat(result.getDisplayName()).isEqualTo("Administrator");
         assertThat(store.findByState("relay-1")).isEmpty();
@@ -244,7 +242,7 @@ class SamlPluginTest {
         assertThatThrownBy(() -> realPlugin.evaluateCallback(request(Map.of(
                 "RelayState", "relay-1", "SAMLResponse", encoded),
                 Map.of("saml_relay_state", "relay-1")), traceView("trace-1")))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     private RedirectCallbackRequest request(Map<String, String> parameters, Map<String, String> cookies) {

@@ -1,6 +1,7 @@
 package com.cu.sso.server.filter;
 
-import com.cu.sso.server.exception.ErrorCode;
+import com.cu.sso.server.exception.AuthorizationException;
+import com.cu.sso.server.exception.CommonErrors;
 import com.cu.sso.server.service.impl.SessionCookieManager;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -14,8 +15,8 @@ import java.io.IOException;
 
 /**
  * CSRF 校验过滤器：非安全方法且未豁免的请求，必须携带与 cookie 一致的
- * __csrf_token 查询参数，否则返回 403 JSON。过滤器顺序为 20
- * （在请求体缓存过滤器之后执行）。
+ * __csrf_token 查询参数，否则抛出权限异常。失败由 FilterExceptionBridge
+ * 交给 GlobalExceptionHandler 统一输出 ApiResult。
  *
  * @author kewen
  * @since 2026-09-25
@@ -61,7 +62,7 @@ public class CsrfFilter extends OncePerRequestFilter {
         return false;
     }
 
-    /** 比对查询参数与 cookie 中的 CSRF 令牌，不一致时直接输出 403 JSON。 */
+    /** 比对查询参数与 cookie 中的 CSRF 令牌，不一致时抛出权限异常。 */
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
@@ -72,11 +73,7 @@ public class CsrfFilter extends OncePerRequestFilter {
 
         if (cookieToken == null || paramToken == null || !cookieToken.equals(paramToken)) {
             // 在进入控制器前阻断请求，避免任何登录状态因伪造跨站写操作而被修改。
-            response.setStatus(403);
-            response.setContentType("application/json;charset=UTF-8");
-            response.getWriter().write("{\"success\":false,\"code\":\"" + ErrorCode.INVALID_CSRF_TOKEN.getCode()
-                    + "\",\"message\":\"" + ErrorCode.INVALID_CSRF_TOKEN.getMessage() + "\"}");
-            return;
+            throw new AuthorizationException(CommonErrors.INVALID_CSRF_TOKEN, "CSRF token mismatch");
         }
 
         // 校验通过才继续执行后续过滤器与控制器。

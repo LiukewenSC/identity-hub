@@ -1,53 +1,33 @@
 package com.cu.sso.user.directory;
 
+import com.cu.sso.core.exception.ErrorCategory;
+import com.cu.sso.core.exception.ErrorDefinition;
+import com.cu.sso.core.exception.IdentityHubException;
+
 /**
- * 用户目录管理异常：携带稳定的错误类型和字段名，由宿主映射为管理 API 错误。
+ * 用户目录管理异常：携带稳定错误定义和字段名，由宿主统一转换为管理 API 错误。
  *
  * @author kewen
  * @since 2026-12-08
  */
-public final class UserDirectoryException extends RuntimeException {
+public final class UserDirectoryException extends IdentityHubException {
 
-    /** 稳定错误类型。 */
-    public enum Code {
-        /** 用户不存在。 */
-        USER_NOT_FOUND,
-        /** 工号、用户名、邮箱或手机号冲突。 */
-        USER_ALREADY_EXISTS,
-        /** 部门不存在。 */
-        DEPARTMENT_NOT_FOUND,
-        /** 部门编码或同级名称冲突。 */
-        DEPARTMENT_ALREADY_EXISTS,
-        /** 部门仍有子部门。 */
-        DEPARTMENT_HAS_CHILDREN,
-        /** 部门仍有关联用户。 */
-        DEPARTMENT_HAS_USERS,
-        /** 主部门缺失或不在提交的部门集合中。 */
-        INVALID_PRIMARY_DEPARTMENT,
-        /** 同一用户重复提交同一部门。 */
-        DUPLICATE_DEPARTMENT_ASSIGNMENT,
-        /** 移动部门会形成环。 */
-        DEPARTMENT_CYCLE,
-        /** 根部门不允许移动、归档或修改编码。 */
-        ROOT_DEPARTMENT_IMMUTABLE,
-        /** 普通字段校验失败。 */
-        INVALID_FIELD
-    }
-
-    private final Code code;
-
+    /** 出错字段；非字段级错误时为 null。 */
     private final String field;
 
-    public UserDirectoryException(Code code, String field, String message) {
-        super(message);
-        this.code = code;
+    /**
+     * 使用错误定义、字段名与诊断消息构造异常。
+     *
+     * @param definition 稳定错误定义
+     * @param field      出错字段
+     * @param message    诊断消息
+     */
+    public UserDirectoryException(ErrorDefinition definition, String field, String message) {
+        super(definition, ErrorCategory.BUSINESS, message);
         this.field = field;
     }
 
-    public Code getCode() {
-        return code;
-    }
-
+    /** 返回出错字段；非字段级错误时返回 null。 */
     public String getField() {
         return field;
     }

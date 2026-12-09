@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.oidc;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -39,7 +39,7 @@ public final class OidcPluginConfig {
      *
      * @param json 实例 attributes 中的 JSON 配置
      * @return 校验后的不可变配置
-     * @throws AuthenticationPluginException 必填字段缺失或格式非法时抛出
+     * @throws AuthenticationException 必填字段缺失或格式非法时抛出
      */
     public static OidcPluginConfig fromJson(String json) {
         try {
@@ -50,17 +50,17 @@ public final class OidcPluginConfig {
             String redirectUri = requiredText(node, "redirectUri");
             List<String> scopes = parseScopes(node.get("scopes"));
             return new OidcPluginConfig(issuer, clientId, clientSecret, redirectUri, scopes);
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
-            throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
+            throw invalidConfig();
         }
     }
 
     private static String requiredText(JsonNode node, String field) {
         JsonNode value = node.get(field);
         if (value == null || !value.isString() || value.asString().isBlank()) {
-            throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
+            throw invalidConfig();
         }
         return value.asString();
     }
@@ -70,16 +70,21 @@ public final class OidcPluginConfig {
             return DEFAULT_SCOPES;
         }
         if (!node.isArray()) {
-            throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
+            throw invalidConfig();
         }
         List<String> scopes = new ArrayList<>();
         node.forEach(value -> {
             if (!value.isString() || value.asString().isBlank()) {
-                throw new AuthenticationPluginException(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, "INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
+                throw invalidConfig();
             }
             scopes.add(value.asString());
         });
         return scopes.isEmpty() ? DEFAULT_SCOPES : scopes;
+    }
+
+    private static AuthenticationException invalidConfig() {
+        return AuthenticationException.config(
+                AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
     }
 
     public String getIssuer() {

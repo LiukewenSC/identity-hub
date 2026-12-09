@@ -1,6 +1,6 @@
 package com.cu.sso.plugin.email;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -120,8 +120,8 @@ class EmailCodePluginConfigTest {
 
     private void assertInvalid(String json) {
         assertThatThrownBy(() -> EmailCodePluginConfig.fromJson(json))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG");
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
+                        .isEqualTo("INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG"));
     }
 }

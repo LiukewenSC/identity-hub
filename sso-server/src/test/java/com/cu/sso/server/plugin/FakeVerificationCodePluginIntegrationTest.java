@@ -1,6 +1,8 @@
 package com.cu.sso.server.plugin;
 
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthCredential;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
@@ -38,6 +40,7 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 
 /**
  * 验证验证码型插件无需修改主流程即可完成发送、校验、轨迹回填与会话建立。
@@ -102,7 +105,7 @@ class FakeVerificationCodePluginIntegrationTest {
         AuthResult verified = completionService.completeCredential(
                 fakePlugin, auth, begin.getTraceId(),
                 AuthCredential.verificationCode("user@example.com", "123456"));
-        assertThat(verified.isSuccess()).isTrue();
+        assertThat(verified.getUsername()).isEqualTo("admin");
         AuthTrace authenticated = authTraceStore.findById(begin.getTraceId()).orElseThrow().value();
         assertThat(authenticated.getStatus()).isEqualTo(TraceStatus.AUTHENTICATED);
         assertThat(authenticated.isAuthSuccess()).isTrue();
@@ -167,8 +170,7 @@ class FakeVerificationCodePluginIntegrationTest {
             if ("123456".equals(request.getCode())) {
                 return AuthResult.success("admin", 1L, "E0001", "Administrator");
             }
-            return AuthResult.failure(com.cu.sso.plugin.core.model.PluginErrorCode.VERIFICATION_CODE_INVALID,
-                    "Invalid code");
+            throw AuthenticationException.failed(AuthenticationPluginErrors.VERIFICATION_CODE_INVALID);
         }
     }
 }

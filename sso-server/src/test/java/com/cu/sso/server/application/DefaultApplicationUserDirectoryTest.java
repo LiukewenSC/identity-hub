@@ -12,6 +12,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.cu.sso.user.directory.UserErrors;
 
 /**
  * 验证应用插件用户视图只包含声明所需字段和部门编码。
@@ -45,7 +46,7 @@ class DefaultApplicationUserDirectoryTest {
     void returnsEmptyForUnknownOrInvalidId() {
         UserManagement userManagement = mock(UserManagement.class);
         when(userManagement.getUser(999L)).thenThrow(new UserDirectoryException(
-                UserDirectoryException.Code.USER_NOT_FOUND, "id", "user not found"));
+                UserErrors.USER_NOT_FOUND, "id", "user not found"));
         DefaultApplicationUserDirectory directory = new DefaultApplicationUserDirectory(userManagement);
 
         assertThat(directory.findByUserId(999L)).isEmpty();

@@ -1,5 +1,7 @@
 package com.cu.sso.plugin.password;
 
+import com.cu.sso.core.exception.ErrorCategory;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
@@ -16,6 +18,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -53,7 +56,6 @@ class PasswordPluginTest {
 
         AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
 
-        assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
         assertThat(result.getUserId()).isEqualTo(USER_ID);
         assertThat(result.getEmployeeNo()).isEqualTo(EMPLOYEE_NO);
@@ -67,20 +69,21 @@ class PasswordPluginTest {
         when(credentialStore.findByUserId(USER_ID))
                 .thenReturn(Optional.of(new PasswordCredential(USER_ID, ADMIN_HASH, true)));
 
-        AuthResult result = plugin.authenticate(request("admin", "wrong"), traceView());
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "wrong"), traceView()));
 
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("USER_ERROR_PASSWORD");
+        assertThat(error.getCode()).isEqualTo("USER_ERROR_PASSWORD");
+        assertThat(error.getCategory()).isEqualTo(ErrorCategory.AUTHENTICATION);
     }
 
     @Test
     void rejectsMissingUser() {
         when(userDirectory.findByUsername("missing")).thenReturn(Optional.empty());
 
-        AuthResult result = plugin.authenticate(request("missing", "admin123"), traceView());
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("missing", "admin123"), traceView()));
 
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("USER_NOT_FOUND");
+        assertThat(error.getCode()).isEqualTo("USER_NOT_FOUND");
         verifyNoInteractions(credentialStore);
     }
 
@@ -88,9 +91,10 @@ class PasswordPluginTest {
     void rejectsLockedAccountWithoutReadingCredential() {
         when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, true, false)));
 
-        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
 
-        assertThat(result.getErrorCode()).isEqualTo("USER_IS_LOCKED");
+        assertThat(error.getCode()).isEqualTo("USER_IS_LOCKED");
         verify(credentialStore, never()).findByUserId(USER_ID);
     }
 
@@ -98,18 +102,20 @@ class PasswordPluginTest {
     void rejectsDisabledAccount() {
         when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(false, false, false)));
 
-        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
 
-        assertThat(result.getErrorCode()).isEqualTo("USER_IS_NOT_ENABLED");
+        assertThat(error.getCode()).isEqualTo("USER_IS_NOT_ENABLED");
     }
 
     @Test
     void rejectsArchivedAccount() {
         when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, false, true)));
 
-        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
 
-        assertThat(result.getErrorCode()).isEqualTo("USER_IS_ARCHIVED");
+        assertThat(error.getCode()).isEqualTo("USER_IS_ARCHIVED");
     }
 
     @Test
@@ -117,9 +123,10 @@ class PasswordPluginTest {
         when(userDirectory.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
         when(credentialStore.findByUserId(USER_ID)).thenReturn(Optional.empty());
 
-        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
 
-        assertThat(result.getErrorCode()).isEqualTo("USER_CREDENTIAL_DISABLED");
+        assertThat(error.getCode()).isEqualTo("USER_CREDENTIAL_DISABLED");
     }
 
     @Test
@@ -128,10 +135,10 @@ class PasswordPluginTest {
         when(credentialStore.findByUserId(USER_ID))
                 .thenReturn(Optional.of(new PasswordCredential(USER_ID, ADMIN_HASH, false)));
 
-        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
 
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("USER_CREDENTIAL_DISABLED");
+        assertThat(error.getCode()).isEqualTo("USER_CREDENTIAL_DISABLED");
     }
 
     @Test

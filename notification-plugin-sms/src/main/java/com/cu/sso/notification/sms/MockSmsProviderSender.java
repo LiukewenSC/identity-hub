@@ -1,6 +1,6 @@
 package com.cu.sso.notification.sms;
 
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 
 import java.io.IOException;
@@ -51,7 +51,7 @@ public class MockSmsProviderSender implements SmsProviderSender {
             Files.writeString(outboxDir.resolve(fileName), body, StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch (IOException e) {
-            throw new NotificationPluginException(NotificationErrorCode.SEND_FAILED);
+            throw NotificationPluginException.sendFailed(NotificationPluginErrors.SEND_FAILED);
         }
     }
 

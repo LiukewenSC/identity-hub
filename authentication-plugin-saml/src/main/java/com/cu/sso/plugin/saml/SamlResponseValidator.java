@@ -1,7 +1,8 @@
 package com.cu.sso.plugin.saml;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.core.exception.ErrorDefinition;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.Audience;
 import org.opensaml.saml.saml2.core.AudienceRestriction;
@@ -35,7 +36,7 @@ public class SamlResponseValidator {
      * @param config    当前认证源实例配置
      * @param requestId 发起登录时生成的 AuthnRequest ID
      * @return 通过协议校验的断言
-     * @throws AuthenticationPluginException 任一协议约束不满足时抛出
+     * @throws AuthenticationException 任一协议约束不满足时抛出
      */
     public Assertion validate(Response response, SamlPluginConfig config, String requestId) {
         requireSuccessStatus(response);
@@ -139,11 +140,11 @@ public class SamlResponseValidator {
         }
     }
 
-    private AuthenticationPluginException invalidState() {
-        return new AuthenticationPluginException(PluginErrorCode.INVALID_PROTOCOL_STATE);
+    private AuthenticationException invalidState() {
+        return AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_PROTOCOL_STATE);
     }
 
-    private AuthenticationPluginException invalidResponse(String wireCode) {
-        return new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, wireCode);
+    private AuthenticationException invalidResponse(String wireCode) {
+        return AuthenticationException.failed(new ErrorDefinition(wireCode, "Invalid SAML response"));
     }
 }

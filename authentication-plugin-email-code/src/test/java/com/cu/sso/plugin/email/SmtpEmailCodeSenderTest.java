@@ -1,6 +1,6 @@
 package com.cu.sso.plugin.email;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import jakarta.mail.Address;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
@@ -89,9 +89,9 @@ class SmtpEmailCodeSenderTest {
 
         assertThatThrownBy(() -> sender.send(config,
                 new EmailCodeMessage("user@example.com", "code", "123456")))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("EMAIL_SEND_FAILED");
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
+                        .isEqualTo("EMAIL_SEND_FAILED"));
     }
 
     private EmailCodePluginConfig config(String json) {

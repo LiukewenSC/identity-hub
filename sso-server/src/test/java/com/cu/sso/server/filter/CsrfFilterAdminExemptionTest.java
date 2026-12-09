@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CsrfFilterAdminExemptionTest {
 
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new TestController())
-            .addFilters(new CsrfFilter(new SessionCookieManager()))
+            .addFilters(FilterTestSupport.bridge(), new CsrfFilter(new SessionCookieManager()))
             .build();
 
     @Test

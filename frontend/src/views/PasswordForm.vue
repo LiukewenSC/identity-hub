@@ -83,8 +83,8 @@ async function onSubmit() {
   error.value = ''
 
   try {
-    // 1. 通过统一凭据端点校验密码
-    const valRes = await authenticate({
+    // 1. 通过统一凭据端点校验密码；失败由 axios 错误路径统一处理。
+    await authenticate({
       traceId,
       credential: {
         type: 'password',
@@ -95,13 +95,6 @@ async function onSubmit() {
       },
       authenticationPluginInstanceId
     })
-
-    const valData = valRes.data
-    if (valData && valData.success === false) {
-      error.value = valData.message || 'Authentication failed'
-      submitting.value = false
-      return
-    }
 
     // 2. 完成第一步认证
     const loginStateId = getLoginStateId()

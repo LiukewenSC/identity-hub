@@ -9,7 +9,6 @@ import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
 import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.LoginStage;
 import com.cu.sso.server.model.LoginState;
 import com.cu.sso.server.service.LoginInitResult;
@@ -22,6 +21,8 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import com.cu.sso.server.exception.ApplicationInstanceErrors;
+import com.cu.sso.server.exception.LoginErrors;
 
 /**
  * 通用应用授权编排：按插件标识分发授权请求，创建登录态，
@@ -83,12 +84,12 @@ public class ApplicationAuthorizationService {
 
         // 2. 按路径中的插件标识取插件，未注册直接拒绝。
         ApplicationPlugin plugin = applicationPluginRegistry.findByApplicationPluginId(applicationPluginId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.APPLICATION_PLUGIN_NOT_FOUND,
+                .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_NOT_FOUND,
                         "Application plugin not found: " + applicationPluginId));
 
         // 3. 由插件描述如何从请求中定位应用（OAuth2/OIDC 用 client_id）。
         ApplicationPluginInstanceView application = plugin.resolveApplication(applicationRegistry, parameters)
-                .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND,
+                .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APP_NOT_FOUND,
                         "Application not found for plugin: " + applicationPluginId));
 
         // 4. 插件校验 response_type/redirect_uri/nonce 等协议参数。
@@ -105,18 +106,18 @@ public class ApplicationAuthorizationService {
 
         // 7. 已有会话快速路径：重新加载登录态与应用，确保应用未被停用或删除。
         CacheEntry<LoginState> entry = loginStateStore.findById(initResult.getLoginStateId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_LOGIN_STATE));
+                .orElseThrow(() -> new BusinessException(LoginErrors.INVALID_LOGIN_STATE));
         LoginState loginState = entry.value();
         ApplicationPluginInstanceView currentApplication = applicationRegistry
                 .findByApplicationPluginInstanceId(loginState.getApplicationPluginInstanceId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.APP_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APP_NOT_FOUND));
 
         // 8. 插件签发协议凭据并生成 CSRD；登录态以 CAS 一次性结束。
         ApplicationSessionView sessionView = sessionViewFactory.from(loginState, currentApplication);
         CrossSiteRedirectDirective csrd = plugin.finishAuthorization(sessionView);
         loginState.setStage(LoginStage.FINISHED);
         if (!loginStateStore.replace(loginState, entry.revision())) {
-            throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
         }
         // 快速路径同样要清理浏览器绑定，避免 Cookie 与绑定缓存残留到 TTL。
         loginStateBindingService.clear(loginState, response);

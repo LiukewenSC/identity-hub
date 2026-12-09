@@ -1,6 +1,6 @@
 package com.cu.sso.notification.email;
 
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.UserNotificationMessage;
 import jakarta.mail.internet.InternetAddress;
@@ -47,7 +47,7 @@ public class SmtpEmailNotificationSender implements EmailNotificationSender {
             throw e;
         } catch (Exception e) {
             // 不把 SMTP 主机、账号、密码、收件人或邮件正文带进异常消息。
-            throw new NotificationPluginException(NotificationErrorCode.SEND_FAILED);
+            throw NotificationPluginException.sendFailed(NotificationPluginErrors.SEND_FAILED);
         }
     }
 

@@ -1,7 +1,6 @@
 package com.cu.sso.plugin.saml;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -74,9 +73,9 @@ class SamlPluginConfigTest {
 
     private void assertConfigError(String json) {
         assertThatThrownBy(() -> SamlPluginConfig.fromJson(json))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .satisfies(error -> assertThat(((AuthenticationPluginException) error).getErrorCode())
-                        .isEqualTo(PluginErrorCode.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG));
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
+                        .isEqualTo("INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG"));
     }
 
     private String json(String certificate, String nameIdFormat, String displayNameAttribute) {

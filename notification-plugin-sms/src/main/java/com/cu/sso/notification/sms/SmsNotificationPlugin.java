@@ -1,7 +1,7 @@
 package com.cu.sso.notification.sms;
 
 import com.cu.sso.notification.core.UserNotificationPlugin;
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
 import com.cu.sso.notification.core.model.UserNotificationMessage;
@@ -56,7 +56,7 @@ public class SmsNotificationPlugin implements UserNotificationPlugin {
         SmsNotificationConfig config = SmsNotificationConfig.fromJson(instance.getAttributes());
         SmsProviderSender sender = sendersByProvider.get(config.getProvider());
         if (sender == null) {
-            throw new NotificationPluginException(NotificationErrorCode.INVALID_CONFIG);
+            throw NotificationPluginException.invalidConfig(NotificationPluginErrors.INVALID_CONFIG);
         }
 
         String phone = phoneNumberNormalizer.normalize(message.recipient(), config.getPhoneRegion());

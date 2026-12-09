@@ -2,7 +2,7 @@ package com.cu.sso.plugin.saml;
 
 import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -41,7 +41,7 @@ class SamlIdentityExtractorTest {
         Assertion assertion = assertion(false);
 
         assertThatThrownBy(() -> extractor.extractNameId(assertion))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     @Test
@@ -59,7 +59,7 @@ class SamlIdentityExtractorTest {
         when(resolver.resolve(instanceView, "missing")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> extractor.resolveLocalUser(instanceView, "missing", resolver))
-                .isInstanceOf(AuthenticationPluginException.class);
+                .isInstanceOf(AuthenticationException.class);
     }
 
     private Assertion assertion(boolean includeNameId) {

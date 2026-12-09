@@ -3,7 +3,7 @@ package com.cu.sso.plugin.sms;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
@@ -55,9 +55,9 @@ class MockSmsCodeSenderTest {
 
         assertThatThrownBy(() -> sender.send(config(), new SmsCodeMessage(
                 "13900000003", "123456", 1300L, "trace-1", "body")))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("SMS_SEND_FAILED");
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
+                        .isEqualTo("SMS_SEND_FAILED"));
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.cu.sso.plugin.saml;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,7 +17,7 @@ class SamlPluginSensitiveDataTest {
                 """.formatted(sensitive);
 
         assertThatThrownBy(() -> SamlPluginConfig.fromJson(json))
-                .isInstanceOf(AuthenticationPluginException.class)
+                .isInstanceOf(AuthenticationException.class)
                 .satisfies(error -> assertThat(error.getMessage()).doesNotContain(sensitive));
     }
 
@@ -26,7 +26,7 @@ class SamlPluginSensitiveDataTest {
         String sensitive = "SENSITIVE-SAML-RESPONSE-MATERIAL";
 
         assertThatThrownBy(() -> new SamlResponseParser().parse(sensitive))
-                .isInstanceOf(AuthenticationPluginException.class)
+                .isInstanceOf(AuthenticationException.class)
                 .satisfies(error -> assertThat(error.getMessage()).doesNotContain(sensitive));
     }
 }

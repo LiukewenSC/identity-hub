@@ -6,9 +6,9 @@ import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.Response;
@@ -155,11 +155,11 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
         return contextStore.findByState(relayState).orElseThrow(this::invalidState);
     }
 
-    private AuthenticationPluginException invalidState() {
-        return new AuthenticationPluginException(PluginErrorCode.INVALID_PROTOCOL_STATE);
+    private AuthenticationException invalidState() {
+        return AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_PROTOCOL_STATE);
     }
 
-    private AuthenticationPluginException invalidResponse() {
-        return new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "SAML_INVALID_RESPONSE");
+    private AuthenticationException invalidResponse() {
+        return AuthenticationException.failed(SamlPluginErrors.SAML_INVALID_RESPONSE);
     }
 }

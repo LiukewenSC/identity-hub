@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.email;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
@@ -42,11 +42,11 @@ public class SmtpEmailCodeSender implements EmailCodeSender {
             helper.setSubject(message.subject());
             helper.setText(message.body(), false);
             sender.send(mimeMessage);
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
             // 不把 SMTP 主机、账号、密码或邮件正文带进异常消息。
-            throw new AuthenticationPluginException(PluginErrorCode.EMAIL_SEND_FAILED, "EMAIL_SEND_FAILED");
+            throw AuthenticationException.channelFailure(AuthenticationPluginErrors.EMAIL_SEND_FAILED);
         }
     }
 

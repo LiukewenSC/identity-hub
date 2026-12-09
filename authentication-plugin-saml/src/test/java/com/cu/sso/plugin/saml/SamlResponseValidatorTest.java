@@ -1,7 +1,7 @@
 package com.cu.sso.plugin.saml;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.core.exception.ErrorCategory;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.opensaml.saml.saml2.core.Assertion;
@@ -69,9 +69,13 @@ class SamlResponseValidatorTest {
     @Test
     void rejectsWrongResponseInResponseToAsProtocolState() {
         assertThatThrownBy(() -> validate(options -> options.inResponseTo = "_other-request"))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .satisfies(error -> assertThat(((AuthenticationPluginException) error).getErrorCode())
-                        .isEqualTo(PluginErrorCode.INVALID_PROTOCOL_STATE));
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> {
+                    assertThat(((AuthenticationException) error).getCode())
+                            .isEqualTo("INVALID_PROTOCOL_STATE");
+                    assertThat(((AuthenticationException) error).getCategory())
+                            .isEqualTo(ErrorCategory.USAGE);
+                });
     }
 
     @Test
@@ -99,8 +103,8 @@ class SamlResponseValidatorTest {
 
     private void assertInvalid(Consumer<SamlTestSupport.ResponseOptions> customizer) {
         assertThatThrownBy(() -> validate(customizer))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .satisfies(error -> assertThat(((AuthenticationPluginException) error).getErrorCode())
-                        .isEqualTo(PluginErrorCode.AUTHENTICATION_FAILED));
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> assertThat(((AuthenticationException) error).getCategory())
+                        .isEqualTo(ErrorCategory.AUTHENTICATION));
     }
 }

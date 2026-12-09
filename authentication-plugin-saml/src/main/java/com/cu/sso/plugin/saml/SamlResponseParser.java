@@ -1,7 +1,6 @@
 package com.cu.sso.plugin.saml;
 
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
 import org.opensaml.core.xml.io.Unmarshaller;
 import org.opensaml.core.xml.io.UnmarshallerFactory;
@@ -21,7 +20,7 @@ public class SamlResponseParser {
      *
      * @param samlResponse POST 表单中的 Base64 编码响应
      * @return 反序列化后的 SAML Response
-     * @throws AuthenticationPluginException 响应为空、XML 非法或结构不是 SAMLResponse 时抛出
+     * @throws AuthenticationException 响应为空、XML 非法或结构不是 SAMLResponse 时抛出
      */
     public Response parse(String samlResponse) {
         if (samlResponse == null || samlResponse.isBlank()) {
@@ -42,14 +41,14 @@ public class SamlResponseParser {
                 throw invalidResponse();
             }
             return response;
-        } catch (AuthenticationPluginException e) {
+        } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
             throw invalidResponse();
         }
     }
 
-    private AuthenticationPluginException invalidResponse() {
-        return new AuthenticationPluginException(PluginErrorCode.AUTHENTICATION_FAILED, "SAML_INVALID_RESPONSE");
+    private AuthenticationException invalidResponse() {
+        return AuthenticationException.failed(SamlPluginErrors.SAML_INVALID_RESPONSE);
     }
 }

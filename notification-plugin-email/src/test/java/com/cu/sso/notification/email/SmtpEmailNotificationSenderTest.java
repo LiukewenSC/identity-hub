@@ -1,6 +1,6 @@
 package com.cu.sso.notification.email;
 
-import com.cu.sso.notification.core.model.NotificationErrorCode;
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.UserNotificationMessage;
 import jakarta.mail.Address;
@@ -106,8 +106,8 @@ class SmtpEmailNotificationSenderTest {
         assertThatThrownBy(() -> sender.send(config,
                 new UserNotificationMessage("user@example.com", "Title", "Body")))
                 .isInstanceOf(NotificationPluginException.class)
-                .extracting(e -> ((NotificationPluginException) e).getErrorCode())
-                .isEqualTo(NotificationErrorCode.SEND_FAILED);
+                .extracting(e -> ((NotificationPluginException) e).getCode())
+                .isEqualTo(NotificationPluginErrors.SEND_FAILED.code());
     }
 
     private EmailNotificationConfig config(String json) {

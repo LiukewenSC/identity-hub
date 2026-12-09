@@ -4,7 +4,6 @@ import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import java.util.List;
 import java.util.Optional;
@@ -87,7 +86,7 @@ class DefaultPluginRegistryTest {
 
         @Override
         public AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace) {
-            return AuthResult.failure(PluginErrorCode.AUTHENTICATION_FAILED, "not used in registry test");
+            return AuthResult.success("admin", 1L, "E0001", "Administrator");
         }
     }
 

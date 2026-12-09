@@ -160,10 +160,6 @@ async function onSend() {
       authenticationPluginInstanceId
     })
     const payload = res.data?.data || res.data
-    if (res.data?.success === false) {
-      error.value = res.data.message || 'Failed to send verification code'
-      return
-    }
     step.value = 'code'
     code.value = ''
     startCooldown(Number(payload?.resendAfterSeconds ?? 60))
@@ -185,10 +181,6 @@ async function onResend() {
       authenticationPluginInstanceId
     })
     const payload = res.data?.data || res.data
-    if (res.data?.success === false) {
-      error.value = res.data.message || 'Failed to resend verification code'
-      return
-    }
     code.value = ''
     startCooldown(Number(payload?.resendAfterSeconds ?? 60))
   } catch (err) {
@@ -215,10 +207,6 @@ async function onVerify() {
       authenticationPluginInstanceId
     })
     const payload = res.data?.data || res.data
-    if (res.data?.success === false) {
-      error.value = res.data.message || 'Verification failed'
-      return
-    }
 
     const loginStateId = getLoginStateId()
     if (!loginStateId) {

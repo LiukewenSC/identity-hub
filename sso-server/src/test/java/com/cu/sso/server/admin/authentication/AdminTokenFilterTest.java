@@ -2,6 +2,7 @@ package com.cu.sso.server.admin.authentication;
 
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.filter.AdminTokenFilter;
+import com.cu.sso.server.filter.FilterTestSupport;
 import com.cu.sso.server.model.ApiResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -60,7 +61,7 @@ class AdminTokenFilterTest {
         AppProperties properties = new AppProperties();
         properties.setAdminToken(adminToken);
         return MockMvcBuilders.standaloneSetup(new TestController())
-                .addFilters(new AdminTokenFilter(properties))
+                .addFilters(FilterTestSupport.bridge(), new AdminTokenFilter(properties))
                 .build();
     }
 

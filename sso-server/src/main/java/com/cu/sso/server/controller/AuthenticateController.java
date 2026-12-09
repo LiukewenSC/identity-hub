@@ -1,19 +1,20 @@
 package com.cu.sso.server.controller;
 
-import com.cu.sso.server.controller.dto.AuthenticateRequest;
-import com.cu.sso.server.controller.dto.Credential;
-import com.cu.sso.server.controller.dto.SendVerificationCodeRequest;
-import com.cu.sso.server.controller.dto.SendVerificationCodeResponse;
-import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
-import com.cu.sso.server.model.ApiResult;
-import com.cu.sso.server.model.AuthenticationPluginInstance;
-import com.cu.sso.plugin.core.model.AuthCredential;
-import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.CredentialAuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
+import com.cu.sso.plugin.core.model.AuthCredential;
+import com.cu.sso.plugin.core.model.AuthResult;
+import com.cu.sso.server.controller.dto.AuthenticateRequest;
+import com.cu.sso.server.controller.dto.AuthenticateResponse;
+import com.cu.sso.server.controller.dto.Credential;
+import com.cu.sso.server.controller.dto.SendVerificationCodeRequest;
+import com.cu.sso.server.controller.dto.SendVerificationCodeResponse;
+import com.cu.sso.server.exception.AuthenticationSourceErrors;
+import com.cu.sso.server.exception.BusinessException;
+import com.cu.sso.server.model.ApiResult;
+import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.server.service.impl.AuthenticationCompletionService;
 import org.springframework.web.bind.annotation.*;
@@ -55,13 +56,13 @@ public class AuthenticateController {
      * @throws BusinessException 认证源或插件不可用，或插件不是凭据型插件时抛出
      */
     @PostMapping("/{authenticationPluginInstanceId}/authenticate")
-    public ApiResult<AuthResult> authenticate(
+    public ApiResult<AuthenticateResponse> authenticate(
             @PathVariable String authenticationPluginInstanceId,
             @RequestBody AuthenticateRequest request) {
         AuthenticationPluginInstance auth = loadEnabledInstance(authenticationPluginInstanceId);
         AuthenticationPlugin plugin = loadPlugin(auth);
         if (!(plugin instanceof CredentialAuthenticationPlugin credentialPlugin)) {
-            throw new BusinessException(ErrorCode.PLUGIN_TYPE_MISMATCH);
+            throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
         }
 
         Credential dto = request.getCredential();
@@ -70,7 +71,13 @@ public class AuthenticateController {
                 : new AuthCredential(dto.getType(), dto.getValues());
         AuthResult result = completionService.completeCredential(
                 credentialPlugin, auth, request.getTraceId(), credential);
-        return toResponse(result);
+        return ApiResult.ok(new AuthenticateResponse(
+                result.getUsername(),
+                result.getUserId(),
+                result.getEmployeeNo(),
+                result.getDisplayName(),
+                result.getTraceId(),
+                result.getLoginStateId()));
     }
 
     /**
@@ -89,7 +96,7 @@ public class AuthenticateController {
         AuthenticationPluginInstance auth = loadEnabledInstance(authenticationPluginInstanceId);
         AuthenticationPlugin plugin = loadPlugin(auth);
         if (!(plugin instanceof VerificationCodeAuthenticationPlugin verificationCodePlugin)) {
-            throw new BusinessException(ErrorCode.PLUGIN_TYPE_MISMATCH);
+            throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
         }
 
         int resendAfterSeconds = completionService.requestVerificationCode(
@@ -97,21 +104,13 @@ public class AuthenticateController {
         return ApiResult.ok(new SendVerificationCodeResponse(resendAfterSeconds));
     }
 
-    /** 把插件认证结果转换为统一 API 响应。 */
-    private ApiResult<AuthResult> toResponse(AuthResult result) {
-        if (!result.isSuccess()) {
-            return ApiResult.error(result.getErrorCode(), result.getErrorMessage());
-        }
-        return ApiResult.ok(result);
-    }
-
     /** 按路径加载启用中的认证源实例。 */
     private AuthenticationPluginInstance loadEnabledInstance(String authenticationPluginInstanceId) {
         AuthenticationPluginInstance auth = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
+                .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
                         "Authentication plugin instance not found: " + authenticationPluginInstanceId));
         if (!auth.isEnabled()) {
-            throw new BusinessException(ErrorCode.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
         }
         return auth;
     }
@@ -119,7 +118,7 @@ public class AuthenticateController {
     /** 按实例关联的插件标识查找已注册插件。 */
     private AuthenticationPlugin loadPlugin(AuthenticationPluginInstance auth) {
         return pluginRegistry.findByAuthenticationPluginId(auth.getAuthenticationPluginId())
-                .orElseThrow(() -> new BusinessException(ErrorCode.PLUGIN_NOT_FOUND,
+                .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.PLUGIN_NOT_FOUND,
                         "Plugin not found: " + auth.getAuthenticationPluginId()));
     }
 }

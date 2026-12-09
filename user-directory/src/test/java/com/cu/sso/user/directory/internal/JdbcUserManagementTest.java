@@ -1,14 +1,17 @@
 package com.cu.sso.user.directory.internal;
 
+import com.cu.sso.core.exception.ErrorDefinition;
 import com.cu.sso.user.directory.CreateDepartmentCommand;
 import com.cu.sso.user.directory.CreateUserCommand;
 import com.cu.sso.user.directory.DepartmentDetail;
+import com.cu.sso.user.directory.DepartmentErrors;
 import com.cu.sso.user.directory.OrganizationManagement;
 import com.cu.sso.user.directory.PasswordCredentialManager;
 import com.cu.sso.user.directory.UpdateUserCommand;
 import com.cu.sso.user.directory.UserDetail;
 import com.cu.sso.user.directory.UserDirectory;
 import com.cu.sso.user.directory.UserDirectoryException;
+import com.cu.sso.user.directory.UserErrors;
 import com.cu.sso.user.directory.UserManagement;
 import com.cu.sso.user.directory.UserPage;
 import com.cu.sso.user.directory.UserQuery;
@@ -95,30 +98,30 @@ class JdbcUserManagementTest {
 
         assertCode(() -> management.createUser(new CreateUserCommand(
                 "E0001", "other", "Other", null, null, null, 1, true, null, rd.id(), List.of())),
-                UserDirectoryException.Code.USER_ALREADY_EXISTS, "employeeNo");
+                UserErrors.USER_ALREADY_EXISTS, "employeeNo");
         assertCode(() -> management.createUser(new CreateUserCommand(
                 "E0002", "admin", "Other", null, null, null, 1, true, null, rd.id(), List.of())),
-                UserDirectoryException.Code.USER_ALREADY_EXISTS, "username");
+                UserErrors.USER_ALREADY_EXISTS, "username");
         assertCode(() -> management.createUser(new CreateUserCommand(
                 "E0003", "other", "Other", null, "admin@example.com", null, 1, true, null, rd.id(), List.of())),
-                UserDirectoryException.Code.USER_ALREADY_EXISTS, "email");
+                UserErrors.USER_ALREADY_EXISTS, "email");
         assertCode(() -> management.createUser(new CreateUserCommand(
                 "E0004", "other2", "Other", null, null, "13800000001", 1, true, null, rd.id(), List.of())),
-                UserDirectoryException.Code.USER_ALREADY_EXISTS, "phone");
+                UserErrors.USER_ALREADY_EXISTS, "phone");
         assertCode(() -> management.createUser(new CreateUserCommand(
                 "E0005", "other3", "Other", null, null, null, 1, true, null, 999L, List.of())),
-                UserDirectoryException.Code.DEPARTMENT_NOT_FOUND, "deptId");
+                DepartmentErrors.DEPARTMENT_NOT_FOUND, "deptId");
         assertCode(() -> management.createUser(new CreateUserCommand(
                 "E0006", "other4", "Other", null, null, null, 1, true, null, rd.id(), List.of(ops.id(), ops.id()))),
-                UserDirectoryException.Code.DUPLICATE_DEPARTMENT_ASSIGNMENT, "deptIds");
+                UserErrors.DUPLICATE_DEPARTMENT_ASSIGNMENT, "deptIds");
         assertCode(() -> management.createUser(new CreateUserCommand(
                 "E0007", "other5", "Other", null, null, null, 1, true, null, rd.id(), List.of(rd.id()))),
-                UserDirectoryException.Code.DUPLICATE_DEPARTMENT_ASSIGNMENT, "deptIds");
+                UserErrors.DUPLICATE_DEPARTMENT_ASSIGNMENT, "deptIds");
 
         fixture.organizationManagement().archiveDepartment(ops.id());
         assertCode(() -> management.createUser(new CreateUserCommand(
                 "E0008", "other6", "Other", null, null, null, 1, true, null, ops.id(), List.of())),
-                UserDirectoryException.Code.DEPARTMENT_NOT_FOUND, "deptId");
+                DepartmentErrors.DEPARTMENT_NOT_FOUND, "deptId");
 
         // 所有失败都发生在写库前或事务回滚后，不能留下半条用户记录。
         assertThat(count(fixture.jdbcClient(), "ud_user")).isEqualTo(1);
@@ -222,7 +225,7 @@ class JdbcUserManagementTest {
         assertThat(management.setArchived(user.id(), false).archived()).isFalse();
 
         assertCode(() -> management.getUser(999L),
-                UserDirectoryException.Code.USER_NOT_FOUND, "id");
+                UserErrors.USER_NOT_FOUND, "id");
     }
 
     @Test
@@ -250,12 +253,12 @@ class JdbcUserManagementTest {
                 new CreateDepartmentCommand(code, name, parentId, 0));
     }
 
-    private void assertCode(Runnable action, UserDirectoryException.Code code, String field) {
+    private void assertCode(Runnable action, ErrorDefinition definition, String field) {
         assertThatThrownBy(action::run)
                 .isInstanceOf(UserDirectoryException.class)
                 .satisfies(error -> {
                     UserDirectoryException exception = (UserDirectoryException) error;
-                    assertThat(exception.getCode()).isEqualTo(code);
+                    assertThat(exception.getCode()).isEqualTo(definition.code());
                     assertThat(exception.getField()).isEqualTo(field);
                 });
     }

@@ -35,6 +35,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import com.cu.sso.plugin.core.exception.AuthenticationException;
 
 /**
  * 验证 SAML 插件在宿主中的完整 SP 发起流程：真实签名断言、轨迹回填、
@@ -111,7 +112,6 @@ class SamlAuthenticationPluginIntegrationTest {
                 Map.of("RelayState", relayState, "SAMLResponse", samlResponse),
                 Map.of("saml_relay_state", relayState));
 
-        assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("admin");
         assertThat(result.getUserId()).isEqualTo(1L);
         assertThat(result.getEmployeeNo()).isEqualTo("E0001");
@@ -143,7 +143,7 @@ class SamlAuthenticationPluginIntegrationTest {
                         samlPlugin, instance,
                         Map.of("RelayState", missingCookie.relayState(), "SAMLResponse", validForMissingCookie),
                         Map.of()))
-                .isInstanceOf(com.cu.sso.plugin.core.model.AuthenticationPluginException.class);
+                .isInstanceOf(com.cu.sso.plugin.core.exception.AuthenticationException.class);
         assertThat(authTraceStore.findById(missingCookie.traceId()).orElseThrow().value().isAuthSuccess()).isFalse();
         assertThat(TestLoginStates.state(loginStateStore, missingCookie.context().state().getLoginStateId())
                 .getStage()).isEqualTo(LoginStage.WAIT_STEP1_AUTHN);
@@ -159,7 +159,7 @@ class SamlAuthenticationPluginIntegrationTest {
                         samlPlugin, instance,
                         Map.of("RelayState", tamperedFlow.relayState(), "SAMLResponse", tampered),
                         Map.of("saml_relay_state", tamperedFlow.relayState())))
-                .isInstanceOf(com.cu.sso.plugin.core.model.AuthenticationPluginException.class);
+                .isInstanceOf(com.cu.sso.plugin.core.exception.AuthenticationException.class);
         assertThat(authTraceStore.findById(tamperedFlow.traceId()).orElseThrow().value().isAuthSuccess()).isFalse();
 
         SamlFlow replayFlow = beginFlow();
@@ -168,12 +168,12 @@ class SamlAuthenticationPluginIntegrationTest {
         AuthResult first = completionService.completeRedirect(samlPlugin, instance,
                 Map.of("RelayState", replayFlow.relayState(), "SAMLResponse", validForReplay),
                 Map.of("saml_relay_state", replayFlow.relayState()));
-        assertThat(first.isSuccess()).isTrue();
+        assertThat(first.getUsername()).isEqualTo("admin");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> completionService.completeRedirect(
                         samlPlugin, instance,
                         Map.of("RelayState", replayFlow.relayState(), "SAMLResponse", validForReplay),
                         Map.of("saml_relay_state", replayFlow.relayState())))
-                .isInstanceOf(com.cu.sso.plugin.core.model.AuthenticationPluginException.class);
+                .isInstanceOf(com.cu.sso.plugin.core.exception.AuthenticationException.class);
         assertThat(TestLoginStates.state(loginStateStore, replayFlow.context().state().getLoginStateId())
                 .getStage()).isEqualTo(LoginStage.WAIT_STEP1_AUTHN);
     }

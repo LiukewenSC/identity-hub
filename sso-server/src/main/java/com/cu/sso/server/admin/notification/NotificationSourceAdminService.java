@@ -1,5 +1,6 @@
 package com.cu.sso.server.admin.notification;
 
+import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.NotificationPlugin;
 import com.cu.sso.notification.core.NotificationPluginRegistry;
 import com.cu.sso.notification.core.SystemNotificationPlugin;
@@ -20,9 +21,7 @@ import com.cu.sso.server.admin.notification.schema.NotificationPluginConfigSchem
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
-import com.cu.sso.server.admin.pluginconfig.PluginConfigValidationException;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.NotificationPluginInstance;
 import com.cu.sso.server.notification.NotificationSendResult;
 import com.cu.sso.server.notification.NotificationService;
@@ -39,6 +38,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import com.cu.sso.server.exception.CommonErrors;
+import com.cu.sso.server.exception.NotificationSourceErrors;
 
 /**
  * 通知源管理服务：插件目录、通知源 CRUD、单启用约束、默认插件和测试发送。
@@ -154,7 +155,7 @@ public class NotificationSourceAdminService {
     @Transactional
     public NotificationSettingsView setDefaultUserPlugin(SetDefaultUserNotificationPluginRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
         String pluginId = request.notificationPluginId();
         if (pluginId == null || pluginId.isBlank()) {
@@ -163,7 +164,7 @@ public class NotificationSourceAdminService {
         }
         NotificationPlugin plugin = requireLoadedPlugin(pluginId);
         if (!(plugin instanceof UserNotificationPlugin)) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
         }
         requireEnabledInstance(pluginId);
         settingRepository.saveDefaultUserNotificationPluginId(pluginId);
@@ -181,7 +182,7 @@ public class NotificationSourceAdminService {
     @Transactional
     public NotificationSettingsView setDefaultSystemPlugin(SetDefaultSystemNotificationPluginRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
         String pluginId = request.notificationPluginId();
         if (pluginId == null || pluginId.isBlank()) {
@@ -190,13 +191,13 @@ public class NotificationSourceAdminService {
         }
         NotificationPlugin plugin = requireLoadedPlugin(pluginId);
         if (!(plugin instanceof SystemNotificationPlugin systemPlugin)) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
         }
         requireEnabledInstance(pluginId);
         if (systemPlugin.requiresSystemRecipient()) {
             String recipient = request.recipient();
             if (recipient == null || recipient.isBlank()) {
-                throw new BusinessException(ErrorCode.MISSING_PARAMS, "recipient: REQUIRED");
+                throw new BusinessException(CommonErrors.MISSING_PARAMS, "recipient: REQUIRED");
             }
             settingRepository.saveDefaultSystemNotificationRecipient(recipient.trim());
         } else {
@@ -217,7 +218,7 @@ public class NotificationSourceAdminService {
     @Transactional
     public NotificationSourceDetail create(CreateNotificationSourceRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
 
         String instanceId = requireInstanceId(request.notificationPluginInstanceId());
@@ -225,7 +226,7 @@ public class NotificationSourceAdminService {
         String name = requireName(request.name());
 
         if (instanceRepository.existsByInstanceId(instanceId)) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_SOURCE_ALREADY_EXISTS,
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_ALREADY_EXISTS,
                     "notificationPluginInstanceId: ALREADY_EXISTS");
         }
 
@@ -257,7 +258,7 @@ public class NotificationSourceAdminService {
     @Transactional
     public NotificationSourceDetail update(String instanceId, UpdateNotificationSourceRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
         NotificationPluginInstance instance = load(instanceId);
 
@@ -298,7 +299,7 @@ public class NotificationSourceAdminService {
     @Transactional
     public NotificationSourceSummary setEnabled(String instanceId, Boolean enabled) {
         if (enabled == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "enabled: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "enabled: REQUIRED");
         }
         NotificationPluginInstance instance = load(instanceId);
         if (enabled == instance.isEnabled()) {
@@ -310,13 +311,13 @@ public class NotificationSourceAdminService {
                     .findEnabledByPluginId(instance.getNotificationPluginId());
             if (current.isPresent()
                     && !current.get().getNotificationPluginInstanceId().equals(instanceId)) {
-                throw new BusinessException(ErrorCode.NOTIFICATION_SOURCE_ALREADY_ENABLED);
+                throw new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_ALREADY_ENABLED);
             }
             try {
                 instanceRepository.updateEnabled(instanceId, true);
             } catch (DataIntegrityViolationException e) {
                 // 并发启用时由部分唯一索引兜底，统一映射为业务错误。
-                throw new BusinessException(ErrorCode.NOTIFICATION_SOURCE_ALREADY_ENABLED);
+                throw new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_ALREADY_ENABLED);
             }
         } else {
             instanceRepository.updateEnabled(instanceId, false);
@@ -347,7 +348,7 @@ public class NotificationSourceAdminService {
      */
     public NotificationSendResult testSend(String instanceId, TestNotificationRequest request) {
         if (request == null) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "request body: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
         NotificationPluginInstance instance = load(instanceId);
         NotificationPlugin plugin = requireLoadedPlugin(instance.getNotificationPluginId());
@@ -393,7 +394,7 @@ public class NotificationSourceAdminService {
             boolean userSupported = plugin instanceof UserNotificationPlugin;
             boolean systemSupported = plugin instanceof SystemNotificationPlugin;
             if (userSupported && systemSupported) {
-                throw new BusinessException(ErrorCode.MISSING_PARAMS, "category: REQUIRED");
+                throw new BusinessException(CommonErrors.MISSING_PARAMS, "category: REQUIRED");
             }
             if (userSupported) {
                 return NotificationCategory.USER;
@@ -401,29 +402,29 @@ public class NotificationSourceAdminService {
             if (systemSupported) {
                 return NotificationCategory.SYSTEM;
             }
-            throw new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
         }
         if (!supports(plugin, requestedCategory)) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
         }
         return requestedCategory;
     }
 
     private NotificationPlugin requireLoadedPlugin(String pluginId) {
         return pluginRegistry.findByNotificationPluginId(pluginId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_NOT_FOUND));
     }
 
     private void requireEnabledInstance(String pluginId) {
         if (instanceRepository.findEnabledByPluginId(pluginId).isEmpty()) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_SOURCE_NOT_ENABLED);
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_ENABLED);
         }
     }
 
     /** 懒加载实例；不存在统一映射为 NOTIFICATION_SOURCE_NOT_FOUND。 */
     private NotificationPluginInstance load(String instanceId) {
         return instanceRepository.findByInstanceIdIncludingDisabled(instanceId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOTIFICATION_SOURCE_NOT_FOUND));
+                .orElseThrow(() -> new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_FOUND));
     }
 
     /** 列表摘要不包含配置值，只暴露宿主字段和插件展示信息。 */
@@ -456,7 +457,7 @@ public class NotificationSourceAdminService {
                 secretStates = configCodec.secretStates(descriptor.schema(),
                         instance.getNotificationPluginAttributes());
             } catch (IllegalArgumentException e) {
-                throw new BusinessException(ErrorCode.INVALID_NOTIFICATION_SOURCE_CONFIG, e.getMessage());
+                throw new BusinessException(NotificationPluginErrors.INVALID_CONFIG, e.getMessage());
             }
         }
 
@@ -474,13 +475,12 @@ public class NotificationSourceAdminService {
     /** 把共享 codec 的字段级异常映射为通知源配置错误码。 */
     private ObjectNode buildForCreate(PluginConfigSchema schema, Map<String, Object> configValues) {
         try {
-            return configCodec.buildForCreate(schema, configValues);
-        } catch (PluginConfigValidationException e) {
-            throw fieldError(e.getField(), e.getError());
+            return configCodec.buildForCreate(schema, configValues,
+                    NotificationPluginErrors.INVALID_CONFIG);
         } catch (IllegalArgumentException e) {
-            throw new BusinessException(ErrorCode.INVALID_NOTIFICATION_SOURCE_CONFIG, e.getMessage());
+            throw new BusinessException(NotificationPluginErrors.INVALID_CONFIG, e.getMessage());
         } catch (IllegalStateException e) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, e.getMessage());
+            throw new BusinessException(CommonErrors.INTERNAL_ERROR, e.getMessage());
         }
     }
 
@@ -489,13 +489,12 @@ public class NotificationSourceAdminService {
                                       String existingAttributes,
                                       Map<String, Object> configValues) {
         try {
-            return configCodec.mergeForUpdate(schema, existingAttributes, configValues);
-        } catch (PluginConfigValidationException e) {
-            throw fieldError(e.getField(), e.getError());
+            return configCodec.mergeForUpdate(schema, existingAttributes, configValues,
+                    NotificationPluginErrors.INVALID_CONFIG);
         } catch (IllegalArgumentException e) {
-            throw new BusinessException(ErrorCode.INVALID_NOTIFICATION_SOURCE_CONFIG, e.getMessage());
+            throw new BusinessException(NotificationPluginErrors.INVALID_CONFIG, e.getMessage());
         } catch (IllegalStateException e) {
-            throw new BusinessException(ErrorCode.INTERNAL_ERROR, e.getMessage());
+            throw new BusinessException(CommonErrors.INTERNAL_ERROR, e.getMessage());
         }
     }
 
@@ -511,7 +510,7 @@ public class NotificationSourceAdminService {
     /** 实例业务标识会进入管理 API 路径，必须是 URL 安全且稳定的。 */
     private String requireInstanceId(String instanceId) {
         if (instanceId == null || !INSTANCE_ID_PATTERN.matcher(instanceId).matches()) {
-            throw new BusinessException(ErrorCode.INVALID_NOTIFICATION_SOURCE_ID,
+            throw new BusinessException(NotificationSourceErrors.INVALID_NOTIFICATION_SOURCE_ID,
                     "notificationPluginInstanceId: INVALID");
         }
         return instanceId;
@@ -520,10 +519,10 @@ public class NotificationSourceAdminService {
     /** 插件必须当前已加载；未加载的插件不能新建实例。 */
     private String requirePluginId(String pluginId) {
         if (pluginId == null || pluginId.isBlank()) {
-            throw new BusinessException(ErrorCode.MISSING_PARAMS, "notificationPluginId: REQUIRED");
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "notificationPluginId: REQUIRED");
         }
         if (pluginRegistry.findByNotificationPluginId(pluginId).isEmpty()) {
-            throw new BusinessException(ErrorCode.NOTIFICATION_PLUGIN_NOT_FOUND,
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_NOT_FOUND,
                     "notificationPluginId: PLUGIN_NOT_LOADED");
         }
         return pluginId;
@@ -539,7 +538,7 @@ public class NotificationSourceAdminService {
 
     /** 字段级错误只携带字段 key 与错误类型，绝不回显提交值。 */
     private BusinessException fieldError(String field, String error) {
-        return new BusinessException(ErrorCode.INVALID_NOTIFICATION_SOURCE_CONFIG,
+        return new BusinessException(NotificationPluginErrors.INVALID_CONFIG,
                 field + ": " + error);
     }
 }

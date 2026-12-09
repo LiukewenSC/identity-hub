@@ -3,6 +3,7 @@ package com.cu.sso.server.admin.notification;
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.controller.GlobalExceptionHandler;
 import com.cu.sso.server.filter.AdminTokenFilter;
+import com.cu.sso.server.filter.FilterTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -298,7 +299,7 @@ class NotificationSourceAdminControllerTest {
         MockMvc secured = MockMvcBuilders
                 .standaloneSetup(new NotificationSourceAdminController(context.adminService()))
                 .setControllerAdvice(new GlobalExceptionHandler())
-                .addFilters(new AdminTokenFilter(properties))
+                .addFilters(FilterTestSupport.bridge(), new AdminTokenFilter(properties))
                 .build();
 
         secured.perform(get(BASE + "/notification-plugins"))

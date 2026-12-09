@@ -1,44 +1,44 @@
 package com.cu.sso.server.exception;
 
+import com.cu.sso.core.exception.ErrorCategory;
+import com.cu.sso.core.exception.ErrorDefinition;
+import com.cu.sso.core.exception.IdentityHubException;
+
 /**
- * 登录流程通用业务异常：携带 {@link ErrorCode} 与可选自定义消息，
- * 由 GlobalExceptionHandler 统一转换为 API 响应。
+ * 普通业务异常：携带稳定错误定义与可选诊断消息，由 GlobalExceptionHandler 统一转换为 API 响应。
  *
  * @author kewen
  * @since 2026-09-25
  */
-public class BusinessException extends RuntimeException {
+public class BusinessException extends IdentityHubException {
 
-    /** 业务错误码，决定响应中的 code 与默认提示语。 */
-    private final ErrorCode errorCode;
-
-    /** 自定义错误消息；为 null 时回退到错误码的默认消息。 */
-    private final String customMessage;
-
-    /** 使用错误码的默认消息构造异常。 */
-    public BusinessException(ErrorCode errorCode) {
-        super(errorCode.getMessage());
-        this.errorCode = errorCode;
-        this.customMessage = null;
+    /**
+     * 使用错误定义构造业务异常（400）。
+     *
+     * @param definition 稳定错误定义
+     */
+    public BusinessException(ErrorDefinition definition) {
+        super(definition, ErrorCategory.BUSINESS);
     }
 
-    /** 使用自定义消息构造异常，覆盖错误码的默认消息。 */
-    public BusinessException(ErrorCode errorCode, String customMessage) {
-        super(customMessage);
-        this.errorCode = errorCode;
-        this.customMessage = customMessage;
+    /**
+     * 使用错误定义与诊断消息构造业务异常（400）。
+     *
+     * @param definition 稳定错误定义
+     * @param detail     诊断消息
+     */
+    public BusinessException(ErrorDefinition definition, String detail) {
+        super(definition, ErrorCategory.BUSINESS, detail);
     }
 
-    public String getCode() {
-        return errorCode.getCode();
-    }
-
-    @Override
-    public String getMessage() {
-        return customMessage != null ? customMessage : errorCode.getMessage();
-    }
-
-    public ErrorCode getErrorCode() {
-        return errorCode;
+    /**
+     * 使用错误定义、失败分类与诊断消息构造业务异常。
+     *
+     * @param definition 稳定错误定义
+     * @param category   失败分类
+     * @param detail     诊断消息
+     */
+    public BusinessException(ErrorDefinition definition, ErrorCategory category, String detail) {
+        super(definition, category, detail);
     }
 }

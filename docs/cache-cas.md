@@ -220,7 +220,7 @@ loginState.setStage(newStage);
 
 // 登录态 CAS 是唯一提交点；会话和轨迹是派生物，失败只会留下 TTL 孤儿。
 if (!loginStateStore.replace(loginState, context.revision())) {
-    throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+    throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
 }
 
 // 提交成功后才写 Cookie；trace 删除是 best effort。
@@ -250,7 +250,7 @@ CrossSiteRedirectDirective csrd = plugin.finishAuthorization(sessionView);
 
 loginState.setStage(LoginStage.FINISHED);
 if (!loginStateStore.replace(loginState, context.revision())) {
-    throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+    throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
 }
 ```
 
@@ -265,7 +265,7 @@ if (!loginStateStore.replace(loginState, context.revision())) {
 loginState.setAuthEpoch(loginState.getAuthEpoch() + 1);
 // 清空第一步/第二步结果与白名单
 if (!loginStateStore.replace(loginState, context.revision())) {
-    throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+    throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
 }
 ```
 
@@ -283,10 +283,10 @@ CAS 保证 undo 本身不会被并发覆盖，`authEpoch` 保证 undo 之前产�
 ```java
 if (!loginStateStore.replace(loginState, context.revision())) {
     CacheEntry<LoginState> fresh = loginStateStore.findById(loginState.getLoginStateId())
-            .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_LOGIN_STATE));
+            .orElseThrow(() -> new BusinessException(LoginErrors.INVALID_LOGIN_STATE));
     fresh.value().setRequireStep1Authns(uuids);
     if (!loginStateStore.replace(fresh.value(), fresh.revision())) {
-        throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+        throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
     }
 }
 ```
@@ -300,7 +300,7 @@ if (!loginStateStore.replace(loginState, context.revision())) {
 ```java
 loginState.setStage(LoginStage.FINISHED);
 if (!loginStateStore.replace(loginState, entry.revision())) {
-    throw new BusinessException(ErrorCode.STAGE_NOT_ALLOWED);
+    throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
 }
 ```
 
@@ -315,7 +315,7 @@ recordAuthenticated(trace, entry.revision(), result);
 
 // recordAuthenticated 内部：
 if (!authTraceStore.replace(trace, revision)) {
-    throw new BusinessException(ErrorCode.AUTHENTICATION_FAILED);
+    throw new BusinessException(AuthenticationPluginErrors.AUTHENTICATION_FAILED);
 }
 ```
 

@@ -1,10 +1,10 @@
 package com.cu.sso.plugin.sms;
 
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import com.cu.sso.user.directory.UserView;
 import com.cu.sso.user.directory.UserDirectory;
@@ -19,6 +19,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -112,10 +114,8 @@ class SmsCodePluginTest {
     void sendLockedAccountRejectedWithoutSending() {
         users.add(user("13900000003", "kewen", true, true, false));
 
-        assertThatThrownBy(() -> plugin.sendCode(sendRequest("13900000003"), traceView("trace-1")))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("USER_IS_LOCKED");
+        assertAuthFailure(() -> plugin.sendCode(sendRequest("13900000003"), traceView("trace-1")),
+                "USER_IS_LOCKED");
         assertThat(sender.messages).isEmpty();
         assertThat(challenges.findByTraceId("trace-1")).isEmpty();
     }
@@ -125,20 +125,16 @@ class SmsCodePluginTest {
         users.add(user("13900000003", "disabled", false, false, false));
         users.add(user("13900000004", "archived", true, false, true));
 
-        assertThatThrownBy(() -> plugin.sendCode(sendRequest("13900000003"), traceView("trace-1")))
-                .extracting("wireCode")
-                .isEqualTo("USER_IS_NOT_ENABLED");
-        assertThatThrownBy(() -> plugin.sendCode(sendRequest("13900000004"), traceView("trace-2")))
-                .extracting("wireCode")
-                .isEqualTo("USER_IS_ARCHIVED");
+        assertAuthFailure(() -> plugin.sendCode(sendRequest("13900000003"), traceView("trace-1")),
+                "USER_IS_NOT_ENABLED");
+        assertAuthFailure(() -> plugin.sendCode(sendRequest("13900000004"), traceView("trace-2")),
+                "USER_IS_ARCHIVED");
     }
 
     @Test
     void sendInvalidPhoneRejectedWithoutSending() {
-        assertThatThrownBy(() -> plugin.sendCode(sendRequest("12345"), traceView("trace-1")))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("INVALID_PHONE_NUMBER");
+        assertAuthFailure(() -> plugin.sendCode(sendRequest("12345"), traceView("trace-1")),
+                "INVALID_PHONE_NUMBER");
         assertThat(sender.messages).isEmpty();
     }
 
@@ -147,10 +143,8 @@ class SmsCodePluginTest {
         users.add(user("13900000003", "kewen", true, false, false));
         plugin.sendCode(sendRequest("13900000003"), traceView("trace-1"));
 
-        assertThatThrownBy(() -> plugin.sendCode(sendRequest("13900000003"), traceView("trace-1")))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("VERIFICATION_CODE_RESEND_TOO_SOON");
+        assertAuthFailure(() -> plugin.sendCode(sendRequest("13900000003"), traceView("trace-1")),
+                "VERIFICATION_CODE_RESEND_TOO_SOON");
         assertThat(sender.messages).hasSize(1);
     }
 
@@ -159,10 +153,8 @@ class SmsCodePluginTest {
         users.add(user("13900000003", "kewen", true, false, false));
         plugin.sendCode(sendRequest("13900000003"), traceView("trace-1"));
 
-        assertThatThrownBy(() -> plugin.sendCode(sendRequest("13900000003"), traceView("trace-2")))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("VERIFICATION_CODE_RESEND_TOO_SOON");
+        assertAuthFailure(() -> plugin.sendCode(sendRequest("13900000003"), traceView("trace-2")),
+                "VERIFICATION_CODE_RESEND_TOO_SOON");
         assertThat(sender.messages).hasSize(1);
     }
 
@@ -186,13 +178,10 @@ class SmsCodePluginTest {
     @Test
     void sendCleansChallengeWhenSmsFails() {
         users.add(user("13900000003", "kewen", true, false, false));
-        sender.failure = new AuthenticationPluginException(
-                PluginErrorCode.SMS_SEND_FAILED, "SMS_SEND_FAILED");
+        sender.failure = AuthenticationException.channelFailure(AuthenticationPluginErrors.SMS_SEND_FAILED);
 
-        assertThatThrownBy(() -> plugin.sendCode(sendRequest("13900000003"), traceView("trace-1")))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("SMS_SEND_FAILED");
+        assertAuthFailure(() -> plugin.sendCode(sendRequest("13900000003"), traceView("trace-1")),
+                "SMS_SEND_FAILED");
         assertThat(challenges.findByTraceId("trace-1")).isEmpty();
     }
 
@@ -202,11 +191,9 @@ class SmsCodePluginTest {
         plugin.sendCode(sendRequest("13900000003", PER_PHONE_LIMIT_CONFIG), traceView("trace-1"));
         plugin.sendCode(sendRequest("13900000003", PER_PHONE_LIMIT_CONFIG), traceView("trace-2"));
 
-        assertThatThrownBy(() -> plugin.sendCode(
-                sendRequest("13900000003", PER_PHONE_LIMIT_CONFIG), traceView("trace-3")))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("SMS_SEND_LIMIT_EXCEEDED");
+        assertAuthFailure(() -> plugin.sendCode(
+                sendRequest("13900000003", PER_PHONE_LIMIT_CONFIG), traceView("trace-3")),
+                "SMS_SEND_LIMIT_EXCEEDED");
         assertThat(sender.messages).hasSize(2);
     }
 
@@ -217,11 +204,9 @@ class SmsCodePluginTest {
         plugin.sendCode(sendRequest("13900000003", GLOBAL_LIMIT_CONFIG), traceView("trace-1"));
         plugin.sendCode(sendRequest("13900000004", GLOBAL_LIMIT_CONFIG), traceView("trace-2"));
 
-        assertThatThrownBy(() -> plugin.sendCode(
-                sendRequest("13900000003", GLOBAL_LIMIT_CONFIG), traceView("trace-3")))
-                .isInstanceOf(AuthenticationPluginException.class)
-                .extracting("wireCode")
-                .isEqualTo("SMS_SEND_LIMIT_EXCEEDED");
+        assertAuthFailure(() -> plugin.sendCode(
+                sendRequest("13900000003", GLOBAL_LIMIT_CONFIG), traceView("trace-3")),
+                "SMS_SEND_LIMIT_EXCEEDED");
         assertThat(sender.messages).hasSize(2);
     }
 
@@ -244,7 +229,6 @@ class SmsCodePluginTest {
         AuthResult result = plugin.verifyCode(
                 verifyRequest("13900000003", code), traceView("trace-1"));
 
-        assertThat(result.isSuccess()).isTrue();
         assertThat(result.getUsername()).isEqualTo("kewen");
         assertThat(result.getUserId()).isEqualTo(1L);
         assertThat(result.getEmployeeNo()).isEqualTo("E_kewen");
@@ -253,10 +237,9 @@ class SmsCodePluginTest {
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt())
                 .isEqualTo(1000);
 
-        AuthResult replay = plugin.verifyCode(
-                verifyRequest("13900000003", code), traceView("trace-1"));
-        assertThat(replay.isSuccess()).isFalse();
-        assertThat(replay.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", code), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
     }
 
     @Test
@@ -265,11 +248,9 @@ class SmsCodePluginTest {
         plugin.sendCode(sendRequest("13900000003"), traceView("trace-1"));
         String wrong = "000000".equals(sender.messages.get(0).code()) ? "111111" : "000000";
 
-        AuthResult result = plugin.verifyCode(
-                verifyRequest("13900000003", wrong), traceView("trace-1"));
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", wrong), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isEqualTo(1);
     }
 
@@ -280,11 +261,9 @@ class SmsCodePluginTest {
         String code = sender.messages.get(0).code();
         clock.advanceSeconds(301);
 
-        AuthResult result = plugin.verifyCode(
-                verifyRequest("13900000003", code), traceView("trace-1"));
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_EXPIRED");
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", code), traceView("trace-1")),
+                "VERIFICATION_CODE_EXPIRED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
     }
 
@@ -295,19 +274,16 @@ class SmsCodePluginTest {
         String code = sender.messages.get(0).code();
         String wrong = "000000".equals(code) ? "111111" : "000000";
 
-        plugin.verifyCode(verifyRequest("13900000003", wrong), traceView("trace-1"));
-        plugin.verifyCode(verifyRequest("13900000003", wrong), traceView("trace-1"));
-        AuthResult third = plugin.verifyCode(
-                verifyRequest("13900000003", wrong), traceView("trace-1"));
-
-        assertThat(third.isSuccess()).isFalse();
-        assertThat(third.getErrorCode()).isEqualTo("VERIFICATION_CODE_ATTEMPTS_EXCEEDED");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("13900000003", wrong), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("13900000003", wrong), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("13900000003", wrong), traceView("trace-1")),
+                "VERIFICATION_CODE_ATTEMPTS_EXCEEDED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNotNull();
 
-        AuthResult afterLimit = plugin.verifyCode(
-                verifyRequest("13900000003", code), traceView("trace-1"));
-        assertThat(afterLimit.isSuccess()).isFalse();
-        assertThat(afterLimit.getErrorCode()).isEqualTo("VERIFICATION_CODE_ATTEMPTS_EXCEEDED");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("13900000003", code), traceView("trace-1")),
+                "VERIFICATION_CODE_ATTEMPTS_EXCEEDED");
     }
 
     @Test
@@ -317,11 +293,9 @@ class SmsCodePluginTest {
         plugin.sendCode(sendRequest("13900000003"), traceView("trace-1"));
         String code = sender.messages.get(0).code();
 
-        AuthResult result = plugin.verifyCode(
-                verifyRequest("13900000004", code), traceView("trace-1"));
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000004", code), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isEqualTo(1);
     }
 
@@ -332,11 +306,9 @@ class SmsCodePluginTest {
         String code = sender.messages.get(0).code();
         users.add(user("13900000003", "kewen", true, true, false));
 
-        AuthResult result = plugin.verifyCode(
-                verifyRequest("13900000003", code), traceView("trace-1"));
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("USER_IS_LOCKED");
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", code), traceView("trace-1")),
+                "USER_IS_LOCKED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
     }
 
@@ -345,32 +317,33 @@ class SmsCodePluginTest {
         users.add(user("13900000003", "kewen", true, false, false));
         plugin.sendCode(sendRequest("13900000003"), traceView("trace-1"));
 
-        AuthResult result = plugin.verifyCode(
-                verifyRequest("13900000003", "abc"), traceView("trace-1"));
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", "abc"), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isZero();
     }
 
     @Test
     void verifyInvalidPhoneReturnsInvalidPhoneNumber() {
-        AuthResult result = plugin.verifyCode(
-                verifyRequest("12345", "123456"), traceView("trace-1"));
-
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("INVALID_PHONE_NUMBER");
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("12345", "123456"), traceView("trace-1")),
+                "INVALID_PHONE_NUMBER");
     }
 
     @Test
     void verifyMissingChallengeReturnsInvalidCode() {
         users.add(user("13900000003", "kewen", true, false, false));
 
-        AuthResult result = plugin.verifyCode(
-                verifyRequest("13900000003", "123456"), traceView("trace-1"));
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", "123456"), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
+    }
 
-        assertThat(result.isSuccess()).isFalse();
-        assertThat(result.getErrorCode()).isEqualTo("VERIFICATION_CODE_INVALID");
+    private void assertAuthFailure(ThrowingCallable executable, String expectedCode) {
+        assertThatThrownBy(executable)
+                .isInstanceOf(AuthenticationException.class)
+                .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
+                        .isEqualTo(expectedCode));
     }
 
     private VerificationCodeRequest sendRequest(String phone) {

@@ -1,8 +1,8 @@
 package com.cu.sso.server.controller;
 
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.exception.BusinessException;
-import com.cu.sso.server.exception.ErrorCode;
 import com.cu.sso.server.model.AuthTrace;
 import com.cu.sso.server.model.AuthenticationPluginInstance;
 import com.cu.sso.server.model.TraceStatus;
@@ -153,7 +153,7 @@ class RedirectCallbackControllerTest {
     @Test
     void clearsCookieWhenPluginRejectsDuplicateCallback() throws Exception {
         when(redirectPlugin.evaluateCallback(any(RedirectCallbackRequest.class), any()))
-                .thenThrow(new BusinessException(ErrorCode.OIDC_INVALID_STATE));
+                .thenThrow(new BusinessException(AuthenticationPluginErrors.OIDC_INVALID_STATE));
 
         mockMvc.perform(get("/api/bff/v2.0/public/authenticate/oidc/callback")
                         .cookie(new Cookie("oidc_state", "state-1"))

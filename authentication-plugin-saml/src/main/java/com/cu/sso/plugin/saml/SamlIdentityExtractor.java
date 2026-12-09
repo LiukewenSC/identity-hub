@@ -1,10 +1,10 @@
 package com.cu.sso.plugin.saml;
 
+import com.cu.sso.plugin.core.exception.AuthenticationException;
+import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
-import com.cu.sso.plugin.core.model.AuthenticationPluginException;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
-import com.cu.sso.plugin.core.model.PluginErrorCode;
 import org.opensaml.core.xml.XMLObject;
 import org.opensaml.saml.saml2.core.Assertion;
 import org.opensaml.saml.saml2.core.Attribute;
@@ -27,7 +27,7 @@ public class SamlIdentityExtractor {
      *
      * @param assertion 已通过签名与协议校验的断言
      * @return 非空的 NameID 值
-     * @throws AuthenticationPluginException NameID 缺失或为空白时抛出
+     * @throws AuthenticationException NameID 缺失或为空白时抛出
      */
     public String extractNameId(Assertion assertion) {
         Subject subject = assertion.getSubject();
@@ -70,18 +70,17 @@ public class SamlIdentityExtractor {
      * @param nameId       断言携带的协议主体
      * @param resolver     宿主提供的本地账号解析器
      * @return 认证产出的本地账号引用
-     * @throws AuthenticationPluginException 本地账号不存在或不可用时抛出
+     * @throws AuthenticationException 本地账号不存在或不可用时抛出
      */
     public AuthenticatedPrincipal resolveLocalUser(AuthenticationPluginInstanceView instanceView,
                                                    String nameId,
                                                    ExternalIdentityResolver resolver) {
         Optional<AuthenticatedPrincipal> principal = resolver.resolve(instanceView, nameId);
-        return principal.orElseThrow(() -> new AuthenticationPluginException(
-                PluginErrorCode.AUTHENTICATION_FAILED, "AUTHENTICATION_FAILED"));
+        return principal.orElseThrow(() -> AuthenticationException.failed(
+                AuthenticationPluginErrors.AUTHENTICATION_FAILED));
     }
 
-    private AuthenticationPluginException invalidNameId() {
-        return new AuthenticationPluginException(
-                PluginErrorCode.AUTHENTICATION_FAILED, "SAML_INVALID_NAME_ID");
+    private AuthenticationException invalidNameId() {
+        return AuthenticationException.failed(SamlPluginErrors.SAML_INVALID_NAME_ID);
     }
 }
