@@ -40,35 +40,74 @@ import org.springframework.transaction.PlatformTransactionManager;
 @Import(UserDirectoryPersistenceConfiguration.class)
 public class UserDirectoryAutoConfiguration {
 
+    /**
+     * 创建用户目录建表初始化器。
+     *
+     * @param jdbcClient 建表和索引初始化使用的 JDBC 客户端
+     * @return 建表初始化器
+     */
     @Bean
     public UserDirectorySchemaInitializer userDirectorySchemaInitializer(JdbcClient jdbcClient) {
         return new UserDirectorySchemaInitializer(jdbcClient);
     }
 
+    /**
+     * 创建演示种子数据播种器。
+     *
+     * @param jdbcClient      种子 SQL 使用的 JDBC 客户端
+     * @param schemaInitializer 建表初始化器，确保播种前结构已存在
+     * @return 种子数据播种器
+     */
     @Bean
     public UserDirectorySeeder userDirectorySeeder(JdbcClient jdbcClient,
                                                    UserDirectorySchemaInitializer schemaInitializer) {
         return new UserDirectorySeeder(jdbcClient, schemaInitializer);
     }
 
+    /**
+     * 创建用户身份目录。
+     *
+     * @param userRepository 用户账号仓储
+     * @return 用户身份目录
+     */
     @Bean
     public UserDirectory userDirectory(UdUserRepository userRepository) {
         return new DefaultUserDirectory(userRepository);
     }
 
-    /** 默认使用 Spring Security 的委托密码编码器（bcrypt 前缀格式），宿主可覆盖。 */
+    /**
+     * 默认使用 Spring Security 的委托密码编码器（bcrypt 前缀格式），宿主可覆盖。
+     *
+     * @return 密码编码器
+     */
     @Bean
     @ConditionalOnMissingBean(PasswordEncoder.class)
     public PasswordEncoder passwordEncoder() {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
     }
 
+    /**
+     * 创建密码凭据管理器。
+     *
+     * @param credentialRepository 密码凭据仓储
+     * @param passwordEncoder      密码编码器
+     * @return 密码凭据管理器
+     */
     @Bean
     public PasswordCredentialManager passwordCredentialManager(PasswordCredentialRepository credentialRepository,
                                                                PasswordEncoder passwordEncoder) {
         return new DefaultPasswordCredentialManager(credentialRepository, passwordEncoder);
     }
 
+    /**
+     * 创建用户管理能力。
+     *
+     * @param userRepository         用户管理仓储
+     * @param organizationRepository 组织机构仓储
+     * @param credentialManager      密码凭据管理器
+     * @param transactionManager     事务管理器
+     * @return 用户管理能力
+     */
     @Bean
     public UserManagement userManagement(UserManagementRepository userRepository,
                                          OrganizationRepository organizationRepository,
@@ -78,6 +117,13 @@ public class UserDirectoryAutoConfiguration {
                 credentialManager, transactionManager);
     }
 
+    /**
+     * 创建组织机构管理能力。
+     *
+     * @param organizationRepository 组织机构仓储
+     * @param transactionManager     事务管理器
+     * @return 组织机构管理能力
+     */
     @Bean
     public OrganizationManagement organizationManagement(OrganizationRepository organizationRepository,
                                                          PlatformTransactionManager transactionManager) {

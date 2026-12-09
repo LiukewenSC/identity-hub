@@ -16,6 +16,11 @@ public final class DefaultUserDirectory implements UserDirectory {
 
     private final UdUserRepository repository;
 
+    /**
+     * 创建用户身份目录。
+     *
+     * @param repository 用户账号仓储
+     */
     public DefaultUserDirectory(UdUserRepository repository) {
         this.repository = repository;
     }

@@ -20,6 +20,20 @@ public final class UdUser {
     private final boolean locked;
     private final boolean archived;
 
+    /**
+     * 创建用户领域对象。
+     *
+     * @param id         内部数字 ID
+     * @param employeeNo 工号
+     * @param username   用户名
+     * @param name       姓名
+     * @param nickName   昵称
+     * @param email      邮箱
+     * @param phone      手机号
+     * @param enabled    是否启用
+     * @param locked     是否锁定
+     * @param archived   是否归档
+     */
     public UdUser(long id, String employeeNo, String username, String name, String nickName, String email,
                   String phone, boolean enabled, boolean locked, boolean archived) {
         this.id = id;

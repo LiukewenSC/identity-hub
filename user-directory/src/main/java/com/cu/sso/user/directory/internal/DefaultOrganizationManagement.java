@@ -33,6 +33,12 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
 
     private final TransactionTemplate transactionTemplate;
 
+    /**
+     * 创建组织机构管理实现。
+     *
+     * @param organizationRepository 组织机构仓储
+     * @param transactionManager     事务管理器
+     */
     public DefaultOrganizationManagement(OrganizationRepository organizationRepository,
                                          PlatformTransactionManager transactionManager) {
         this.organizationRepository = organizationRepository;

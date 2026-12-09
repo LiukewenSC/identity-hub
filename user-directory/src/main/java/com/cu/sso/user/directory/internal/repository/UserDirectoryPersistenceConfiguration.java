@@ -19,17 +19,38 @@ import org.springframework.context.annotation.Configuration;
 @MapperScan("com.cu.sso.user.directory.internal.mapper")
 public class UserDirectoryPersistenceConfiguration {
 
+    /**
+     * 创建用户账号仓储。
+     *
+     * @param userMapper 用户 Mapper
+     * @return 用户账号仓储
+     */
     @Bean
     public UdUserRepository udUserRepository(UdUserMapper userMapper) {
         return new MybatisUdUserRepository(userMapper);
     }
 
+    /**
+     * 创建密码凭据仓储。
+     *
+     * @param credentialMapper 凭据 Mapper
+     * @param userMapper       用户 Mapper，用于存在性校验
+     * @return 密码凭据仓储
+     */
     @Bean
     public PasswordCredentialRepository passwordCredentialRepository(
             UdUserCredentialMapper credentialMapper, UdUserMapper userMapper) {
         return new MybatisPasswordCredentialRepository(credentialMapper, userMapper);
     }
 
+    /**
+     * 创建用户管理仓储。
+     *
+     * @param userMapper       用户 Mapper
+     * @param credentialMapper 凭据 Mapper
+     * @param userDeptMapper   用户部门关系 Mapper
+     * @return 用户管理仓储
+     */
     @Bean
     public UserManagementRepository userManagementRepository(
             UdUserMapper userMapper,
@@ -38,6 +59,13 @@ public class UserDirectoryPersistenceConfiguration {
         return new MybatisUserManagementRepository(userMapper, credentialMapper, userDeptMapper);
     }
 
+    /**
+     * 创建组织机构仓储。
+     *
+     * @param deptMapper     部门 Mapper
+     * @param userDeptMapper 用户部门关系 Mapper
+     * @return 组织机构仓储
+     */
     @Bean
     public OrganizationRepository organizationRepository(
             UdDeptMapper deptMapper, UdUserDeptMapper userDeptMapper) {

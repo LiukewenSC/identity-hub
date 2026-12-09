@@ -10,7 +10,11 @@ import org.apache.ibatis.annotations.Select;
  */
 public interface SmokeMapper {
 
-    /** 返回常量 1。 */
+    /**
+     * 返回常量 1。
+     *
+     * @return 常量 1
+     */
     @Select("SELECT 1")
     int selectOne();
 }

@@ -83,12 +83,21 @@ public final class MybatisTestSupport {
     public record Context(DataSource dataSource, JdbcClient jdbcClient, SqlSessionTemplate sqlSessionTemplate,
                           PlatformTransactionManager transactionManager) {
 
-        /** 获取 Mapper 代理。 */
+        /**
+         * 获取 Mapper 代理。
+         *
+         * @param type Mapper 接口
+         * @return Mapper 代理
+         */
         public <T> T mapper(Class<T> type) {
             return sqlSessionTemplate.getMapper(type);
         }
 
-        /** 创建编程式事务模板。 */
+        /**
+         * 创建编程式事务模板。
+         *
+         * @return 事务模板
+         */
         public TransactionTemplate transactionTemplate() {
             return new TransactionTemplate(transactionManager);
         }

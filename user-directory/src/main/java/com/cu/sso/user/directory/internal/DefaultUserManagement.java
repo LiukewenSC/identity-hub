@@ -49,6 +49,14 @@ public final class DefaultUserManagement implements UserManagement {
 
     private final TransactionTemplate transactionTemplate;
 
+    /**
+     * 创建用户管理实现。
+     *
+     * @param userRepository         用户管理仓储
+     * @param organizationRepository 组织机构仓储
+     * @param credentialManager      密码凭据管理器
+     * @param transactionManager     事务管理器
+     */
     public DefaultUserManagement(UserManagementRepository userRepository,
                                  OrganizationRepository organizationRepository,
                                  PasswordCredentialManager credentialManager,

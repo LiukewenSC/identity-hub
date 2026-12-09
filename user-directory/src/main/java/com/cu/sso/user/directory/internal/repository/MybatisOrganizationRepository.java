@@ -32,6 +32,12 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
 
     private final UdUserDeptMapper userDeptMapper;
 
+    /**
+     * 创建组织机构仓储实现。
+     *
+     * @param deptMapper     部门 Mapper
+     * @param userDeptMapper 用户部门关系 Mapper
+     */
     public MybatisOrganizationRepository(UdDeptMapper deptMapper, UdUserDeptMapper userDeptMapper) {
         this.deptMapper = deptMapper;
         this.userDeptMapper = userDeptMapper;

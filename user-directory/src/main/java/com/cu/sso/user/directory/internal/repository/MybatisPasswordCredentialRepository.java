@@ -22,6 +22,12 @@ public final class MybatisPasswordCredentialRepository implements PasswordCreden
 
     private final UdUserMapper userMapper;
 
+    /**
+     * 创建密码凭据仓储实现。
+     *
+     * @param credentialMapper 凭据 Mapper
+     * @param userMapper       用户 Mapper，用于存在性校验
+     */
     public MybatisPasswordCredentialRepository(UdUserCredentialMapper credentialMapper,
                                                UdUserMapper userMapper) {
         this.credentialMapper = credentialMapper;

@@ -24,6 +24,11 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
     /** 通知源 Mapper。 */
     private final NotificationPluginInstanceMapper mapper;
 
+    /**
+     * 创建通知源仓储实现。
+     *
+     * @param mapper 通知源实例 Mapper
+     */
     public MybatisNotificationPluginInstanceRepository(NotificationPluginInstanceMapper mapper) {
         this.mapper = mapper;
     }

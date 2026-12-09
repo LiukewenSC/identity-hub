@@ -20,6 +20,11 @@ public class RepositoryApplicationRegistry implements ApplicationRegistry {
     /** 应用插件实例仓储。 */
     private final ApplicationPluginInstanceRepository instanceRepository;
 
+    /**
+     * 创建应用插件实例注册表适配器。
+     *
+     * @param instanceRepository 应用插件实例仓储
+     */
     public RepositoryApplicationRegistry(ApplicationPluginInstanceRepository instanceRepository) {
         this.instanceRepository = instanceRepository;
     }

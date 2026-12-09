@@ -14,8 +14,13 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @MapperScan("com.cu.sso.server.repository.mybatis.mapper")
 public class IdentityHubServerApp {
 
+    /**
+     * 启动 identity-hub SSO 服务。
+     *
+     * @param args 启动参数
+     */
     public static void main(String[] args) {
-        
+
         SpringApplication.run(IdentityHubServerApp.class, args);
     }
 }
