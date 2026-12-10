@@ -4,6 +4,7 @@ import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.core.exception.ErrorCategory;
 import com.cu.sso.core.exception.IdentityHubException;
 import com.cu.sso.notification.core.model.NotificationPluginException;
+import com.cu.sso.permission.PermissionException;
 import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.server.error.AuthorizationException;
 import com.cu.sso.server.error.BusinessException;
@@ -61,6 +62,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UserDirectoryException.class)
     public ResponseEntity<ApiResult<Void>> handleUserDirectory(UserDirectoryException e,
                                                                 HttpServletRequest request) {
+        log.warn("[BUSINESS] {} {} - {}", request.getMethod(), request.getRequestURI(), e.getCode());
+        return response(ErrorCategory.BUSINESS, e.getCode(), e.getMessage());
+    }
+
+    /**
+     * 权限系统失败：字段级业务校验失败 400。
+     */
+    @ExceptionHandler(PermissionException.class)
+    public ResponseEntity<ApiResult<Void>> handlePermission(PermissionException e,
+                                                            HttpServletRequest request) {
         log.warn("[BUSINESS] {} {} - {}", request.getMethod(), request.getRequestURI(), e.getCode());
         return response(ErrorCategory.BUSINESS, e.getCode(), e.getMessage());
     }

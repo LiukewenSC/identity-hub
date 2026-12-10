@@ -32,6 +32,9 @@ public class ApplicationPluginInstance {
     /** 插件私有配置 JSON，由具体应用插件解释。 */
     private String applicationPluginAttributes;
 
+    /** 绑定的权限系统 ID；为空表示没有业务权限系统。 */
+    private Long systemId;
+
     public ApplicationPluginInstance() {
     }
 
@@ -97,5 +100,13 @@ public class ApplicationPluginInstance {
 
     public void setApplicationPluginAttributes(String applicationPluginAttributes) {
         this.applicationPluginAttributes = applicationPluginAttributes;
+    }
+
+    public Long getSystemId() {
+        return systemId;
+    }
+
+    public void setSystemId(Long systemId) {
+        this.systemId = systemId;
     }
 }

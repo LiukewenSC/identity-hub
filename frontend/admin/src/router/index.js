@@ -5,6 +5,8 @@ import ApplicationInstancesPage from '../views/ApplicationInstancesPage.vue'
 import AuthenticationSourcesPage from '../views/AuthenticationSourcesPage.vue'
 import NotificationSourcesPage from '../views/NotificationSourcesPage.vue'
 import SigningKeysPage from '../views/settings/SigningKeysPage.vue'
+import PermissionSystemDetailPage from '../views/PermissionSystemDetailPage.vue'
+import PermissionSystemsPage from '../views/PermissionSystemsPage.vue'
 
 /**
  * 管理端路由：hash 模式避免静态部署时需要 SPA fallback；
@@ -48,10 +50,24 @@ const routes = [
     meta: { title: '登录策略', group: '认证管理' }
   },
   {
-    path: '/authorization/roles',
-    name: 'authorization-roles',
-    component: AdminPlaceholder,
-    meta: { title: '角色与权限', group: '授权管理' }
+    path: '/authorization/permission-systems',
+    name: 'authorization-permission-systems',
+    component: PermissionSystemsPage,
+    meta: {
+      title: '权限系统',
+      group: '授权管理',
+      description: '权限系统是角色、功能资源和菜单的顶层授权域'
+    }
+  },
+  {
+    path: '/authorization/permission-systems/:systemId',
+    name: 'authorization-permission-system',
+    component: PermissionSystemDetailPage,
+    meta: {
+      title: '权限系统管理',
+      group: '授权管理',
+      description: '管理单个权限系统下的角色、功能资源、菜单和授权'
+    }
   },
   {
     path: '/authorization/apps',

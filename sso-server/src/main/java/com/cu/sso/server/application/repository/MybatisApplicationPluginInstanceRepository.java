@@ -73,6 +73,12 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
     }
 
     @Override
+    public long countBySystemId(long systemId) {
+        return mapper.selectCount(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
+                .eq(ApplicationPluginInstanceEntity::getSystemId, systemId));
+    }
+
+    @Override
     public boolean existsByApplicationPluginInstanceId(String applicationPluginInstanceId) {
         return mapper.exists(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId));
@@ -104,7 +110,16 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
                 .set(ApplicationPluginInstanceEntity::getName, instance.getName())
                 .set(ApplicationPluginInstanceEntity::getApplicationPluginAttributes,
                         instance.getApplicationPluginAttributes())
+                .set(ApplicationPluginInstanceEntity::getSystemId, instance.getSystemId())
                 .set(ApplicationPluginInstanceEntity::getUpdateTime, now));
+    }
+
+    @Override
+    public void updateSystemId(String applicationPluginInstanceId, Long systemId) {
+        mapper.update(null, Wrappers.<ApplicationPluginInstanceEntity>lambdaUpdate()
+                .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
+                .set(ApplicationPluginInstanceEntity::getSystemId, systemId)
+                .set(ApplicationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
     @Override
@@ -151,6 +166,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
         instance.setEnabled(entity.isEnabled());
         instance.setDefault(entity.isDefaultApplication());
         instance.setApplicationPluginAttributes(entity.getApplicationPluginAttributes());
+        instance.setSystemId(entity.getSystemId());
         return instance;
     }
 
@@ -164,6 +180,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
         entity.setEnabled(instance.isEnabled());
         entity.setDefaultApplication(instance.isDefault());
         entity.setApplicationPluginAttributes(instance.getApplicationPluginAttributes());
+        entity.setSystemId(instance.getSystemId());
         return entity;
     }
 }

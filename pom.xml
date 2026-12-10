@@ -34,6 +34,7 @@
         <module>notification-plugin-sms</module>
         <module>notification-plugin-serverchan</module>
         <module>user-directory</module>
+        <module>permission-system</module>
         <module>application-plugin-core</module>
         <module>application-plugin-oauth2</module>
         <module>application-plugin-oidc</module>

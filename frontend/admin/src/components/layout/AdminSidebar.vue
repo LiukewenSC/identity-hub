@@ -52,6 +52,16 @@ defineProps({
 defineEmits(['navigate'])
 
 const route = useRoute()
-const activePath = computed(() => route.path)
 const groupKeys = menuGroups.map((group) => group.key)
+
+// 子页面（如权限系统详情）不在菜单中，按最长匹配的菜单路径高亮所属分组项。
+const activePath = computed(() => {
+  const items = menuGroups.flatMap((group) => group.children)
+  const exact = items.find((item) => item.path === route.path)
+  if (exact) return exact.path
+  const parent = items
+    .filter((item) => route.path.startsWith(`${item.path}/`))
+    .sort((left, right) => right.path.length - left.path.length)[0]
+  return parent?.path || route.path
+})
 </script>

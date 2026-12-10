@@ -194,3 +194,10 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'user-directory-seed
 INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
 SELECT 90005, 'user-directory-seed-v1', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'user-directory-seed-v1');
+
+-- 内置权限系统：identity-hub 管理端自身使用；内置系统不可删除，缺失时启动重建
+INSERT IGNORE INTO authz_permission_system
+  (id, code, name, description, builtin, enabled, create_time, update_time)
+SELECT 70001, 'identity-hub', '内置权限系统', 'identity-hub 管理端自身使用的权限系统', 1, 1,
+  UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+WHERE NOT EXISTS (SELECT 1 FROM authz_permission_system WHERE code = 'identity-hub');

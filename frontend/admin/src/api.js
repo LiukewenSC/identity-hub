@@ -252,6 +252,116 @@ export function archiveDepartment(id) {
   return http.delete(`/departments/${id}`)
 }
 
+// ── 权限系统与角色 ────────────────────────────────────────────────
+
+export function listPermissionSystems() {
+  return http.get('/permission-systems')
+}
+
+export function getPermissionSystem(systemId) {
+  return http.get(`/permission-systems/${systemId}`)
+}
+
+export function createPermissionSystem(payload) {
+  return http.post('/permission-systems', payload)
+}
+
+export function updatePermissionSystem(systemId, payload) {
+  return http.put(`/permission-systems/${systemId}`, payload)
+}
+
+export function setPermissionSystemEnabled(systemId, enabled) {
+  return http.patch(`/permission-systems/${systemId}/enabled`, { enabled })
+}
+
+export function deletePermissionSystem(systemId) {
+  return http.delete(`/permission-systems/${systemId}`)
+}
+
+export function listRoles(systemId) {
+  return http.get(`/permission-systems/${systemId}/roles`)
+}
+
+export function createRole(systemId, payload) {
+  return http.post(`/permission-systems/${systemId}/roles`, payload)
+}
+
+export function updateRole(systemId, roleId, payload) {
+  return http.put(`/permission-systems/${systemId}/roles/${roleId}`, payload)
+}
+
+export function setRoleEnabled(systemId, roleId, enabled) {
+  return http.patch(`/permission-systems/${systemId}/roles/${roleId}/enabled`, { enabled })
+}
+
+export function deleteRole(systemId, roleId) {
+  return http.delete(`/permission-systems/${systemId}/roles/${roleId}`)
+}
+
+export function listUserRoles(systemId, userId) {
+  return http.get(`/permission-systems/${systemId}/users/${userId}/roles`)
+}
+
+export function replaceUserRoles(systemId, userId, roleIds) {
+  return http.put(`/permission-systems/${systemId}/users/${userId}/roles`, { roleIds })
+}
+
+// ── 功能资源与功能授权 ──────────────────────────────────────────
+
+export function listFunctions(systemId, includeDeleted = false) {
+  return http.get(`/permission-systems/${systemId}/functions`, { params: { includeDeleted } })
+}
+
+export function createFunction(systemId, payload) {
+  return http.post(`/permission-systems/${systemId}/functions`, payload)
+}
+
+export function updateFunction(systemId, functionId, payload) {
+  return http.put(`/permission-systems/${systemId}/functions/${functionId}`, payload)
+}
+
+export function setFunctionEnabled(systemId, functionId, enabled) {
+  return http.patch(`/permission-systems/${systemId}/functions/${functionId}/enabled`, { enabled })
+}
+
+export function deleteFunction(systemId, functionId) {
+  return http.delete(`/permission-systems/${systemId}/functions/${functionId}`)
+}
+
+export function listGrants(systemId, params = {}) {
+  return http.get(`/permission-systems/${systemId}/grants`, { params })
+}
+
+export function addGrant(systemId, payload) {
+  return http.post(`/permission-systems/${systemId}/grants`, payload)
+}
+
+export function deleteGrant(systemId, grantId) {
+  return http.delete(`/permission-systems/${systemId}/grants/${grantId}`)
+}
+
+// ── 菜单与授权预览 ──────────────────────────────────────────────
+
+export function listMenuTree(systemId, includeDeleted = false) {
+  return http.get(`/permission-systems/${systemId}/menus/tree`, { params: { includeDeleted } })
+}
+
+export function createMenu(systemId, payload) {
+  return http.post(`/permission-systems/${systemId}/menus`, payload)
+}
+
+export function updateMenu(systemId, menuId, payload) {
+  return http.put(`/permission-systems/${systemId}/menus/${menuId}`, payload)
+}
+
+export function deleteMenu(systemId, menuId) {
+  return http.delete(`/permission-systems/${systemId}/menus/${menuId}`)
+}
+
+export function previewByUserId(systemId, userId) {
+  return http.get(`/permission-systems/${systemId}/preview/users/${userId}`)
+}
+
 export function errorMessage(error) {
   const message = error?.response?.data?.message
   if (message) return message

@@ -12,6 +12,7 @@ import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
 import com.cu.sso.server.error.BusinessException;
+import com.cu.sso.permission.PermissionSystemService;
 import com.cu.sso.server.application.domain.ApplicationPluginInstance;
 import com.cu.sso.server.application.repository.ApplicationPluginInstanceRepository;
 import java.util.Comparator;
@@ -47,14 +48,18 @@ public class ApplicationPluginInstanceAdminService {
 
     private final PluginConfigAttributesCodec configCodec;
 
+    private final PermissionSystemService permissionSystemService;
+
     public ApplicationPluginInstanceAdminService(ApplicationPluginInstanceRepository instanceRepository,
                                                  ApplicationPluginRegistry pluginRegistry,
                                                  ApplicationPluginConfigSchemaCatalog schemaCatalog,
-                                                 PluginConfigAttributesCodec configCodec) {
+                                                 PluginConfigAttributesCodec configCodec,
+                                                 PermissionSystemService permissionSystemService) {
         this.instanceRepository = instanceRepository;
         this.pluginRegistry = pluginRegistry;
         this.schemaCatalog = schemaCatalog;
         this.configCodec = configCodec;
+        this.permissionSystemService = permissionSystemService;
     }
 
     /** 返回当前进程已加载的应用插件目录及其 schema 状态。 */
@@ -128,6 +133,10 @@ public class ApplicationPluginInstanceAdminService {
         instance.setEnabled(enabled);
         instance.setDefault(defaultApplication);
         instance.setApplicationPluginAttributes(configCodec.serialize(attributes));
+        if (request.systemId() != null) {
+            permissionSystemService.requireBindable(request.systemId());
+            instance.setSystemId(request.systemId());
+        }
 
         // 新默认应用必须先清除旧默认，避免部分唯一索引冲突。
         if (defaultApplication) {
@@ -165,6 +174,10 @@ public class ApplicationPluginInstanceAdminService {
         }
 
         instance.setName(request.name() == null ? instance.getName() : requireName(request.name()));
+        if (request.systemId() != null) {
+            permissionSystemService.requireBindable(request.systemId());
+            instance.setSystemId(request.systemId());
+        }
 
         PluginConfigSchemaDescriptor descriptor = schemaCatalog.find(instance.getApplicationPluginId());
         Map<String, Object> configValues = request.configValues();
@@ -221,6 +234,25 @@ public class ApplicationPluginInstanceAdminService {
         return toSummary(instance);
     }
 
+    /**
+     * 设置或清除应用实例的权限系统绑定。
+     *
+     * @param instanceId 实例业务标识
+     * @param systemId   权限系统 ID；为空表示清除
+     * @return 更新后的实例摘要
+     * @throws BusinessException 实例不存在或权限系统不可绑定时抛出
+     */
+    @Transactional
+    public ApplicationPluginInstanceSummary setSystem(String instanceId, Long systemId) {
+        ApplicationPluginInstance instance = load(instanceId);
+        if (systemId != null) {
+            permissionSystemService.requireBindable(systemId);
+        }
+        instanceRepository.updateSystemId(instance.getApplicationPluginInstanceId(), systemId);
+        instance.setSystemId(systemId);
+        return toSummary(instance);
+    }
+
     /** 永久删除实例；种子脚本由 seed_state 保护，不会在重启时复活。 */
     @Transactional
     public void delete(String instanceId) {
@@ -246,7 +278,8 @@ public class ApplicationPluginInstanceAdminService {
                 plugin == null ? null : plugin.displayName(),
                 plugin != null,
                 instance.isEnabled(),
-                instance.isDefault());
+                instance.isDefault(),
+                instance.getSystemId());
     }
 
     private ApplicationPluginInstanceDetail toDetail(ApplicationPluginInstance instance) {
@@ -277,6 +310,7 @@ public class ApplicationPluginInstanceAdminService {
                 plugin != null,
                 instance.isEnabled(),
                 instance.isDefault(),
+                instance.getSystemId(),
                 configValues,
                 secretStates);
     }

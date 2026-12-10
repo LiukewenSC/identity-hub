@@ -53,12 +53,10 @@ export const menuGroups = [
     icon: Lock,
     children: [
       {
-        key: 'authorization-roles',
-        title: '角色与权限',
-        path: '/authorization/roles',
-        status: 'planned',
-        description: '角色、权限点和授权关系将在后续版本提供。',
-        plannedFeatures: ['角色管理', '权限点管理', '管理员授权']
+        key: 'authorization-permission-systems',
+        title: '权限系统',
+        path: '/authorization/permission-systems',
+        status: 'ready'
       },
       {
         key: 'authorization-apps',

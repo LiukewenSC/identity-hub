@@ -5,6 +5,7 @@ import com.cu.sso.server.admin.application.dto.ApplicationPluginInstanceDetail;
 import com.cu.sso.server.admin.application.dto.ApplicationPluginInstanceSummary;
 import com.cu.sso.server.admin.application.dto.CreateApplicationPluginInstanceRequest;
 import com.cu.sso.server.admin.application.dto.EnableApplicationPluginInstanceRequest;
+import com.cu.sso.server.admin.application.dto.SetApplicationPermissionSystemRequest;
 import com.cu.sso.server.admin.application.dto.SetDefaultApplicationPluginInstanceRequest;
 import com.cu.sso.server.admin.application.dto.UpdateApplicationPluginInstanceRequest;
 import com.cu.sso.server.web.api.ApiResult;
@@ -82,6 +83,14 @@ public class ApplicationPluginInstanceAdminController {
             @PathVariable String instanceId,
             @RequestBody SetDefaultApplicationPluginInstanceRequest request) {
         return ApiResult.ok(adminService.setDefault(instanceId, request.defaultApplication()));
+    }
+
+    /** 设置或清除权限系统绑定。 */
+    @PatchMapping("/application-plugin-instances/{instanceId}/system")
+    public ApiResult<ApplicationPluginInstanceSummary> setSystem(
+            @PathVariable String instanceId,
+            @RequestBody SetApplicationPermissionSystemRequest request) {
+        return ApiResult.ok(adminService.setSystem(instanceId, request.systemId()));
     }
 
     /** 永久删除应用实例。 */

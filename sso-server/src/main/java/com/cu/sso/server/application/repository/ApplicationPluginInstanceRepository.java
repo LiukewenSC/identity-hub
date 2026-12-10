@@ -33,6 +33,9 @@ public interface ApplicationPluginInstanceRepository {
     /** 同一插件下实例键是否已存在。 */
     boolean existsByApplicationPluginIdAndKey(String applicationPluginId, String applicationPluginInstanceKey);
 
+    /** 统计绑定到指定权限系统的应用实例数量。 */
+    long countBySystemId(long systemId);
+
     /** 插入实例；UUID 由服务层生成。 */
     void insert(ApplicationPluginInstance instance);
 
@@ -41,6 +44,9 @@ public interface ApplicationPluginInstanceRepository {
 
     /** 只更新 enabled 列。 */
     void updateEnabled(String applicationPluginInstanceId, boolean enabled);
+
+    /** 更新或清除权限系统绑定。 */
+    void updateSystemId(String applicationPluginInstanceId, Long systemId);
 
     /** 清除当前默认标记。 */
     void clearDefault();

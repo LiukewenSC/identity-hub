@@ -3,6 +3,7 @@ package com.cu.sso.user.directory.internal.repository;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.cu.sso.user.directory.CreateDepartmentCommand;
 import com.cu.sso.user.directory.DepartmentDetail;
+import com.cu.sso.user.directory.DepartmentIdentity;
 import com.cu.sso.user.directory.DepartmentNode;
 import com.cu.sso.user.directory.DepartmentSummary;
 import com.cu.sso.user.directory.internal.entity.UdDeptEntity;
@@ -12,10 +13,13 @@ import com.cu.sso.user.directory.internal.mapper.UdDeptMapper;
 import com.cu.sso.user.directory.internal.mapper.UdUserDeptMapper;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 组织机构仓储的 MyBatis-Plus 实现：实体和 Mapper 结果行只在本类内部使用，
@@ -100,6 +104,60 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
     }
 
     @Override
+    public Optional<DepartmentIdentity> findIdentityByCode(String deptCode) {
+        if (deptCode == null || deptCode.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(deptMapper.selectOne(Wrappers.<UdDeptEntity>lambdaQuery()
+                        .eq(UdDeptEntity::getDeptCode, deptCode)
+                        .eq(UdDeptEntity::isArchived, false)))
+                .map(this::toIdentity);
+    }
+
+    @Override
+    public List<DepartmentIdentity> listUserDepartments(long userId) {
+        List<Long> deptIds = userDeptMapper.selectList(Wrappers.<UdUserDeptEntity>lambdaQuery()
+                        .eq(UdUserDeptEntity::getUserId, userId))
+                .stream()
+                .map(UdUserDeptEntity::getDeptId)
+                .toList();
+        if (deptIds.isEmpty()) {
+            return List.of();
+        }
+        return deptMapper.selectBatchIds(deptIds).stream()
+                .filter(dept -> !dept.isArchived())
+                .map(this::toIdentity)
+                .sorted((a, b) -> a.deptCode().compareTo(b.deptCode()))
+                .toList();
+    }
+
+    @Override
+    public List<DepartmentIdentity> listAncestors(long deptId) {
+        UdDeptEntity self = deptMapper.selectById(deptId);
+        if (self == null) {
+            return List.of();
+        }
+        // 脏数据里 parent_id 可能自引用或成环，visited 保证有限步终止。
+        Set<Long> visited = new HashSet<>();
+        visited.add(deptId);
+        List<UdDeptEntity> reverseParents = new ArrayList<>();
+        Long currentId = self.getParentId();
+        while (currentId != null && currentId != 0L && visited.add(currentId)) {
+            UdDeptEntity parent = deptMapper.selectById(currentId);
+            if (parent == null) {
+                break;
+            }
+            if (!parent.isArchived()) {
+                reverseParents.add(parent);
+            }
+            currentId = parent.getParentId();
+        }
+        // 先拿到的是直接上级，反转后变成根在前、直接上级在后。
+        Collections.reverse(reverseParents);
+        return reverseParents.stream().map(this::toIdentity).toList();
+    }
+
+    @Override
     public long createDepartment(CreateDepartmentCommand command, long now) {
         UdDeptEntity entity = new UdDeptEntity();
         entity.setDeptCode(command.deptCode().trim());
@@ -166,6 +224,11 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
     @Override
     public List<Long> findDeptIdsWithDescendants(long deptId) {
         return deptMapper.findDeptIdsWithDescendants(deptId);
+    }
+
+    private DepartmentIdentity toIdentity(UdDeptEntity entity) {
+        return new DepartmentIdentity(entity.getId(), entity.getDeptCode(), entity.getName(),
+                entity.getParentId(), entity.isArchived());
     }
 
     private DepartmentNode toNode(DeptRow row, Map<Long, List<DeptRow>> childrenByParent,

@@ -7,6 +7,10 @@ import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
+import com.cu.sso.permission.PermissionException;
+import com.cu.sso.permission.PermissionSystemErrors;
+import com.cu.sso.permission.PermissionSystemService;
+import com.cu.sso.permission.PermissionSystemView;
 import com.cu.sso.server.admin.application.schema.ApplicationPluginConfigSchemaCatalog;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.web.error.GlobalExceptionHandler;
@@ -41,7 +45,8 @@ final class ApplicationAdminTestFixture {
                                                          ApplicationPluginRegistry registry) {
         ApplicationPluginConfigSchemaCatalog catalog = new ApplicationPluginConfigSchemaCatalog(registry, MAPPER);
         return new ApplicationPluginInstanceAdminService(
-                repository, registry, catalog, new PluginConfigAttributesCodec(MAPPER));
+                repository, registry, catalog, new PluginConfigAttributesCodec(MAPPER),
+                new InMemoryPermissionSystemService());
     }
 
     static MockMvc mvc(ApplicationPluginInstanceAdminService service) {
@@ -56,6 +61,16 @@ final class ApplicationAdminTestFixture {
                              Boolean enabled,
                              Boolean defaultApplication,
                              Map<String, Object> configValues) throws Exception {
+        return createBody(instanceId, pluginId, instanceKey, enabled, defaultApplication, null, configValues);
+    }
+
+    static String createBody(String instanceId,
+                             String pluginId,
+                             String instanceKey,
+                             Boolean enabled,
+                             Boolean defaultApplication,
+                             Long systemId,
+                             Map<String, Object> configValues) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("applicationPluginInstanceId", instanceId);
         body.put("applicationPluginId", pluginId);
@@ -63,13 +78,19 @@ final class ApplicationAdminTestFixture {
         body.put("name", "Application " + instanceId);
         body.put("enabled", enabled);
         body.put("defaultApplication", defaultApplication);
+        body.put("systemId", systemId);
         body.put("configValues", configValues);
         return MAPPER.writeValueAsString(body);
     }
 
     static String updateBody(String name, Map<String, Object> configValues) throws Exception {
+        return updateBody(name, null, configValues);
+    }
+
+    static String updateBody(String name, Long systemId, Map<String, Object> configValues) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
+        body.put("systemId", systemId);
         body.put("configValues", configValues);
         return MAPPER.writeValueAsString(body);
     }
@@ -196,6 +217,21 @@ final class ApplicationAdminTestFixture {
         }
 
         @Override
+        public long countBySystemId(long systemId) {
+            return byInstanceId.values().stream()
+                    .filter(instance -> instance.getSystemId() != null && instance.getSystemId() == systemId)
+                    .count();
+        }
+
+        @Override
+        public void updateSystemId(String applicationPluginInstanceId, Long systemId) {
+            ApplicationPluginInstance instance = byInstanceId.get(applicationPluginInstanceId);
+            if (instance != null) {
+                instance.setSystemId(systemId);
+            }
+        }
+
+        @Override
         public void clearDefault() {
             byInstanceId.values().forEach(instance -> instance.setDefault(false));
         }
@@ -215,6 +251,78 @@ final class ApplicationAdminTestFixture {
 
         List<ApplicationPluginInstance> all() {
             return List.copyOf(byInstanceId.values());
+        }
+    }
+
+    static final class InMemoryPermissionSystemService implements PermissionSystemService {
+
+        private final Map<Long, PermissionSystemView> systems = new LinkedHashMap<>();
+
+        InMemoryPermissionSystemService() {
+            systems.put(1L, new PermissionSystemView(1L, "hr", "人力资源", null, false, true, 1, 1));
+            systems.put(2L, new PermissionSystemView(2L, "identity-hub", "内置权限系统", null, true, true, 1, 1));
+            systems.put(3L, new PermissionSystemView(3L, "disabled", "禁用系统", null, false, false, 1, 1));
+        }
+
+        @Override
+        public List<PermissionSystemView> list() {
+            return List.copyOf(systems.values());
+        }
+
+        @Override
+        public PermissionSystemView get(long systemId) {
+            PermissionSystemView system = systems.get(systemId);
+            if (system == null) {
+                throw new PermissionException(PermissionSystemErrors.PERMISSION_SYSTEM_NOT_FOUND,
+                        "systemId", "systemId: NOT_FOUND");
+            }
+            return system;
+        }
+
+        @Override
+        public PermissionSystemView create(com.cu.sso.permission.CreatePermissionSystemCommand command) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public PermissionSystemView update(long systemId,
+                                           com.cu.sso.permission.UpdatePermissionSystemCommand command) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public PermissionSystemView setEnabled(long systemId, boolean enabled) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void delete(long systemId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public PermissionSystemView findBuiltin() {
+            return systems.values().stream().filter(PermissionSystemView::builtin).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("built-in system missing"));
+        }
+
+        @Override
+        public PermissionSystemView requireBindable(long systemId) {
+            PermissionSystemView system = get(systemId);
+            if (system.builtin()) {
+                throw new PermissionException(PermissionSystemErrors.INVALID_PERMISSION_SYSTEM_BINDING,
+                        "systemId", "systemId: BUILTIN_SYSTEM");
+            }
+            if (!system.enabled()) {
+                throw new PermissionException(PermissionSystemErrors.PERMISSION_SYSTEM_DISABLED,
+                        "systemId", "systemId: DISABLED");
+            }
+            return system;
+        }
+
+        @Override
+        public boolean hasOwnReferences(long systemId) {
+            return false;
         }
     }
 }

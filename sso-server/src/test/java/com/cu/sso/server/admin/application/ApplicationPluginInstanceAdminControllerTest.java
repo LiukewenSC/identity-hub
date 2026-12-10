@@ -255,6 +255,61 @@ class ApplicationPluginInstanceAdminControllerTest {
                 .andExpect(jsonPath("$.data.length()").value(0));
     }
 
+    @Test
+    void bindsAndClearsPermissionSystem() throws Exception {
+        mvc.perform(post("/api/admin/v1/application-plugin-instances")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ApplicationAdminTestFixture.createBody(
+                                "bound-app", "oauth2", "bound_client", true, false, 1L,
+                                ApplicationAdminTestFixture.oauth2Config("secret-1"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.systemId").value(1));
+
+        mvc.perform(patch("/api/admin/v1/application-plugin-instances/bound-app/system")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"systemId\":null}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.systemId").value(org.hamcrest.Matchers.nullValue()));
+
+        mvc.perform(patch("/api/admin/v1/application-plugin-instances/bound-app/system")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"systemId\":\"1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.systemId").value(1));
+    }
+
+    @Test
+    void rejectsBuiltinOrDisabledPermissionSystemBinding() throws Exception {
+        mvc.perform(post("/api/admin/v1/application-plugin-instances")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ApplicationAdminTestFixture.createBody(
+                                "builtin-app", "oauth2", "builtin_client", true, false, 2L,
+                                ApplicationAdminTestFixture.oauth2Config("secret-1"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PERMISSION_SYSTEM_BINDING"));
+
+        mvc.perform(post("/api/admin/v1/application-plugin-instances")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ApplicationAdminTestFixture.createBody(
+                                "disabled-app", "oauth2", "disabled_client", true, false, 3L,
+                                ApplicationAdminTestFixture.oauth2Config("secret-1"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PERMISSION_SYSTEM_DISABLED"));
+    }
+
+    @Test
+    void updatesPermissionSystemBindingAlongsideName() throws Exception {
+        createInstance("app-a", "oauth2", "client_a");
+
+        mvc.perform(put("/api/admin/v1/application-plugin-instances/app-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ApplicationAdminTestFixture.updateBody(
+                                "Renamed", 1L, ApplicationAdminTestFixture.oauth2Config("secret-2"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Renamed"))
+                .andExpect(jsonPath("$.data.systemId").value(1));
+    }
+
     private void createInstance(String instanceId, String pluginId, String key) throws Exception {
         createInstance(instanceId, pluginId, key, true);
     }

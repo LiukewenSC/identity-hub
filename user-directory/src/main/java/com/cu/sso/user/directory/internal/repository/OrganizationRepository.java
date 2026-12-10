@@ -2,6 +2,7 @@ package com.cu.sso.user.directory.internal.repository;
 
 import com.cu.sso.user.directory.CreateDepartmentCommand;
 import com.cu.sso.user.directory.DepartmentDetail;
+import com.cu.sso.user.directory.DepartmentIdentity;
 import com.cu.sso.user.directory.DepartmentNode;
 import com.cu.sso.user.directory.DepartmentSummary;
 
@@ -46,6 +47,30 @@ public interface OrganizationRepository {
      * @return 部门详情；不存在时为空
      */
     Optional<DepartmentDetail> findDetail(long id);
+
+    /**
+     * 按部门编码查询未归档部门身份。
+     *
+     * @param deptCode 部门编码
+     * @return 部门身份；不存在或已归档时为空
+     */
+    Optional<DepartmentIdentity> findIdentityByCode(String deptCode);
+
+    /**
+     * 查询用户关联的未归档部门身份。
+     *
+     * @param userId 用户 ID
+     * @return 部门身份列表
+     */
+    List<DepartmentIdentity> listUserDepartments(long userId);
+
+    /**
+     * 查询部门的未归档严格上级链，不含自身和根部门。
+     *
+     * @param deptId 部门 ID
+     * @return 根在前、直接上级在后的上级链
+     */
+    List<DepartmentIdentity> listAncestors(long deptId);
 
     /**
      * 插入部门并返回雪花主键。

@@ -42,6 +42,9 @@ public class ApplicationPluginInstanceEntity {
     /** 插件私有配置 JSON。 */
     private String applicationPluginAttributes;
 
+    /** 绑定的权限系统 ID；为空表示没有业务权限系统。 */
+    private Long systemId;
+
     /** 创建时间，毫秒。 */
     private long createTime;
 
@@ -110,6 +113,14 @@ public class ApplicationPluginInstanceEntity {
 
     public void setApplicationPluginAttributes(String applicationPluginAttributes) {
         this.applicationPluginAttributes = applicationPluginAttributes;
+    }
+
+    public Long getSystemId() {
+        return systemId;
+    }
+
+    public void setSystemId(Long systemId) {
+        this.systemId = systemId;
     }
 
     public long getCreateTime() {

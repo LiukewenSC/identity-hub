@@ -1,0 +1,499 @@
+# permission-system Specification
+
+## Purpose
+
+定义 identity-hub 的多权限系统 RBAC 基线：权限系统、角色、用户角色、扁平功能资源、功能授权、层级菜单、主体表达式与 code 规则，以及应用实例绑定权限系统的授权侧语义。
+
+## ADDED Requirements
+
+### Requirement: 权限系统必须是独立授权域
+
+系统 SHALL 以 `authz_permission_system` 表示顶层授权域。每个权限系统 MUST 拥有全局唯一且不可变的 `code`，并支持启用/禁用；禁用后其下角色、功能授权和菜单 MUST NOT 生效。
+
+#### Scenario: 创建自定义权限系统
+
+- **WHEN** 管理员创建 `code=hr`、名称为“人力资源”的权限系统
+- **THEN** 系统 MUST 持久化该权限系统并返回其 `id`、`code`、名称和启用状态
+
+#### Scenario: 重复权限系统 code
+
+- **WHEN** 管理员创建已存在的权限系统 code
+- **THEN** 系统 MUST 拒绝创建
+- **AND** MUST NOT 改变已有权限系统
+
+#### Scenario: 修改权限系统 code
+
+- **WHEN** 更新请求试图修改已创建权限系统的 code
+- **THEN** 系统 MUST 拒绝修改
+- **AND** 原 code MUST 保持不变
+
+#### Scenario: 禁用权限系统
+
+- **WHEN** 权限系统被禁用
+- **THEN** 该系统下的角色、功能授权和菜单 MUST NOT 参与授权判定
+- **AND** 绑定该系统的应用 MUST 按无权限处理
+
+### Requirement: 内置权限系统必须受保护
+
+系统 SHALL 初始化唯一的内置权限系统，`code=identity-hub` 且 `builtin=1`。内置系统 MUST NOT 被删除、禁用或修改 code；外部应用 MUST NOT 绑定内置系统；宿主 MUST 固定使用内置系统承载自身管理端授权。
+
+#### Scenario: 初始化内置系统
+
+- **WHEN** 应用连接全新数据库并启动
+- **THEN** 系统 MUST 写入且仅写入一个 `builtin=1` 的权限系统
+- **AND** 其 code MUST 为 `identity-hub`
+
+#### Scenario: 删除或禁用内置系统
+
+- **WHEN** 管理员尝试删除或禁用内置权限系统
+- **THEN** 系统 MUST 拒绝操作
+
+#### Scenario: 外部应用绑定内置系统
+
+- **WHEN** 管理员把外部应用绑定到内置权限系统
+- **THEN** 系统 MUST 拒绝绑定
+
+#### Scenario: 宿主解析内置系统
+
+- **WHEN** identity-hub 管理端需要校验自身权限
+- **THEN** 宿主 MUST 按 `builtin=1` 解析内置系统
+- **AND** MUST NOT 依赖应用实例行
+
+### Requirement: 所有授权数据必须带权限系统维度
+
+`authz_role`、`authz_user_role`、`authz_function`、`authz_function_grant`、`authz_menu` MUST 包含 `system_id`。授权行、用户角色和菜单引用的功能 MUST 与所在权限系统一致；跨系统引用 MUST 被拒绝。
+
+#### Scenario: 跨系统角色授权
+
+- **WHEN** 在权限系统 A 的授权行中写入权限系统 B 的角色 code
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 用户角色系统不一致
+
+- **WHEN** `authz_user_role.system_id` 与角色的 `system_id` 不一致
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 授权行与功能系统不一致
+
+- **WHEN** `authz_function_grant.system_id` 与功能的 `system_id` 不一致
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 菜单引用跨系统功能
+
+- **WHEN** `authz_menu.system_id` 与其 `function_id` 所属系统不一致
+- **THEN** 系统 MUST 拒绝写入
+
+### Requirement: 统一 code 规则
+
+所有授权 code（权限系统、角色、功能、菜单）MUST 匹配 `^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$`，MUST NOT 包含 `:`。code MUST 在作用域内唯一、创建后不可修改、不可复用；`dept_code` 和 `employee_no` 作为主体 code 使用时 MUST 满足同一字符规则。
+
+#### Scenario: 合法 code
+
+- **WHEN** 管理员提交 `hr-system`、`platform-admin`、`admin.user.read` 或 `accounts.org-users`
+- **THEN** 系统 MUST 接受这些 code
+
+#### Scenario: code 包含冒号
+
+- **WHEN** 任意授权 code 包含 `:`
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 同一系统内角色 code 重复
+
+- **WHEN** 同一权限系统内创建两个相同 code 的角色
+- **THEN** 系统 MUST 拒绝第二个角色
+
+#### Scenario: 不同系统复用角色 code
+
+- **WHEN** 两个权限系统分别创建 code 为 `admin` 的角色
+- **THEN** 系统 MUST 允许
+
+#### Scenario: 修改已创建 code
+
+- **WHEN** 更新请求试图修改角色、功能、菜单或权限系统的 code
+- **THEN** 系统 MUST 拒绝修改
+
+#### Scenario: 禁用后复用 code
+
+- **WHEN** 角色、功能、菜单或权限系统被禁用或软删后再次使用同一 code
+- **THEN** 系统 MUST 拒绝
+
+#### Scenario: 主体 code 包含冒号
+
+- **WHEN** `dept_code` 或 `employee_no` 包含 `:`
+- **THEN** 系统 MUST 拒绝用其构造主体表达式
+- **AND** MUST NOT 写入授权行
+
+### Requirement: 主体表达式必须使用稳定 code
+
+主体表达式 MUST 使用 `<systemCode>:<TYPE>:<code>[:<code>]`。TYPE MUST 为 `USER`、`ROLE`、`DEPT`、`RELATIONDEPT` 或 `DEPT_ROLE`；第一段 MUST 与授权行所在权限系统的 code 一致；`USER` MUST 使用 `employee_no`，`DEPT` 和 `RELATIONDEPT` MUST 使用 `dept_code`，`ROLE` 和 `DEPT_ROLE` 的角色 code MUST 属于同一权限系统。
+
+#### Scenario: 解析合法主体
+
+- **WHEN** 系统解析 `identity-hub:ROLE:platform-admin` 或 `identity-hub:DEPT_ROLE:D001:platform-admin`
+- **THEN** MUST 得到正确的类型和 code 段
+
+#### Scenario: 系统前缀不匹配
+
+- **WHEN** 授权行所在系统为 `hr`，主体前缀为 `identity-hub`
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 跨系统角色 code
+
+- **WHEN** 授权行所在系统为 `hr`，主体引用只存在于 `crm` 的角色 code
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 未知主体类型
+
+- **WHEN** 主体表达式使用未知 TYPE
+- **THEN** 系统 MUST 拒绝解析和写入
+
+#### Scenario: 段数错误
+
+- **WHEN** 主体表达式的 code 段数与 TYPE 不匹配
+- **THEN** 系统 MUST 拒绝解析和写入
+
+#### Scenario: DEPT_ROLE 顺序固定
+
+- **WHEN** 系统解析 `hr:DEPT_ROLE:D001:admin`
+- **THEN** 第一个 code MUST 为部门 code
+- **AND** 第二个 code MUST 为角色 code
+
+### Requirement: 主体引用必须存在且可用
+
+授权行主体 MUST 引用存在的用户、部门或角色。用户 MUST 未归档，部门 MUST 未归档，角色 MUST 属于同一权限系统且未禁用；不存在的 code MUST 被拒绝。
+
+#### Scenario: 未知工号
+
+- **WHEN** 授权行主体使用不存在的 `employee_no`
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 未知部门 code
+
+- **WHEN** 授权行主体使用不存在的 `dept_code`
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 角色不存在
+
+- **WHEN** 授权行主体使用当前权限系统不存在的角色 code
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 归档用户
+
+- **WHEN** 授权行主体引用已归档用户
+- **THEN** 系统 MUST 拒绝新增授权
+
+#### Scenario: 归档部门
+
+- **WHEN** 授权行主体引用已归档部门
+- **THEN** 系统 MUST 拒绝新增授权
+
+#### Scenario: 禁用角色
+
+- **WHEN** 授权行主体引用已禁用角色
+- **THEN** 系统 MUST 拒绝新增授权
+
+### Requirement: 角色必须按权限系统隔离
+
+`authz_role` MUST 属于一个权限系统并拥有系统内唯一的 `code`。同一用户 MAY 在不同权限系统拥有不同角色；角色 MUST 支持启用/禁用，禁用角色 MUST NOT 贡献主体；角色 code MUST NOT 被修改或复用。
+
+#### Scenario: 不同系统同名角色
+
+- **WHEN** 系统 A 和系统 B 分别存在 code 为 `admin` 的角色
+- **THEN** 两者 MUST 独立存在
+- **AND** 授权 MUST NOT 跨系统串用
+
+#### Scenario: 用户跨系统角色
+
+- **WHEN** 同一用户在系统 A 有 `admin`、在系统 B 有 `viewer`
+- **THEN** 两个系统的授权 MUST 分别按各自角色计算
+
+#### Scenario: 禁用角色
+
+- **WHEN** 角色被禁用
+- **THEN** 该角色 MUST NOT 贡献任何主体
+- **AND** 已有授权行 MUST 保留但不得生效
+
+#### Scenario: 修改角色 code
+
+- **WHEN** 更新请求试图修改角色 code
+- **THEN** 系统 MUST 拒绝
+
+#### Scenario: 删除被授权引用的角色
+
+- **WHEN** 角色仍被 `authz_function_grant.subject` 引用
+- **THEN** 系统 MUST 拒绝物理删除
+- **AND** 管理员 MAY 改为禁用
+
+### Requirement: 用户角色关系必须校验系统一致
+
+`authz_user_role` MUST 记录 `system_id`、`user_id` 和 `role_id`。`system_id` MUST 与角色一致；同一用户在同一系统同一角色 MUST 至多一条；归档用户 MUST NOT 新增角色关系。
+
+#### Scenario: 分配角色
+
+- **WHEN** 管理员把系统 A 的角色分配给用户
+- **THEN** 系统 MUST 写入一条 `authz_user_role`
+- **AND** 其 `system_id` MUST 等于角色的 `system_id`
+
+#### Scenario: 重复分配
+
+- **WHEN** 同一用户在同一系统被重复分配同一角色
+- **THEN** 系统 MUST 拒绝第二条记录
+
+#### Scenario: 系统不一致
+
+- **WHEN** 写入的 `authz_user_role.system_id` 与角色不一致
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 归档用户
+
+- **WHEN** 管理员给已归档用户新增角色
+- **THEN** 系统 MUST 拒绝
+
+### Requirement: 功能资源必须扁平且按系统隔离
+
+`authz_function` MUST 表示扁平功能资源，MUST NOT 有父子层级。每个功能 MUST 有系统内唯一 `code`；`operations` MUST 是操作码数组，操作码 MUST 满足统一 code 规则且在功能内唯一。功能 MUST 支持启用/禁用，禁用功能 MUST NOT 贡献任何操作权限。
+
+#### Scenario: 创建功能与操作
+
+- **WHEN** 管理员创建 `code=user`、操作包含 `read` 和 `create` 的功能
+- **THEN** 系统 MUST 持久化该功能并可返回操作目录
+
+#### Scenario: 功能 code 重复
+
+- **WHEN** 同一权限系统内创建重复的功能 code
+- **THEN** 系统 MUST 拒绝第二个功能
+
+#### Scenario: 操作码重复
+
+- **WHEN** 同一功能的 operations 包含重复操作码
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 非法操作码
+
+- **WHEN** operations 中的操作码包含 `:` 或不满足 code 规则
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 空 operations
+
+- **WHEN** 管理员创建没有 operations 的功能
+- **THEN** 系统 MUST 允许
+- **AND** 该功能只能使用 `*` 授权
+
+#### Scenario: 禁用功能
+
+- **WHEN** 功能被禁用
+- **THEN** 该功能下所有操作 MUST NOT 参与授权判定
+
+#### Scenario: 修改功能 code
+
+- **WHEN** 更新请求试图修改功能 code
+- **THEN** 系统 MUST 拒绝
+
+### Requirement: 功能授权必须按 function + operation + subject 存储
+
+`authz_function_grant` MUST 以 `function_id + operation_code + subject` 为一条授权。`operation_code` MUST 为功能 operations 中的 code 或 `*`；`*` MUST 表示该功能下所有操作；授权行 MUST 与功能同系统；同一三元组 MUST 至多一条。
+
+#### Scenario: 授予具体操作
+
+- **WHEN** 管理员把 `user.read` 授予 `identity-hub:ROLE:platform-admin`
+- **THEN** 系统 MUST 写入一条 `function_id=user`、`operation_code=read` 的授权
+
+#### Scenario: 授予所有操作
+
+- **WHEN** 管理员把 `user.*` 授予某个角色
+- **THEN** 系统 MUST 写入 `operation_code=*`
+- **AND** 该角色 MUST 拥有 user 下所有操作
+
+#### Scenario: 重复授权
+
+- **WHEN** 同一系统、同一功能、同一操作码和同一主体被重复授权
+- **THEN** 系统 MUST 拒绝第二条记录
+
+#### Scenario: 操作不在功能目录
+
+- **WHEN** 授权行使用功能 operations 中不存在的操作码
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 跨系统功能
+
+- **WHEN** 授权行的 `system_id` 与 `function_id` 所属系统不一致
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 禁用功能上新增授权
+
+- **WHEN** 管理员尝试在已禁用功能上新增授权
+- **THEN** 系统 MUST 拒绝新增
+- **AND** 已存在的授权 MUST 保留但不生效
+
+### Requirement: 菜单必须使用层级模型
+
+`authz_menu` MUST 使用 `parent_id` 形成单棵菜单树。每个菜单 MUST 有系统内唯一 `code`、`name` 和 `type`；`type` MUST 为 `DIRECTORY`、`MENU`、`BUTTON` 或 `EXTERNAL`；父节点 MUST 同系统，MUST 阻止成环；存在子节点的菜单 MUST NOT 被直接删除。
+
+#### Scenario: 创建目录、菜单和按钮
+
+- **WHEN** 管理员依次创建目录、菜单和按钮节点
+- **THEN** 系统 MUST 按 `parent_id` 形成树
+
+#### Scenario: 菜单 code 重复
+
+- **WHEN** 同一权限系统内创建重复的菜单 code
+- **THEN** 系统 MUST 拒绝第二个菜单
+
+#### Scenario: 父节点跨系统
+
+- **WHEN** 菜单的 `parent_id` 指向其他权限系统的菜单
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 菜单成环
+
+- **WHEN** 管理员把菜单移动到自身或其后代下
+- **THEN** 系统 MUST 拒绝移动
+
+#### Scenario: 删除有子节点的菜单
+
+- **WHEN** 管理员删除仍有子节点的菜单
+- **THEN** 系统 MUST 拒绝删除
+
+### Requirement: 菜单必须关联功能操作而不是独立权限值
+
+菜单和按钮 MAY 通过 `function_id + operation_code` 关联功能；目录 MUST 不关联功能；`operation_code` MUST 为功能 operations 中的 code、`*` 或空；菜单 code MUST NOT 作为授权主体；系统 MUST NOT 提供菜单级授权表。
+
+#### Scenario: 菜单关联查看操作
+
+- **WHEN** 管理员把“组织与人员”菜单关联到 `user` 的 `read` 操作
+- **THEN** 该菜单的可见性 MUST 由 `user.read` 授权推导
+
+#### Scenario: 按钮关联操作
+
+- **WHEN** 管理员把“新建用户”按钮关联到 `user.create`
+- **THEN** 按钮可见性 MUST 由 `user.create` 授权推导
+
+#### Scenario: 目录不关联功能
+
+- **WHEN** 管理员把目录节点设置 `function_id`
+- **THEN** 系统 MUST 拒绝
+
+#### Scenario: 操作不在功能目录
+
+- **WHEN** 菜单关联的操作码不在功能 operations 中
+- **THEN** 系统 MUST 拒绝写入
+
+#### Scenario: 菜单使用任意授权
+
+- **WHEN** 菜单的 `operation_code` 为 `*` 或空
+- **THEN** 只要用户在该功能下拥有任意操作或 `*` 授权，菜单 MUST 可见
+
+#### Scenario: 菜单 code 不参与授权
+
+- **WHEN** 授权行试图使用菜单 code 作为功能或操作
+- **THEN** 系统 MUST 拒绝
+
+### Requirement: 菜单可见性必须由功能授权推导
+
+系统 SHALL 按用户主体和功能授权过滤菜单树。目录 MUST 在至少一个子节点可见时可见；菜单和按钮 MUST 在拥有对应 `operation_code` 或 `*` 授权时可见；`hidden` MUST 只影响展示，不影响路由或授权；禁用功能 MUST 使关联菜单不可见。
+
+#### Scenario: 拥有查看授权
+
+- **WHEN** 用户拥有 `user.read` 或 `user.*`
+- **THEN** 关联 `user.read` 的菜单 MUST 可见
+
+#### Scenario: 只有新建授权
+
+- **WHEN** 用户只有 `user.create`，没有 `user.read` 或 `user.*`
+- **THEN** 关联 `user.read` 的菜单 MUST NOT 可见
+
+#### Scenario: 任意授权菜单
+
+- **WHEN** 菜单的 `operation_code` 为 `*`，用户拥有 `user.update`
+- **THEN** 该菜单 MUST 可见
+
+#### Scenario: 目录无可见子节点
+
+- **WHEN** 目录下所有子节点均不可见
+- **THEN** 目录 MUST 不可见
+
+#### Scenario: 隐藏菜单
+
+- **WHEN** 菜单的 `hidden=1` 且用户拥有对应授权
+- **THEN** 菜单 MUST 不出现在侧栏
+- **AND** 路由和 API 授权 MUST 保持可用
+
+#### Scenario: 禁用功能
+
+- **WHEN** 菜单关联的功能被禁用
+- **THEN** 该菜单 MUST NOT 可见
+
+### Requirement: 权限系统管理接口必须受管理面保护
+
+所有 `/api/admin/v1/permission-systems/**` 请求 MUST 携带配置的 `X-Admin-Token`。缺失或错误令牌 MUST 返回 401；未配置令牌 MUST 返回 503；公开认证与应用授权接口 MUST NOT 受影响；响应 MUST NOT 返回敏感配置。
+
+#### Scenario: 缺失令牌
+
+- **WHEN** 请求权限系统管理接口未携带令牌
+- **THEN** 系统 MUST 返回 401
+- **AND** MUST NOT 返回授权数据
+
+#### Scenario: 错误令牌
+
+- **WHEN** 请求携带错误令牌
+- **THEN** 系统 MUST 返回 401
+
+#### Scenario: 未配置令牌
+
+- **WHEN** 服务端未配置管理令牌并收到权限系统管理请求
+- **THEN** 系统 MUST 返回 503
+
+#### Scenario: 公开接口不受影响
+
+- **WHEN** 管理令牌缺失或错误
+- **THEN** 公开认证与应用授权接口 MUST 保持可用
+
+### Requirement: 权限系统删除和禁用必须检查引用
+
+删除权限系统前 MUST 检查应用绑定、角色、功能、授权和菜单；存在引用时 MUST 拒绝删除。内置系统 MUST NOT 删除或禁用；禁用权限系统 MUST 使其下应用业务权限失败关闭。
+
+#### Scenario: 存在应用绑定
+
+- **WHEN** 权限系统仍被应用实例绑定，管理员尝试删除
+- **THEN** 系统 MUST 拒绝删除
+
+#### Scenario: 存在角色或功能
+
+- **WHEN** 权限系统下仍有角色、功能、授权或菜单
+- **THEN** 系统 MUST 拒绝删除
+
+#### Scenario: 内置系统
+
+- **WHEN** 管理员尝试删除或禁用内置系统
+- **THEN** 系统 MUST 拒绝
+
+#### Scenario: 禁用后失败关闭
+
+- **WHEN** 权限系统被禁用后应用请求业务权限
+- **THEN** 系统 MUST 按无权限处理
+
+### Requirement: 授权预览必须返回用户可见操作和菜单
+
+系统 SHALL 提供管理面预览接口，按 `systemId` 和 `employeeNo` 返回用户主体、允许的 `functionCode + operationCode` 集合及过滤后的菜单树。预览 MUST 使用与正式授权一致的判定逻辑，MUST NOT 返回其他权限系统的数据。
+
+#### Scenario: 预览具体操作
+
+- **WHEN** 管理员预览拥有 `user.read` 的用户
+- **THEN** 结果 MUST 包含 `user.read`
+- **AND** MUST 包含关联 `user.read` 的可见菜单
+
+#### Scenario: 预览所有操作
+
+- **WHEN** 用户拥有 `user.*`
+- **THEN** 预览 MUST 返回 user 下所有操作
+
+#### Scenario: 跨系统隔离
+
+- **WHEN** 预览系统 A 的用户
+- **THEN** 结果 MUST NOT 包含系统 B 的角色、功能或菜单
+
+#### Scenario: 归档用户
+
+- **WHEN** 管理员预览已归档用户
+- **THEN** 结果 MUST 为空
+- **AND** 菜单树 MUST 不包含需要授权的节点

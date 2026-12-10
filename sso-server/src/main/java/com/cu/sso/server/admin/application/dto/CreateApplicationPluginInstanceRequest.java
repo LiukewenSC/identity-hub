@@ -1,5 +1,7 @@
 package com.cu.sso.server.admin.application.dto;
 
+import com.cu.sso.core.json.JsonLongString;
+
 import java.util.Map;
 
 /**
@@ -14,5 +16,6 @@ public record CreateApplicationPluginInstanceRequest(
         String name,
         Boolean enabled,
         Boolean defaultApplication,
+        @JsonLongString Long systemId,
         Map<String, Object> configValues) {
 }

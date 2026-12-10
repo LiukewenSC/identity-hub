@@ -30,6 +30,12 @@
 
         <dependency>
             <groupId>com.cu</groupId>
+            <artifactId>permission-system</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
             <artifactId>test-support</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>

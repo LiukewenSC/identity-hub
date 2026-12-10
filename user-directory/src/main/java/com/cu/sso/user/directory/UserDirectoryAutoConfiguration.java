@@ -1,6 +1,7 @@
 package com.cu.sso.user.directory;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.cu.sso.user.directory.internal.DefaultOrganizationDirectory;
 import com.cu.sso.user.directory.internal.DefaultOrganizationManagement;
 import com.cu.sso.user.directory.internal.DefaultPasswordCredentialManager;
 import com.cu.sso.user.directory.internal.DefaultUserDirectory;
@@ -102,5 +103,16 @@ public class UserDirectoryAutoConfiguration {
     public OrganizationManagement organizationManagement(OrganizationRepository organizationRepository,
                                                          PlatformTransactionManager transactionManager) {
         return new DefaultOrganizationManagement(organizationRepository, transactionManager);
+    }
+
+    /**
+     * 创建组织机构只读目录，供授权主体解析使用。
+     *
+     * @param organizationRepository 组织机构仓储
+     * @return 组织机构只读目录
+     */
+    @Bean
+    public OrganizationDirectory organizationDirectory(OrganizationRepository organizationRepository) {
+        return new DefaultOrganizationDirectory(organizationRepository);
     }
 }

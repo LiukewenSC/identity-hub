@@ -13,13 +13,15 @@ CREATE TABLE IF NOT EXISTS application_plugin_instance (
   default_marker                   TINYINT GENERATED ALWAYS AS
     (CASE WHEN is_default = 1 THEN 1 ELSE NULL END) STORED,
   application_plugin_attributes    TEXT         NOT NULL,
+  system_id                        BIGINT       NULL,
   create_time                      BIGINT       NOT NULL,
   update_time                      BIGINT       NOT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uk_application_plugin_instance_id (application_plugin_instance_id),
   UNIQUE KEY uk_application_plugin_plugin_key
     (application_plugin_id, application_plugin_instance_key),
-  UNIQUE KEY uk_application_plugin_default (default_marker)
+  UNIQUE KEY uk_application_plugin_default (default_marker),
+  KEY idx_application_plugin_instance_system (system_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- 2. 认证源实例配置
@@ -160,4 +162,109 @@ CREATE TABLE IF NOT EXISTS plugin_state (
   update_time BIGINT       NOT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uk_plugin_state_key (plugin_id, state_scope, state_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 11. 权限系统：顶层授权域；内置系统 builtin=1
+CREATE TABLE IF NOT EXISTS authz_permission_system (
+  id             BIGINT       NOT NULL,
+  code           VARCHAR(64)  NOT NULL,
+  name           VARCHAR(128) NOT NULL,
+  description    VARCHAR(255) NULL,
+  builtin        TINYINT      NOT NULL DEFAULT 0,
+  builtin_marker TINYINT GENERATED ALWAYS AS
+    (CASE WHEN builtin = 1 THEN 1 ELSE NULL END) STORED,
+  enabled        TINYINT      NOT NULL DEFAULT 1,
+  create_time    BIGINT       NOT NULL,
+  update_time    BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_authz_permission_system_code (code),
+  UNIQUE KEY uk_authz_permission_system_builtin (builtin_marker)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 12. 角色：按权限系统隔离
+CREATE TABLE IF NOT EXISTS authz_role (
+  id          BIGINT       NOT NULL,
+  system_id   BIGINT       NOT NULL,
+  code        VARCHAR(64)  NOT NULL,
+  name        VARCHAR(128) NOT NULL,
+  description VARCHAR(255) NULL,
+  enabled     TINYINT      NOT NULL DEFAULT 1,
+  create_time BIGINT       NOT NULL,
+  update_time BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_authz_role_system_code (system_id, code),
+  KEY idx_authz_role_system_name (system_id, name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 13. 用户角色关系：system_id 为查询冗余，写入时与角色系统校验一致
+CREATE TABLE IF NOT EXISTS authz_user_role (
+  id          BIGINT NOT NULL,
+  system_id   BIGINT NOT NULL,
+  user_id     BIGINT NOT NULL,
+  role_id     BIGINT NOT NULL,
+  create_time BIGINT NOT NULL,
+  update_time BIGINT NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_authz_user_role (system_id, user_id, role_id),
+  KEY idx_authz_user_role_user (system_id, user_id),
+  KEY idx_authz_user_role_role (system_id, role_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 14. 功能资源：扁平，不建树；operations 为操作目录 JSON
+CREATE TABLE IF NOT EXISTS authz_function (
+  id          BIGINT       NOT NULL,
+  system_id   BIGINT       NOT NULL,
+  code        VARCHAR(64)  NOT NULL,
+  name        VARCHAR(128) NOT NULL,
+  description VARCHAR(255) NULL,
+  operations  TEXT         NOT NULL,
+  enabled     TINYINT      NOT NULL DEFAULT 1,
+  deleted     TINYINT      NOT NULL DEFAULT 0,
+  create_time BIGINT       NOT NULL,
+  update_time BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_authz_function_system_code (system_id, code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 15. 功能授权：function_id + operation_code + subject；operation_code='*' 表示全部操作
+CREATE TABLE IF NOT EXISTS authz_function_grant (
+  id             BIGINT       NOT NULL,
+  system_id      BIGINT       NOT NULL,
+  function_id    BIGINT       NOT NULL,
+  operation_code VARCHAR(64)  NOT NULL,
+  subject        VARCHAR(255) NOT NULL,
+  description    VARCHAR(255) NULL,
+  create_time    BIGINT       NOT NULL,
+  update_time    BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_authz_function_grant (system_id, function_id, operation_code, subject),
+  KEY idx_authz_function_grant_function (system_id, function_id),
+  KEY idx_authz_function_grant_subject (system_id, subject)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 16. 菜单：层级 UI；通过 function_id + operation_code 推导可见性
+CREATE TABLE IF NOT EXISTS authz_menu (
+  id             BIGINT       NOT NULL,
+  system_id      BIGINT       NOT NULL,
+  parent_id      BIGINT       NOT NULL DEFAULT 0,
+  code           VARCHAR(64)  NOT NULL,
+  name           VARCHAR(128) NOT NULL,
+  type           VARCHAR(16)  NOT NULL,
+  path           VARCHAR(512) NULL,
+  redirect       VARCHAR(256) NULL,
+  component      VARCHAR(128) NULL,
+  icon           VARCHAR(512) NULL,
+  sort_order     INT          NOT NULL DEFAULT 0,
+  hidden         TINYINT      NOT NULL DEFAULT 0,
+  meta           TEXT         NULL,
+  function_id    BIGINT       NULL,
+  operation_code VARCHAR(64)  NULL,
+  description    VARCHAR(255) NULL,
+  deleted        TINYINT      NOT NULL DEFAULT 0,
+  create_time    BIGINT       NOT NULL,
+  update_time    BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_authz_menu_system_code (system_id, code),
+  KEY idx_authz_menu_parent (system_id, parent_id),
+  KEY idx_authz_menu_function (system_id, function_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

@@ -77,6 +77,15 @@ class PackageBoundaryTest {
                     .resideInAPackage("com.cu.sso.server.login..")
                     .allowEmptyShould(true);
 
+    /** 权限管理控制器不得穿透到授权模块的持久化实现。 */
+    @ArchTest
+    static final ArchRule permissionAdminMustNotDependOnInternal =
+            noClasses()
+                    .that().resideInAPackage("com.cu.sso.server.admin.permission..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.cu.sso.permission.internal..")
+                    .allowEmptyShould(true);
+
     /** 业务功能不得反向依赖管理端。 */
     @ArchTest
     static final ArchRule businessFeaturesMustNotDependOnAdmin =

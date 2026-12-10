@@ -71,7 +71,13 @@ class DatabaseSchemaConventionTest {
                 "ud_user_credential",
                 "ud_dept",
                 "ud_user_dept",
-                "plugin_state");
+                "plugin_state",
+                "authz_permission_system",
+                "authz_role",
+                "authz_user_role",
+                "authz_function",
+                "authz_function_grant",
+                "authz_menu");
     }
 
     @Test
