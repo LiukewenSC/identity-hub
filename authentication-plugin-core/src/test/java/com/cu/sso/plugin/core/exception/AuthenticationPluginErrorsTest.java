@@ -29,6 +29,8 @@ class AuthenticationPluginErrorsTest {
         assertEquals("INVALID_PHONE_NUMBER", AuthenticationPluginErrors.INVALID_PHONE_NUMBER.code());
         assertEquals("SMS_SEND_FAILED", AuthenticationPluginErrors.SMS_SEND_FAILED.code());
         assertEquals("SMS_SEND_LIMIT_EXCEEDED", AuthenticationPluginErrors.SMS_SEND_LIMIT_EXCEEDED.code());
+        assertEquals("NOTIFICATION_CHANNEL_NOT_CONFIGURED",
+                AuthenticationPluginErrors.NOTIFICATION_CHANNEL_NOT_CONFIGURED.code());
     }
 
     @Test

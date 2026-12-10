@@ -40,7 +40,7 @@ class AuthenticationSourceAdminControllerTest {
                 .andExpect(jsonPath("$.data.length()").value(4))
                 .andExpect(jsonPath("$.data[0].authenticationPluginId").value("system_plugin_email_code"))
                 .andExpect(jsonPath("$.data[0].schemaStatus").value("OK"))
-                .andExpect(jsonPath("$.data[0].configSchema.fields.length()").value(14))
+                .andExpect(jsonPath("$.data[0].configSchema.fields.length()").value(15))
                 .andExpect(jsonPath("$.data[1].authenticationPluginId").value("system_plugin_oidc"))
                 .andExpect(jsonPath("$.data[1].schemaStatus").value("OK"))
                 .andExpect(jsonPath("$.data[1].configSchema.fields.length()").value(5))

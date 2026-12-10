@@ -14,7 +14,19 @@ import tools.jackson.databind.ObjectMapper;
  */
 public final class SmsCodePluginConfig {
 
+    /**
+     * 短信发送方式：独立 mock 通道或复用短信通知渠道。
+     */
+    public enum DeliveryMode {
+        /** 使用认证源实例自己的 mock 发送通道。 */
+        OWN,
+        /** 复用短信通知渠道当前启用实例。 */
+        NOTIFICATION
+    }
+
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    private static final String DELIVERY_MODE_OWN = "own";
 
     private static final String PROVIDER_MOCK = "mock";
     private static final String REGION_CN = "CN";
@@ -29,6 +41,7 @@ public final class SmsCodePluginConfig {
     private static final String DEFAULT_MESSAGE_TEMPLATE =
             "Your login verification code is {code}. It expires in {minutes} minutes.";
 
+    private final DeliveryMode deliveryMode;
     private final String provider;
     private final String phoneRegion;
     private final int codeLength;
@@ -40,10 +53,11 @@ public final class SmsCodePluginConfig {
     private final int maxAttempts;
     private final String messageTemplate;
 
-    private SmsCodePluginConfig(String provider, String phoneRegion, int codeLength,
-                                int codeTtlSeconds, int resendIntervalSeconds,
+    private SmsCodePluginConfig(DeliveryMode deliveryMode, String provider, String phoneRegion,
+                                int codeLength, int codeTtlSeconds, int resendIntervalSeconds,
                                 int phoneResendIntervalSeconds, int maxPerPhonePerDay,
                                 int dailySendLimit, int maxAttempts, String messageTemplate) {
+        this.deliveryMode = deliveryMode;
         this.provider = provider;
         this.phoneRegion = phoneRegion;
         this.codeLength = codeLength;
@@ -70,9 +84,13 @@ public final class SmsCodePluginConfig {
                 throw invalidConfig();
             }
 
-            String provider = requiredText(node, "provider");
-            if (!PROVIDER_MOCK.equals(provider)) {
-                throw invalidConfig();
+            DeliveryMode deliveryMode = parseDeliveryMode(node);
+            String provider = "";
+            if (deliveryMode == DeliveryMode.OWN) {
+                provider = requiredText(node, "provider");
+                if (!PROVIDER_MOCK.equals(provider)) {
+                    throw invalidConfig();
+                }
             }
             String phoneRegion = optionalText(node, "phoneRegion", REGION_CN);
             if (!REGION_CN.equals(phoneRegion)) {
@@ -97,9 +115,9 @@ public final class SmsCodePluginConfig {
                 throw invalidConfig();
             }
 
-            return new SmsCodePluginConfig(provider, phoneRegion, codeLength, codeTtlSeconds,
-                    resendIntervalSeconds, phoneResendIntervalSeconds, maxPerPhonePerDay,
-                    dailySendLimit, maxAttempts, messageTemplate);
+            return new SmsCodePluginConfig(deliveryMode, provider, phoneRegion, codeLength,
+                    codeTtlSeconds, resendIntervalSeconds, phoneResendIntervalSeconds,
+                    maxPerPhonePerDay, dailySendLimit, maxAttempts, messageTemplate);
         } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
@@ -113,6 +131,15 @@ public final class SmsCodePluginConfig {
         return messageTemplate
                 .replace("{code}", code)
                 .replace("{minutes}", Long.toString(minutes));
+    }
+
+    private static DeliveryMode parseDeliveryMode(JsonNode node) {
+        String value = optionalText(node, "deliveryMode", DELIVERY_MODE_OWN);
+        return switch (value) {
+            case "own" -> DeliveryMode.OWN;
+            case "notification" -> DeliveryMode.NOTIFICATION;
+            default -> throw invalidConfig();
+        };
     }
 
     private static String requiredText(JsonNode node, String field) {
@@ -153,6 +180,19 @@ public final class SmsCodePluginConfig {
     private static AuthenticationException invalidConfig() {
         return AuthenticationException.config(
                 AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG);
+    }
+
+    public DeliveryMode getDeliveryMode() {
+        return deliveryMode;
+    }
+
+    /**
+     * 是否复用短信通知渠道。
+     *
+     * @return notification 模式返回 true
+     */
+    public boolean isNotificationMode() {
+        return deliveryMode == DeliveryMode.NOTIFICATION;
     }
 
     public String getProvider() {

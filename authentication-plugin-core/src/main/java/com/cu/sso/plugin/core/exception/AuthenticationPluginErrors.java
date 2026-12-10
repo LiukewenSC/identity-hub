@@ -54,6 +54,10 @@ public final class AuthenticationPluginErrors {
     /** 验证码重发过于频繁。 */
     public static final ErrorDefinition VERIFICATION_CODE_RESEND_TOO_SOON =
             new ErrorDefinition("VERIFICATION_CODE_RESEND_TOO_SOON", "Verification code was sent too recently");
+    /** 验证码发送通道未配置或不可用。 */
+    public static final ErrorDefinition NOTIFICATION_CHANNEL_NOT_CONFIGURED =
+            new ErrorDefinition("NOTIFICATION_CHANNEL_NOT_CONFIGURED",
+                    "Verification code delivery is not configured");
     /** 邮件发送失败。 */
     public static final ErrorDefinition EMAIL_SEND_FAILED =
             new ErrorDefinition("EMAIL_SEND_FAILED", "Failed to send verification email");

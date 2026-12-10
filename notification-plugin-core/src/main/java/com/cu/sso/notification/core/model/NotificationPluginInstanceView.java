@@ -20,7 +20,7 @@ public final class NotificationPluginInstanceView {
     /** 通知源实例展示名称。 */
     private final String name;
 
-    /** 插件私有配置 JSON，由插件自行解释。 */
+    /** 插件私有配置 JSON */
     private final String attributes;
 
     /**

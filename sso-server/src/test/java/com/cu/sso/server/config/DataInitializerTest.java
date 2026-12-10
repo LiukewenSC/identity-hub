@@ -2,7 +2,7 @@ package com.cu.sso.server.config;
 
 import com.cu.sso.server.authentication.config.DataInitializer;
 
-import com.cu.sso.server.support.MybatisTestSupport;
+import com.cu.sso.test.support.MybatisTestSupport;
 import com.cu.sso.server.authentication.repository.MybatisAuthenticationPluginInstanceRepository;
 import com.cu.sso.server.authentication.repository.mybatis.mapper.AuthenticationPluginInstanceMapper;
 import org.junit.jupiter.api.Test;

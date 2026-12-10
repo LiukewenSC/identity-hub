@@ -75,7 +75,7 @@ INSERT IGNORE INTO authentication_plugin_instance
   (id, authentication_plugin_instance_id, authentication_plugin_id, name, security_level,
    enabled, display_order, auth_plugin_attributes, user_field_mapping, create_time, update_time)
 SELECT 20003, 'email-code', 'system_plugin_email_code', 'Email Code Login', 5, 1, 3,
-  '{"smtpHost":"smtp.qq.com","smtpPort":465,"smtpSsl":true,"smtpStarttls":false,"smtpUsername":"kewen@example.com","smtpPassword":"xxxxx","smtpTimeoutMillis":5000,"fromAddress":"kewen@example.com","fromName":"Identity Hub","subject":"Identity Hub login code","codeLength":6,"codeTtlSeconds":300,"resendIntervalSeconds":60,"maxAttempts":5}',
+  '{"deliveryMode":"own","smtpHost":"smtp.qq.com","smtpPort":465,"smtpSsl":true,"smtpStarttls":false,"smtpUsername":"kewen@example.com","smtpPassword":"xxxxx","smtpTimeoutMillis":5000,"fromAddress":"kewen@example.com","fromName":"Identity Hub","subject":"Identity Hub login code","codeLength":6,"codeTtlSeconds":300,"resendIntervalSeconds":60,"maxAttempts":5}',
   'email', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-v1');
 
@@ -92,7 +92,7 @@ INSERT IGNORE INTO authentication_plugin_instance
   (id, authentication_plugin_instance_id, authentication_plugin_id, name, security_level,
    enabled, display_order, auth_plugin_attributes, user_field_mapping, create_time, update_time)
 SELECT 20005, 'sms-code', 'system_plugin_sms_code', 'SMS Code Login', 5, 1, 5,
-  '{"provider":"mock","phoneRegion":"CN","codeLength":6,"codeTtlSeconds":300,"resendIntervalSeconds":60,"phoneResendIntervalSeconds":60,"maxPerPhonePerDay":5,"dailySendLimit":50,"maxAttempts":5,"messageTemplate":"Your login verification code is {code}. It expires in {minutes} minutes."}',
+  '{"deliveryMode":"own","provider":"mock","phoneRegion":"CN","codeLength":6,"codeTtlSeconds":300,"resendIntervalSeconds":60,"phoneResendIntervalSeconds":60,"maxPerPhonePerDay":5,"dailySendLimit":50,"maxAttempts":5,"messageTemplate":"Your login verification code is {code}. It expires in {minutes} minutes."}',
   'phone', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-sms-v1');
 

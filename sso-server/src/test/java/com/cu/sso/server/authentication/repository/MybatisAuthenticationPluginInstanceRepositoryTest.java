@@ -1,7 +1,7 @@
 package com.cu.sso.server.authentication.repository;
 
 import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
-import com.cu.sso.server.support.MybatisTestSupport;
+import com.cu.sso.test.support.MybatisTestSupport;
 import com.cu.sso.server.authentication.repository.mybatis.mapper.AuthenticationPluginInstanceMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

@@ -162,8 +162,9 @@ authentication-plugin-sms-code/src/main/resources/META-INF/authentication-plugin
 
 | 字段 | 必填 | 默认值 | 说明 |
 |---|---|---|---|
-| `provider` | 是 | `mock` | 发送通道；当前仅 `mock` |
-| `phoneRegion` | 否 | `CN` | 当前仅中国大陆 11 位手机号 |
+| `deliveryMode` | 否 | `own` | `own` 使用实例 mock 通道；`notification` 复用 `system_notify_sms` 当前启用实例 |
+| `provider` | own 模式必填 | `mock` | 发送通道；当前仅 `mock`；notification 模式隐藏 |
+| `phoneRegion` | 否 | `CN` | 当前仅中国大陆 11 位手机号；两种模式均保留 |
 | `codeLength` | 否 | `6` | 4-10 位数字 |
 | `codeTtlSeconds` | 否 | `300` | 验证码有效期 |
 | `resendIntervalSeconds` | 否 | `60` | 同一 trace 重发冷却 |
@@ -179,6 +180,17 @@ authentication-plugin-sms-code/src/main/resources/META-INF/authentication-plugin
 - 手机号冷却跨实例生效，避免通过新建实例绕过。
 - 手机号会去掉空格、连字符、括号和 `+86`/`86` 前缀，再按 `^1[3-9]\d{9}$` 校验。
 - 用户目录中非空手机号必须唯一；已有数据库升级前先执行根 README 的重复手机号检查 SQL。
+
+### 3.1 通知复用模式
+
+`deliveryMode=notification` 时：
+
+- 使用系统通知中 `system_notify_sms` 当前启用的唯一实例发送，认证源不再读取 `provider`。
+- `phoneRegion` 仍由认证插件用于查询本地账号前的手机号归一化；`messageTemplate` 仍由认证插件渲染正文。
+- 实际 provider 与通知实例的 `phoneRegion` 由短信通知插件解释；v1 通知侧只支持 `mock` 和 `CN`。
+- 验证码写入 `data/notification-sms-outbox/`，不再写 `data/sms-outbox/`。
+- 没有启用短信通知实例时返回 `NOTIFICATION_CHANNEL_NOT_CONFIGURED`，不会回退到 mock。
+- 从 `notification` 切回 `own` 时需要重新选择 `provider`。
 
 ---
 
@@ -207,6 +219,8 @@ public record SmsCodeMessage(
 ```
 
 `SmsCodePlugin` 负责轨迹绑定、用户查询、账号状态、限流、验证码哈希、尝试次数和一次性消费。Sender 只负责把短信发出去，不参与认证判断。
+
+`deliveryMode=notification` 时走 `SmsCodeNotificationSender` 桥接端口，由独立桥接模块委托宿主通知服务；真实 provider 优先在通知插件中扩展，避免在认证插件里重复实现发送逻辑。
 
 ### 4.2 新增一个 Sender
 

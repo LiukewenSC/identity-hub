@@ -1,6 +1,6 @@
 package com.cu.sso.server.support;
 
-import com.cu.sso.server.support.MybatisTestSupport;
+import com.cu.sso.test.support.MybatisTestSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 

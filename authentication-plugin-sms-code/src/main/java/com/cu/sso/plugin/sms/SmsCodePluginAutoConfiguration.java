@@ -2,6 +2,7 @@ package com.cu.sso.plugin.sms;
 
 import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.user.directory.UserDirectory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
 
@@ -31,8 +32,10 @@ public class SmsCodePluginAutoConfiguration {
     }
 
     @Bean
-    public SmsCodeSender smsCodeSender() {
-        return new MockSmsCodeSender();
+    public SmsCodeSender smsCodeSender(
+            ObjectProvider<SmsCodeNotificationSender> notificationSender) {
+        return new ConfigModeSmsCodeSender(new MockSmsCodeSender(),
+                notificationSender.getIfAvailable());
     }
 
     @Bean

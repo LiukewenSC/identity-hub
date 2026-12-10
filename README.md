@@ -12,13 +12,20 @@ identity-hub (聚合父工程, packaging=pom)
 ├── authentication-plugin-password 密码认证源插件
 ├── authentication-plugin-saml     SAML 2.0 认证源插件
 ├── authentication-plugin-email-code 邮箱验证码认证源插件
+├── authentication-plugin-sms-code  短信验证码认证源插件
 ├── user-directory                 用户、凭据、组织机构与用户部门关系
 ├── notification-plugin-core       通知插件契约，纯 Java，零 Spring、零 JDBC
+├── notification                   通知运行时核心：实例解析、插件注册表与 bootstrap
 ├── notification-plugin-email      SMTP 邮件通知插件
-└── notification-plugin-sms        短信通知插件（v1 仅 mock 通道）
+├── notification-plugin-sms        短信通知插件（v1 仅 mock 通道）
+└── authentication-notification-bridge 认证验证码统一通知桥接
 ```
 
-依赖方向单向：认证插件与主模块都只依赖 `authentication-plugin-core`，通知插件与主模块都只依赖 `notification-plugin-core`；插件模块不引用主模块的任何类型。主模块依赖插件模块，仅仅为了把它们的 Bean 带进容器。
+依赖方向单向：
+
+- 认证插件只依赖 `authentication-plugin-core`、用户目录和共享基础模块，不依赖通知运行时或通知插件。
+- 通知插件只依赖 `notification-plugin-core`；`notification` 运行时负责实例解析和插件注册表，`sso-server` 的 `NotificationService` 继续负责默认/系统通知编排。
+- `authentication-notification-bridge` 依赖两个认证插件、`notification` 运行时和 `notification-plugin-core`，不依赖 `sso-server` 或具体通知插件实现；主模块依赖桥接和通知插件，仅仅为了把它们的 Bean 带进容器。
 
 `frontend/` 是独立的 Vue 3 + Vite 工程，构建产物放在 `sso-server/src/main/resources/static/`。
 
@@ -36,7 +43,8 @@ identity-hub (聚合父工程, packaging=pom)
 | `spring-boot-autoconfigure`、`spring-jdbc`、`spring-web` | `authentication-plugin-saml` | 装配、访问宿主数据源、Redirect binding URL |
 | `spring-boot-autoconfigure` | `authentication-plugin-password` | 仅装配 |
 | `spring-boot-starter-mail` | `authentication-plugin-email-code`、`notification-plugin-email` | 标准 SMTP 邮件发送 |
-| `spring-boot-autoconfigure` | `notification-plugin-sms` | 仅装配通知插件 |
+| `mybatis-plus-spring-boot4-starter` | `sso-server`、`notification` | 通知源实例与通知设置持久化 |
+| `spring-boot-autoconfigure` | `notification`、`authentication-notification-bridge`、`notification-plugin-sms` | 通知运行时与桥接装配 |
 | `spring-boot-maven-plugin` | 只在 `sso-server` | 只有主模块需要可执行 jar |
 
 ## 构建与运行
@@ -191,20 +199,23 @@ SAML 2.0 认证源插件标识为 `system_plugin_saml`。`data.sql` 默认种入
 - 浏览器绑定 Cookie 为 `saml_relay_state`，前端代码在 `frontend/src/views/LoginPage.vue`，修改后需要重新执行 `npm run build`。
 - 本地联调步骤见 `docs/SAML本地联调.md`；自动联调脚本为 `scripts/saml-live-e2e.ps1`。
 
-邮箱验证码 SMTP 配置优先在管理端 `/frontend/admin/` 编辑 `email-code` 实例，按插件 schema 填写 SMTP 主机、端口、加密方式、账号密码、发件人与验证码参数。`smtpPassword` 为只写密钥，留空保持不变，勾选“清除已保存值”可显式清除。
+邮箱验证码发送方式由实例的 `deliveryMode` 决定，在管理端 `/frontend/admin/` 编辑 `email-code` 实例：
 
-SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `auth_plugin_attributes`，由管理端或种子数据维护；不再使用单独的 `data/email-code-config.json` 文件。
+- `own`：按插件 schema 填写 SMTP 主机、端口、加密方式、账号密码、发件人与验证码参数；`smtpPassword` 为只写密钥，留空保持不变，勾选“清除已保存值”可显式清除。
+- `notification`：复用系统通知中 `system_notify_email` 当前启用的唯一实例，认证源不再保存 SMTP 配置；没有启用实例时登录发送返回 `NOTIFICATION_CHANNEL_NOT_CONFIGURED`，不会回退到 SMTP。
+
+`own` 模式的 SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `auth_plugin_attributes`，由管理端或种子数据维护；不再使用单独的 `data/email-code-config.json` 文件。切换到 `notification` 时不可见的 SMTP 字段会从实例配置中移除，切回 `own` 需要重新填写 SMTP 密码。
 
 ## 邮箱验证码插件
 
-种子实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第一步认证），`auth_plugin_attributes` 默认带本地联调 SMTP 配置；`smtpStarttls` 在未显式设置时由插件按 `!smtpSsl` 决定。种子中的 QQ SMTP 授权码仅用于本地联调，测试完成后必须轮换。
+种子实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第一步认证），`deliveryMode=own`，`auth_plugin_attributes` 默认带本地联调 SMTP 配置；`smtpStarttls` 在未显式设置时由插件按 `!smtpSsl` 决定。种子中的 QQ SMTP 授权码仅用于本地联调，测试完成后必须轮换。
 
 本地邮箱登录联调账号：`kewen / kewen123`，邮箱 `kewen@example.com`。邮箱验证码插件按邮箱定位本地账号，不会自动建号。
 
 登录流程：
 
 1. 登录页选择 Email Code Login，`begin_first_auth` 创建 `PENDING` trace 并返回 `#/email-code` 页面。
-2. 用户提交邮箱（请求体字段 `destination`），前端调用 `POST /api/bff/v2.0/public/authenticate/email-code/send_verification_code`；宿主校验 trace 但不消费，插件按邮箱定位本地账号并通过 SMTP 发送 6 位验证码。
+2. 用户提交邮箱（请求体字段 `destination`），前端调用 `POST /api/bff/v2.0/public/authenticate/email-code/send_verification_code`；宿主校验 trace 但不消费，插件按邮箱定位本地账号，并按 `deliveryMode` 通过实例 SMTP 或邮件通知渠道发送 6 位验证码。
 3. 用户提交验证码，前端调用统一端点 `POST /api/bff/v2.0/public/authenticate/email-code/authenticate`，body 为 `{traceId, credential:{type:"verification_code", destination, code}}`；插件一次性消费验证码并返回身份，宿主回填 trace。
 4. 前端继续调用既有 `finish_first_auth` 与 `fetch_result`，会话仍由原状态机建立。
 
@@ -212,19 +223,20 @@ SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `au
 
 | 字段 | 必填 | 默认值 | 说明 |
 |---|---|---|---|
-| `smtpHost` | 是 | - | SMTP 主机 |
-| `smtpPort` | 是 | - | SMTP 端口，465/587/1025 等 |
-| `smtpSsl` | 否 | `false` | 465 常见配置 |
-| `smtpStarttls` | 否 | 未设置时 `!smtpSsl` | 587 常见配置；不能与 `smtpSsl` 同时为 true |
-| `smtpUsername` / `smtpPassword` | 否 | 空 | 本地无认证 SMTP 可留空；二者必须同时配置 |
-| `fromAddress` | 是 | - | 发件人邮箱 |
-| `fromName` | 否 | `Identity Hub` | 发件人显示名 |
-| `subject` | 否 | `Identity Hub login code` | 邮件主题 |
+| `deliveryMode` | 否 | `own` | `own` 使用实例 SMTP；`notification` 复用 `system_notify_email` 当前启用实例 |
+| `smtpHost` | own 模式必填 | - | SMTP 主机；notification 模式隐藏 |
+| `smtpPort` | own 模式必填 | `587` | SMTP 端口，465/587/1025 等；notification 模式隐藏 |
+| `smtpSsl` | 否 | `false` | 465 常见配置；notification 模式隐藏 |
+| `smtpStarttls` | 否 | 未设置时 `!smtpSsl` | 587 常见配置；不能与 `smtpSsl` 同时为 true；notification 模式隐藏 |
+| `smtpUsername` / `smtpPassword` | 否 | 空 | 本地无认证 SMTP 可留空；二者必须同时配置；notification 模式隐藏 |
+| `fromAddress` | own 模式必填 | - | 发件人邮箱；notification 模式由通知实例提供 |
+| `fromName` | 否 | `Identity Hub` | 发件人显示名；notification 模式由通知实例提供 |
+| `subject` | 否 | `Identity Hub login code` | 邮件主题，两种模式均使用 |
 | `codeLength` | 否 | `6` | 4-10 位数字 |
 | `codeTtlSeconds` | 否 | `300` | 验证码有效期 |
 | `resendIntervalSeconds` | 否 | `60` | 同一 trace 重发冷却 |
 | `maxAttempts` | 否 | `5` | 错误尝试上限 |
-| `smtpTimeoutMillis` | 否 | `5000` | SMTP 连接/读取/写入超时 |
+| `smtpTimeoutMillis` | 否 | `5000` | SMTP 连接/读取/写入超时；notification 模式隐藏 |
 
 ## 短信验证码插件
 
@@ -232,13 +244,18 @@ SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `au
 
 插件标识 `system_plugin_sms_code`，默认实例 `sms-code`，INLINE 第一步认证。插件按手机号定位本地账号，发送一次性验证码，校验成功后复用既有 `finish_first_auth` / `fetch_result` 流程。
 
-当前只实现 mock 发送通道：验证码明文写入 `data/sms-outbox/` 下的一次性文件，不打印到日志、不放进响应、不写入数据库。该目录已加入 `.gitignore`，只用于本地联调，测试完成后可删除。
+短信发送方式由实例的 `deliveryMode` 决定：
+
+- `own`：当前只实现 mock 发送通道，验证码明文写入 `data/sms-outbox/` 下的一次性文件。
+- `notification`：复用系统通知中 `system_notify_sms` 当前启用的唯一实例，验证码写入 `data/notification-sms-outbox/`；认证源不再读取 `provider`，但 `phoneRegion` 与 `messageTemplate` 仍由认证源使用。没有启用实例时返回 `NOTIFICATION_CHANNEL_NOT_CONFIGURED`。
+
+两个目录都已加入 `.gitignore`，只用于本地联调，不打印到日志、不放进响应、不写入数据库，测试完成后可删除。
 
 本地联调账号：`kewen`，手机号 `13900000003`。登录流程：
 
 1. 登录页选择 SMS Code Login，`begin_first_auth` 返回 `#/sms-code` 页面。
-2. 输入手机号（请求体字段 `destination`），前端调用 `POST /api/bff/v2.0/public/authenticate/sms-code/send_verification_code`；宿主校验 trace 后由插件生成验证码并写入 `data/sms-outbox/`。
-3. 打开最新文件读取 `code=...`，提交验证码，前端调用统一端点 `POST /api/bff/v2.0/public/authenticate/sms-code/authenticate`，body 为 `{traceId, credential:{type:"verification_code", destination, code}}`。
+2. 输入手机号（请求体字段 `destination`），前端调用 `POST /api/bff/v2.0/public/authenticate/sms-code/send_verification_code`；宿主校验 trace 后由插件生成验证码，并按 `deliveryMode` 写入 `data/sms-outbox/` 或交由短信通知渠道写入 `data/notification-sms-outbox/`。
+3. 按当前 `deliveryMode` 打开 `data/sms-outbox/` 或 `data/notification-sms-outbox/` 的最新文件读取 `code=...`，提交验证码，前端调用统一端点 `POST /api/bff/v2.0/public/authenticate/sms-code/authenticate`，body 为 `{traceId, credential:{type:"verification_code", destination, code}}`。
 4. 校验成功后继续调用 `finish_first_auth` 与 `fetch_result`，会话仍由原状态机建立。
 
 ### 统一凭据提交端点

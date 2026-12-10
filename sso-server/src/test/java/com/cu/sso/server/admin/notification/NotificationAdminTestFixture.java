@@ -19,12 +19,12 @@ import com.cu.sso.server.admin.notification.schema.NotificationPluginConfigSchem
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.web.error.GlobalExceptionHandler;
 import com.cu.sso.server.notification.service.NotificationService;
-import com.cu.sso.server.support.MybatisTestSupport;
-import com.cu.sso.server.notification.repository.NotificationPluginInstanceRepository;
+import com.cu.sso.test.support.MybatisTestSupport;
+import com.cu.sso.notification.runtime.repository.NotificationPluginInstanceRepository;
+import com.cu.sso.notification.runtime.repository.MybatisNotificationPluginInstanceRepository;
+import com.cu.sso.notification.runtime.repository.mybatis.mapper.NotificationPluginInstanceMapper;
 import com.cu.sso.server.notification.repository.NotificationSettingRepository;
-import com.cu.sso.server.notification.repository.MybatisNotificationPluginInstanceRepository;
 import com.cu.sso.server.notification.repository.MybatisNotificationSettingRepository;
-import com.cu.sso.server.notification.repository.mybatis.mapper.NotificationPluginInstanceMapper;
 import com.cu.sso.server.notification.repository.mybatis.mapper.NotificationSettingMapper;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.test.web.servlet.MockMvc;

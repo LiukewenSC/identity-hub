@@ -31,7 +31,7 @@
 #### Scenario: 发送验证码
 
 - **WHEN** 用户为有效轨迹提交已注册手机号
-- **THEN** 插件 MUST 生成一次性验证码并通过当前实例配置的发送通道发送
+- **THEN** 插件 MUST 生成一次性验证码并通过当前 `deliveryMode` 对应的发送通道发送：`own` 使用实例 mock 通道，`notification` 使用短信通知当前启用实例
 - **AND** 验证码 MUST 只在配置的有效期内可用，且不超过轨迹剩余有效期
 - **AND** 宿主 MUST NOT 将轨迹标记为认证成功
 
@@ -135,18 +135,18 @@
 
 ### Requirement: mock 发送通道必须只在本地记录验证码且不得泄露
 
-系统 SHALL 提供仅由实例配置显式选择的 mock 发送通道，将验证码明文写入本地忽略目录中的一次性文件。验证码明文、验证码哈希与发送通道密钥 MUST NOT 出现在响应体、错误信息、应用日志或版本库；持久化状态 MUST 只保存哈希或等价的不可逆摘要。
+当 `deliveryMode` 为 `own` 时，系统 SHALL 提供仅由实例配置显式选择的 mock 发送通道，将验证码明文写入本地忽略目录中的一次性文件。验证码明文、验证码哈希与发送通道密钥 MUST NOT 出现在响应体、错误信息、应用日志或版本库；持久化状态 MUST 只保存哈希或等价的不可逆摘要。
 
 #### Scenario: mock 通道发送验证码
 
-- **WHEN** 实例配置的发送通道为 mock 且发送校验通过
+- **WHEN** 实例的 `deliveryMode=own` 且发送通道为 mock，发送校验通过
 - **THEN** 插件 MUST 将手机号、验证码明文、有效期与轨迹标识写入本地忽略目录
 - **AND** 响应体 MUST 只返回重发冷却时间
 - **AND** 应用日志 MUST NOT 包含验证码明文
 
 #### Scenario: mock 写入失败
 
-- **WHEN** mock 通道无法写入本地文件
+- **WHEN** `deliveryMode=own` 且 mock 通道无法写入本地文件
 - **THEN** 插件 MUST 删除刚创建的验证码挑战状态
 - **AND** 系统 MUST 返回 `SMS_SEND_FAILED`
 - **AND** MUST NOT 留下无法到达的验证码状态
@@ -156,19 +156,26 @@
 - **WHEN** 客户端查询认证源列表或实例详情
 - **THEN** 响应 MUST NOT 包含验证码明文、验证码哈希、发送通道密钥或消息模板中的验证码
 
+#### Scenario: notification 模式不写入认证源 mock outbox
+
+- **WHEN** 实例的 `deliveryMode=notification` 且发送校验通过
+- **THEN** 认证插件 MUST NOT 写入 `data/sms-outbox/`
+- **AND** 验证码投递 MUST 由短信通知渠道处理
+- **AND** 响应体与应用日志 MUST NOT 包含验证码明文
+
 ### Requirement: 短信通道配置必须按实例隔离且不得泄露
 
-系统 SHALL 从当前认证源实例的私有配置读取发送通道、验证码参数、消息模板与通道密钥。实例配置 MUST NOT 出现在认证源列表、响应体或应用日志中；密钥字段 MUST 只写不回显。初始化 SQL MAY 包含本地联调密钥，但响应、异常与应用日志 MUST NOT 泄露该密钥。
+当 `deliveryMode` 为 `own` 时，系统 SHALL 从当前认证源实例的私有配置读取发送通道、验证码参数、消息模板与通道密钥。实例配置 MUST NOT 出现在认证源列表、响应体或应用日志中；密钥字段 MUST 只写不回显。初始化 SQL MAY 包含本地联调密钥，但响应、异常与应用日志 MUST NOT 泄露该密钥。
 
 #### Scenario: 不同实例使用各自配置
 
-- **WHEN** 两个短信验证码实例配置不同的发送通道或消息模板
+- **WHEN** 两个短信验证码实例的 `deliveryMode` 均为 `own`，且配置不同的发送通道或消息模板
 - **THEN** 每个实例 MUST 使用自己的配置发送验证码
 - **AND** MUST NOT 串用另一实例的密钥或通道
 
 #### Scenario: 配置缺失或非法
 
-- **WHEN** 实例缺少发送通道必填配置或配置格式非法
+- **WHEN** `deliveryMode=own` 且实例缺少发送通道必填配置或配置格式非法
 - **THEN** 系统 MUST 拒绝发起或完成短信验证码认证
 - **AND** 错误响应 MUST NOT 包含通道密钥、完整手机号或提供商原始错误
 
@@ -180,7 +187,7 @@
 
 #### Scenario: 本地联调密钥允许进入初始化 SQL
 
-- **WHEN** 本地种子实例需要短信通道配置
+- **WHEN** 本地种子实例以 `deliveryMode=own` 需要短信通道配置
 - **THEN** 初始化 SQL MAY 包含本地联调通道密钥
 - **AND** 响应、异常与应用日志 MUST NOT 泄露该密钥
 
@@ -202,23 +209,77 @@
 
 ### Requirement: 短信验证码插件必须提供管理面配置 schema
 
-短信验证码插件 SHALL 随插件 JAR 提供 `META-INF/authentication-plugin/system_plugin_sms_code/schema.json`，声明发送通道、验证码长度、有效期、重发冷却、手机号与实例每日上限、尝试次数和消息模板。`provider` MUST 至少支持 `mock`，`mock` MUST 仅作为本地开发通道；`secret` 字段 MUST 为只写且 MUST NOT 声明默认值。创建和更新 MUST 按 schema 校验必填字段、类型与取值范围。
+短信验证码插件 SHALL 随插件 JAR 提供 `META-INF/authentication-plugin/system_plugin_sms_code/schema.json`，声明 `deliveryMode`、发送通道、验证码长度、有效期、重发冷却、手机号与实例每日上限、尝试次数和消息模板。`deliveryMode` MUST 为 select，取值为 `own` 或 `notification`，未配置时按 `own` 处理。`provider` MUST 声明 `visibleWhen`：仅当 `deliveryMode=own` 时可见且必填。`phoneRegion`、`messageTemplate` 与验证码参数 MUST 在两种模式下可见。`provider` MUST 至少支持 `mock`，`mock` MUST 仅作为本地开发通道；`secret` 字段 MUST 为只写且 MUST NOT 声明默认值。创建和更新 MUST 按 schema 校验可见字段的必填、类型与取值范围。
 
 #### Scenario: 管理端读取短信验证码配置字段
 
 - **WHEN** 管理员选择短信验证码插件创建或编辑认证源
-- **THEN** 管理页 MUST 按 schema 展示发送通道与验证码配置字段
+- **THEN** 管理页 MUST 按 schema 展示 `deliveryMode`、发送通道、手机号区域、消息模板与验证码配置字段
+- **AND** `deliveryMode` MUST 以选择控件展示 `own` 和 `notification`
 - **AND** `provider` MUST 以选择控件展示并包含 `mock`
 - **AND** 已配置的 `secret` 字段 MUST 只返回已配置状态
 
+#### Scenario: notification 模式隐藏 provider
+
+- **WHEN** 管理员将 `deliveryMode` 设置为 `notification`
+- **THEN** 管理页 MUST 隐藏 `provider`
+- **AND** 保存请求 MUST NOT 包含 `provider`
+- **AND** `provider` MUST NOT 参与必填校验
+- **AND** `phoneRegion`、`messageTemplate` 与验证码参数 MUST 继续展示
+
 #### Scenario: 管理端保存非法配置
 
-- **WHEN** 管理员提交缺少必填字段、类型错误或超出取值范围的配置
+- **WHEN** 管理员以 `deliveryMode=own` 提交缺少 `provider`、类型错误或超出取值范围的配置
 - **THEN** 系统 MUST 拒绝保存
 - **AND** 错误 MUST 只标识字段与错误类型，不包含密钥或完整手机号
 
 #### Scenario: mock 通道仅由显式配置启用
 
-- **WHEN** 管理员未选择 `mock` 作为发送通道
+- **WHEN** `deliveryMode=own` 且管理员未选择 `mock` 作为发送通道
 - **THEN** 系统 MUST NOT 将验证码写入本地 mock 目录
 - **AND** 发送 MUST 使用当前实例显式配置的通道
+
+### Requirement: 短信认证源必须支持通知投递模式
+
+短信验证码认证源 SHALL 支持 `deliveryMode=notification`：通过宿主提供的通知投递能力，使用 `system_notify_sms` 插件当前启用的唯一实例发送验证码，MUST NOT 使用用户通知默认插件，MUST NOT 由认证源指定通知实例。认证源 MUST 继续使用自身的 `phoneRegion` 归一化手机号并定位本地账号；`provider` MUST NOT 在 notification 模式下读取。通知源未加载或没有启用实例时 MUST 返回 `NOTIFICATION_CHANNEL_NOT_CONFIGURED`，MUST NOT 调用短信发送通道。
+
+#### Scenario: notification 模式使用短信通知启用实例
+
+- **WHEN** 短信验证码实例的 `deliveryMode=notification`，且 `system_notify_sms` 存在一个启用实例
+- **THEN** 插件 MUST 通过宿主通知端口向该启用实例发送验证码
+- **AND** MUST NOT 读取或使用认证源中的 `provider`
+- **AND** MUST NOT 使用用户通知默认插件或其他通知插件
+
+#### Scenario: 手机号仍按认证源配置归一化
+
+- **WHEN** `deliveryMode=notification` 且 `phoneRegion=CN`，用户提交带空格、连字符或 `+86` 前缀的手机号
+- **THEN** 认证插件 MUST 先按 `phoneRegion` 归一化并定位本地账号
+- **AND** MUST 把归一化后的手机号作为通知收件人
+- **AND** MUST NOT 读取认证源中的 `provider`
+
+#### Scenario: 没有启用短信通知实例
+
+- **WHEN** `deliveryMode=notification` 且 `system_notify_sms` 没有任何启用实例
+- **THEN** 系统 MUST 拒绝发送并返回 `NOTIFICATION_CHANNEL_NOT_CONFIGURED`
+- **AND** MUST NOT 调用短信发送通道
+- **AND** MUST NOT 保留刚写入的验证码挑战
+
+#### Scenario: 短信通知插件未加载
+
+- **WHEN** `deliveryMode=notification` 且当前进程没有 `system_notify_sms` 插件
+- **THEN** 系统 MUST 拒绝发送并返回 `NOTIFICATION_CHANNEL_NOT_CONFIGURED`
+- **AND** MUST NOT 回退到认证源 mock 通道或其他通知插件
+
+#### Scenario: 通知发送失败
+
+- **WHEN** 通知插件在发送验证码短信时返回发送失败
+- **THEN** 系统 MUST 返回 `SMS_SEND_FAILED`
+- **AND** MUST NOT 在响应、异常或日志中泄露 provider 配置、完整手机号或短信正文
+- **AND** MUST 删除刚写入的验证码挑战
+
+#### Scenario: 切换到 notification 模式清理 provider
+
+- **WHEN** 管理员把短信验证码实例从 `deliveryMode=own` 切换为 `notification`
+- **THEN** 系统 MUST 从实例 attributes 移除 `provider`
+- **AND** 详情 MUST NOT 返回 `provider`
+- **AND** `phoneRegion`、`messageTemplate` 与验证码参数 MUST 保持不变

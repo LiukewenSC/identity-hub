@@ -27,6 +27,8 @@ class EmailCodePluginConfigTest {
                 }
                 """);
 
+        assertThat(config.getDeliveryMode()).isEqualTo(EmailCodePluginConfig.DeliveryMode.OWN);
+        assertThat(config.isNotificationMode()).isFalse();
         assertThat(config.getSmtpHost()).isEqualTo("smtp.example.com");
         assertThat(config.getSmtpPort()).isEqualTo(465);
         assertThat(config.isSmtpSsl()).isTrue();
@@ -63,6 +65,35 @@ class EmailCodePluginConfigTest {
         assertThat(config.getCodeTtlSeconds()).isEqualTo(120);
         assertThat(config.getResendIntervalSeconds()).isEqualTo(30);
         assertThat(config.getMaxAttempts()).isEqualTo(3);
+    }
+
+    @Test
+    void parsesNotificationModeWithoutSmtpFields() {
+        EmailCodePluginConfig config = EmailCodePluginConfig.fromJson("""
+                {
+                  "deliveryMode": "notification",
+                  "subject": "Login code",
+                  "codeLength": 8,
+                  "codeTtlSeconds": 120,
+                  "maxAttempts": 3
+                }
+                """);
+
+        assertThat(config.getDeliveryMode()).isEqualTo(EmailCodePluginConfig.DeliveryMode.NOTIFICATION);
+        assertThat(config.isNotificationMode()).isTrue();
+        assertThat(config.getSmtpHost()).isEmpty();
+        assertThat(config.getFromAddress()).isEmpty();
+        assertThat(config.getSubject()).isEqualTo("Login code");
+        assertThat(config.getCodeLength()).isEqualTo(8);
+        assertThat(config.getCodeTtlSeconds()).isEqualTo(120);
+        assertThat(config.getMaxAttempts()).isEqualTo(3);
+    }
+
+    @Test
+    void rejectsUnknownDeliveryMode() {
+        assertInvalid("""
+                {"deliveryMode":"legacy","subject":"Login code"}
+                """);
     }
 
     @Test

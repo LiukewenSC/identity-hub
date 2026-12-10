@@ -23,7 +23,8 @@ public record PluginConfigField(
         Integer minLength,
         Integer maxLength,
         String pattern,
-        String itemPlaceholder) {
+        String itemPlaceholder,
+        PluginConfigCondition visibleWhen) {
 
     public PluginConfigField {
         options = options == null ? List.of() : List.copyOf(options);

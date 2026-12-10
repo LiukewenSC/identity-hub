@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -48,7 +49,13 @@ public class PluginConfigAttributesCodec {
                                      ErrorDefinition errorDefinition) {
         rejectUnknownKeys(schema, configValues, errorDefinition);
         ObjectNode attributes = objectMapper.createObjectNode();
+        Map<String, Object> effectiveValues = initialEffectiveValues(schema, configValues, null);
         for (PluginConfigField field : schema.fields()) {
+            if (!isVisible(field, effectiveValues)) {
+                // 不可见字段既不校验也不落库，并从后续条件的可见值中移除。
+                effectiveValues.remove(field.key());
+                continue;
+            }
             boolean present = configValues.containsKey(field.key());
             Object value = configValues.get(field.key());
             if (field.secret()) {
@@ -56,20 +63,24 @@ public class PluginConfigAttributesCodec {
                     if (field.required()) {
                         throw fieldError(errorDefinition, field.key(), "REQUIRED");
                     }
+                    syncEffectiveAfterWrite(field, attributes, effectiveValues);
                     continue;
                 }
                 String secret = requireString(field, value, errorDefinition);
                 validateStringConstraints(field, secret, errorDefinition);
                 attributes.put(field.key(), secret);
+                syncEffectiveAfterWrite(field, attributes, effectiveValues);
                 continue;
             }
             if (!present || value == null) {
                 if (field.required()) {
                     throw fieldError(errorDefinition, field.key(), "REQUIRED");
                 }
+                syncEffectiveAfterWrite(field, attributes, effectiveValues);
                 continue;
             }
             putValidatedValue(attributes, field, value, errorDefinition);
+            syncEffectiveAfterWrite(field, attributes, effectiveValues);
         }
         return attributes;
     }
@@ -91,7 +102,14 @@ public class PluginConfigAttributesCodec {
                                      ErrorDefinition errorDefinition) {
         rejectUnknownKeys(schema, configValues, errorDefinition);
         ObjectNode attributes = parseAttributes(existingAttributes);
+        Map<String, Object> effectiveValues = initialEffectiveValues(schema, configValues, attributes);
         for (PluginConfigField field : schema.fields()) {
+            if (!isVisible(field, effectiveValues)) {
+                // 从可见变为不可见时，字段值和密钥都从存储中移除。
+                attributes.remove(field.key());
+                effectiveValues.remove(field.key());
+                continue;
+            }
             boolean present = configValues.containsKey(field.key());
             Object value = configValues.get(field.key());
             if (field.secret()) {
@@ -99,6 +117,7 @@ public class PluginConfigAttributesCodec {
                     if (field.required() && !isConfiguredSecret(attributes.get(field.key()))) {
                         throw fieldError(errorDefinition, field.key(), "REQUIRED");
                     }
+                    syncEffectiveAfterWrite(field, attributes, effectiveValues);
                     continue;
                 }
                 if (value == null) {
@@ -106,11 +125,13 @@ public class PluginConfigAttributesCodec {
                         throw fieldError(errorDefinition, field.key(), "REQUIRED");
                     }
                     attributes.remove(field.key());
+                    syncEffectiveAfterWrite(field, attributes, effectiveValues);
                     continue;
                 }
                 String secret = requireString(field, value, errorDefinition);
                 validateStringConstraints(field, secret, errorDefinition);
                 attributes.put(field.key(), secret);
+                syncEffectiveAfterWrite(field, attributes, effectiveValues);
                 continue;
             }
             if (!present || value == null) {
@@ -118,18 +139,25 @@ public class PluginConfigAttributesCodec {
                     throw fieldError(errorDefinition, field.key(), "REQUIRED");
                 }
                 attributes.remove(field.key());
+                syncEffectiveAfterWrite(field, attributes, effectiveValues);
                 continue;
             }
             putValidatedValue(attributes, field, value, errorDefinition);
+            syncEffectiveAfterWrite(field, attributes, effectiveValues);
         }
         return attributes;
     }
 
-    /** 按 schema 返回非密钥字段值；密钥字段不在此结果中。 */
+    /** 按 schema 返回可见的非密钥字段值；密钥字段与不可见字段不在此结果中。 */
     public Map<String, Object> visibleValues(PluginConfigSchema schema, String attributesJson) {
         ObjectNode attributes = parseAttributes(attributesJson);
+        Map<String, Object> effectiveValues = initialEffectiveValues(schema, Map.of(), attributes);
         Map<String, Object> values = new LinkedHashMap<>();
         for (PluginConfigField field : schema.fields()) {
+            if (!isVisible(field, effectiveValues)) {
+                effectiveValues.remove(field.key());
+                continue;
+            }
             JsonNode value = attributes.get(field.key());
             if (!field.secret() && value != null && !value.isNull()) {
                 values.put(field.key(), value);
@@ -138,16 +166,105 @@ public class PluginConfigAttributesCodec {
         return values;
     }
 
-    /** 返回密钥字段是否已配置的视图，不返回密钥内容。 */
+    /** 返回可见密钥字段是否已配置的视图，不返回密钥内容。 */
     public Map<String, Boolean> secretStates(PluginConfigSchema schema, String attributesJson) {
         ObjectNode attributes = parseAttributes(attributesJson);
+        Map<String, Object> effectiveValues = initialEffectiveValues(schema, Map.of(), attributes);
         Map<String, Boolean> states = new LinkedHashMap<>();
         for (PluginConfigField field : schema.fields()) {
+            if (!isVisible(field, effectiveValues)) {
+                effectiveValues.remove(field.key());
+                continue;
+            }
             if (field.secret()) {
                 states.put(field.key(), isConfiguredSecret(attributes.get(field.key())));
             }
         }
         return states;
+    }
+
+    /**
+     * 计算创建或更新前的有效字段值：已有 attributes 为底稿，提交值覆盖，缺失时使用 schema 默认值。
+     * 密钥字段的“留空保留”语义在这里只用于可见性判断；密钥字段不能作为控制字段。
+     */
+    private Map<String, Object> initialEffectiveValues(PluginConfigSchema schema,
+                                                       Map<String, Object> configValues,
+                                                       ObjectNode existingAttributes) {
+        Map<String, Object> effectiveValues = new LinkedHashMap<>();
+        for (PluginConfigField field : schema.fields()) {
+            JsonNode existing = existingAttributes == null ? null : existingAttributes.get(field.key());
+            Object effective = toJavaValue(existing);
+            if (effective == null && field.defaultValue() != null) {
+                effective = field.defaultValue();
+            }
+            if (configValues.containsKey(field.key())) {
+                Object submitted = configValues.get(field.key());
+                if (field.secret()) {
+                    if (submitted != null && !isBlankString(submitted)) {
+                        effective = submitted;
+                    }
+                } else {
+                    effective = submitted;
+                }
+            }
+            if (effective != null) {
+                effectiveValues.put(field.key(), effective);
+            }
+        }
+        return effectiveValues;
+    }
+
+    /** 条件字段求值：只做通用标量比较，不解释字段语义。 */
+    private boolean isVisible(PluginConfigField field, Map<String, Object> effectiveValues) {
+        PluginConfigCondition condition = field.visibleWhen();
+        if (condition == null) {
+            return true;
+        }
+        return valuesEqual(effectiveValues.get(condition.key()), condition.equals());
+    }
+
+    private boolean valuesEqual(Object actual, Object expected) {
+        if (actual instanceof Number actualNumber && expected instanceof Number expectedNumber) {
+            return Double.compare(actualNumber.doubleValue(), expectedNumber.doubleValue()) == 0;
+        }
+        return Objects.equals(actual, expected);
+    }
+
+    /** 字段写入或移除后，同步有效值，供后续条件字段判断。 */
+    private void syncEffectiveAfterWrite(PluginConfigField field, ObjectNode attributes,
+                                         Map<String, Object> effectiveValues) {
+        JsonNode value = attributes.get(field.key());
+        if (value != null && !value.isNull()) {
+            effectiveValues.put(field.key(), toJavaValue(value));
+        } else if (field.defaultValue() != null) {
+            effectiveValues.put(field.key(), field.defaultValue());
+        } else {
+            effectiveValues.remove(field.key());
+        }
+    }
+
+    /** 把 JSON 标量或字符串数组转换为条件比较使用的 Java 值。 */
+    private Object toJavaValue(JsonNode value) {
+        if (value == null || value.isNull()) {
+            return null;
+        }
+        if (value.isString()) {
+            return value.asString();
+        }
+        if (value.isBoolean()) {
+            return value.asBoolean();
+        }
+        if (value.isNumber()) {
+            return value.asDouble();
+        }
+        if (value.isArray()) {
+            List<String> values = new ArrayList<>();
+            for (JsonNode item : value) {
+                values.add(item.asString());
+            }
+            return List.copyOf(values);
+        }
+        return null;
     }
 
     /**

@@ -2,6 +2,7 @@ package com.cu.sso.plugin.email;
 
 import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.user.directory.UserDirectory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
 
@@ -26,14 +27,16 @@ public class EmailCodePluginAutoConfiguration {
     }
 
     @Bean
-    public EmailCodeSender emailCodeSender() {
-        return new SmtpEmailCodeSender();
+    public EmailCodeSender emailCodeSender(
+            ObjectProvider<EmailCodeNotificationSender> notificationSender) {
+        return new ConfigModeEmailCodeSender(new SmtpEmailCodeSender(),
+                notificationSender.getIfAvailable());
     }
 
     @Bean
     public EmailCodeChallengeStore emailCodeChallengeStore(PluginBootstrap bootstrap) {
         return new CacheEmailCodeChallengeStore(
-                bootstrap.cacheFor("system_plugin_email_code", "v1"));
+                bootstrap.cacheFor(EmailCodePlugin.SYSTEM_PLUGIN_EMAIL_CODE, "v1"));
     }
 
     /** 组装邮箱验证码插件，并把宿主共享上下文注入插件实例。 */

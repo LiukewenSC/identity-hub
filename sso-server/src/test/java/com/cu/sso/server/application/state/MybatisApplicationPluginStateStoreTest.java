@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.cu.sso.core.id.SnowflakeIdGenerator;
 import com.cu.sso.server.application.repository.MybatisPluginStateRepository;
 import com.cu.sso.server.application.repository.mybatis.mapper.PluginStateMapper;
-import com.cu.sso.server.support.MybatisTestSupport;
+import com.cu.sso.test.support.MybatisTestSupport;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -75,12 +75,31 @@ class PluginConfigSchemaParserTest {
                 "system_plugin_email_code");
 
         assertThat(schema.pluginId()).isEqualTo("system_plugin_email_code");
-        assertThat(schema.fields()).hasSize(14);
+        assertThat(schema.fields()).hasSize(15);
         assertThat(schema.fields()).extracting(PluginConfigField::key)
-                .containsExactly("smtpHost", "smtpPort", "smtpSsl", "smtpStarttls",
+                .containsExactly("deliveryMode", "smtpHost", "smtpPort", "smtpSsl", "smtpStarttls",
                         "smtpUsername", "smtpPassword", "smtpTimeoutMillis", "fromAddress",
                         "fromName", "subject", "codeLength", "codeTtlSeconds",
                         "resendIntervalSeconds", "maxAttempts");
+
+        PluginConfigField deliveryMode = schema.fields().get(0);
+        assertThat(deliveryMode.type()).isEqualTo("select");
+        assertThat(deliveryMode.defaultValue()).isEqualTo("own");
+        assertThat(deliveryMode.options()).extracting(PluginConfigOption::value)
+                .containsExactly("own", "notification");
+        assertThat(deliveryMode.visibleWhen()).isNull();
+
+        PluginConfigField smtpHost = schema.fields().stream()
+                .filter(field -> "smtpHost".equals(field.key()))
+                .findFirst().orElseThrow();
+        assertThat(smtpHost.visibleWhen()).isNotNull();
+        assertThat(smtpHost.visibleWhen().key()).isEqualTo("deliveryMode");
+        assertThat(smtpHost.visibleWhen().equals()).isEqualTo("own");
+
+        PluginConfigField subject = schema.fields().stream()
+                .filter(field -> "subject".equals(field.key()))
+                .findFirst().orElseThrow();
+        assertThat(subject.visibleWhen()).isNull();
 
         PluginConfigField password = schema.fields().stream()
                 .filter(field -> "smtpPassword".equals(field.key()))
@@ -115,11 +134,17 @@ class PluginConfigSchemaParserTest {
                 "system_plugin_sms_code");
 
         assertThat(schema.pluginId()).isEqualTo("system_plugin_sms_code");
-        assertThat(schema.fields()).hasSize(10);
+        assertThat(schema.fields()).hasSize(11);
         assertThat(schema.fields()).extracting(PluginConfigField::key)
-                .containsExactly("provider", "phoneRegion", "codeLength", "codeTtlSeconds",
-                        "resendIntervalSeconds", "phoneResendIntervalSeconds",
+                .containsExactly("deliveryMode", "provider", "phoneRegion", "codeLength",
+                        "codeTtlSeconds", "resendIntervalSeconds", "phoneResendIntervalSeconds",
                         "maxPerPhonePerDay", "dailySendLimit", "maxAttempts", "messageTemplate");
+
+        PluginConfigField deliveryMode = schema.fields().get(0);
+        assertThat(deliveryMode.type()).isEqualTo("select");
+        assertThat(deliveryMode.defaultValue()).isEqualTo("own");
+        assertThat(deliveryMode.options()).extracting(PluginConfigOption::value)
+                .containsExactly("own", "notification");
 
         PluginConfigField provider = schema.fields().stream()
                 .filter(field -> "provider".equals(field.key()))
@@ -128,13 +153,21 @@ class PluginConfigSchemaParserTest {
         assertThat(provider.required()).isTrue();
         assertThat(provider.defaultValue()).isEqualTo("mock");
         assertThat(provider.options()).extracting(PluginConfigOption::value).containsExactly("mock");
+        assertThat(provider.visibleWhen()).isNotNull();
+        assertThat(provider.visibleWhen().key()).isEqualTo("deliveryMode");
+        assertThat(provider.visibleWhen().equals()).isEqualTo("own");
 
-        assertThat(schema.fields().stream()
+        PluginConfigField phoneRegion = schema.fields().stream()
                 .filter(field -> "phoneRegion".equals(field.key()))
-                .findFirst().orElseThrow().defaultValue()).isEqualTo("CN");
-        assertThat(schema.fields().stream()
+                .findFirst().orElseThrow();
+        assertThat(phoneRegion.defaultValue()).isEqualTo("CN");
+        assertThat(phoneRegion.visibleWhen()).isNull();
+
+        PluginConfigField messageTemplate = schema.fields().stream()
                 .filter(field -> "messageTemplate".equals(field.key()))
-                .findFirst().orElseThrow().type()).isEqualTo("textarea");
+                .findFirst().orElseThrow();
+        assertThat(messageTemplate.type()).isEqualTo("textarea");
+        assertThat(messageTemplate.visibleWhen()).isNull();
         assertThat(schema.fields().stream()
                 .filter(field -> field.required())
                 .map(PluginConfigField::key))
@@ -252,6 +285,146 @@ class PluginConfigSchemaParserTest {
         assertThatThrownBy(() -> parseJson(json, "test_plugin"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("default must be a number");
+    }
+
+    @Test
+    void parsesVisibleWhenCondition() {
+        String json = """
+                {
+                  "schemaVersion": 1,
+                  "pluginId": "test_plugin",
+                  "fields": [
+                    {"key": "mode", "label": "Mode", "type": "select", "required": true,
+                     "options": [
+                       {"value": "own", "label": "Own"},
+                       {"value": "notification", "label": "Notification"}
+                     ]},
+                    {"key": "host", "label": "Host", "type": "text", "required": true,
+                     "visibleWhen": {"key": "mode", "equals": "own"}}
+                  ]
+                }
+                """;
+
+        PluginConfigSchema schema = parseJson(json, "test_plugin");
+
+        PluginConfigField host = schema.fields().get(1);
+        assertThat(host.visibleWhen()).isNotNull();
+        assertThat(host.visibleWhen().key()).isEqualTo("mode");
+        assertThat(host.visibleWhen().equals()).isEqualTo("own");
+    }
+
+    @Test
+    void rejectsVisibleWhenForwardReference() {
+        String json = """
+                {
+                  "schemaVersion": 1,
+                  "pluginId": "test_plugin",
+                  "fields": [
+                    {"key": "host", "label": "Host", "type": "text",
+                     "visibleWhen": {"key": "mode", "equals": "own"}},
+                    {"key": "mode", "label": "Mode", "type": "text"}
+                  ]
+                }
+                """;
+
+        assertThatThrownBy(() -> parseJson(json, "test_plugin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must reference an earlier field");
+    }
+
+    @Test
+    void rejectsVisibleWhenUnknownController() {
+        String json = """
+                {
+                  "schemaVersion": 1,
+                  "pluginId": "test_plugin",
+                  "fields": [
+                    {"key": "host", "label": "Host", "type": "text",
+                     "visibleWhen": {"key": "missing", "equals": "own"}}
+                  ]
+                }
+                """;
+
+        assertThatThrownBy(() -> parseJson(json, "test_plugin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must reference an earlier field");
+    }
+
+    @Test
+    void rejectsVisibleWhenOptionMismatch() {
+        String json = """
+                {
+                  "schemaVersion": 1,
+                  "pluginId": "test_plugin",
+                  "fields": [
+                    {"key": "mode", "label": "Mode", "type": "select",
+                     "options": [{"value": "own", "label": "Own"}]},
+                    {"key": "host", "label": "Host", "type": "text",
+                     "visibleWhen": {"key": "mode", "equals": "other"}}
+                  ]
+                }
+                """;
+
+        assertThatThrownBy(() -> parseJson(json, "test_plugin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must be one of the options");
+    }
+
+    @Test
+    void rejectsVisibleWhenTypeMismatch() {
+        String json = """
+                {
+                  "schemaVersion": 1,
+                  "pluginId": "test_plugin",
+                  "fields": [
+                    {"key": "enabled", "label": "Enabled", "type": "boolean"},
+                    {"key": "host", "label": "Host", "type": "text",
+                     "visibleWhen": {"key": "enabled", "equals": "yes"}}
+                  ]
+                }
+                """;
+
+        assertThatThrownBy(() -> parseJson(json, "test_plugin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must be a boolean");
+    }
+
+    @Test
+    void rejectsVisibleWhenSecretController() {
+        String json = """
+                {
+                  "schemaVersion": 1,
+                  "pluginId": "test_plugin",
+                  "fields": [
+                    {"key": "secret", "label": "Secret", "type": "text", "secret": true},
+                    {"key": "host", "label": "Host", "type": "text",
+                     "visibleWhen": {"key": "secret", "equals": "x"}}
+                  ]
+                }
+                """;
+
+        assertThatThrownBy(() -> parseJson(json, "test_plugin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must not be a secret field");
+    }
+
+    @Test
+    void rejectsUnknownVisibleWhenProperty() {
+        String json = """
+                {
+                  "schemaVersion": 1,
+                  "pluginId": "test_plugin",
+                  "fields": [
+                    {"key": "mode", "label": "Mode", "type": "text"},
+                    {"key": "host", "label": "Host", "type": "text",
+                     "visibleWhen": {"key": "mode", "equals": "own", "else": "hide"}}
+                  ]
+                }
+                """;
+
+        assertThatThrownBy(() -> parseJson(json, "test_plugin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("unknown visibleWhen property");
     }
 
     private PluginConfigSchema parse(String location, String pluginId) throws Exception {

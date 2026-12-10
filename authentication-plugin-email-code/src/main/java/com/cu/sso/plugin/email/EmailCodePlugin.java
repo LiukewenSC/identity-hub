@@ -27,6 +27,7 @@ import java.util.Optional;
 public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
 
     private static final int FALLBACK_TRACE_TTL_SECONDS = 3600;
+    public static final String SYSTEM_PLUGIN_EMAIL_CODE ="system_plugin_email_code";
 
     private final UserDirectory userDirectory;
     private final EmailCodeChallengeStore challengeStore;
@@ -68,7 +69,7 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
 
     @Override
     public String authenticationPluginId() {
-        return "system_plugin_email_code";
+        return SYSTEM_PLUGIN_EMAIL_CODE;
     }
 
     @Override

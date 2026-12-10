@@ -1,6 +1,6 @@
 package com.cu.sso.server.notification.repository;
 
-import com.cu.sso.server.support.MybatisTestSupport;
+import com.cu.sso.test.support.MybatisTestSupport;
 import com.cu.sso.server.notification.repository.mybatis.mapper.NotificationSettingMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

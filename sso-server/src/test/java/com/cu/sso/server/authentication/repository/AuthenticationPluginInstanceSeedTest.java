@@ -53,6 +53,7 @@ class AuthenticationPluginInstanceSeedTest {
                             """)
                     .query(String.class).single();
             EmailCodePluginConfig emailConfig = EmailCodePluginConfig.fromJson(emailAttributes);
+            assertThat(emailConfig.getDeliveryMode()).isEqualTo(EmailCodePluginConfig.DeliveryMode.OWN);
             assertThat(emailConfig.getSmtpHost()).isEqualTo("smtp.qq.com");
             assertThat(emailConfig.getSmtpPort()).isEqualTo(465);
             assertThat(emailConfig.getFromAddress()).isEqualTo("kewen@example.com");
@@ -64,6 +65,7 @@ class AuthenticationPluginInstanceSeedTest {
                             """)
                     .query(String.class).single();
             SmsCodePluginConfig smsConfig = SmsCodePluginConfig.fromJson(smsAttributes);
+            assertThat(smsConfig.getDeliveryMode()).isEqualTo(SmsCodePluginConfig.DeliveryMode.OWN);
             assertThat(smsConfig.getProvider()).isEqualTo("mock");
             assertThat(smsConfig.getPhoneRegion()).isEqualTo("CN");
             assertThat(smsConfig.getMaxPerPhonePerDay()).isEqualTo(5);

@@ -20,6 +20,8 @@ class SmsCodePluginConfigTest {
                 {"provider":"mock"}
                 """);
 
+        assertThat(config.getDeliveryMode()).isEqualTo(SmsCodePluginConfig.DeliveryMode.OWN);
+        assertThat(config.isNotificationMode()).isFalse();
         assertThat(config.getProvider()).isEqualTo("mock");
         assertThat(config.getPhoneRegion()).isEqualTo("CN");
         assertThat(config.getCodeLength()).isEqualTo(6);
@@ -58,6 +60,33 @@ class SmsCodePluginConfigTest {
         assertThat(config.getMaxAttempts()).isEqualTo(3);
         assertThat(config.renderMessage("12345678"))
                 .isEqualTo("Code 12345678, expires in 2 minutes");
+    }
+
+    @Test
+    void parsesNotificationModeWithoutProvider() {
+        SmsCodePluginConfig config = SmsCodePluginConfig.fromJson("""
+                {
+                  "deliveryMode": "notification",
+                  "phoneRegion": "CN",
+                  "codeLength": 8,
+                  "messageTemplate": "Code {code}, expires in {minutes} minutes"
+                }
+                """);
+
+        assertThat(config.getDeliveryMode()).isEqualTo(SmsCodePluginConfig.DeliveryMode.NOTIFICATION);
+        assertThat(config.isNotificationMode()).isTrue();
+        assertThat(config.getProvider()).isEmpty();
+        assertThat(config.getPhoneRegion()).isEqualTo("CN");
+        assertThat(config.getCodeLength()).isEqualTo(8);
+        assertThat(config.renderMessage("12345678"))
+                .isEqualTo("Code 12345678, expires in 5 minutes");
+    }
+
+    @Test
+    void rejectsUnknownDeliveryMode() {
+        assertInvalid("""
+                {"deliveryMode":"legacy","provider":"mock"}
+                """);
     }
 
     @Test

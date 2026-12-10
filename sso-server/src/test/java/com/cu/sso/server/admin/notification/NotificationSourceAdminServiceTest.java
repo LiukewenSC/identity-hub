@@ -9,7 +9,7 @@ import com.cu.sso.server.admin.notification.dto.SetDefaultUserNotificationPlugin
 import com.cu.sso.server.admin.notification.dto.TestNotificationRequest;
 import com.cu.sso.server.admin.notification.dto.UpdateNotificationSourceRequest;
 import com.cu.sso.server.error.BusinessException;
-import com.cu.sso.server.notification.domain.NotificationPluginInstance;
+import com.cu.sso.notification.runtime.domain.NotificationPluginInstance;
 import com.cu.sso.server.notification.service.NotificationSendResult;
 import com.cu.sso.server.notification.service.SystemNotificationRequest;
 import com.cu.sso.server.notification.service.UserNotificationRequest;

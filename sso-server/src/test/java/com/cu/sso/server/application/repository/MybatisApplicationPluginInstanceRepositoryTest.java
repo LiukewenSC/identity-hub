@@ -1,7 +1,7 @@
 package com.cu.sso.server.application.repository;
 
 import com.cu.sso.server.application.domain.ApplicationPluginInstance;
-import com.cu.sso.server.support.MybatisTestSupport;
+import com.cu.sso.test.support.MybatisTestSupport;
 import com.cu.sso.server.application.repository.mybatis.mapper.ApplicationPluginInstanceMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

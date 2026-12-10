@@ -4,7 +4,9 @@ import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -24,7 +26,10 @@ public final class PluginConfigSchemaParser {
 
     private static final Set<String> FIELD_KEYS = Set.of(
             "key", "label", "type", "required", "secret", "default", "placeholder", "help",
-            "options", "min", "max", "minLength", "maxLength", "pattern", "itemPlaceholder");
+            "options", "min", "max", "minLength", "maxLength", "pattern", "itemPlaceholder",
+            "visibleWhen");
+
+    private static final Set<String> CONDITION_KEYS = Set.of("key", "equals");
 
     private static final Set<String> OPTION_KEYS = Set.of("value", "label");
 
@@ -70,17 +75,20 @@ public final class PluginConfigSchemaParser {
         // 字段 key 在同一个 schema 内必须唯一，避免前端 v-model 和存储 key 冲突。
         List<PluginConfigField> fields = new ArrayList<>();
         Set<String> keys = new HashSet<>();
+        Map<String, PluginConfigField> earlierFields = new LinkedHashMap<>();
         for (JsonNode fieldNode : fieldsNode) {
-            PluginConfigField field = parseField(fieldNode);
+            PluginConfigField field = parseField(fieldNode, earlierFields);
             if (!keys.add(field.key())) {
                 throw invalid("duplicate field key: " + field.key());
             }
             fields.add(field);
+            earlierFields.put(field.key(), field);
         }
         return new PluginConfigSchema(schemaVersion, pluginId, title, description, fields);
     }
 
-    private static PluginConfigField parseField(JsonNode node) {
+    private static PluginConfigField parseField(JsonNode node,
+                                                Map<String, PluginConfigField> earlierFields) {
         if (node == null || !node.isObject()) {
             throw invalid("each field must be a JSON object");
         }
@@ -136,8 +144,75 @@ public final class PluginConfigSchemaParser {
             }
         }
 
+        PluginConfigCondition visibleWhen = parseVisibleWhen(
+                node.get("visibleWhen"), key, earlierFields);
+
         return new PluginConfigField(key, label, type, required, secret, defaultValue,
-                placeholder, help, options, min, max, minLength, maxLength, pattern, itemPlaceholder);
+                placeholder, help, options, min, max, minLength, maxLength, pattern, itemPlaceholder,
+                visibleWhen);
+    }
+
+    /**
+     * 解析字段显示条件。控制字段必须更早声明，且必须是可比较的标量字段。
+     */
+    private static PluginConfigCondition parseVisibleWhen(JsonNode node, String fieldKey,
+                                                          Map<String, PluginConfigField> earlierFields) {
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        if (!node.isObject()) {
+            throw invalid("visibleWhen must be an object for field: " + fieldKey);
+        }
+        rejectUnknown(node, CONDITION_KEYS, "visibleWhen");
+
+        String controllerKey = requiredText(node, "key");
+        PluginConfigField controller = earlierFields.get(controllerKey);
+        if (controller == null) {
+            throw invalid("visibleWhen.key must reference an earlier field for field: " + fieldKey);
+        }
+        if (controller.secret()) {
+            throw invalid("visibleWhen.key must not be a secret field: " + controllerKey);
+        }
+        if ("multiselect".equals(controller.type()) || "string-list".equals(controller.type())) {
+            throw invalid("visibleWhen.key must be a scalar field: " + controllerKey);
+        }
+
+        JsonNode equalsNode = node.get("equals");
+        if (equalsNode == null || equalsNode.isNull()) {
+            throw invalid("visibleWhen.equals is required for field: " + fieldKey);
+        }
+        Object expected = switch (controller.type()) {
+            case "select" -> {
+                if (!equalsNode.isString()) {
+                    throw invalid("visibleWhen.equals must be a string for field: " + fieldKey);
+                }
+                String value = equalsNode.asString();
+                if (controller.options().stream().noneMatch(option -> option.value().equals(value))) {
+                    throw invalid("visibleWhen.equals must be one of the options for field: " + fieldKey);
+                }
+                yield value;
+            }
+            case "boolean" -> {
+                if (!equalsNode.isBoolean()) {
+                    throw invalid("visibleWhen.equals must be a boolean for field: " + fieldKey);
+                }
+                yield equalsNode.asBoolean();
+            }
+            case "number" -> {
+                if (!equalsNode.isNumber()) {
+                    throw invalid("visibleWhen.equals must be a number for field: " + fieldKey);
+                }
+                yield equalsNode.asDouble();
+            }
+            case "text", "textarea", "url" -> {
+                if (!equalsNode.isString()) {
+                    throw invalid("visibleWhen.equals must be a string for field: " + fieldKey);
+                }
+                yield equalsNode.asString();
+            }
+            default -> throw invalid("visibleWhen.key has unsupported type for field: " + fieldKey);
+        };
+        return new PluginConfigCondition(controllerKey, expected);
     }
 
     /**

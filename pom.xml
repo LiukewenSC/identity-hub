@@ -29,6 +29,7 @@
         <module>test-support</module>
         <module>authentication-plugin-core</module>
         <module>notification-plugin-core</module>
+        <module>notification</module>
         <module>notification-plugin-email</module>
         <module>notification-plugin-sms</module>
         <module>notification-plugin-serverchan</module>
@@ -42,6 +43,7 @@
         <module>authentication-plugin-saml</module>
         <module>authentication-plugin-email-code</module>
         <module>authentication-plugin-sms-code</module>
+        <module>authentication-notification-bridge</module>
         <module>sso-server</module>
     </modules>
 

@@ -43,6 +43,12 @@
 
         <dependency>
             <groupId>com.cu</groupId>
+            <artifactId>notification</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
             <artifactId>notification-plugin-email</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -110,6 +116,12 @@
         <dependency>
             <groupId>com.cu</groupId>
             <artifactId>authentication-plugin-sms-code</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
+            <artifactId>authentication-notification-bridge</artifactId>
             <version>${project.version}</version>
         </dependency>
 

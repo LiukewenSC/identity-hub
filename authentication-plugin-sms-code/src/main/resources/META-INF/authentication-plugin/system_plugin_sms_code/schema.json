@@ -2,8 +2,26 @@
   "schemaVersion": 1,
   "pluginId": "system_plugin_sms_code",
   "title": "短信验证码配置",
-  "description": "发送通道与一次性验证码参数；mock 通道仅用于本地开发",
+  "description": "发送通道或短信通知与一次性验证码参数；mock 通道仅用于本地开发",
   "fields": [
+    {
+      "key": "deliveryMode",
+      "label": "发送方式",
+      "type": "select",
+      "required": false,
+      "default": "own",
+      "help": "own 使用本实例 mock 通道；notification 复用系统通知中当前启用的短信配置",
+      "options": [
+        {
+          "value": "own",
+          "label": "使用独立 mock 通道"
+        },
+        {
+          "value": "notification",
+          "label": "复用短信通知"
+        }
+      ]
+    },
     {
       "key": "provider",
       "label": "Send Provider",
@@ -16,7 +34,11 @@
           "value": "mock",
           "label": "Mock (local development only)"
         }
-      ]
+      ],
+      "visibleWhen": {
+        "key": "deliveryMode",
+        "equals": "own"
+      }
     },
     {
       "key": "phoneRegion",

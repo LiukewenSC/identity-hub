@@ -1,7 +1,7 @@
 package com.cu.sso.server.application.registry;
 
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
-import com.cu.sso.server.support.MybatisTestSupport;
+import com.cu.sso.test.support.MybatisTestSupport;
 import com.cu.sso.server.application.repository.MybatisApplicationPluginInstanceRepository;
 import com.cu.sso.server.application.repository.mybatis.mapper.ApplicationPluginInstanceMapper;
 import org.junit.jupiter.api.Test;

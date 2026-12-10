@@ -78,7 +78,7 @@
         <p v-if="selectedPlugin.configSchema.title" class="admin-section-subtitle">
           {{ selectedPlugin.configSchema.title }}
         </p>
-        <template v-for="field in selectedPlugin.configSchema.fields" :key="field.key">
+        <template v-for="field in visibleFields" :key="field.key">
           <DynamicField
             :field="field"
             v-model="form.configValues[field.key]"
@@ -136,6 +136,19 @@ const selectedPlugin = computed(() => {
 
 const schemaAvailable = computed(() => {
   return selectedPlugin.value?.schemaStatus === 'OK' && !!selectedPlugin.value.configSchema
+})
+
+// 条件字段按 schema 的 visibleWhen 顺序求值；控制字段必须更早声明，避免循环依赖。
+function isFieldVisible(field) {
+  if (!field.visibleWhen) return true
+  const controller = fieldsFor(form.authenticationPluginId)
+    .find((item) => item.key === field.visibleWhen.key)
+  if (controller && !isFieldVisible(controller)) return false
+  return form.configValues[field.visibleWhen.key] === field.visibleWhen.equals
+}
+
+const visibleFields = computed(() => {
+  return fieldsFor(form.authenticationPluginId).filter(isFieldVisible)
 })
 
 const secretStates = computed(() => props.source?.secretStates || {})
@@ -233,7 +246,7 @@ function onPluginChange(event) {
 function submit() {
   if (!canSave.value) return
   const configValues = {}
-  for (const field of fieldsFor(form.authenticationPluginId)) {
+  for (const field of fieldsFor(form.authenticationPluginId).filter(isFieldVisible)) {
     const value = form.configValues[field.key]
     if (field.secret) {
       if (clearSecrets[field.key]) {

@@ -2,14 +2,36 @@
   "schemaVersion": 1,
   "pluginId": "system_plugin_email_code",
   "title": "邮箱验证码配置",
-  "description": "SMTP 发送参数与一次性验证码参数",
+  "description": "SMTP 或邮件通知发送参数与一次性验证码参数",
   "fields": [
+    {
+      "key": "deliveryMode",
+      "label": "发送方式",
+      "type": "select",
+      "required": false,
+      "default": "own",
+      "help": "own 使用本实例 SMTP 配置；notification 复用系统通知中当前启用的邮件配置",
+      "options": [
+        {
+          "value": "own",
+          "label": "使用独立 SMTP 配置"
+        },
+        {
+          "value": "notification",
+          "label": "复用邮件通知"
+        }
+      ]
+    },
     {
       "key": "smtpHost",
       "label": "SMTP Host",
       "type": "text",
       "required": true,
-      "placeholder": "smtp.example.com"
+      "placeholder": "smtp.example.com",
+      "visibleWhen": {
+        "key": "deliveryMode",
+        "equals": "own"
+      }
     },
     {
       "key": "smtpPort",
@@ -18,7 +40,11 @@
       "required": true,
       "default": 587,
       "min": 1,
-      "max": 65535
+      "max": 65535,
+      "visibleWhen": {
+        "key": "deliveryMode",
+        "equals": "own"
+      }
     },
     {
       "key": "smtpSsl",
@@ -26,21 +52,33 @@
       "type": "boolean",
       "required": false,
       "default": false,
-      "placeholder": "使用 465 端口时启用"
+      "placeholder": "使用 465 端口时启用",
+      "visibleWhen": {
+        "key": "deliveryMode",
+        "equals": "own"
+      }
     },
     {
       "key": "smtpStarttls",
       "label": "Use STARTTLS",
       "type": "boolean",
       "required": false,
-      "placeholder": "使用 587 端口时启用"
+      "placeholder": "使用 587 端口时启用",
+      "visibleWhen": {
+        "key": "deliveryMode",
+        "equals": "own"
+      }
     },
     {
       "key": "smtpUsername",
       "label": "SMTP Username",
       "type": "text",
       "required": false,
-      "help": "不需要认证的 SMTP 可留空；与密码必须同时配置或同时留空"
+      "help": "不需要认证的 SMTP 可留空；与密码必须同时配置或同时留空",
+      "visibleWhen": {
+        "key": "deliveryMode",
+        "equals": "own"
+      }
     },
     {
       "key": "smtpPassword",
@@ -48,7 +86,11 @@
       "type": "text",
       "required": false,
       "secret": true,
-      "help": "只写字段；留空表示保留原密码"
+      "help": "只写字段；留空表示保留原密码",
+      "visibleWhen": {
+        "key": "deliveryMode",
+        "equals": "own"
+      }
     },
     {
       "key": "smtpTimeoutMillis",
@@ -57,7 +99,11 @@
       "required": false,
       "default": 5000,
       "min": 1000,
-      "max": 60000
+      "max": 60000,
+      "visibleWhen": {
+        "key": "deliveryMode",
+        "equals": "own"
+      }
     },
     {
       "key": "fromAddress",
@@ -65,14 +111,22 @@
       "type": "text",
       "required": true,
       "pattern": "^[^@\\s]+@[^@\\s]+$",
-      "placeholder": "noreply@example.com"
+      "placeholder": "noreply@example.com",
+      "visibleWhen": {
+        "key": "deliveryMode",
+        "equals": "own"
+      }
     },
     {
       "key": "fromName",
       "label": "From Name",
       "type": "text",
       "required": false,
-      "default": "Identity Hub"
+      "default": "Identity Hub",
+      "visibleWhen": {
+        "key": "deliveryMode",
+        "equals": "own"
+      }
     },
     {
       "key": "subject",
