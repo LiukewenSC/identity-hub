@@ -76,10 +76,10 @@ public class SamlResponseBuilder {
     private static final long CLOCK_SKEW_SECONDS = 60;
 
     /** IdP 签名密钥服务。 */
-    private final SamlIdpKeyService keyService;
+    private final SamlSigningKeyManager keyManager;
 
-    public SamlResponseBuilder(SamlIdpKeyService keyService) {
-        this.keyService = keyService;
+    public SamlResponseBuilder(SamlSigningKeyManager keyManager) {
+        this.keyManager = keyManager;
     }
 
     /**
@@ -105,7 +105,7 @@ public class SamlResponseBuilder {
                         String requestedNameIdFormat,
                         String sessionIndex) {
         SamlOpenSamlBootstrap.initialize();
-        SamlIdpKeyService.SamlIdpKey key = keyService.key();
+        SamlSigningKeyManager.SamlIdpKey key = keyManager.key();
         Instant now = Instant.now();
 
         Response response = new ResponseBuilder().buildObject();
@@ -275,7 +275,7 @@ public class SamlResponseBuilder {
     }
 
     /** 对 SAML 对象签名。 */
-    private void sign(SignableSAMLObject object, SamlIdpKeyService.SamlIdpKey key) {
+    private void sign(SignableSAMLObject object, SamlSigningKeyManager.SamlIdpKey key) {
         Signature signature = new SignatureBuilder().buildObject();
         signature.setSigningCredential(new BasicCredential(
                 key.certificate().getPublicKey(), key.privateKey()));
@@ -294,7 +294,7 @@ public class SamlResponseBuilder {
     }
 
     /** 构造只含证书的 KeyInfo。 */
-    private KeyInfo keyInfo(SamlIdpKeyService.SamlIdpKey key) {
+    private KeyInfo keyInfo(SamlSigningKeyManager.SamlIdpKey key) {
         KeyInfo keyInfo = new KeyInfoBuilder().buildObject();
         var x509Data = new X509DataBuilder().buildObject();
         var x509Certificate = new X509CertificateBuilder().buildObject();

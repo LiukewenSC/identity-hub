@@ -51,6 +51,15 @@ public class MybatisPluginStateRepository implements PluginStateRepository {
         return mapper.insertIgnore(entity(pluginId, scope, stateKey, value)) > 0;
     }
 
+    /** 以 state_value 作为乐观锁执行替换；返回 false 表示值已被其他实例修改。 */
+    @Override
+    public boolean compareAndSet(String pluginId, String scope, String stateKey,
+                                 String expectedValue, String newValue) {
+        // 0 行表示期望值已过期；调用方必须重读状态并重试，不能直接覆盖。
+        return mapper.compareAndSet(pluginId, scope, stateKey, expectedValue, newValue,
+                Instant.now().toEpochMilli()) > 0;
+    }
+
     private PluginStateEntity entity(String pluginId, String scope, String stateKey, String value) {
         long now = Instant.now().toEpochMilli();
         PluginStateEntity entity = new PluginStateEntity();

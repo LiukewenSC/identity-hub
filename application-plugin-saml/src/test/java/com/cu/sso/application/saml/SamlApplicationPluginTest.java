@@ -45,13 +45,13 @@ class SamlApplicationPluginTest {
     void setUp() {
         application = SamlTestSupport.application(
                 "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED);
-        SamlIdpKeyService keyService = new SamlIdpKeyService(
-                SamlTestSupport.stateStore(), new ObjectMapper());
+        SamlSigningKeyManager keyManager = new SamlSigningKeyManager(
+                SamlTestSupport.stateService(), new ObjectMapper());
         SamlApplicationConfigParser configParser = new SamlApplicationConfigParser(new ObjectMapper());
         plugin = new SamlApplicationPlugin(
                 configParser,
                 new SamlAuthnRequestParser(),
-                new SamlResponseBuilder(keyService),
+                new SamlResponseBuilder(keyManager),
                 SamlTestSupport.userDirectory());
         SamlTestSupport.setRequestContext(BASE_URL);
     }
@@ -168,12 +168,12 @@ class SamlApplicationPluginTest {
     @Test
     void rejectsUnknownUserAtFinish() {
         ApplicationUserDirectory emptyDirectory = uuid -> Optional.empty();
-        SamlIdpKeyService keyService = new SamlIdpKeyService(
-                SamlTestSupport.stateStore(), new ObjectMapper());
+        SamlSigningKeyManager keyManager = new SamlSigningKeyManager(
+                SamlTestSupport.stateService(), new ObjectMapper());
         SamlApplicationPlugin emptyUserPlugin = new SamlApplicationPlugin(
                 new SamlApplicationConfigParser(new ObjectMapper()),
                 new SamlAuthnRequestParser(),
-                new SamlResponseBuilder(keyService),
+                new SamlResponseBuilder(keyManager),
                 emptyDirectory);
         ApplicationAuthorizeRequest request = emptyUserPlugin.parseAuthorizationRequest(
                 application, requestParameters(null, null));

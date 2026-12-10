@@ -1,5 +1,7 @@
 package com.cu.sso.application.saml;
 
+import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,10 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class SamlMetadataController {
 
     /** IdP 签名密钥服务。 */
-    private final SamlIdpKeyService keyService;
+    private final SamlSigningKeyManager keyManager;
 
-    public SamlMetadataController(SamlIdpKeyService keyService) {
-        this.keyService = keyService;
+    public SamlMetadataController(SamlSigningKeyManager keyManager) {
+        this.keyManager = keyManager;
     }
 
     /**
@@ -36,15 +38,24 @@ public class SamlMetadataController {
         if (entityId == null || ssoUrl == null) {
             throw new IllegalStateException("Unable to resolve SAML metadata base URL");
         }
+        // 每次请求读取最新 key set：发布 ACTIVE/NEXT/RETIRED，ACTIVE 第一，避免轮转后仍返回旧证书。
+        List<String> certificates = keyManager.publishedIdpKeys().stream()
+                .map(SamlSigningKeyManager.SamlIdpKey::certificateBase64)
+                .toList();
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_XML)
-                .body(buildMetadata(entityId, ssoUrl, keyService.certificateBase64()));
+                .header("Cache-Control", "no-cache")
+                .body(buildMetadata(entityId, ssoUrl, certificates));
     }
 
-    /** 构造 metadata XML；entityID 与 SSO 地址来自当前请求。 */
-    String buildMetadata(String entityId, String ssoUrl, String certificateBase64) {
+    /** 构造 metadata XML；entityID 与 SSO 地址来自当前请求，证书按 ACTIVE/NEXT/RETIRED 顺序输出。 */
+    String buildMetadata(String entityId, String ssoUrl, List<String> certificates) {
         String escapedEntityId = SamlXmlSupport.escapeXml(entityId);
         String escapedSsoUrl = SamlXmlSupport.escapeXml(ssoUrl);
+        // SAML metadata 允许多个 KeyDescriptor；按传入顺序输出，ACTIVE 证书排第一。
+        String keyDescriptors = certificates.stream()
+                .map(this::keyDescriptor)
+                .collect(Collectors.joining());
         return """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
@@ -52,14 +63,7 @@ public class SamlMetadataController {
                                      entityID="%s">
                   <md:IDPSSODescriptor WantAuthnRequestsSigned="false"
                                        protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
-                    <md:KeyDescriptor use="signing">
-                      <ds:KeyInfo>
-                        <ds:X509Data>
-                          <ds:X509Certificate>%s</ds:X509Certificate>
-                        </ds:X509Data>
-                      </ds:KeyInfo>
-                    </md:KeyDescriptor>
-                    <md:NameIDFormat>%s</md:NameIDFormat>
+                %s    <md:NameIDFormat>%s</md:NameIDFormat>
                     <md:NameIDFormat>%s</md:NameIDFormat>
                     <md:NameIDFormat>%s</md:NameIDFormat>
                     <md:NameIDFormat>%s</md:NameIDFormat>
@@ -69,11 +73,24 @@ public class SamlMetadataController {
                 </md:EntityDescriptor>
                 """.formatted(
                 escapedEntityId,
-                certificateBase64,
+                keyDescriptors,
                 SamlApplicationConfig.FORMAT_UNSPECIFIED,
                 SamlApplicationConfig.FORMAT_EMAIL_ADDRESS,
                 SamlApplicationConfig.FORMAT_PERSISTENT,
                 SamlApplicationConfig.FORMAT_TRANSIENT,
                 escapedSsoUrl);
+    }
+
+    private String keyDescriptor(String certificateBase64) {
+        // 每张证书单独一个 KeyDescriptor：只取第一张的 SP 会拿到 ACTIVE，支持多证书的 SP 可同时验旧断言。
+        return """
+                    <md:KeyDescriptor use="signing">
+                      <ds:KeyInfo>
+                        <ds:X509Data>
+                          <ds:X509Certificate>%s</ds:X509Certificate>
+                        </ds:X509Data>
+                      </ds:KeyInfo>
+                    </md:KeyDescriptor>
+                """.formatted(certificateBase64);
     }
 }

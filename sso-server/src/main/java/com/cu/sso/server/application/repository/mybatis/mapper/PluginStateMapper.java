@@ -3,6 +3,8 @@ package com.cu.sso.server.application.repository.mybatis.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cu.sso.server.application.repository.mybatis.entity.PluginStateEntity;
 import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Update;
 
 /**
  * plugin_state 表的 Mapper：按键读取由 BaseMapper 提供，
@@ -43,4 +45,31 @@ public interface PluginStateMapper extends BaseMapper<PluginStateEntity> {
               update_time = new.update_time
             """)
     int upsert(PluginStateEntity entity);
+
+    /**
+     * 以当前状态值作为乐观锁执行替换。
+     *
+     * @param pluginId 插件标识
+     * @param scope 作用域
+     * @param stateKey 状态键
+     * @param expectedValue 期望的当前值
+     * @param newValue 新状态值
+     * @param updateTime 更新时间，毫秒
+     * @return 影响行数；0 表示当前值已被修改
+     */
+    // WHERE 里带 state_value 是乐观锁：只有期望值仍匹配才更新，避免多实例后写覆盖先写。
+    @Update("""
+            UPDATE plugin_state
+            SET state_value = #{newValue}, update_time = #{updateTime}
+            WHERE plugin_id = #{pluginId}
+              AND state_scope = #{scope}
+              AND state_key = #{stateKey}
+              AND state_value = #{expectedValue}
+            """)
+    int compareAndSet(@Param("pluginId") String pluginId,
+                      @Param("scope") String scope,
+                      @Param("stateKey") String stateKey,
+                      @Param("expectedValue") String expectedValue,
+                      @Param("newValue") String newValue,
+                      @Param("updateTime") long updateTime);
 }

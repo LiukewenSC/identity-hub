@@ -16,10 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class OidcJwksController {
 
     /** 签名密钥服务。 */
-    private final OidcKeyService keyService;
+    private final OidcSigningKeyManager keyManager;
 
-    public OidcJwksController(OidcKeyService keyService) {
-        this.keyService = keyService;
+    public OidcJwksController(OidcSigningKeyManager keyManager) {
+        this.keyManager = keyManager;
     }
 
     /** 返回当前 id_token 签名公钥的 JWKS，仅包含公钥参数。 */
@@ -27,6 +27,6 @@ public class OidcJwksController {
     public ResponseEntity<Map<String, Object>> jwks() {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(keyService.publicJwks());
+                .body(keyManager.publicJwks());
     }
 }

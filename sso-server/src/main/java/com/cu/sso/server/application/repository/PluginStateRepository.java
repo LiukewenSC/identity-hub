@@ -40,4 +40,17 @@ public interface PluginStateRepository {
      * @return 写入成功返回 true；已存在返回 false
      */
     boolean insertIfAbsent(String pluginId, String scope, String stateKey, String value);
+
+    /**
+     * 仅当当前状态值与期望值一致时替换。
+     *
+     * @param pluginId 插件标识
+     * @param scope 作用域
+     * @param stateKey 状态键
+     * @param expectedValue 期望的当前值
+     * @param newValue 新状态值
+     * @return 替换成功返回 true；当前值不一致返回 false
+     */
+    boolean compareAndSet(String pluginId, String scope, String stateKey,
+                          String expectedValue, String newValue);
 }

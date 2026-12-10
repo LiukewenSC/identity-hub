@@ -38,10 +38,10 @@ class OidcSensitiveDataTest {
         ObjectMapper objectMapper = new ObjectMapper();
         OAuth2TokenEndpointService shared = new OAuth2TokenEndpointService(
                 protocolSupport, registry, new OAuth2ApplicationConfigParser(objectMapper));
-        OidcKeyService keyService = new OidcKeyService(new InMemoryApplicationPluginStateStore());
+        OidcSigningKeyManager keyManager = new OidcSigningKeyManager(new InMemoryApplicationPluginStateService(), objectMapper);
         ApplicationUserDirectory userDirectory = uuid -> Optional.empty();
         OidcTokenService tokenService = new OidcTokenService(
-                shared, protocolSupport, keyService, userDirectory, objectMapper, 300);
+                shared, protocolSupport, keyManager, userDirectory, objectMapper, 300);
         MockMvc mockMvc = MockMvcBuilders
                 .standaloneSetup(new OidcTokenController(tokenService))
                 .build();

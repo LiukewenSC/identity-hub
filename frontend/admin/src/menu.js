@@ -118,6 +118,12 @@ export const menuGroups = [
         status: 'ready'
       },
       {
+        key: 'settings-keys',
+        title: '密钥管理',
+        path: '/settings/keys',
+        status: 'ready'
+      },
+      {
         key: 'settings-system',
         title: '系统设置',
         path: '/settings/system',

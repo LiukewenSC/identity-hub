@@ -1,7 +1,7 @@
 package com.cu.sso.application.oidc;
 
 import com.cu.sso.application.core.host.ApplicationPluginBootstrap;
-import com.cu.sso.application.core.host.ApplicationPluginStateStore;
+import com.cu.sso.application.core.host.ApplicationPluginStateService;
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
 import com.cu.sso.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.sso.application.oauth2.support.OAuth2ProtocolSupport;
@@ -33,24 +33,25 @@ public class OidcPluginAutoConfiguration {
         return new OidcAuthorizationRequestParser(configParser);
     }
 
-    /** RSA 签名密钥；构造时从宿主状态存储加载或生成。 */
+    /** RSA 签名密钥集；构造时从宿主状态服务加载或生成。 */
     @Bean
-    public OidcKeyService oidcKeyService(ApplicationPluginStateStore stateStore) {
-        return new OidcKeyService(stateStore);
+    public OidcSigningKeyManager oidcSigningKeyManager(ApplicationPluginStateService stateService,
+                                                       ObjectMapper objectMapper) {
+        return new OidcSigningKeyManager(stateService, objectMapper);
     }
 
     /** OIDC token 服务。 */
     @Bean
     public OidcTokenService oidcTokenService(OAuth2TokenEndpointService tokenEndpointService,
                                              OAuth2ProtocolSupport protocolSupport,
-                                             OidcKeyService keyService,
+                                             OidcSigningKeyManager keyManager,
                                              ApplicationUserDirectory applicationUserDirectory,
                                              ObjectMapper objectMapper,
                                              ApplicationPluginBootstrap bootstrap) {
         return new OidcTokenService(
                 tokenEndpointService,
                 protocolSupport,
-                keyService,
+                keyManager,
                 applicationUserDirectory,
                 objectMapper,
                 intSetting(bootstrap, "id-token-ttl-seconds", 300));
@@ -83,8 +84,8 @@ public class OidcPluginAutoConfiguration {
 
     /** OIDC JWKS 端点。 */
     @Bean
-    public OidcJwksController oidcJwksController(OidcKeyService keyService) {
-        return new OidcJwksController(keyService);
+    public OidcJwksController oidcJwksController(OidcSigningKeyManager keyManager) {
+        return new OidcJwksController(keyManager);
     }
 
     /** OIDC Discovery 端点。 */

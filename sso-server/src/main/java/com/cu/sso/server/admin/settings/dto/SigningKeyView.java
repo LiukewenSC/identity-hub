@@ -1,0 +1,58 @@
+package com.cu.sso.server.admin.settings.dto;
+
+import com.cu.sso.application.core.signing.SigningKeyDescriptor;
+import com.cu.sso.application.core.signing.SigningKeyStatus;
+
+/**
+ * 管理面签名密钥视图：只包含公钥/证书和元数据，不含私钥材料。
+ *
+ * @param keyId 密钥标识
+ * @param status 当前状态
+ * @param algorithm 签名算法
+ * @param createdAt 创建时间
+ * @param activatedAt 激活时间
+ * @param retiredAt 退役时间
+ * @param disabledAt 停用时间
+ * @param reason 停用或紧急轮转原因
+ * @param notAfter 证书到期时间
+ * @param publicMaterial 公钥或证书
+ * @param publicMaterialFormat 公钥材料格式
+ * @param publicationPath 发布路径
+ * @author kewen
+ * @since 2026-12-10
+ */
+public record SigningKeyView(String keyId,
+                             SigningKeyStatus status,
+                             String algorithm,
+                             String createdAt,
+                             String activatedAt,
+                             String retiredAt,
+                             String disabledAt,
+                             String reason,
+                             String notAfter,
+                             String publicMaterial,
+                             String publicMaterialFormat,
+                             String publicationPath) {
+
+    /**
+     * 从契约描述构造管理视图。
+     *
+     * @param descriptor 契约描述
+     * @return 管理视图
+     */
+    public static SigningKeyView from(SigningKeyDescriptor descriptor) {
+        return new SigningKeyView(
+                descriptor.keyId(),
+                descriptor.status(),
+                descriptor.algorithm(),
+                descriptor.createdAt(),
+                descriptor.activatedAt(),
+                descriptor.retiredAt(),
+                descriptor.disabledAt(),
+                descriptor.reason(),
+                descriptor.notAfter(),
+                descriptor.publicMaterial(),
+                descriptor.publicMaterialFormat(),
+                descriptor.publicationPath());
+    }
+}

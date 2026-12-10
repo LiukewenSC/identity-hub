@@ -2,8 +2,8 @@ package com.cu.sso.server.application;
 
 import com.cu.sso.server.application.service.ApplicationAuthorizationService;
 
-import com.cu.sso.application.core.host.ApplicationPluginStateStore;
-import com.cu.sso.application.saml.SamlIdpKeyService;
+import com.cu.sso.application.core.host.ApplicationPluginStateService;
+import com.cu.sso.application.saml.SamlSigningKeyManager;
 import com.cu.sso.application.saml.SamlOpenSamlBootstrap;
 import com.cu.sso.application.saml.SamlXmlSupport;
 import com.cu.sso.server.login.service.FetchResultResponse;
@@ -89,9 +89,9 @@ class SamlApplicationIntegrationTest {
     @Autowired
     AuthTraceStore authTraceStore;
     @Autowired
-    SamlIdpKeyService keyService;
+    SamlSigningKeyManager keyManager;
     @Autowired
-    ApplicationPluginStateStore stateStore;
+    ApplicationPluginStateService stateService;
 
     @AfterEach
     void tearDown() {
@@ -165,11 +165,11 @@ class SamlApplicationIntegrationTest {
 
     @Test
     void persistsSigningKeyInPluginStateAndReusesItAcrossInstances() {
-        assertThat(stateStore.get("saml", "global", "saml-idp-signing")).isPresent();
+        assertThat(stateService.get("saml", "global", "saml-idp-signing")).isPresent();
 
-        SamlIdpKeyService restarted = new SamlIdpKeyService(stateStore, new ObjectMapper());
+        SamlSigningKeyManager restarted = new SamlSigningKeyManager(stateService, new ObjectMapper());
 
-        assertThat(restarted.certificateBase64()).isEqualTo(keyService.certificateBase64());
+        assertThat(restarted.certificateBase64()).isEqualTo(keyManager.certificateBase64());
     }
 
     private void completePasswordLogin(LoginStateContext context, Cookie bindingCookie) {
@@ -227,7 +227,7 @@ class SamlApplicationIntegrationTest {
     private void verifySignature(Assertion assertion) throws Exception {
         new SAMLSignatureProfileValidator().validate(assertion.getSignature());
         SignatureValidator.validate(assertion.getSignature(),
-                new BasicX509Credential(keyService.key().certificate()));
+                new BasicX509Credential(keyManager.key().certificate()));
     }
 
     private String loginStateId(MockHttpServletResponse response) {

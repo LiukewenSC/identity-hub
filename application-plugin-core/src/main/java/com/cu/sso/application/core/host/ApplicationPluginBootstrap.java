@@ -9,7 +9,7 @@ import java.util.Map;
  * 宿主交给应用插件的运行时引导上下文。
  *
  * <p>短期流程状态通过 {@link #cacheFor(String, String)} 访问宿主提供的 scoped cache；
- * 持久状态通过 {@link #stateStore()} 读写，插件 MUST NOT 直接访问数据库。</p>
+ * 持久状态通过 {@link #stateService()} 读写，插件 MUST NOT 直接访问数据库。</p>
  *
  * @author kewen
  * @since 2026-12-07
@@ -22,15 +22,15 @@ public final class ApplicationPluginBootstrap {
     /** 缓存作用域工厂；未配置时为 null。 */
     private final CacheFactory cacheFactory;
 
-    /** 宿主提供的插件持久状态存储；未配置时为 null。 */
-    private final ApplicationPluginStateStore stateStore;
+    /** 宿主提供的插件持久状态服务；未配置时为 null。 */
+    private final ApplicationPluginStateService stateService;
 
     public ApplicationPluginBootstrap(Map<String, String> settings,
                                       CacheFactory cacheFactory,
-                                      ApplicationPluginStateStore stateStore) {
+                                      ApplicationPluginStateService stateService) {
         this.settings = settings == null ? Map.of() : Map.copyOf(settings);
         this.cacheFactory = cacheFactory;
-        this.stateStore = stateStore;
+        this.stateService = stateService;
     }
 
     /**
@@ -49,16 +49,16 @@ public final class ApplicationPluginBootstrap {
     }
 
     /**
-     * 返回宿主提供的插件持久状态存储。
+     * 返回宿主提供的插件持久状态服务。
      *
-     * @return 插件状态存储
-     * @throws IllegalStateException 宿主未配置状态存储时抛出
+     * @return 插件状态服务
+     * @throws IllegalStateException 宿主未配置状态服务时抛出
      */
-    public ApplicationPluginStateStore stateStore() {
-        if (stateStore == null) {
-            throw new IllegalStateException("Plugin state store is not configured");
+    public ApplicationPluginStateService stateService() {
+        if (stateService == null) {
+            throw new IllegalStateException("Plugin state service is not configured");
         }
-        return stateStore;
+        return stateService;
     }
 
     /** 读取宿主参数；未配置时返回默认值。 */

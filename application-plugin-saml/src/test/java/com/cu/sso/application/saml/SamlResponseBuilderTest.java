@@ -33,13 +33,13 @@ class SamlResponseBuilderTest {
     @TempDir
     Path tempDir;
 
-    private SamlIdpKeyService keyService;
+    private SamlSigningKeyManager keyManager;
     private SamlResponseBuilder builder;
 
     @BeforeEach
     void setUp() {
-        keyService = new SamlIdpKeyService(SamlTestSupport.stateStore(), new ObjectMapper());
-        builder = new SamlResponseBuilder(keyService);
+        keyManager = new SamlSigningKeyManager(SamlTestSupport.stateService(), new ObjectMapper());
+        builder = new SamlResponseBuilder(keyManager);
     }
 
     @Test
@@ -68,7 +68,7 @@ class SamlResponseBuilderTest {
         assertThat(assertion.getAuthnStatements().get(0).getAuthnContext()
                 .getAuthnContextClassRef().getURI()).isEqualTo("urn:oasis:names:tc:SAML:2.0:ac:classes:unspecified");
 
-        SamlTestSupport.verifySignature(assertion.getSignature(), keyService.key());
+        SamlTestSupport.verifySignature(assertion.getSignature(), keyManager.key());
     }
 
     @Test
@@ -78,7 +78,7 @@ class SamlResponseBuilderTest {
         assertThat(response.getInResponseTo()).isNull();
         assertThat(response.getAssertions().get(0).getSubject().getSubjectConfirmations().get(0)
                 .getSubjectConfirmationData().getInResponseTo()).isNull();
-        SamlTestSupport.verifySignature(response.getAssertions().get(0).getSignature(), keyService.key());
+        SamlTestSupport.verifySignature(response.getAssertions().get(0).getSignature(), keyManager.key());
     }
 
     @Test
@@ -93,7 +93,7 @@ class SamlResponseBuilderTest {
         Response response = response(config, null, "_request-1");
 
         assertThat(response.getSignature()).isNotNull();
-        SamlTestSupport.verifySignature(response.getSignature(), keyService.key());
+        SamlTestSupport.verifySignature(response.getSignature(), keyManager.key());
         assertThat(response.getAssertions().get(0).getSignature()).isNotNull();
     }
 
@@ -169,6 +169,22 @@ class SamlResponseBuilderTest {
 
         assertThat(response.getAssertions().get(0).getConditions().getAudienceRestrictions().get(0)
                 .getAudiences().get(0).getURI()).isEqualTo("custom-audience");
+    }
+
+    @Test
+    void rotationKeepsOldAssertionVerifiableAndSignsNewWithActive() throws Exception {
+        SamlSigningKeyManager.SamlIdpKey oldKey = keyManager.key();
+        Response oldResponse = response(SamlTestSupport.config(ACS), null, "_request-old");
+        String nextKeyId = keyManager.rotate().keyId();
+        keyManager.activate(nextKeyId);
+        SamlSigningKeyManager.SamlIdpKey newKey = keyManager.key();
+
+        Response newResponse = response(SamlTestSupport.config(ACS), null, "_request-new");
+
+        SamlTestSupport.verifySignature(newResponse.getAssertions().get(0).getSignature(), newKey);
+        SamlTestSupport.verifySignature(oldResponse.getAssertions().get(0).getSignature(), oldKey);
+        assertThat(keyManager.publishedIdpKeys()).hasSize(2);
+        assertThat(keyManager.key().certificateBase64()).isEqualTo(newKey.certificateBase64());
     }
 
     private Response response(SamlApplicationConfig config, String requestedFormat, String requestId) {

@@ -1,6 +1,6 @@
 package com.cu.sso.application.saml;
 
-import com.cu.sso.application.core.host.ApplicationPluginStateStore;
+import com.cu.sso.application.core.host.ApplicationPluginStateService;
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
@@ -42,8 +42,8 @@ final class SamlTestSupport {
     private SamlTestSupport() {
     }
 
-    static ApplicationPluginStateStore stateStore() {
-        return new InMemoryApplicationPluginStateStore();
+    static ApplicationPluginStateService stateService() {
+        return new InMemoryApplicationPluginStateService();
     }
 
     static ApplicationPluginInstanceView application(String key, String acsUrl, String nameIdFormat) {
@@ -137,7 +137,7 @@ final class SamlTestSupport {
         }
     }
 
-    static void verifySignature(Signature signature, SamlIdpKeyService.SamlIdpKey key) throws Exception {
+    static void verifySignature(Signature signature, SamlSigningKeyManager.SamlIdpKey key) throws Exception {
         new SAMLSignatureProfileValidator().validate(signature);
         SignatureValidator.validate(signature, new BasicX509Credential(key.certificate()));
     }
@@ -155,7 +155,7 @@ final class SamlTestSupport {
         RequestContextHolder.resetRequestAttributes();
     }
 
-    static String certificateBase64(SamlIdpKeyService.SamlIdpKey key) {
+    static String certificateBase64(SamlSigningKeyManager.SamlIdpKey key) {
         try {
             return Base64.getEncoder().encodeToString(key.certificate().getEncoded());
         } catch (Exception e) {

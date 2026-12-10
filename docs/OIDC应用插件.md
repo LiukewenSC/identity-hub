@@ -61,26 +61,21 @@ application_plugin_attributes =
 
    返回 `username=admin` 即闭环成功。已登录用户再次从 sample 发起 OIDC 登录时，identity-hub 会复用登录会话并直接签发授权码，不再要求输入密码。
 
-## 签名密钥与轮换
+## 签名密钥与轮转
 
-`id_token` 使用 RS256 签名。插件首次启动生成 RSA 2048 密钥，通过宿主状态存储写入中央 `plugin_state` 表：`plugin_id='oidc'`、`state_scope='global'`、`state_key='oidc-id-token-signing'`。`kid` 使用 RFC 7638 JWK thumbprint；重启和多实例复用同一密钥与 JWKS。插件不直接访问数据库。
+`id_token` 使用 RS256 签名。插件维护一个全局 OIDC 签名密钥集，通过宿主 `ApplicationPluginStateService` 写入中央 `plugin_state` 表：`plugin_id='oidc'`、`state_scope='global'`、`state_key='oidc-id-token-signing'`。密钥集支持 `NEXT`、`ACTIVE`、`RETIRED`、`DISABLED` 和 `DESTROYED` 状态；同一时间只有 `ACTIVE` 密钥签发 `id_token`，`ACTIVE + NEXT + RETIRED` 公钥同时发布到 JWKS。`kid` 使用 RFC 7638 thumbprint；重启和多实例复用同一密钥集。插件不直接访问数据库。
 
-轮换步骤：
+轮转步骤（管理端“设置 → 密钥管理”）：
 
-1. 停止 identity-hub。
-2. 删除 `plugin_state` 中的 OIDC 签名密钥行：
+1. 点击“轮转”生成 `NEXT` 密钥，公钥立即出现在 JWKS；此时新 `id_token` 仍由原 `ACTIVE` 密钥签发。
+2. 确认 OIDC 客户端能刷新 JWKS 后，点击“激活”；新 `id_token` 使用新 `kid`，原 `ACTIVE` 转为 `RETIRED`。
+3. 旧 `id_token` 在有效期内仍可用 JWKS 中的 `RETIRED` 公钥验签。
+4. 宽限期结束后点击“停用”，旧公钥从 JWKS 移除；需要彻底删除私钥时再点击“销毁”。
 
-   ```sql
-   DELETE FROM plugin_state
-   WHERE plugin_id = 'oidc'
-     AND state_scope = 'global'
-     AND state_key = 'oidc-id-token-signing';
-   ```
+紧急轮转：在密钥管理页选择“紧急轮转”并填写原因。系统优先使用已有 `NEXT`，否则生成新密钥，立即激活并停用旧 `ACTIVE`，旧公钥立即从 JWKS 移除。已签发的 `id_token` 在到期前仍可能被已缓存 JWKS 的客户端接受；管理端不会声称追溯撤销。
 
-3. 启动 identity-hub，确认 JWKS 中的 `kid` 与公钥已变化。
-4. 让 OIDC 客户端重新拉取 JWKS。
+当前仍是单 `ACTIVE` 签名密钥、多把公钥同时发布用于验签。生产环境建议把私钥放入受控 keystore/HSM；当前 `plugin_state` 持久化方案用于本地与演示环境。回滚前必须备份 `plugin_state` 中的 OIDC 密钥行，旧代码不认识新的 key set 格式。旧单密钥 `plugin_state` 格式不再兼容；本地开发库需删除对应行或重建数据库。
 
-当前是单密钥硬切换；多密钥 JWKS 重叠轮换属于后续增强。生产环境建议把私钥放入受控 keystore/HSM；当前 `plugin_state` 持久化方案用于本地与演示环境。
 
 ## 说明与限制
 

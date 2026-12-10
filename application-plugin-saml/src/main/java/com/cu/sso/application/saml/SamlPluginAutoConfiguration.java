@@ -1,6 +1,6 @@
 package com.cu.sso.application.saml;
 
-import com.cu.sso.application.core.host.ApplicationPluginStateStore;
+import com.cu.sso.application.core.host.ApplicationPluginStateService;
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -22,11 +22,11 @@ public class SamlPluginAutoConfiguration {
         return new SamlApplicationConfigParser(objectMapper);
     }
 
-    /** IdP 签名密钥；构造时从宿主状态存储加载或生成。 */
+    /** 全局签名密钥；构造时从宿主状态服务加载或生成。 */
     @Bean
-    public SamlIdpKeyService samlIdpKeyService(ApplicationPluginStateStore stateStore,
-                                               ObjectMapper objectMapper) {
-        return new SamlIdpKeyService(stateStore, objectMapper);
+    public SamlSigningKeyManager samlSigningKeyManager(ApplicationPluginStateService stateService,
+                                                       ObjectMapper objectMapper) {
+        return new SamlSigningKeyManager(stateService, objectMapper);
     }
 
     /** AuthnRequest 解析与校验。 */
@@ -37,8 +37,8 @@ public class SamlPluginAutoConfiguration {
 
     /** SAMLResponse 构造与签名。 */
     @Bean
-    public SamlResponseBuilder samlResponseBuilder(SamlIdpKeyService keyService) {
-        return new SamlResponseBuilder(keyService);
+    public SamlResponseBuilder samlResponseBuilder(SamlSigningKeyManager keyManager) {
+        return new SamlResponseBuilder(keyManager);
     }
 
     /** SAML 应用插件 SPI 实现。 */
@@ -52,7 +52,7 @@ public class SamlPluginAutoConfiguration {
 
     /** IdP metadata 端点。 */
     @Bean
-    public SamlMetadataController samlMetadataController(SamlIdpKeyService keyService) {
-        return new SamlMetadataController(keyService);
+    public SamlMetadataController samlMetadataController(SamlSigningKeyManager keyManager) {
+        return new SamlMetadataController(keyManager);
     }
 }

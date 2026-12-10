@@ -92,26 +92,22 @@ GET /application/saml/authorize?sp=<SP entityID>&RelayState=<optional>
 
 默认签名 Assertion；`signResponse=true` 时同时对 Response 签名。签名算法为 RSA-SHA256，规范化算法为 Exclusive C14N。`KeyInfo` 只包含证书。
 
-## 签名密钥与轮换
+## 签名密钥与轮转
 
-插件首次启动生成 RSA 2048 密钥与自签证书，通过宿主状态存储写入中央 `plugin_state` 表：`plugin_id='saml'`、`state_scope='global'`、`state_key='saml-idp-signing'`。后续启动复用同一密钥，metadata 与断言签名使用同一证书。插件不直接访问数据库。
+插件维护一个全局 SAML IdP 签名密钥集，通过宿主 `ApplicationPluginStateService` 写入中央 `plugin_state` 表：`plugin_id='saml'`、`state_scope='global'`、`state_key='saml-idp-signing'`。密钥集支持 `NEXT`、`ACTIVE`、`RETIRED`、`DISABLED` 和 `DESTROYED` 状态；同一时间只有 `ACTIVE` 密钥签发断言，`ACTIVE + NEXT + RETIRED` 证书同时发布到 metadata，`ACTIVE` 证书排在第一。`keyId` 为证书 SHA-256 指纹；自签证书有效期沿用 10 年。插件不直接访问数据库。
 
-轮换步骤：
+轮转步骤（管理端“设置 → 密钥管理”）：
 
-1. 停止 identity-hub。
-2. 删除 `plugin_state` 中的签名密钥行：
+1. 点击“轮转”生成 `NEXT` 密钥，并立即在 metadata 中发布新证书；此时新断言仍由原 `ACTIVE` 密钥签名。
+2. 让目标 SP 重新拉取 metadata 并信任新证书。若 SP 只支持单张签名证书，需要在维护窗口内完成这一步。
+3. 点击“激活”；新断言使用新证书，原 `ACTIVE` 转为 `RETIRED`，metadata 同时发布新旧证书。
+4. 旧断言在有效期内仍可用 `RETIRED` 证书验签；宽限期结束后点击“停用”，旧证书从 metadata 移除。
+5. 需要彻底删除私钥材料时，先停用再点击“销毁”。
 
-   ```sql
-   DELETE FROM plugin_state
-   WHERE plugin_id = 'saml'
-     AND state_scope = 'global'
-     AND state_key = 'saml-idp-signing';
-   ```
+紧急轮转：在密钥管理页选择“紧急轮转”并填写原因。系统优先使用已有 `NEXT`，否则生成新密钥，立即激活并停用旧 `ACTIVE`，旧证书立即从 metadata 移除。已缓存 metadata 的 SP 可能仍短暂接受旧断言；管理端不会声称追溯撤销。
 
-3. 启动 identity-hub，确认 metadata 中的证书已变化。
-4. 让 SP 重新拉取 metadata 并重启 SP。
+注意：不是所有 SAML SP 都支持 metadata 中同时出现多张签名证书。只取第一张证书的 SP 在常规轮转时需要维护窗口：先发布新证书、让 SP 更新、再激活新密钥、最后停用旧证书。生产环境建议把私钥放入受控 keystore/HSM；回滚前必须备份 `plugin_state` 中的 SAML 密钥行。旧单密钥 `plugin_state` 格式不再兼容；本地开发库需删除对应行或重建数据库。
 
-生产环境建议把签名密钥放入受控 keystore/HSM；当前 `plugin_state` 持久化方案用于本地与演示环境。
 
 ## 本地联调脚本
 

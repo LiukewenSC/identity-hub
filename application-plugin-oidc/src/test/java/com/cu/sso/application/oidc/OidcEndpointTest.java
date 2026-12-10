@@ -10,6 +10,8 @@ import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
 import com.cu.sso.application.oauth2.support.OAuth2UserInfoService;
 import com.cu.sso.core.cache.MapCache;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jwt.SignedJWT;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -33,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class OidcEndpointTest {
 
     private OAuth2ProtocolSupport protocolSupport;
-    private OidcKeyService keyService;
+    private OidcSigningKeyManager keyManager;
     private OidcTokenService tokenService;
     private ApplicationPluginInstanceView application;
     private MockMvc tokenMvc;
@@ -46,7 +48,7 @@ class OidcEndpointTest {
     void setUp() {
         protocolSupport = new OAuth2ProtocolSupport(new MapCache(), 300, 3600);
         objectMapper = new ObjectMapper();
-        keyService = new OidcKeyService(new InMemoryApplicationPluginStateStore());
+        keyManager = new OidcSigningKeyManager(new InMemoryApplicationPluginStateService(), objectMapper);
         application = new ApplicationPluginInstanceView("app_oidc", "client", "oidc", "OIDC App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"http://localhost:8080/callback\"],"
                         + "\"scopes\":[\"openid\",\"profile\"]}");
@@ -73,14 +75,14 @@ class OidcEndpointTest {
         ApplicationUserDirectory userDirectory = userId -> Optional.of(
                 new ApplicationUserView(1L, "E0001", "admin", "Administrator", "admin@example.com",
                         "13800000001", "D001", List.of("D001")));
-        tokenService = new OidcTokenService(sharedTokenService, protocolSupport, keyService,
+        tokenService = new OidcTokenService(sharedTokenService, protocolSupport, keyManager,
                 userDirectory, objectMapper, 300);
         OAuth2UserInfoService userInfoService = new OAuth2UserInfoService(protocolSupport, userDirectory);
 
         tokenMvc = MockMvcBuilders.standaloneSetup(new OidcTokenController(tokenService)).build();
         userInfoMvc = MockMvcBuilders.standaloneSetup(new OidcUserInfoController(userInfoService)).build();
         discoveryMvc = MockMvcBuilders.standaloneSetup(new OidcDiscoveryController()).build();
-        jwksMvc = MockMvcBuilders.standaloneSetup(new OidcJwksController(keyService)).build();
+        jwksMvc = MockMvcBuilders.standaloneSetup(new OidcJwksController(keyManager)).build();
     }
 
     @Test
@@ -102,7 +104,7 @@ class OidcEndpointTest {
 
         String idToken = objectMapper.readTree(response).get("id_token").asString();
         SignedJWT jwt = SignedJWT.parse(idToken);
-        assertThat(jwt.verify(new RSASSAVerifier(keyService.publicKey()))).isTrue();
+        assertThat(jwt.verify(new RSASSAVerifier(keyManager.publicKey()))).isTrue();
         assertThat(jwt.getJWTClaimsSet().getSubject()).isEqualTo("E0001");
         assertThat(jwt.getJWTClaimsSet().getStringClaim("employee_no")).isEqualTo("E0001");
         assertThat(jwt.getJWTClaimsSet().getStringClaim("dept_code")).isEqualTo("D001");
@@ -197,7 +199,7 @@ class OidcEndpointTest {
     void jwksPublishesPublicKeyOnly() throws Exception {
         jwksMvc.perform(get("/application/oidc/jwks"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.keys[0].kid").value(keyService.getKeyId()))
+                .andExpect(jsonPath("$.keys[0].kid").value(keyManager.getKeyId()))
                 .andExpect(jsonPath("$.keys[0].d").doesNotExist());
     }
 
@@ -205,5 +207,35 @@ class OidcEndpointTest {
         return protocolSupport.issueAuthorizationCode(
                 "oidc", "client", 1L, "http://localhost:8080/callback",
                 "state", "session", "{\"nonce\":\"n1\",\"scope\":\"openid\"}");
+    }
+
+    @Test
+    void rotationKeepsOldIdTokenVerifiableAndNewTokenUsesNewKid() throws Exception {
+        String oldIdToken = exchangeForIdToken(issueCode());
+        String oldKid = SignedJWT.parse(oldIdToken).getHeader().getKeyID();
+        String nextKid = keyManager.rotate().keyId();
+        keyManager.activate(nextKid);
+        String newIdToken = exchangeForIdToken(issueCode());
+
+        JWKSet jwks = JWKSet.parse(keyManager.publicJwks());
+        RSAKey oldKey = (RSAKey) jwks.getKeyByKeyId(oldKid);
+        RSAKey newKey = (RSAKey) jwks.getKeyByKeyId(nextKid);
+
+        assertThat(SignedJWT.parse(oldIdToken).verify(new RSASSAVerifier(oldKey))).isTrue();
+        assertThat(SignedJWT.parse(newIdToken).verify(new RSASSAVerifier(newKey))).isTrue();
+        assertThat(SignedJWT.parse(newIdToken).getHeader().getKeyID()).isEqualTo(nextKid);
+    }
+
+    private String exchangeForIdToken(String code) throws Exception {
+        String basic = "Basic " + Base64.getEncoder()
+                .encodeToString("client:secret".getBytes(StandardCharsets.UTF_8));
+        String response = tokenMvc.perform(post("/application/oidc/token")
+                        .header("Authorization", basic)
+                        .param("grant_type", "authorization_code")
+                        .param("code", code)
+                        .param("redirect_uri", "http://localhost:8080/callback"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).get("id_token").asString();
     }
 }

@@ -4,6 +4,7 @@ import OrgUserWorkspace from '../components/org/OrgUserWorkspace.vue'
 import ApplicationInstancesPage from '../views/ApplicationInstancesPage.vue'
 import AuthenticationSourcesPage from '../views/AuthenticationSourcesPage.vue'
 import NotificationSourcesPage from '../views/NotificationSourcesPage.vue'
+import SigningKeysPage from '../views/settings/SigningKeysPage.vue'
 
 /**
  * 管理端路由：hash 模式避免静态部署时需要 SPA fallback；
@@ -88,6 +89,16 @@ const routes = [
       title: '通知源',
       group: '设置',
       description: '管理邮件、短信通知源和默认通知配置'
+    }
+  },
+  {
+    path: '/settings/keys',
+    name: 'settings-keys',
+    component: SigningKeysPage,
+    meta: {
+      title: '密钥管理',
+      group: '设置',
+      description: '管理 OIDC 与 SAML 全局签名密钥'
     }
   },
   {

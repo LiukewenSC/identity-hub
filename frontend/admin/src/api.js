@@ -162,6 +162,32 @@ export function testNotificationSource(instanceId, payload) {
   return http.post(`/notification-sources/${encodeURIComponent(instanceId)}/test`, payload)
 }
 
+// ── 签名密钥管理 ─────────────────────────────────────────────────
+
+export function listSigningKeys() {
+  return http.get('/signing-keys')
+}
+
+export function rotateSigningKey(pluginId) {
+  return http.post(`/signing-keys/${encodeURIComponent(pluginId)}/rotate`)
+}
+
+export function activateSigningKey(pluginId, keyId) {
+  return http.post(`/signing-keys/${encodeURIComponent(pluginId)}/${encodeURIComponent(keyId)}/activate`)
+}
+
+export function disableSigningKey(pluginId, keyId) {
+  return http.post(`/signing-keys/${encodeURIComponent(pluginId)}/${encodeURIComponent(keyId)}/disable`)
+}
+
+export function destroySigningKey(pluginId, keyId) {
+  return http.delete(`/signing-keys/${encodeURIComponent(pluginId)}/${encodeURIComponent(keyId)}`)
+}
+
+export function emergencyRotateSigningKey(pluginId, reason) {
+  return http.post(`/signing-keys/${encodeURIComponent(pluginId)}/emergency-rotate`, { reason })
+}
+
 // ── 用户管理 ──────────────────────────────────────────────────────
 
 export function listUsers(params = {}, config = {}) {

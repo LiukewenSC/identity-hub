@@ -495,7 +495,7 @@ ih:app-plugin:oauth2:0:v1:token:<sha256(token)>
 - `sso-server`：`LoginServiceImpl`、`AuthenticationCompletionService`、`LoginFlowEngine`、`LoginStateResolver`、`LoginStateBindingService`、`SessionCookieManager`、`LoginSessionStore`
 - 仓储：`JdbcLoginStateRepository`、`JdbcAuthTraceRepository`、`JdbcLoginSessionRepository`（迁移后删除）
 - 认证插件：`OidcPlugin`、`SamlPlugin`、`EmailCodePlugin`、`SmsCodePlugin` 及其 JDBC 仓储
-- 应用插件：`OAuth2ProtocolSupport`、`OidcTokenService`、`SamlIdpKeyService`
+- 应用插件：`OAuth2ProtocolSupport`、`OidcTokenService`、`SamlSigningKeyManager`
 - 契约模块：`PluginBootstrap`、`ApplicationPluginBootstrap`
 - 用户管理：`UserAdminService.setEnabled/setLocked/setArchived` 改为先写撤销时间戳；`UserAdminTransactionTest` 改写为“撤销失败不更新状态 / 状态失败撤销保留”断言
 - 配置：`AppProperties`、`application.yml`、`application-prod.yml`

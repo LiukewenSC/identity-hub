@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.ObjectMapper;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -28,14 +29,14 @@ class SamlMetadataControllerTest {
     @TempDir
     Path tempDir;
 
-    private SamlIdpKeyService keyService;
+    private SamlSigningKeyManager keyManager;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        keyService = new SamlIdpKeyService(SamlTestSupport.stateStore(), new ObjectMapper());
+        keyManager = new SamlSigningKeyManager(SamlTestSupport.stateService(), new ObjectMapper());
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new SamlMetadataController(keyService))
+                .standaloneSetup(new SamlMetadataController(keyManager))
                 .build();
     }
 
@@ -63,7 +64,7 @@ class SamlMetadataControllerTest {
                         "Location=\"http://localhost:9001/application/saml/authorize\"")))
                 .andExpect(content().string(containsString(
                         "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect")))
-                .andExpect(content().string(containsString(keyService.certificateBase64())))
+                .andExpect(content().string(containsString(keyManager.certificateBase64())))
                 .andExpect(content().string(containsString(SamlApplicationConfig.FORMAT_UNSPECIFIED)))
                 .andExpect(content().string(containsString(SamlApplicationConfig.FORMAT_EMAIL_ADDRESS)))
                 .andExpect(content().string(containsString(SamlApplicationConfig.FORMAT_PERSISTENT)))
@@ -74,7 +75,7 @@ class SamlMetadataControllerTest {
     @Test
     void metadataDoesNotContainPrivateKey() throws Exception {
         String privateKeyBase64 = Base64.getEncoder()
-                .encodeToString(keyService.key().privateKey().getEncoded());
+                .encodeToString(keyManager.key().privateKey().getEncoded());
 
         mockMvc.perform(get("/application/saml/metadata")
                         .with(request -> {
@@ -86,5 +87,30 @@ class SamlMetadataControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString(privateKeyBase64))))
                 .andExpect(content().string(not(containsString("PRIVATE KEY"))));
+    }
+
+    @Test
+    void publishesMultipleCertificatesWithActiveFirst() throws Exception {
+        String activeCertificate = keyManager.certificateBase64();
+        keyManager.rotate();
+        String nextCertificate = keyManager.publishedIdpKeys().stream()
+                .map(SamlSigningKeyManager.SamlIdpKey::certificateBase64)
+                .filter(certificate -> !certificate.equals(activeCertificate))
+                .findFirst()
+                .orElseThrow();
+
+        String metadata = mockMvc.perform(get("/application/saml/metadata")
+                        .with(request -> {
+                            request.setScheme("http");
+                            request.setServerName("localhost");
+                            request.setServerPort(9001);
+                            return request;
+                        }))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(metadata).contains(activeCertificate, nextCertificate);
+        assertThat(metadata.split("<md:KeyDescriptor", -1)).hasSize(3);
+        assertThat(metadata.indexOf(activeCertificate)).isLessThan(metadata.indexOf(nextCertificate));
     }
 }

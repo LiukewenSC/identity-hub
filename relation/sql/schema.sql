@@ -149,7 +149,7 @@ CREATE TABLE IF NOT EXISTS ud_user_dept (
   KEY idx_ud_user_dept_dept_id (dept_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
--- 10. 插件持久状态：由宿主 schema 拥有，插件通过 ApplicationPluginStateStore 读写
+-- 10. 插件持久状态：由宿主 schema 拥有，插件通过 ApplicationPluginStateService 读写
 CREATE TABLE IF NOT EXISTS plugin_state (
   id          BIGINT       NOT NULL,
   plugin_id   VARCHAR(64)  NOT NULL,

@@ -27,7 +27,7 @@ public class OidcTokenService {
     private final OAuth2ProtocolSupport protocolSupport;
 
     /** id_token 签名服务。 */
-    private final OidcKeyService keyService;
+    private final OidcSigningKeyManager keyManager;
 
     /** 用户目录，用于补充 preferred_username。 */
     private final ApplicationUserDirectory applicationUserDirectory;
@@ -40,13 +40,13 @@ public class OidcTokenService {
 
     public OidcTokenService(OAuth2TokenEndpointService tokenEndpointService,
                             OAuth2ProtocolSupport protocolSupport,
-                            OidcKeyService keyService,
+                            OidcSigningKeyManager keyManager,
                             ApplicationUserDirectory applicationUserDirectory,
                             ObjectMapper objectMapper,
                             long idTokenTtlSeconds) {
         this.tokenEndpointService = tokenEndpointService;
         this.protocolSupport = protocolSupport;
-        this.keyService = keyService;
+        this.keyManager = keyManager;
         this.applicationUserDirectory = applicationUserDirectory;
         this.objectMapper = objectMapper;
         this.idTokenTtlSeconds = idTokenTtlSeconds;
@@ -76,7 +76,7 @@ public class OidcTokenService {
         extraClaims.put("dept_codes", user.getDeptCodes());
 
         // 4. 用 RS256 签发 id_token，iss/aud/sub/nonce 必须与 SP 请求一致。
-        String idToken = keyService.signIdToken(
+        String idToken = keyManager.signIdToken(
                 issuer, user.getEmployeeNo(), clientId, nonce, idTokenTtlSeconds, extraClaims);
 
         return new TokenResult(

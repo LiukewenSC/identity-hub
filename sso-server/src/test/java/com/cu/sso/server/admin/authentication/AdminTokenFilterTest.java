@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AdminTokenFilterTest {
 
     private static final String ADMIN_PATH = "/api/admin/test";
+    private static final String SIGNING_KEYS_PATH = "/api/admin/v1/signing-keys";
     private static final String PUBLIC_PATH = "/api/public/test";
 
     @Test
@@ -51,6 +52,13 @@ class AdminTokenFilterTest {
     }
 
     @Test
+    void protectsSigningKeyEndpoints() throws Exception {
+        mvc("secret").perform(post(SIGNING_KEYS_PATH))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_ADMIN_TOKEN"));
+    }
+
+    @Test
     void ignoresPublicPaths() throws Exception {
         mvc("secret").perform(post(PUBLIC_PATH))
                 .andExpect(status().isOk())
@@ -70,6 +78,11 @@ class AdminTokenFilterTest {
 
         @PostMapping(ADMIN_PATH)
         ApiResult<Void> admin() {
+            return ApiResult.ok();
+        }
+
+        @PostMapping(SIGNING_KEYS_PATH)
+        ApiResult<Void> signingKeys() {
             return ApiResult.ok();
         }
 

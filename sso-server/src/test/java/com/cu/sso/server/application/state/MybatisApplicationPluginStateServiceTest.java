@@ -16,20 +16,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * @author kewen
  * @since 2026-12-09
  */
-class MybatisApplicationPluginStateStoreTest {
+class MybatisApplicationPluginStateServiceTest {
 
     private static final SnowflakeIdGenerator ID_GENERATOR = new SnowflakeIdGenerator(1, 1);
 
     @Test
     void readsMissingValueAsEmpty() {
-        MybatisApplicationPluginStateStore store = store();
+        MybatisApplicationPluginStateService store = store();
 
         assertThat(store.get("saml", "global", "saml-idp-signing")).isEmpty();
     }
 
     @Test
     void writesReadsAndReplacesOpaqueValue() {
-        MybatisApplicationPluginStateStore store = store();
+        MybatisApplicationPluginStateService store = store();
         String value = "{\"privateKey\":\"secret\",\"certificate\":\"cert\"}";
 
         store.put("saml", "global", "saml-idp-signing", value);
@@ -43,7 +43,7 @@ class MybatisApplicationPluginStateStoreTest {
 
     @Test
     void putIfAbsentKeepsFirstValue() {
-        MybatisApplicationPluginStateStore store = store();
+        MybatisApplicationPluginStateService store = store();
 
         assertThat(store.putIfAbsent("saml", "global", "saml-idp-signing", "first")).isTrue();
         assertThat(store.putIfAbsent("saml", "global", "saml-idp-signing", "second")).isFalse();
@@ -52,8 +52,21 @@ class MybatisApplicationPluginStateStoreTest {
     }
 
     @Test
+    void compareAndSetReplacesOnlyExpectedValue() {
+        MybatisApplicationPluginStateService store = store();
+        store.put("saml", "global", "saml-idp-signing", "first");
+
+        assertThat(store.compareAndSet("saml", "global", "saml-idp-signing", "first", "second")).isTrue();
+        assertThat(store.get("saml", "global", "saml-idp-signing")).contains("second");
+
+        assertThat(store.compareAndSet("saml", "global", "saml-idp-signing", "first", "third")).isFalse();
+        assertThat(store.get("saml", "global", "saml-idp-signing")).contains("second");
+        assertThat(store.compareAndSet("saml", "global", "missing", "first", "third")).isFalse();
+    }
+
+    @Test
     void isolatesValuesByPluginAndScope() {
-        MybatisApplicationPluginStateStore store = store();
+        MybatisApplicationPluginStateService store = store();
 
         store.put("saml", "global", "shared-key", "saml-global");
         store.put("oidc", "global", "shared-key", "oidc-global");
@@ -67,7 +80,7 @@ class MybatisApplicationPluginStateStoreTest {
 
     @Test
     void rejectsBlankKeyAndNullValue() {
-        MybatisApplicationPluginStateStore store = store();
+        MybatisApplicationPluginStateService store = store();
 
         assertThatThrownBy(() -> store.get("", "global", "key"))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -77,10 +90,10 @@ class MybatisApplicationPluginStateStoreTest {
                 .hasMessage("value: REQUIRED");
     }
 
-    private MybatisApplicationPluginStateStore store() {
+    private MybatisApplicationPluginStateService store() {
         MybatisTestSupport.Context context = MybatisTestSupport.mysql(PluginStateMapper.class);
         IdentifierGenerator generator = entity -> ID_GENERATOR.nextId();
-        return new MybatisApplicationPluginStateStore(
+        return new MybatisApplicationPluginStateService(
                 new MybatisPluginStateRepository(context.mapper(PluginStateMapper.class), generator));
     }
 }

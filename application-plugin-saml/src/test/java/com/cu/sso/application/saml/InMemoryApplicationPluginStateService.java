@@ -1,6 +1,6 @@
-package com.cu.sso.application.oidc;
+package com.cu.sso.application.saml;
 
-import com.cu.sso.application.core.host.ApplicationPluginStateStore;
+import com.cu.sso.application.core.host.ApplicationPluginStateService;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * @author kewen
  * @since 2026-12-09
  */
-final class InMemoryApplicationPluginStateStore implements ApplicationPluginStateStore {
+final class InMemoryApplicationPluginStateService implements ApplicationPluginStateService {
 
     /** 内存状态表。 */
     private final ConcurrentHashMap<String, String> values = new ConcurrentHashMap<>();
@@ -28,6 +28,12 @@ final class InMemoryApplicationPluginStateStore implements ApplicationPluginStat
     @Override
     public boolean putIfAbsent(String pluginId, String scope, String stateKey, String value) {
         return values.putIfAbsent(key(pluginId, scope, stateKey), value) == null;
+    }
+
+    @Override
+    public boolean compareAndSet(String pluginId, String scope, String stateKey,
+                                 String expectedValue, String newValue) {
+        return values.replace(key(pluginId, scope, stateKey), expectedValue, newValue);
     }
 
     private String key(String pluginId, String scope, String stateKey) {
