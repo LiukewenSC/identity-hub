@@ -6,7 +6,7 @@ import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.server.authentication.api.RedirectCallbackController;
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.authentication.domain.AuthTrace;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.domain.TraceStatus;
 import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.authentication.repository.AuthenticationPluginInstanceRepository;
@@ -86,8 +86,8 @@ class OidcSensitiveDataTest {
         return trace;
     }
 
-    private AuthenticationPluginInstance instance() {
-        AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
+    private AuthenticationPluginInstanceBo instance() {
+        AuthenticationPluginInstanceBo auth = new AuthenticationPluginInstanceBo();
         auth.setAuthenticationPluginInstanceId("oidc");
         auth.setAuthenticationPluginId("system_plugin_oidc");
         auth.setName("OIDC Login");

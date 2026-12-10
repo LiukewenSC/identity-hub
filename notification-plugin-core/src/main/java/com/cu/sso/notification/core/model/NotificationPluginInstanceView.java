@@ -1,59 +1,21 @@
 package com.cu.sso.notification.core.model;
 
 /**
- * 通知插件实例的插件侧只读视图：宿主把自己的实例实体映射为该视图后交给插件，
- * 使插件无需依赖宿主的持久化模型。
+ * 通知插件实例的不可变只读视图：插件仅通过此视图读取自身配置，
+ * 不持有可写权限，也无法修改宿主的通知实例配置行。
  *
- * <p>视图刻意不包含 enabled、默认标记、审计字段等宿主专用信息。</p>
+ * <p>视图不含 enabled、默认标记等宿主专有字段，插件不得据此自行决定是否启用。</p>
  *
+ * @param notificationPluginInstanceId 实例业务标识
+ * @param notificationPluginId         绑定的通知插件 ID
+ * @param name                         实例展示名称
+ * @param attributes                   插件私有配置 JSON
  * @author kewen
  * @since 2026-12-07
  */
-public final class NotificationPluginInstanceView {
-
-    /** 通知源实例对外业务标识。 */
-    private final String notificationPluginInstanceId;
-
-    /** 该实例绑定的通知插件 ID。 */
-    private final String notificationPluginId;
-
-    /** 通知源实例展示名称。 */
-    private final String name;
-
-    /** 插件私有配置 JSON */
-    private final String attributes;
-
-    /**
-     * 构造插件侧实例视图。
-     *
-     * @param notificationPluginInstanceId 实例业务标识
-     * @param notificationPluginId         插件标识
-     * @param name                         实例展示名称
-     * @param attributes                   插件私有配置 JSON
-     */
-    public NotificationPluginInstanceView(String notificationPluginInstanceId,
-                                          String notificationPluginId,
-                                          String name,
-                                          String attributes) {
-        this.notificationPluginInstanceId = notificationPluginInstanceId;
-        this.notificationPluginId = notificationPluginId;
-        this.name = name;
-        this.attributes = attributes;
-    }
-
-    public String getNotificationPluginInstanceId() {
-        return notificationPluginInstanceId;
-    }
-
-    public String getNotificationPluginId() {
-        return notificationPluginId;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public String getAttributes() {
-        return attributes;
-    }
+public record NotificationPluginInstanceView(
+        String notificationPluginInstanceId,
+        String notificationPluginId,
+        String name,
+        String attributes) {
 }

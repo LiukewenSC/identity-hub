@@ -1,6 +1,6 @@
 package com.cu.sso.server.admin.application;
 
-import com.cu.sso.server.application.domain.ApplicationPluginInstance;
+import com.cu.sso.server.application.domain.ApplicationPluginInstanceBo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -228,7 +228,7 @@ class ApplicationPluginInstanceAdminControllerTest {
 
         assertThat(repository.findDefault()).isPresent()
                 .get()
-                .extracting(ApplicationPluginInstance::getApplicationPluginInstanceId)
+                .extracting(ApplicationPluginInstanceBo::getApplicationPluginInstanceId)
                 .isEqualTo("app-b");
 
         createInstance("disabled-app", "oauth2", "disabled_client", false);

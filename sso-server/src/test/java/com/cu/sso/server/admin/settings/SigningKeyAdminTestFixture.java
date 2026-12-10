@@ -7,7 +7,7 @@ import com.cu.sso.application.core.signing.SigningKeyDescriptor;
 import com.cu.sso.application.core.signing.SigningKeyException;
 import com.cu.sso.application.core.signing.SigningKeyPluginDescriptor;
 import com.cu.sso.application.core.signing.SigningKeyStatus;
-import com.cu.sso.server.admin.settings.dto.SigningKeyPluginView;
+import com.cu.sso.server.admin.settings.dto.SigningKeyPluginResp;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.test.web.servlet.MockMvc;
@@ -132,7 +132,7 @@ final class SigningKeyAdminTestFixture {
                 .build();
     }
 
-    static SigningKeyPluginView firstPlugin(List<SigningKeyPluginView> views) {
+    static SigningKeyPluginResp firstPlugin(List<SigningKeyPluginResp> views) {
         return views.get(0);
     }
 }

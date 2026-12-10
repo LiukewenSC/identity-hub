@@ -6,7 +6,7 @@ import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
 import com.cu.sso.notification.core.model.UserNotificationMessage;
-import com.cu.sso.notification.runtime.domain.NotificationPluginInstance;
+import com.cu.sso.notification.runtime.domain.NotificationPluginInstanceBo;
 import com.cu.sso.notification.runtime.repository.NotificationPluginInstanceRepository;
 import com.cu.sso.notification.runtime.service.DefaultNotificationInstanceResolver;
 import com.cu.sso.notification.runtime.service.NotificationInstanceResolver;
@@ -14,7 +14,8 @@ import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import com.cu.sso.plugin.notification.bridge.AuthenticationNotificationBridge;
 import com.cu.sso.plugin.sms.DelegateSmsCodeSender;
 import com.cu.sso.plugin.sms.PhoneNumberNormalizer;
@@ -150,8 +151,8 @@ class SmsCodeNotificationIntegrationTest {
                 new SmsCodeHasher(), sender, new PhoneNumberNormalizer(), CLOCK);
     }
 
-    private NotificationPluginInstance enabledNotificationInstance() {
-        NotificationPluginInstance instance = new NotificationPluginInstance();
+    private NotificationPluginInstanceBo enabledNotificationInstance() {
+        NotificationPluginInstanceBo instance = new NotificationPluginInstanceBo();
         instance.setNotificationPluginInstanceId("sms-mock");
         instance.setNotificationPluginId("system_notify_sms");
         instance.setName("SMS Mock");
@@ -160,8 +161,8 @@ class SmsCodeNotificationIntegrationTest {
         return instance;
     }
 
-    private VerificationCodeRequest sendRequest(String phone) {
-        return new VerificationCodeRequest(instanceView(), phone, null);
+    private SendVerificationCodeRequest sendRequest(String phone) {
+        return new SendVerificationCodeRequest(instanceView(), phone);
     }
 
     private AuthenticationPluginInstanceView instanceView() {

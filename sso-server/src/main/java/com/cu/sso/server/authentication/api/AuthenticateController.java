@@ -6,17 +6,18 @@ import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
 import com.cu.sso.plugin.core.model.AuthCredential;
 import com.cu.sso.plugin.core.model.AuthResult;
-import com.cu.sso.server.authentication.api.dto.AuthenticateRequest;
-import com.cu.sso.server.authentication.api.dto.AuthenticateResponse;
-import com.cu.sso.server.authentication.api.dto.Credential;
-import com.cu.sso.server.authentication.api.dto.SendVerificationCodeRequest;
-import com.cu.sso.server.authentication.api.dto.SendVerificationCodeResponse;
+import com.cu.sso.server.authentication.api.dto.AuthenticateReq;
+import com.cu.sso.server.authentication.api.dto.AuthenticateResp;
+import com.cu.sso.server.authentication.api.dto.CredentialReq;
+import com.cu.sso.server.authentication.api.dto.SendVerificationCodeReq;
+import com.cu.sso.server.authentication.api.dto.SendVerificationCodeResp;
 import com.cu.sso.server.authentication.error.AuthenticationSourceErrors;
 import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.web.api.ApiResult;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.server.authentication.service.AuthenticationCompletionService;
+import com.cu.sso.server.authentication.service.AuthenticationOutcome;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -56,28 +57,29 @@ public class AuthenticateController {
      * @throws BusinessException 认证源或插件不可用，或插件不是凭据型插件时抛出
      */
     @PostMapping("/{authenticationPluginInstanceId}/authenticate")
-    public ApiResult<AuthenticateResponse> authenticate(
+    public ApiResult<AuthenticateResp> authenticate(
             @PathVariable String authenticationPluginInstanceId,
-            @RequestBody AuthenticateRequest request) {
-        AuthenticationPluginInstance auth = loadEnabledInstance(authenticationPluginInstanceId);
+            @RequestBody AuthenticateReq request) {
+        AuthenticationPluginInstanceBo auth = loadEnabledInstance(authenticationPluginInstanceId);
         AuthenticationPlugin plugin = loadPlugin(auth);
         if (!(plugin instanceof CredentialAuthenticationPlugin credentialPlugin)) {
             throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
         }
 
-        Credential dto = request.getCredential();
+        CredentialReq dto = request.credential();
         AuthCredential credential = dto == null
                 ? null
-                : new AuthCredential(dto.getType(), dto.getValues());
-        AuthResult result = completionService.completeCredential(
-                credentialPlugin, auth, request.getTraceId(), credential);
-        return ApiResult.ok(new AuthenticateResponse(
-                result.getUsername(),
-                result.getUserId(),
-                result.getEmployeeNo(),
-                result.getDisplayName(),
-                result.getTraceId(),
-                result.getLoginStateId()));
+                : new AuthCredential(dto.type(), dto.values());
+        AuthenticationOutcome outcome = completionService.completeCredential(
+                credentialPlugin, auth, request.traceId(), credential);
+        AuthResult result = outcome.result();
+        return ApiResult.ok(new AuthenticateResp(
+                result.principal().username(),
+                result.principal().userId(),
+                result.principal().employeeNo(),
+                result.principal().displayName(),
+                outcome.traceId(),
+                outcome.loginStateId()));
     }
 
     /**
@@ -90,23 +92,23 @@ public class AuthenticateController {
      * @throws BusinessException 认证源不存在/未启用，或插件不是验证码插件时抛出
      */
     @PostMapping("/{authenticationPluginInstanceId}/send_verification_code")
-    public ApiResult<SendVerificationCodeResponse> sendVerificationCode(
+    public ApiResult<SendVerificationCodeResp> sendVerificationCode(
             @PathVariable String authenticationPluginInstanceId,
-            @RequestBody SendVerificationCodeRequest request) {
-        AuthenticationPluginInstance auth = loadEnabledInstance(authenticationPluginInstanceId);
+            @RequestBody SendVerificationCodeReq request) {
+        AuthenticationPluginInstanceBo auth = loadEnabledInstance(authenticationPluginInstanceId);
         AuthenticationPlugin plugin = loadPlugin(auth);
         if (!(plugin instanceof VerificationCodeAuthenticationPlugin verificationCodePlugin)) {
             throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
         }
 
         int resendAfterSeconds = completionService.requestVerificationCode(
-                verificationCodePlugin, auth, request.getTraceId(), request.getDestination());
-        return ApiResult.ok(new SendVerificationCodeResponse(resendAfterSeconds));
+                verificationCodePlugin, auth, request.traceId(), request.destination());
+        return ApiResult.ok(new SendVerificationCodeResp(resendAfterSeconds));
     }
 
     /** 按路径加载启用中的认证源实例。 */
-    private AuthenticationPluginInstance loadEnabledInstance(String authenticationPluginInstanceId) {
-        AuthenticationPluginInstance auth = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
+    private AuthenticationPluginInstanceBo loadEnabledInstance(String authenticationPluginInstanceId) {
+        AuthenticationPluginInstanceBo auth = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
                 .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
                         "Authentication plugin instance not found: " + authenticationPluginInstanceId));
         if (!auth.isEnabled()) {
@@ -116,7 +118,7 @@ public class AuthenticateController {
     }
 
     /** 按实例关联的插件标识查找已注册插件。 */
-    private AuthenticationPlugin loadPlugin(AuthenticationPluginInstance auth) {
+    private AuthenticationPlugin loadPlugin(AuthenticationPluginInstanceBo auth) {
         return pluginRegistry.findByAuthenticationPluginId(auth.getAuthenticationPluginId())
                 .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.PLUGIN_NOT_FOUND,
                         "Plugin not found: " + auth.getAuthenticationPluginId()));

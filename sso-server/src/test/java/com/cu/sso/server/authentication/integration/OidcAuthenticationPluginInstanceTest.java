@@ -1,6 +1,6 @@
 package com.cu.sso.server.authentication.integration;
 
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.TestLoginStates;
 import com.cu.sso.server.login.domain.LoginStateContext;
 import com.cu.sso.plugin.oidc.OidcDiscoveryClient;
@@ -113,14 +113,14 @@ class OidcAuthenticationPluginInstanceTest {
         context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
         assertThat(sources.getItems()).anySatisfy(item -> {
-            assertThat(item.getAuthenticationPluginId()).isEqualTo(OidcPlugin.SYSTEM_PLUGIN_OIDC);
-            assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("oidc");
-            assertThat(item.getName()).isEqualTo("OIDC Login");
+            assertThat(item.authenticationPluginId()).isEqualTo(OidcPlugin.SYSTEM_PLUGIN_OIDC);
+            assertThat(item.authenticationPluginInstanceId()).isEqualTo("oidc");
+            assertThat(item.name()).isEqualTo("OIDC Login");
         });
         assertThat(sources.getItems()).anySatisfy(item -> {
-            assertThat(item.getAuthenticationPluginId()).isEqualTo(OidcPlugin.SYSTEM_PLUGIN_OIDC);
-            assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("oidc_b");
-            assertThat(item.getName()).isEqualTo("OIDC Instance B");
+            assertThat(item.authenticationPluginId()).isEqualTo(OidcPlugin.SYSTEM_PLUGIN_OIDC);
+            assertThat(item.authenticationPluginInstanceId()).isEqualTo("oidc_b");
+            assertThat(item.name()).isEqualTo("OIDC Instance B");
         });
 
         BeginAuthResult beginA = loginService.beginFirstAuth(context, "oidc", null);
@@ -135,17 +135,17 @@ class OidcAuthenticationPluginInstanceTest {
         assertThat(authorizationParameter(locationB, "redirect_uri"))
                 .isEqualTo("http://localhost:9001/api/bff/v2.0/public/authenticate/oidc_b/callback");
 
-        AuthenticationPluginInstance authA = instanceRepository.findByAuthenticationPluginInstanceId("oidc").orElseThrow();
-        AuthenticationPluginInstance authB = instanceRepository.findByAuthenticationPluginInstanceId("oidc_b").orElseThrow();
+        AuthenticationPluginInstanceBo authA = instanceRepository.findByAuthenticationPluginInstanceId("oidc").orElseThrow();
+        AuthenticationPluginInstanceBo authB = instanceRepository.findByAuthenticationPluginInstanceId("oidc_b").orElseThrow();
         AuthResult resultA = handleCallback(authA, locationA);
         AuthResult resultB = handleCallback(authB, locationB);
 
-        assertThat(resultA.getUsername()).isEqualTo("admin");
-        assertThat(resultB.getUsername()).isEqualTo("user1");
-        assertThat(resultA.getUserId()).isEqualTo(30001L);
-        assertThat(resultA.getEmployeeNo()).isEqualTo("E0001");
-        assertThat(resultB.getUserId()).isEqualTo(30002L);
-        assertThat(resultB.getEmployeeNo()).isEqualTo("E0002");
+        assertThat(resultA.principal().username()).isEqualTo("admin");
+        assertThat(resultB.principal().username()).isEqualTo("user1");
+        assertThat(resultA.principal().userId()).isEqualTo(30001L);
+        assertThat(resultA.principal().employeeNo()).isEqualTo("E0001");
+        assertThat(resultB.principal().userId()).isEqualTo(30002L);
+        assertThat(resultB.principal().employeeNo()).isEqualTo("E0002");
 
         verify(tokenClient).exchangeCode(org.mockito.ArgumentMatchers.argThat(
                 config -> "http://localhost:9010".equals(config.getIssuer())
@@ -189,11 +189,11 @@ class OidcAuthenticationPluginInstanceTest {
         });
     }
 
-    private AuthResult handleCallback(AuthenticationPluginInstance auth, String locationUrl) {
+    private AuthResult handleCallback(AuthenticationPluginInstanceBo auth, String locationUrl) {
         String state = authorizationParameter(locationUrl, "state");
         // 走宿主编排服务：两阶段回调与轨迹回填的归属校验都在宿主一侧完成。
         return completionService.completeRedirect(oidcPlugin, auth,
-                Map.of("state", state, "code", "code-1"), Map.of("oidc_state", state));
+                Map.of("state", state, "code", "code-1"), Map.of("oidc_state", state)).result();
     }
 
     private String authorizationParameter(String url, String name) {

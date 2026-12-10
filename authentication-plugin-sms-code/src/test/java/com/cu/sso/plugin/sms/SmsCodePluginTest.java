@@ -5,7 +5,8 @@ import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import com.cu.sso.user.directory.UserView;
 import com.cu.sso.user.directory.UserDirectory;
 import org.junit.jupiter.api.Test;
@@ -229,11 +230,11 @@ class SmsCodePluginTest {
         AuthResult result = plugin.verifyCode(
                 verifyRequest("13900000003", code), traceView("trace-1"));
 
-        assertThat(result.getUsername()).isEqualTo("kewen");
-        assertThat(result.getUserId()).isEqualTo(1L);
-        assertThat(result.getEmployeeNo()).isEqualTo("E_kewen");
-        assertThat(result.getDisplayName()).isEqualTo("Kewen");
-        assertThat(result.getExternalSubject()).isEqualTo("13900000003");
+        assertThat(result.principal().username()).isEqualTo("kewen");
+        assertThat(result.principal().userId()).isEqualTo(1L);
+        assertThat(result.principal().employeeNo()).isEqualTo("E_kewen");
+        assertThat(result.principal().displayName()).isEqualTo("Kewen");
+        assertThat(result.externalSubject()).isEqualTo("13900000003");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt())
                 .isEqualTo(1000);
 
@@ -346,16 +347,16 @@ class SmsCodePluginTest {
                         .isEqualTo(expectedCode));
     }
 
-    private VerificationCodeRequest sendRequest(String phone) {
+    private SendVerificationCodeRequest sendRequest(String phone) {
         return sendRequest(phone, CONFIG);
     }
 
-    private VerificationCodeRequest sendRequest(String phone, String config) {
-        return new VerificationCodeRequest(instanceView(config), phone, null);
+    private SendVerificationCodeRequest sendRequest(String phone, String config) {
+        return new SendVerificationCodeRequest(instanceView(config), phone);
     }
 
-    private VerificationCodeRequest verifyRequest(String phone, String code) {
-        return new VerificationCodeRequest(instanceView(CONFIG), phone, code);
+    private VerifyVerificationCodeRequest verifyRequest(String phone, String code) {
+        return new VerifyVerificationCodeRequest(instanceView(CONFIG), phone, code);
     }
 
     private AuthenticationPluginInstanceView instanceView(String config) {

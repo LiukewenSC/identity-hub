@@ -78,15 +78,15 @@ final class SamlTestSupport {
         return new ApplicationRegistry() {
             @Override
             public Optional<ApplicationPluginInstanceView> findByApplicationPluginInstanceId(String id) {
-                return application.getApplicationPluginInstanceId().equals(id)
+                return application.applicationPluginInstanceId().equals(id)
                         ? Optional.of(application) : Optional.empty();
             }
 
             @Override
             public Optional<ApplicationPluginInstanceView> findByApplicationPluginIdAndKey(
                     String pluginId, String key) {
-                return application.getApplicationPluginId().equals(pluginId)
-                        && application.getApplicationPluginInstanceKey().equals(key)
+                return application.applicationPluginId().equals(pluginId)
+                        && application.applicationPluginInstanceKey().equals(key)
                         ? Optional.of(application) : Optional.empty();
             }
 

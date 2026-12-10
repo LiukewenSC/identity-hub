@@ -56,11 +56,10 @@ class PasswordPluginTest {
 
         AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
 
-        assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getUserId()).isEqualTo(USER_ID);
-        assertThat(result.getEmployeeNo()).isEqualTo(EMPLOYEE_NO);
-        assertThat(result.getDisplayName()).isEqualTo("Administrator");
-        assertThat(result.getTraceId()).isNull();
+        assertThat(result.principal().username()).isEqualTo("admin");
+        assertThat(result.principal().userId()).isEqualTo(USER_ID);
+        assertThat(result.principal().employeeNo()).isEqualTo(EMPLOYEE_NO);
+        assertThat(result.principal().displayName()).isEqualTo("Administrator");
     }
 
     @Test

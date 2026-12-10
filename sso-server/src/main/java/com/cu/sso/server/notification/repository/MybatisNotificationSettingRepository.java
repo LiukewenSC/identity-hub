@@ -2,7 +2,7 @@ package com.cu.sso.server.notification.repository;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.cu.sso.server.notification.repository.mybatis.entity.NotificationSettingEntity;
+import com.cu.sso.server.notification.entity.NotificationSettingEntity;
 import com.cu.sso.server.notification.repository.mybatis.mapper.NotificationSettingMapper;
 import org.springframework.stereotype.Repository;
 

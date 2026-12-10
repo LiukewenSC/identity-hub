@@ -8,7 +8,7 @@ import com.cu.sso.plugin.core.model.AuthType;
 import com.cu.sso.server.admin.authentication.schema.PluginConfigSchemaCatalog;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.web.error.GlobalExceptionHandler;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.repository.AuthenticationPluginInstanceRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -152,44 +152,44 @@ final class AdminTestFixture {
 
     static final class InMemoryInstanceRepository implements AuthenticationPluginInstanceRepository {
 
-        private final Map<String, AuthenticationPluginInstance> byInstanceId = new LinkedHashMap<>();
+        private final Map<String, AuthenticationPluginInstanceBo> byInstanceId = new LinkedHashMap<>();
 
         @Override
-        public List<AuthenticationPluginInstance> findAll() {
+        public List<AuthenticationPluginInstanceBo> findAll() {
             return byInstanceId.values().stream()
-                    .filter(AuthenticationPluginInstance::isEnabled)
-                    .sorted(Comparator.comparingInt(AuthenticationPluginInstance::getDisplayOrder))
+                    .filter(AuthenticationPluginInstanceBo::isEnabled)
+                    .sorted(Comparator.comparingInt(AuthenticationPluginInstanceBo::getDisplayOrder))
                     .toList();
         }
 
         @Override
-        public List<AuthenticationPluginInstance> findAllIncludingDisabled() {
+        public List<AuthenticationPluginInstanceBo> findAllIncludingDisabled() {
             return byInstanceId.values().stream()
-                    .sorted(Comparator.comparingInt(AuthenticationPluginInstance::getDisplayOrder)
-                            .thenComparing(AuthenticationPluginInstance::getName))
+                    .sorted(Comparator.comparingInt(AuthenticationPluginInstanceBo::getDisplayOrder)
+                            .thenComparing(AuthenticationPluginInstanceBo::getName))
                     .toList();
         }
 
         @Override
-        public Optional<AuthenticationPluginInstance> findByAuthenticationPluginInstanceId(String instanceId) {
+        public Optional<AuthenticationPluginInstanceBo> findByAuthenticationPluginInstanceId(String instanceId) {
             return Optional.ofNullable(byInstanceId.get(instanceId));
         }
 
         @Override
         public void updateAuthPluginAttributes(String instanceId, String attributes) {
-            AuthenticationPluginInstance instance = byInstanceId.get(instanceId);
+            AuthenticationPluginInstanceBo instance = byInstanceId.get(instanceId);
             if (instance != null) {
                 instance.setAuthPluginAttributes(attributes);
             }
         }
 
         @Override
-        public void insert(AuthenticationPluginInstance instance) {
+        public void insert(AuthenticationPluginInstanceBo instance) {
             byInstanceId.put(instance.getAuthenticationPluginInstanceId(), instance);
         }
 
         @Override
-        public void update(AuthenticationPluginInstance instance) {
+        public void update(AuthenticationPluginInstanceBo instance) {
             byInstanceId.values().stream()
                     .filter(existing -> existing.getAuthenticationPluginInstanceId()
                             .equals(instance.getAuthenticationPluginInstanceId()))
@@ -199,7 +199,7 @@ final class AdminTestFixture {
 
         @Override
         public void updateEnabled(String instanceId, boolean enabled) {
-            AuthenticationPluginInstance instance = byInstanceId.get(instanceId);
+            AuthenticationPluginInstanceBo instance = byInstanceId.get(instanceId);
             if (instance != null) {
                 instance.setEnabled(enabled);
             }
@@ -215,7 +215,7 @@ final class AdminTestFixture {
             return byInstanceId.containsKey(instanceId);
         }
 
-        List<AuthenticationPluginInstance> all() {
+        List<AuthenticationPluginInstanceBo> all() {
             return new ArrayList<>(byInstanceId.values());
         }
     }

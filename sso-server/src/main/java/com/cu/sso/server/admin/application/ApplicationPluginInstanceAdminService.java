@@ -2,18 +2,18 @@ package com.cu.sso.server.admin.application;
 
 import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
-import com.cu.sso.server.admin.application.dto.ApplicationPluginCatalogItem;
-import com.cu.sso.server.admin.application.dto.ApplicationPluginInstanceDetail;
-import com.cu.sso.server.admin.application.dto.ApplicationPluginInstanceSummary;
-import com.cu.sso.server.admin.application.dto.CreateApplicationPluginInstanceRequest;
-import com.cu.sso.server.admin.application.dto.UpdateApplicationPluginInstanceRequest;
+import com.cu.sso.server.admin.application.dto.ApplicationPluginCatalogItemResp;
+import com.cu.sso.server.admin.application.dto.ApplicationPluginInstanceDetailResp;
+import com.cu.sso.server.admin.application.dto.ApplicationPluginInstanceSummaryResp;
+import com.cu.sso.server.admin.application.dto.CreateApplicationPluginInstanceReq;
+import com.cu.sso.server.admin.application.dto.UpdateApplicationPluginInstanceReq;
 import com.cu.sso.server.admin.application.schema.ApplicationPluginConfigSchemaCatalog;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
 import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.permission.PermissionSystemService;
-import com.cu.sso.server.application.domain.ApplicationPluginInstance;
+import com.cu.sso.server.application.domain.ApplicationPluginInstanceBo;
 import com.cu.sso.server.application.repository.ApplicationPluginInstanceRepository;
 import java.util.Comparator;
 import java.util.List;
@@ -63,12 +63,12 @@ public class ApplicationPluginInstanceAdminService {
     }
 
     /** 返回当前进程已加载的应用插件目录及其 schema 状态。 */
-    public List<ApplicationPluginCatalogItem> listPlugins() {
+    public List<ApplicationPluginCatalogItemResp> listPlugins() {
         return pluginRegistry.getAllPlugins().stream()
                 .sorted(Comparator.comparing(ApplicationPlugin::displayName))
                 .map(plugin -> {
                     PluginConfigSchemaDescriptor descriptor = schemaCatalog.find(plugin.applicationPluginId());
-                    return new ApplicationPluginCatalogItem(
+                    return new ApplicationPluginCatalogItemResp(
                             plugin.applicationPluginId(),
                             plugin.displayName(),
                             descriptor.status().name(),
@@ -79,13 +79,13 @@ public class ApplicationPluginInstanceAdminService {
     }
 
     /** 管理列表包含禁用实例；不返回任何插件配置值。 */
-    public List<ApplicationPluginInstanceSummary> listInstances() {
+    public List<ApplicationPluginInstanceSummaryResp> listInstances() {
         return instanceRepository.findAllIncludingDisabled().stream()
                 .map(this::toSummary)
                 .toList();
     }
 
-    public ApplicationPluginInstanceDetail getInstance(String instanceId) {
+    public ApplicationPluginInstanceDetailResp getInstance(String instanceId) {
         return toDetail(load(instanceId));
     }
 
@@ -96,7 +96,7 @@ public class ApplicationPluginInstanceAdminService {
      * @throws BusinessException 请求为空、字段非法、实例已存在或配置不符合 schema 时抛出
      */
     @Transactional
-    public ApplicationPluginInstanceDetail create(CreateApplicationPluginInstanceRequest request) {
+    public ApplicationPluginInstanceDetailResp create(CreateApplicationPluginInstanceReq request) {
         if (request == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
@@ -125,7 +125,7 @@ public class ApplicationPluginInstanceAdminService {
         Map<String, Object> configValues = request.configValues() == null ? Map.of() : request.configValues();
         ObjectNode attributes = buildForCreate(schema, configValues);
 
-        ApplicationPluginInstance instance = new ApplicationPluginInstance();
+        ApplicationPluginInstanceBo instance = new ApplicationPluginInstanceBo();
         instance.setApplicationPluginInstanceId(instanceId);
         instance.setApplicationPluginId(pluginId);
         instance.setApplicationPluginInstanceKey(instanceKey);
@@ -153,12 +153,12 @@ public class ApplicationPluginInstanceAdminService {
      * @throws BusinessException 请求为空、字段非法或配置不符合 schema 时抛出
      */
     @Transactional
-    public ApplicationPluginInstanceDetail update(String instanceId,
-                                                  UpdateApplicationPluginInstanceRequest request) {
+    public ApplicationPluginInstanceDetailResp update(String instanceId,
+                                                  UpdateApplicationPluginInstanceReq request) {
         if (request == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
-        ApplicationPluginInstance instance = load(instanceId);
+        ApplicationPluginInstanceBo instance = load(instanceId);
 
         if (request.applicationPluginInstanceId() != null
                 && !request.applicationPluginInstanceId().equals(instanceId)) {
@@ -201,11 +201,11 @@ public class ApplicationPluginInstanceAdminService {
      * @throws BusinessException enabled 缺失或实例不存在时抛出
      */
     @Transactional
-    public ApplicationPluginInstanceSummary setEnabled(String instanceId, Boolean enabled) {
+    public ApplicationPluginInstanceSummaryResp setEnabled(String instanceId, Boolean enabled) {
         if (enabled == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "enabled: REQUIRED");
         }
-        ApplicationPluginInstance instance = load(instanceId);
+        ApplicationPluginInstanceBo instance = load(instanceId);
         instanceRepository.updateEnabled(instance.getApplicationPluginInstanceId(), enabled);
         instance.setEnabled(enabled);
         return toSummary(instance);
@@ -217,11 +217,11 @@ public class ApplicationPluginInstanceAdminService {
      * @throws BusinessException defaultApplication 缺失、实例不存在或实例已停用时抛出
      */
     @Transactional
-    public ApplicationPluginInstanceSummary setDefault(String instanceId, Boolean defaultApplication) {
+    public ApplicationPluginInstanceSummaryResp setDefault(String instanceId, Boolean defaultApplication) {
         if (defaultApplication == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "defaultApplication: REQUIRED");
         }
-        ApplicationPluginInstance instance = load(instanceId);
+        ApplicationPluginInstanceBo instance = load(instanceId);
         if (defaultApplication) {
             if (!instance.isEnabled()) {
                 throw new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_DISABLED,
@@ -243,8 +243,8 @@ public class ApplicationPluginInstanceAdminService {
      * @throws BusinessException 实例不存在或权限系统不可绑定时抛出
      */
     @Transactional
-    public ApplicationPluginInstanceSummary setSystem(String instanceId, Long systemId) {
-        ApplicationPluginInstance instance = load(instanceId);
+    public ApplicationPluginInstanceSummaryResp setSystem(String instanceId, Long systemId) {
+        ApplicationPluginInstanceBo instance = load(instanceId);
         if (systemId != null) {
             permissionSystemService.requireBindable(systemId);
         }
@@ -256,21 +256,21 @@ public class ApplicationPluginInstanceAdminService {
     /** 永久删除实例；种子脚本由 seed_state 保护，不会在重启时复活。 */
     @Transactional
     public void delete(String instanceId) {
-        ApplicationPluginInstance instance = load(instanceId);
+        ApplicationPluginInstanceBo instance = load(instanceId);
         instanceRepository.deleteByInstanceId(instance.getApplicationPluginInstanceId());
     }
 
     /** 懒加载实例；不存在统一映射为 APPLICATION_PLUGIN_INSTANCE_NOT_FOUND。 */
-    private ApplicationPluginInstance load(String instanceId) {
+    private ApplicationPluginInstanceBo load(String instanceId) {
         return instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled(instanceId)
                 .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_NOT_FOUND));
     }
 
-    private ApplicationPluginInstanceSummary toSummary(ApplicationPluginInstance instance) {
+    private ApplicationPluginInstanceSummaryResp toSummary(ApplicationPluginInstanceBo instance) {
         ApplicationPlugin plugin = pluginRegistry
                 .findByApplicationPluginId(instance.getApplicationPluginId())
                 .orElse(null);
-        return new ApplicationPluginInstanceSummary(
+        return new ApplicationPluginInstanceSummaryResp(
                 instance.getApplicationPluginInstanceId(),
                 instance.getApplicationPluginId(),
                 instance.getApplicationPluginInstanceKey(),
@@ -282,7 +282,7 @@ public class ApplicationPluginInstanceAdminService {
                 instance.getSystemId());
     }
 
-    private ApplicationPluginInstanceDetail toDetail(ApplicationPluginInstance instance) {
+    private ApplicationPluginInstanceDetailResp toDetail(ApplicationPluginInstanceBo instance) {
         ApplicationPlugin plugin = pluginRegistry
                 .findByApplicationPluginId(instance.getApplicationPluginId())
                 .orElse(null);
@@ -301,7 +301,7 @@ public class ApplicationPluginInstanceAdminService {
             }
         }
 
-        return new ApplicationPluginInstanceDetail(
+        return new ApplicationPluginInstanceDetailResp(
                 instance.getApplicationPluginInstanceId(),
                 instance.getApplicationPluginId(),
                 instance.getApplicationPluginInstanceKey(),

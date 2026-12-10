@@ -1,7 +1,7 @@
 package com.cu.sso.server.application.repository.mybatis.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.cu.sso.server.application.repository.mybatis.entity.PluginStateEntity;
+import com.cu.sso.server.application.entity.PluginStateEntity;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Update;

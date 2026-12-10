@@ -1,6 +1,6 @@
 package com.cu.sso.server.login.service;
 
-import com.cu.sso.server.login.domain.AuthInfoDto;
+import com.cu.sso.server.login.api.dto.AuthInfoResp;
 
 import java.util.List;
 
@@ -16,9 +16,9 @@ public class ListAuthResult {
     private final int appSecurityLevel;
 
     /** 可用的认证源列表，按 display_order 升序。 */
-    private final List<AuthInfoDto> items;
+    private final List<AuthInfoResp> items;
 
-    public ListAuthResult(int appSecurityLevel, List<AuthInfoDto> items) {
+    public ListAuthResult(int appSecurityLevel, List<AuthInfoResp> items) {
         this.appSecurityLevel = appSecurityLevel;
         this.items = items;
     }
@@ -27,7 +27,7 @@ public class ListAuthResult {
         return appSecurityLevel;
     }
 
-    public List<AuthInfoDto> getItems() {
+    public List<AuthInfoResp> getItems() {
         return items;
     }
 }

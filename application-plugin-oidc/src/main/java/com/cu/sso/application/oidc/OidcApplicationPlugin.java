@@ -1,7 +1,7 @@
 package com.cu.sso.application.oidc;
 
 import com.cu.sso.application.core.ApplicationPlugin;
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationPluginException;
@@ -63,7 +63,7 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
 
     /** 交给 OIDC 专用解析器校验 response_type、openid scope、nonce 与回调地址。 */
     @Override
-    public ApplicationAuthorizeRequest parseAuthorizationRequest(
+    public ParsedAuthorizationRequest parseAuthorizationRequest(
             ApplicationPluginInstanceView application, Map<String, String> parameters) {
         return authorizationRequestParser.parse(application, parameters);
     }
@@ -75,10 +75,10 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
     @Override
     public CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session) {
         // 1. 读取应用配置并校验 OIDC 必需上下文。
-        ApplicationPluginInstanceView application = session.getApplicationPluginInstance();
+        ApplicationPluginInstanceView application = session.applicationPluginInstance();
         OidcApplicationConfig config = configParser.parse(application);
 
-        String redirectUri = session.getRedirectUri();
+        String redirectUri = session.redirectUri();
         if (redirectUri == null || redirectUri.isBlank()) {
             throw new ApplicationPluginException(
                     ApplicationPluginErrorCode.INVALID_PROTOCOL_STATE,
@@ -103,25 +103,20 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
         // 2. 签发授权码，protocol_data 中保存 nonce/scope 供 token 端点使用。
         String code = protocolSupport.issueAuthorizationCode(
                 PLUGIN_ID,
-                application.getApplicationPluginInstanceKey(),
-                session.getUserId(),
+                application.applicationPluginInstanceKey(),
+                session.userId(),
                 redirectUri,
                 state,
-                session.getBindSessionId(),
+                session.bindSessionId(),
                 protocolData(nonce, scope));
 
         // 3. 生成 GET CSRD：code 与 state 回到 SP 的登记回调地址。
-        CrossSiteRedirectDirective csrd = new CrossSiteRedirectDirective();
-        csrd.setAction(redirectUri);
-        csrd.setMethod("GET");
         List<KeyValue> parameters = new ArrayList<>();
         parameters.add(new KeyValue("code", code));
         if (state != null) {
             parameters.add(new KeyValue("state", state));
         }
-        csrd.setParameters(parameters);
-        csrd.setPostParameters(List.of());
-        return csrd;
+        return new CrossSiteRedirectDirective(redirectUri, "GET", parameters, List.of());
     }
 
     /** 序列化 nonce/scope 插件私有协议数据。 */

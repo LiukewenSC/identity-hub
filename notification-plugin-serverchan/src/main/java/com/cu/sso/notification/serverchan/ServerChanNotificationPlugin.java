@@ -53,7 +53,7 @@ public class ServerChanNotificationPlugin implements SystemNotificationPlugin {
      */
     @Override
     public void send(NotificationPluginInstanceView instance, SystemNotificationMessage message) {
-        ServerChanConfig config = ServerChanConfig.fromJson(instance.getAttributes());
+        ServerChanConfig config = ServerChanConfig.fromJson(instance.attributes());
         // 推送对象由实例 SendKey 决定，消息中的 recipient 不参与发送。
         sender.send(config, message);
     }

@@ -10,7 +10,7 @@ import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
 import com.cu.sso.notification.core.model.SystemNotificationMessage;
 import com.cu.sso.notification.core.model.UserNotificationMessage;
 import com.cu.sso.server.error.BusinessException;
-import com.cu.sso.notification.runtime.domain.NotificationPluginInstance;
+import com.cu.sso.notification.runtime.domain.NotificationPluginInstanceBo;
 import com.cu.sso.notification.runtime.repository.NotificationPluginInstanceRepository;
 import com.cu.sso.server.notification.repository.NotificationSettingRepository;
 import com.cu.sso.test.support.MySqlTestSchema;
@@ -58,13 +58,13 @@ class NotificationServiceTest {
         FakeUserPlugin plugin = new FakeUserPlugin("system_notify_email");
         instanceRepository.insert(instance("email-primary", "system_notify_email", true));
 
-        NotificationSendResult result = service(plugin).sendUser(new UserNotificationRequest(
+        NotificationSendResult result = service(plugin).sendUser(new UserNotificationCommand(
                 "system_notify_email",
                 new UserNotificationMessage("user@example.com", "Title", "Body")));
 
         assertThat(result.notificationPluginId()).isEqualTo("system_notify_email");
         assertThat(result.notificationPluginInstanceId()).isEqualTo("email-primary");
-        assertThat(plugin.lastInstance.getNotificationPluginInstanceId()).isEqualTo("email-primary");
+        assertThat(plugin.lastInstance.notificationPluginInstanceId()).isEqualTo("email-primary");
         assertThat(plugin.lastMessage.content()).isEqualTo("Body");
     }
 
@@ -74,7 +74,7 @@ class NotificationServiceTest {
         instanceRepository.insert(instance("sms-mock", "system_notify_sms", true));
         settingRepository.saveDefaultUserNotificationPluginId("system_notify_sms");
 
-        NotificationSendResult result = service(plugin).sendUser(new UserNotificationRequest(
+        NotificationSendResult result = service(plugin).sendUser(new UserNotificationCommand(
                 null,
                 new UserNotificationMessage("13800000000", null, "Body")));
 
@@ -90,7 +90,7 @@ class NotificationServiceTest {
         settingRepository.saveDefaultSystemNotificationRecipient("admin@example.com");
 
         NotificationSendResult result = service(plugin).sendSystem(
-                new SystemNotificationRequest(null, "Admin Login", "Body"));
+                new SystemNotificationCommand(null, "Admin Login", "Body"));
 
         assertThat(result.notificationPluginInstanceId()).isEqualTo("email-primary");
         assertThat(plugin.lastMessage.recipient()).isEqualTo("admin@example.com");
@@ -106,10 +106,10 @@ class NotificationServiceTest {
         settingRepository.saveDefaultSystemNotificationRecipient("admin@example.com");
         NotificationService service = service(plugin);
 
-        NotificationSendResult userResult = service.sendUser(new UserNotificationRequest(
+        NotificationSendResult userResult = service.sendUser(new UserNotificationCommand(
                 null, new UserNotificationMessage("user@example.com", "Title", "Body")));
         NotificationSendResult systemResult = service.sendSystem(
-                new SystemNotificationRequest(null, "Alert", "Body"));
+                new SystemNotificationCommand(null, "Alert", "Body"));
 
         assertThat(userResult.notificationPluginInstanceId()).isEqualTo("email-primary");
         assertThat(systemResult.notificationPluginInstanceId()).isEqualTo("email-primary");
@@ -121,7 +121,7 @@ class NotificationServiceTest {
     void rejectsWhenUserDefaultIsNotConfigured() {
         BusinessException error = catchThrowableOfType(
                 () -> service(new FakeUserPlugin("system_notify_email")).sendUser(
-                        new UserNotificationRequest(null,
+                        new UserNotificationCommand(null,
                                 new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 BusinessException.class);
 
@@ -132,7 +132,7 @@ class NotificationServiceTest {
     void rejectsWhenSystemDefaultIsNotConfigured() {
         BusinessException error = catchThrowableOfType(
                 () -> service(new FakeSystemPlugin("system_notify_email", true)).sendSystem(
-                        new SystemNotificationRequest(null, "Title", "Body")),
+                        new SystemNotificationCommand(null, "Title", "Body")),
                 BusinessException.class);
 
         assertThat(error.getCode()).isEqualTo(NotificationSourceErrors.NOTIFICATION_DEFAULT_NOT_CONFIGURED.code());
@@ -142,7 +142,7 @@ class NotificationServiceTest {
     void rejectsUnknownPlugin() {
         BusinessException error = catchThrowableOfType(
                 () -> service(new FakeUserPlugin("system_notify_email")).sendUser(
-                        new UserNotificationRequest("system_notify_missing",
+                        new UserNotificationCommand("system_notify_missing",
                                 new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 BusinessException.class);
 
@@ -153,7 +153,7 @@ class NotificationServiceTest {
     void rejectsWhenPluginHasNoEnabledInstance() {
         BusinessException error = catchThrowableOfType(
                 () -> service(new FakeUserPlugin("system_notify_email")).sendUser(
-                        new UserNotificationRequest("system_notify_email",
+                        new UserNotificationCommand("system_notify_email",
                                 new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 BusinessException.class);
 
@@ -166,7 +166,7 @@ class NotificationServiceTest {
         instanceRepository.insert(instance("serverchan-primary", "notify_serverchan", true));
 
         BusinessException error = catchThrowableOfType(
-                () -> service(plugin).sendUser(new UserNotificationRequest(
+                () -> service(plugin).sendUser(new UserNotificationCommand(
                         "notify_serverchan",
                         new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 BusinessException.class);
@@ -181,7 +181,7 @@ class NotificationServiceTest {
         instanceRepository.insert(instance("sms-mock", "system_notify_sms", true));
 
         BusinessException error = catchThrowableOfType(
-                () -> service(plugin).sendSystem(new SystemNotificationRequest(
+                () -> service(plugin).sendSystem(new SystemNotificationCommand(
                         "system_notify_sms", "Title", "Body")),
                 BusinessException.class);
 
@@ -195,7 +195,7 @@ class NotificationServiceTest {
         instanceRepository.insert(instance("email-primary", "system_notify_email", true));
 
         BusinessException error = catchThrowableOfType(
-                () -> service(plugin).sendUser(new UserNotificationRequest(
+                () -> service(plugin).sendUser(new UserNotificationCommand(
                         "system_notify_email",
                         new UserNotificationMessage(" ", "Title", "Body"))),
                 BusinessException.class);
@@ -210,7 +210,7 @@ class NotificationServiceTest {
         instanceRepository.insert(instance("email-primary", "system_notify_email", true));
 
         BusinessException error = catchThrowableOfType(
-                () -> service(plugin).sendSystem(new SystemNotificationRequest(
+                () -> service(plugin).sendSystem(new SystemNotificationCommand(
                         "system_notify_email", " ", "Body")),
                 BusinessException.class);
 
@@ -225,7 +225,7 @@ class NotificationServiceTest {
         settingRepository.saveDefaultSystemNotificationPluginId("system_notify_email");
 
         BusinessException error = catchThrowableOfType(
-                () -> service(plugin).sendSystem(new SystemNotificationRequest(null, "Title", "Body")),
+                () -> service(plugin).sendSystem(new SystemNotificationCommand(null, "Title", "Body")),
                 BusinessException.class);
 
         assertThat(error.getCode()).isEqualTo(NotificationSourceErrors.NOTIFICATION_SYSTEM_RECIPIENT_NOT_CONFIGURED.code());
@@ -239,7 +239,7 @@ class NotificationServiceTest {
         settingRepository.saveDefaultSystemNotificationPluginId("notify_serverchan");
 
         NotificationSendResult result = service(plugin).sendSystem(
-                new SystemNotificationRequest(null, "Title", "Body"));
+                new SystemNotificationCommand(null, "Title", "Body"));
 
         assertThat(result.notificationPluginInstanceId()).isEqualTo("serverchan-primary");
         assertThat(plugin.lastMessage.recipient()).isNull();
@@ -254,7 +254,7 @@ class NotificationServiceTest {
         instanceRepository.insert(instance("email-primary", "system_notify_email", true));
 
         NotificationPluginException error = catchThrowableOfType(
-                () -> service(plugin).sendUser(new UserNotificationRequest(
+                () -> service(plugin).sendUser(new UserNotificationCommand(
                         "system_notify_email",
                         new UserNotificationMessage("invalid", "Title", "Body"))),
                 NotificationPluginException.class);
@@ -271,7 +271,7 @@ class NotificationServiceTest {
         instanceRepository.insert(instance("email-primary", "system_notify_email", true));
 
         NotificationPluginException error = catchThrowableOfType(
-                () -> service(plugin).sendUser(new UserNotificationRequest(
+                () -> service(plugin).sendUser(new UserNotificationCommand(
                         "system_notify_email",
                         new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 NotificationPluginException.class);
@@ -288,7 +288,7 @@ class NotificationServiceTest {
         instanceRepository.insert(instance("email-primary", "system_notify_email", true));
 
         NotificationPluginException error = catchThrowableOfType(
-                () -> service(plugin).sendUser(new UserNotificationRequest(
+                () -> service(plugin).sendUser(new UserNotificationCommand(
                         "system_notify_email",
                         new UserNotificationMessage("user@example.com", "Title", "Body"))),
                 NotificationPluginException.class);
@@ -309,7 +309,7 @@ class NotificationServiceTest {
         assertThat(result.notificationPluginInstanceId()).isEqualTo("email-backup");
         assertThat(instanceRepository.findByInstanceIdIncludingDisabled("email-backup"))
                 .get()
-                .extracting(NotificationPluginInstance::isEnabled)
+                .extracting(NotificationPluginInstanceBo::isEnabled)
                 .isEqualTo(false);
     }
 
@@ -362,7 +362,7 @@ class NotificationServiceTest {
         TransactionTemplate outer = new TransactionTemplate(transactionManager);
         outer.executeWithoutResult(status -> {
             assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isTrue();
-            service.sendUser(new UserNotificationRequest(
+            service.sendUser(new UserNotificationCommand(
                     "system_notify_email",
                     new UserNotificationMessage("user@example.com", "Title", "Body")));
         });
@@ -376,8 +376,8 @@ class NotificationServiceTest {
                 transactionManager);
     }
 
-    private NotificationPluginInstance instance(String instanceId, String pluginId, boolean enabled) {
-        NotificationPluginInstance instance = new NotificationPluginInstance();
+    private NotificationPluginInstanceBo instance(String instanceId, String pluginId, boolean enabled) {
+        NotificationPluginInstanceBo instance = new NotificationPluginInstanceBo();
         instance.setNotificationPluginInstanceId(instanceId);
         instance.setNotificationPluginId(pluginId);
         instance.setName(instanceId);
@@ -504,23 +504,23 @@ class NotificationServiceTest {
     /** 内存实例仓储，覆盖服务层需要的查询与状态变更。 */
     private static final class InMemoryInstanceRepository implements NotificationPluginInstanceRepository {
 
-        private final Map<String, NotificationPluginInstance> byInstanceId = new LinkedHashMap<>();
+        private final Map<String, NotificationPluginInstanceBo> byInstanceId = new LinkedHashMap<>();
 
         @Override
-        public List<NotificationPluginInstance> findAllIncludingDisabled() {
+        public List<NotificationPluginInstanceBo> findAllIncludingDisabled() {
             return List.copyOf(byInstanceId.values());
         }
 
         @Override
-        public Optional<NotificationPluginInstance> findByInstanceIdIncludingDisabled(
+        public Optional<NotificationPluginInstanceBo> findByInstanceIdIncludingDisabled(
                 String notificationPluginInstanceId) {
             return Optional.ofNullable(byInstanceId.get(notificationPluginInstanceId));
         }
 
         @Override
-        public Optional<NotificationPluginInstance> findEnabledByPluginId(String notificationPluginId) {
+        public Optional<NotificationPluginInstanceBo> findEnabledByPluginId(String notificationPluginId) {
             return byInstanceId.values().stream()
-                    .filter(NotificationPluginInstance::isEnabled)
+                    .filter(NotificationPluginInstanceBo::isEnabled)
                     .filter(instance -> instance.getNotificationPluginId().equals(notificationPluginId))
                     .findFirst();
         }
@@ -531,18 +531,18 @@ class NotificationServiceTest {
         }
 
         @Override
-        public void insert(NotificationPluginInstance instance) {
+        public void insert(NotificationPluginInstanceBo instance) {
             byInstanceId.put(instance.getNotificationPluginInstanceId(), instance);
         }
 
         @Override
-        public void update(NotificationPluginInstance instance) {
+        public void update(NotificationPluginInstanceBo instance) {
             byInstanceId.put(instance.getNotificationPluginInstanceId(), instance);
         }
 
         @Override
         public void updateEnabled(String notificationPluginInstanceId, boolean enabled) {
-            NotificationPluginInstance instance = byInstanceId.get(notificationPluginInstanceId);
+            NotificationPluginInstanceBo instance = byInstanceId.get(notificationPluginInstanceId);
             if (instance != null) {
                 instance.setEnabled(enabled);
             }

@@ -1,6 +1,6 @@
 package com.cu.sso.server.login.api;
 
-import com.cu.sso.server.login.service.LogoutResponse;
+import com.cu.sso.server.login.api.dto.LogoutResp;
 import com.cu.sso.server.web.api.ApiResult;
 import com.cu.sso.server.login.service.LoginService;
 import com.cu.sso.server.web.security.SessionCookieManager;
@@ -44,7 +44,7 @@ public class PortalController {
 
     /** 登出：删除登录会话并清理 cookie，返回跳转地址。 */
     @GetMapping("/user/logout")
-    public ApiResult<LogoutResponse> logout(HttpServletRequest request, HttpServletResponse response) {
+    public ApiResult<LogoutResp> logout(HttpServletRequest request, HttpServletResponse response) {
         // 服务层根据 cookie 找会话并删除，然后返回 SP 首页地址。
         return ApiResult.ok(loginService.logout(request, response));
     }

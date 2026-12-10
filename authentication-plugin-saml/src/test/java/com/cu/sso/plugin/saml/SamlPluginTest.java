@@ -115,11 +115,11 @@ class SamlPluginTest {
                 "RelayState", "relay-1", "SAMLResponse", "response"),
                 Map.of("saml_relay_state", "relay-1")), traceView("trace-1"));
 
-        assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getUserId()).isEqualTo(1L);
-        assertThat(result.getEmployeeNo()).isEqualTo("E0001");
-        assertThat(result.getDisplayName()).isEqualTo("Administrator");
-        assertThat(result.getExternalSubject()).isEqualTo("admin");
+        assertThat(result.principal().username()).isEqualTo("admin");
+        assertThat(result.principal().userId()).isEqualTo(1L);
+        assertThat(result.principal().employeeNo()).isEqualTo("E0001");
+        assertThat(result.principal().displayName()).isEqualTo("Administrator");
+        assertThat(result.externalSubject()).isEqualTo("admin");
         verify(signatureValidator).validate(eq(response), any(SamlPluginConfig.class));
         verify(contextStore).consumeByState("relay-1");
     }
@@ -143,7 +143,7 @@ class SamlPluginTest {
                 "RelayState", "relay-1", "SAMLResponse", "response"),
                 Map.of("saml_relay_state", "relay-1")), traceView("trace-1"));
 
-        assertThat(result.getDisplayName()).isEqualTo("SAML Admin");
+        assertThat(result.principal().displayName()).isEqualTo("SAML Admin");
     }
 
     @Test
@@ -235,8 +235,8 @@ class SamlPluginTest {
                 "RelayState", "relay-1", "SAMLResponse", encoded),
                 Map.of("saml_relay_state", "relay-1")), traceView("trace-1"));
 
-        assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getDisplayName()).isEqualTo("Administrator");
+        assertThat(result.principal().username()).isEqualTo("admin");
+        assertThat(result.principal().displayName()).isEqualTo("Administrator");
         assertThat(store.findByState("relay-1")).isEmpty();
 
         assertThatThrownBy(() -> realPlugin.evaluateCallback(request(Map.of(

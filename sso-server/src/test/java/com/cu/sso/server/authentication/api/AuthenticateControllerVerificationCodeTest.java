@@ -6,7 +6,7 @@ import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.VerificationCodeAuthenticationPlugin;
 import com.cu.sso.server.authentication.domain.AuthTrace;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.domain.TraceStatus;
 import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.authentication.repository.AuthenticationPluginInstanceRepository;
@@ -120,7 +120,7 @@ class AuthenticateControllerVerificationCodeTest {
 
     @Test
     void rejectsDisabledInstance() throws Exception {
-        AuthenticationPluginInstance disabled = instance();
+        AuthenticationPluginInstanceBo disabled = instance();
         disabled.setEnabled(false);
         when(instanceRepository.findByAuthenticationPluginInstanceId("email-code"))
                 .thenReturn(Optional.of(disabled));
@@ -148,8 +148,8 @@ class AuthenticateControllerVerificationCodeTest {
         return trace;
     }
 
-    private AuthenticationPluginInstance instance() {
-        AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
+    private AuthenticationPluginInstanceBo instance() {
+        AuthenticationPluginInstanceBo auth = new AuthenticationPluginInstanceBo();
         auth.setAuthenticationPluginInstanceId("email-code");
         auth.setAuthenticationPluginId("system_plugin_email_code");
         auth.setEnabled(true);

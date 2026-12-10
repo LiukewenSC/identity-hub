@@ -40,7 +40,7 @@ class AuthenticationNotificationBridgeTest {
 
         bridge.send(new EmailCodeMessage("user@example.com", "Login code", "123456"));
 
-        assertThat(emailPlugin.lastInstance.getNotificationPluginInstanceId()).isEqualTo("email-primary");
+        assertThat(emailPlugin.lastInstance.notificationPluginInstanceId()).isEqualTo("email-primary");
         assertThat(emailPlugin.lastMessage.recipient()).isEqualTo("user@example.com");
         assertThat(emailPlugin.lastMessage.title()).isEqualTo("Login code");
         assertThat(emailPlugin.lastMessage.content()).isEqualTo("123456");
@@ -53,7 +53,7 @@ class AuthenticationNotificationBridgeTest {
 
         bridge.send(new SmsCodeMessage("13800000001", "123456", 2000, "trace-1", "Code 123456"));
 
-        assertThat(smsPlugin.lastInstance.getNotificationPluginInstanceId()).isEqualTo("sms-primary");
+        assertThat(smsPlugin.lastInstance.notificationPluginInstanceId()).isEqualTo("sms-primary");
         assertThat(smsPlugin.lastMessage.recipient()).isEqualTo("13800000001");
         assertThat(smsPlugin.lastMessage.title()).isNull();
         assertThat(smsPlugin.lastMessage.content()).isEqualTo("Code 123456");

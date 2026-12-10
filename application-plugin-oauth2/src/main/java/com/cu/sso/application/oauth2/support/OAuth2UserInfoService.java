@@ -42,14 +42,14 @@ public class OAuth2UserInfoService {
                 .orElseThrow(() -> new OAuth2EndpointException("invalid_token", "User not found", 401));
 
         Map<String, Object> claims = new LinkedHashMap<>();
-        claims.put("sub", user.getEmployeeNo());
-        claims.put("employee_no", user.getEmployeeNo());
-        claims.put("dept_code", user.getPrimaryDeptCode());
-        claims.put("dept_codes", user.getDeptCodes());
-        claims.put("preferred_username", user.getUsername());
-        claims.put("name", user.getDisplayName());
-        claims.put("email", user.getEmail());
-        claims.put("phone_number", user.getPhone());
+        claims.put("sub", user.employeeNo());
+        claims.put("employee_no", user.employeeNo());
+        claims.put("dept_code", user.primaryDeptCode());
+        claims.put("dept_codes", user.deptCodes());
+        claims.put("preferred_username", user.username());
+        claims.put("name", user.displayName());
+        claims.put("email", user.email());
+        claims.put("phone_number", user.phone());
         return claims;
     }
 

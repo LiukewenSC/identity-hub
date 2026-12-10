@@ -3,6 +3,7 @@ package com.cu.sso.server.application.service;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.KeyValue;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.login.domain.LoginState;
 import com.cu.sso.server.login.domain.SpCodePayload;
@@ -54,9 +55,7 @@ public class ApplicationSessionViewFactory {
                 userId == null ? 0L : userId,
                 employeeNo,
                 loginState.getBindSessionId(),
-                redirectUri,
-                httpMethod,
-                parameters);
+                new ParsedAuthorizationRequest(redirectUri, httpMethod, parameters));
     }
 
     /** 解析登录态中持久化的授权上下文；缺失表示直接登录。 */

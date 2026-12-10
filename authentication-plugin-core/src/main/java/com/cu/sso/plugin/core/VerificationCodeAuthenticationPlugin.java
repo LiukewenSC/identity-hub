@@ -5,13 +5,15 @@ import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 
 /**
  * 验证码型内联认证插件扩展 SPI：邮箱、短信、通知等“先发送、再校验”的
  * 认证方式实现该接口。它继承 {@link CredentialAuthenticationPlugin}，
- * 通过默认方法把统一凭据转换为 {@link VerificationCodeRequest}，
- * 避免把验证码塞进密码字段而污染密码端点语义。
+ * 通过默认方法把统一凭据转换为 {@link VerifyVerificationCodeRequest}，
+ * 避免把验证码塞进密码字段而污染密码端点语义；发送与校验使用分离的请求类型，
+ * 发送阶段不存在验证码字段，校验阶段验证码构造时必填。
  *
  * @author kewen
  * @since 2026-12-07
@@ -24,7 +26,7 @@ public interface VerificationCodeAuthenticationPlugin extends CredentialAuthenti
     }
 
     /**
-     * 把渠道无关的验证码凭据转换为 {@link VerificationCodeRequest}
+     * 把渠道无关的验证码凭据转换为 {@link VerifyVerificationCodeRequest}
      * 并交给现有验证码校验逻辑。
      *
      * @param request 统一凭据请求
@@ -36,8 +38,8 @@ public interface VerificationCodeAuthenticationPlugin extends CredentialAuthenti
         CredentialAuthenticationPlugin.requireType(request, AuthCredential.TYPE_VERIFICATION_CODE);
         String destination = CredentialAuthenticationPlugin.requiredValue(request, "destination");
         String code = CredentialAuthenticationPlugin.requiredValue(request, "code");
-        return verifyCode(new VerificationCodeRequest(
-                request.getAuthenticationPluginInstanceView(),
+        return verifyCode(new VerifyVerificationCodeRequest(
+                request.authenticationPluginInstanceView(),
                 destination,
                 code), trace);
     }
@@ -50,7 +52,7 @@ public interface VerificationCodeAuthenticationPlugin extends CredentialAuthenti
      * @param trace   本次认证轨迹的只读视图
      * @return 本次发送后的重发冷却秒数，供前端倒计时
      */
-    int sendCode(VerificationCodeRequest request, AuthTraceView trace);
+    int sendCode(SendVerificationCodeRequest request, AuthTraceView trace);
 
     /**
      * 校验验证码。宿主已核验轨迹，插件只负责判定验证码是否有效并返回身份，
@@ -60,5 +62,5 @@ public interface VerificationCodeAuthenticationPlugin extends CredentialAuthenti
      * @param trace   本次认证轨迹的只读视图
      * @return 认证结果
      */
-    AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace);
+    AuthResult verifyCode(VerifyVerificationCodeRequest request, AuthTraceView trace);
 }

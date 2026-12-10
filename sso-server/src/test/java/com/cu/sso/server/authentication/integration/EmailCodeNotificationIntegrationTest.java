@@ -6,7 +6,7 @@ import com.cu.sso.notification.core.model.NotificationPluginErrors;
 import com.cu.sso.notification.core.model.NotificationPluginException;
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
 import com.cu.sso.notification.core.model.UserNotificationMessage;
-import com.cu.sso.notification.runtime.domain.NotificationPluginInstance;
+import com.cu.sso.notification.runtime.domain.NotificationPluginInstanceBo;
 import com.cu.sso.notification.runtime.repository.NotificationPluginInstanceRepository;
 import com.cu.sso.notification.runtime.service.DefaultNotificationInstanceResolver;
 import com.cu.sso.notification.runtime.service.NotificationInstanceResolver;
@@ -14,7 +14,8 @@ import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import com.cu.sso.plugin.email.DelegateEmailCodeSender;
 import com.cu.sso.plugin.email.EmailCodeChallenge;
 import com.cu.sso.plugin.email.EmailCodeChallengeStore;
@@ -144,8 +145,8 @@ class EmailCodeNotificationIntegrationTest {
                 new EmailCodeHasher(), sender, CLOCK);
     }
 
-    private NotificationPluginInstance enabledNotificationInstance() {
-        NotificationPluginInstance instance = new NotificationPluginInstance();
+    private NotificationPluginInstanceBo enabledNotificationInstance() {
+        NotificationPluginInstanceBo instance = new NotificationPluginInstanceBo();
         instance.setNotificationPluginInstanceId("email-primary");
         instance.setNotificationPluginId("system_notify_email");
         instance.setName("Email Primary");
@@ -154,8 +155,8 @@ class EmailCodeNotificationIntegrationTest {
         return instance;
     }
 
-    private VerificationCodeRequest sendRequest(String email) {
-        return new VerificationCodeRequest(instanceView(), email, null);
+    private SendVerificationCodeRequest sendRequest(String email) {
+        return new SendVerificationCodeRequest(instanceView(), email);
     }
 
     private AuthenticationPluginInstanceView instanceView() {
@@ -297,23 +298,23 @@ class EmailCodeNotificationIntegrationTest {
     private static final class InMemoryNotificationInstanceRepository
             implements NotificationPluginInstanceRepository {
 
-        private final Map<String, NotificationPluginInstance> byInstanceId = new LinkedHashMap<>();
+        private final Map<String, NotificationPluginInstanceBo> byInstanceId = new LinkedHashMap<>();
 
         @Override
-        public List<NotificationPluginInstance> findAllIncludingDisabled() {
+        public List<NotificationPluginInstanceBo> findAllIncludingDisabled() {
             return List.copyOf(byInstanceId.values());
         }
 
         @Override
-        public Optional<NotificationPluginInstance> findByInstanceIdIncludingDisabled(
+        public Optional<NotificationPluginInstanceBo> findByInstanceIdIncludingDisabled(
                 String notificationPluginInstanceId) {
             return Optional.ofNullable(byInstanceId.get(notificationPluginInstanceId));
         }
 
         @Override
-        public Optional<NotificationPluginInstance> findEnabledByPluginId(String notificationPluginId) {
+        public Optional<NotificationPluginInstanceBo> findEnabledByPluginId(String notificationPluginId) {
             return byInstanceId.values().stream()
-                    .filter(NotificationPluginInstance::isEnabled)
+                    .filter(NotificationPluginInstanceBo::isEnabled)
                     .filter(instance -> instance.getNotificationPluginId().equals(notificationPluginId))
                     .findFirst();
         }
@@ -324,18 +325,18 @@ class EmailCodeNotificationIntegrationTest {
         }
 
         @Override
-        public void insert(NotificationPluginInstance instance) {
+        public void insert(NotificationPluginInstanceBo instance) {
             byInstanceId.put(instance.getNotificationPluginInstanceId(), instance);
         }
 
         @Override
-        public void update(NotificationPluginInstance instance) {
+        public void update(NotificationPluginInstanceBo instance) {
             byInstanceId.put(instance.getNotificationPluginInstanceId(), instance);
         }
 
         @Override
         public void updateEnabled(String notificationPluginInstanceId, boolean enabled) {
-            NotificationPluginInstance instance = byInstanceId.get(notificationPluginInstanceId);
+            NotificationPluginInstanceBo instance = byInstanceId.get(notificationPluginInstanceId);
             if (instance != null) {
                 instance.setEnabled(enabled);
             }

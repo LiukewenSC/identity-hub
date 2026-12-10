@@ -53,7 +53,7 @@ public class SmsNotificationPlugin implements UserNotificationPlugin {
 
     @Override
     public void send(NotificationPluginInstanceView instance, UserNotificationMessage message) {
-        SmsNotificationConfig config = SmsNotificationConfig.fromJson(instance.getAttributes());
+        SmsNotificationConfig config = SmsNotificationConfig.fromJson(instance.attributes());
         SmsProviderSender sender = sendersByProvider.get(config.getProvider());
         if (sender == null) {
             throw NotificationPluginException.invalidConfig(NotificationPluginErrors.INVALID_CONFIG);

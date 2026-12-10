@@ -3,7 +3,7 @@ package com.cu.sso.server.admin.application;
 import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
 import com.cu.sso.application.core.DefaultApplicationPluginRegistry;
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
@@ -14,7 +14,7 @@ import com.cu.sso.permission.PermissionSystemView;
 import com.cu.sso.server.admin.application.schema.ApplicationPluginConfigSchemaCatalog;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.web.error.GlobalExceptionHandler;
-import com.cu.sso.server.application.domain.ApplicationPluginInstance;
+import com.cu.sso.server.application.domain.ApplicationPluginInstanceBo;
 import com.cu.sso.server.application.repository.ApplicationPluginInstanceRepository;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -130,7 +130,7 @@ final class ApplicationAdminTestFixture {
         }
 
         @Override
-        public ApplicationAuthorizeRequest parseAuthorizationRequest(
+        public ParsedAuthorizationRequest parseAuthorizationRequest(
                 ApplicationPluginInstanceView application, Map<String, String> parameters) {
             throw new UnsupportedOperationException();
         }
@@ -144,44 +144,44 @@ final class ApplicationAdminTestFixture {
     static final class InMemoryApplicationPluginInstanceRepository
             implements ApplicationPluginInstanceRepository {
 
-        private final Map<String, ApplicationPluginInstance> byInstanceId = new LinkedHashMap<>();
+        private final Map<String, ApplicationPluginInstanceBo> byInstanceId = new LinkedHashMap<>();
 
         @Override
-        public List<ApplicationPluginInstance> findAllIncludingDisabled() {
+        public List<ApplicationPluginInstanceBo> findAllIncludingDisabled() {
             return byInstanceId.values().stream()
-                    .sorted(Comparator.comparing(ApplicationPluginInstance::getName)
-                            .thenComparing(ApplicationPluginInstance::getApplicationPluginInstanceId))
+                    .sorted(Comparator.comparing(ApplicationPluginInstanceBo::getName)
+                            .thenComparing(ApplicationPluginInstanceBo::getApplicationPluginInstanceId))
                     .toList();
         }
 
         @Override
-        public Optional<ApplicationPluginInstance> findByApplicationPluginInstanceIdIncludingDisabled(
+        public Optional<ApplicationPluginInstanceBo> findByApplicationPluginInstanceIdIncludingDisabled(
                 String applicationPluginInstanceId) {
             return Optional.ofNullable(byInstanceId.get(applicationPluginInstanceId));
         }
 
         @Override
-        public Optional<ApplicationPluginInstance> findByApplicationPluginInstanceId(
+        public Optional<ApplicationPluginInstanceBo> findByApplicationPluginInstanceId(
                 String applicationPluginInstanceId) {
             return Optional.ofNullable(byInstanceId.get(applicationPluginInstanceId))
-                    .filter(ApplicationPluginInstance::isEnabled);
+                    .filter(ApplicationPluginInstanceBo::isEnabled);
         }
 
         @Override
-        public Optional<ApplicationPluginInstance> findByApplicationPluginIdAndKey(
+        public Optional<ApplicationPluginInstanceBo> findByApplicationPluginIdAndKey(
                 String applicationPluginId, String applicationPluginInstanceKey) {
             return byInstanceId.values().stream()
-                    .filter(ApplicationPluginInstance::isEnabled)
+                    .filter(ApplicationPluginInstanceBo::isEnabled)
                     .filter(instance -> instance.getApplicationPluginId().equals(applicationPluginId))
                     .filter(instance -> instance.getApplicationPluginInstanceKey().equals(applicationPluginInstanceKey))
                     .findFirst();
         }
 
         @Override
-        public Optional<ApplicationPluginInstance> findDefault() {
+        public Optional<ApplicationPluginInstanceBo> findDefault() {
             return byInstanceId.values().stream()
-                    .filter(ApplicationPluginInstance::isEnabled)
-                    .filter(ApplicationPluginInstance::isDefault)
+                    .filter(ApplicationPluginInstanceBo::isEnabled)
+                    .filter(ApplicationPluginInstanceBo::isDefault)
                     .findFirst();
         }
 
@@ -199,18 +199,18 @@ final class ApplicationAdminTestFixture {
         }
 
         @Override
-        public void insert(ApplicationPluginInstance instance) {
+        public void insert(ApplicationPluginInstanceBo instance) {
             byInstanceId.put(instance.getApplicationPluginInstanceId(), instance);
         }
 
         @Override
-        public void update(ApplicationPluginInstance instance) {
+        public void update(ApplicationPluginInstanceBo instance) {
             byInstanceId.put(instance.getApplicationPluginInstanceId(), instance);
         }
 
         @Override
         public void updateEnabled(String applicationPluginInstanceId, boolean enabled) {
-            ApplicationPluginInstance instance = byInstanceId.get(applicationPluginInstanceId);
+            ApplicationPluginInstanceBo instance = byInstanceId.get(applicationPluginInstanceId);
             if (instance != null) {
                 instance.setEnabled(enabled);
             }
@@ -225,7 +225,7 @@ final class ApplicationAdminTestFixture {
 
         @Override
         public void updateSystemId(String applicationPluginInstanceId, Long systemId) {
-            ApplicationPluginInstance instance = byInstanceId.get(applicationPluginInstanceId);
+            ApplicationPluginInstanceBo instance = byInstanceId.get(applicationPluginInstanceId);
             if (instance != null) {
                 instance.setSystemId(systemId);
             }
@@ -238,7 +238,7 @@ final class ApplicationAdminTestFixture {
 
         @Override
         public void updateDefault(String applicationPluginInstanceId, boolean defaultApplication) {
-            ApplicationPluginInstance instance = byInstanceId.get(applicationPluginInstanceId);
+            ApplicationPluginInstanceBo instance = byInstanceId.get(applicationPluginInstanceId);
             if (instance != null) {
                 instance.setDefault(defaultApplication);
             }
@@ -249,7 +249,7 @@ final class ApplicationAdminTestFixture {
             byInstanceId.remove(applicationPluginInstanceId);
         }
 
-        List<ApplicationPluginInstance> all() {
+        List<ApplicationPluginInstanceBo> all() {
             return List.copyOf(byInstanceId.values());
         }
     }

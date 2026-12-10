@@ -1,11 +1,11 @@
 package com.cu.sso.server.admin.authentication;
 
-import com.cu.sso.server.admin.authentication.dto.AuthenticationSourceDetail;
-import com.cu.sso.server.admin.authentication.dto.AuthenticationSourceSummary;
-import com.cu.sso.server.admin.authentication.dto.CreateAuthenticationSourceRequest;
-import com.cu.sso.server.admin.authentication.dto.EnableAuthenticationSourceRequest;
-import com.cu.sso.server.admin.authentication.dto.PluginCatalogItem;
-import com.cu.sso.server.admin.authentication.dto.UpdateAuthenticationSourceRequest;
+import com.cu.sso.server.admin.authentication.dto.AuthenticationSourceDetailResp;
+import com.cu.sso.server.admin.authentication.dto.AuthenticationSourceSummaryResp;
+import com.cu.sso.server.admin.authentication.dto.CreateAuthenticationSourceReq;
+import com.cu.sso.server.admin.authentication.dto.EnableAuthenticationSourceReq;
+import com.cu.sso.server.admin.authentication.dto.PluginCatalogItemResp;
+import com.cu.sso.server.admin.authentication.dto.UpdateAuthenticationSourceReq;
 import com.cu.sso.server.web.api.ApiResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,39 +38,39 @@ public class AuthenticationSourceAdminController {
 
     /** 插件目录：返回已加载插件及其 schema 状态。 */
     @GetMapping("/authentication-plugins")
-    public ApiResult<List<PluginCatalogItem>> listPlugins() {
+    public ApiResult<List<PluginCatalogItemResp>> listPlugins() {
         return ApiResult.ok(adminService.listPlugins());
     }
 
     /** 管理列表：包含禁用实例，不返回配置值。 */
     @GetMapping("/authentication-sources")
-    public ApiResult<List<AuthenticationSourceSummary>> listSources() {
+    public ApiResult<List<AuthenticationSourceSummaryResp>> listSources() {
         return ApiResult.ok(adminService.listSources());
     }
 
     /** 创建认证源：宿主字段 + schema 驱动的 configValues。 */
     @PostMapping("/authentication-sources")
-    public ApiResult<AuthenticationSourceDetail> create(@RequestBody CreateAuthenticationSourceRequest request) {
+    public ApiResult<AuthenticationSourceDetailResp> create(@RequestBody CreateAuthenticationSourceReq request) {
         return ApiResult.ok(adminService.create(request));
     }
 
     /** 详情：只返回 schema 声明的非密钥字段值和密钥 configured 状态。 */
     @GetMapping("/authentication-sources/{instanceId}")
-    public ApiResult<AuthenticationSourceDetail> get(@PathVariable String instanceId) {
+    public ApiResult<AuthenticationSourceDetailResp> get(@PathVariable String instanceId) {
         return ApiResult.ok(adminService.getSource(instanceId));
     }
 
     /** 修改认证源：实例 ID/插件 ID 不可变，启用状态走独立端点。 */
     @PutMapping("/authentication-sources/{instanceId}")
-    public ApiResult<AuthenticationSourceDetail> update(@PathVariable String instanceId,
-                                                        @RequestBody UpdateAuthenticationSourceRequest request) {
+    public ApiResult<AuthenticationSourceDetailResp> update(@PathVariable String instanceId,
+                                                        @RequestBody UpdateAuthenticationSourceReq request) {
         return ApiResult.ok(adminService.update(instanceId, request));
     }
 
     /** 启用/禁用：只切换 enabled，不触碰插件配置。 */
     @PatchMapping("/authentication-sources/{instanceId}/enabled")
-    public ApiResult<AuthenticationSourceSummary> setEnabled(@PathVariable String instanceId,
-                                                             @RequestBody EnableAuthenticationSourceRequest request) {
+    public ApiResult<AuthenticationSourceSummaryResp> setEnabled(@PathVariable String instanceId,
+                                                             @RequestBody EnableAuthenticationSourceReq request) {
         return ApiResult.ok(adminService.setEnabled(instanceId, request.enabled()));
     }
 

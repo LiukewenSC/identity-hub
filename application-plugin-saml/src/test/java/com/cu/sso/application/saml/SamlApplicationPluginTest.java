@@ -1,7 +1,7 @@
 package com.cu.sso.application.saml;
 
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
@@ -72,11 +72,11 @@ class SamlApplicationPluginTest {
 
     @Test
     void parsesSpInitiatedRequest() {
-        ApplicationAuthorizeRequest request = plugin.parseAuthorizationRequest(
+        ParsedAuthorizationRequest request = plugin.parseAuthorizationRequest(
                 application, requestParameters("state-1", null));
 
-        assertThat(request.getRedirectUri()).isEqualTo(ACS);
-        assertThat(request.getHttpMethod()).isEqualTo("POST");
+        assertThat(request.redirectUri()).isEqualTo(ACS);
+        assertThat(request.httpMethod()).isEqualTo("POST");
         assertThat(parameter(request, "saml.requestId")).isEqualTo("_request-1");
         assertThat(parameter(request, "saml.acsUrl")).isEqualTo(ACS);
         assertThat(parameter(request, "saml.relayState")).isEqualTo("state-1");
@@ -85,23 +85,23 @@ class SamlApplicationPluginTest {
 
     @Test
     void parsesIdpInitiatedRequest() {
-        ApplicationAuthorizeRequest request = plugin.parseAuthorizationRequest(
+        ParsedAuthorizationRequest request = plugin.parseAuthorizationRequest(
                 application, Map.of("sp", "sp-test", "RelayState", "state-2"));
 
-        assertThat(request.getRedirectUri()).isEqualTo(ACS);
-        assertThat(request.getHttpMethod()).isEqualTo("POST");
+        assertThat(request.redirectUri()).isEqualTo(ACS);
+        assertThat(request.httpMethod()).isEqualTo("POST");
         assertThat(parameter(request, "saml.idpInitiated")).isEqualTo("true");
         assertThat(parameter(request, "saml.relayState")).isEqualTo("state-2");
     }
 
     @Test
     void finishesSpInitiatedAuthorizationWithPostDirective() throws Exception {
-        ApplicationAuthorizeRequest request = plugin.parseAuthorizationRequest(
+        ParsedAuthorizationRequest request = plugin.parseAuthorizationRequest(
                 application, requestParameters("state-1", null));
         CrossSiteRedirectDirective directive = plugin.finishAuthorization(session(request, false));
 
-        assertThat(directive.getAction()).isEqualTo(ACS);
-        assertThat(directive.getMethod()).isEqualTo("POST");
+        assertThat(directive.action()).isEqualTo(ACS);
+        assertThat(directive.method()).isEqualTo("POST");
         String samlResponse = postParameter(directive, "SAMLResponse");
         assertThat(samlResponse).isNotBlank();
         assertThat(postParameter(directive, "RelayState")).isEqualTo("state-1");
@@ -113,7 +113,7 @@ class SamlApplicationPluginTest {
 
     @Test
     void finishesIdpInitiatedAuthorizationWithoutInResponseTo() {
-        ApplicationAuthorizeRequest request = plugin.parseAuthorizationRequest(
+        ParsedAuthorizationRequest request = plugin.parseAuthorizationRequest(
                 application, Map.of("sp", "sp-test"));
         CrossSiteRedirectDirective directive = plugin.finishAuthorization(session(request, true));
 
@@ -124,10 +124,10 @@ class SamlApplicationPluginTest {
 
     @Test
     void rejectsSpInitiatedSessionWithoutRequestId() {
-        ApplicationAuthorizeRequest request = plugin.parseAuthorizationRequest(
+        ParsedAuthorizationRequest request = plugin.parseAuthorizationRequest(
                 application, requestParameters(null, null));
-        List<KeyValue> parameters = request.getParameters().stream()
-                .filter(parameter -> !"saml.requestId".equals(parameter.getKey()))
+        List<KeyValue> parameters = request.parameters().stream()
+                .filter(parameter -> !"saml.requestId".equals(parameter.key()))
                 .toList();
         ApplicationSessionView session = new ApplicationSessionView(
                 application,
@@ -135,9 +135,7 @@ class SamlApplicationPluginTest {
                 1L,
                 "E0001",
                 "session-1",
-                request.getRedirectUri(),
-                request.getHttpMethod(),
-                parameters);
+                new ParsedAuthorizationRequest(request.redirectUri(), request.httpMethod(), parameters));
 
         assertThatThrownBy(() -> plugin.finishAuthorization(session))
                 .isInstanceOf(ApplicationPluginException.class)
@@ -147,7 +145,7 @@ class SamlApplicationPluginTest {
 
     @Test
     void rejectsAcsMismatchAtFinish() {
-        ApplicationAuthorizeRequest request = plugin.parseAuthorizationRequest(
+        ParsedAuthorizationRequest request = plugin.parseAuthorizationRequest(
                 application, requestParameters(null, null));
         ApplicationSessionView session = new ApplicationSessionView(
                 application,
@@ -155,9 +153,7 @@ class SamlApplicationPluginTest {
                 1L,
                 "E0001",
                 "session-1",
-                "http://evil.example.com/acs",
-                "POST",
-                request.getParameters());
+                new ParsedAuthorizationRequest("http://evil.example.com/acs", "POST", request.parameters()));
 
         assertThatThrownBy(() -> plugin.finishAuthorization(session))
                 .isInstanceOf(ApplicationPluginException.class)
@@ -175,7 +171,7 @@ class SamlApplicationPluginTest {
                 new SamlAuthnRequestParser(),
                 new SamlResponseBuilder(keyManager),
                 emptyDirectory);
-        ApplicationAuthorizeRequest request = emptyUserPlugin.parseAuthorizationRequest(
+        ParsedAuthorizationRequest request = emptyUserPlugin.parseAuthorizationRequest(
                 application, requestParameters(null, null));
 
         assertThatThrownBy(() -> emptyUserPlugin.finishAuthorization(session(request, false)))
@@ -197,10 +193,10 @@ class SamlApplicationPluginTest {
         return parameters;
     }
 
-    private ApplicationSessionView session(ApplicationAuthorizeRequest request, boolean idpInitiated) {
-        List<KeyValue> parameters = new ArrayList<>(request.getParameters());
+    private ApplicationSessionView session(ParsedAuthorizationRequest request, boolean idpInitiated) {
+        List<KeyValue> parameters = new ArrayList<>(request.parameters());
         if (idpInitiated) {
-            parameters.removeIf(parameter -> "saml.requestId".equals(parameter.getKey()));
+            parameters.removeIf(parameter -> "saml.requestId".equals(parameter.key()));
         }
         return new ApplicationSessionView(
                 application,
@@ -208,23 +204,21 @@ class SamlApplicationPluginTest {
                 1L,
                 "E0001",
                 "session-1",
-                request.getRedirectUri(),
-                request.getHttpMethod(),
-                parameters);
+                new ParsedAuthorizationRequest(request.redirectUri(), request.httpMethod(), parameters));
     }
 
-    private String parameter(ApplicationAuthorizeRequest request, String key) {
-        return request.getParameters().stream()
-                .filter(parameter -> key.equals(parameter.getKey()))
-                .map(KeyValue::getValue)
+    private String parameter(ParsedAuthorizationRequest request, String key) {
+        return request.parameters().stream()
+                .filter(parameter -> key.equals(parameter.key()))
+                .map(KeyValue::value)
                 .findFirst()
                 .orElse(null);
     }
 
     private String postParameter(CrossSiteRedirectDirective directive, String key) {
-        return directive.getPostParameters().stream()
-                .filter(parameter -> key.equals(parameter.getKey()))
-                .map(KeyValue::getValue)
+        return directive.postParameters().stream()
+                .filter(parameter -> key.equals(parameter.key()))
+                .map(KeyValue::value)
                 .findFirst()
                 .orElse(null);
     }

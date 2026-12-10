@@ -14,7 +14,7 @@ import com.cu.sso.user.directory.UserQuery;
 import com.cu.sso.user.directory.UserSummary;
 import com.cu.sso.user.directory.internal.repository.OrganizationRepository;
 import com.cu.sso.user.directory.internal.repository.UserCreateRow;
-import com.cu.sso.user.directory.internal.repository.UserListCriteria;
+import com.cu.sso.user.directory.internal.repository.UserListQuery;
 import com.cu.sso.user.directory.internal.repository.UserManagementRepository;
 import com.cu.sso.user.directory.internal.repository.UserProfileUpdate;
 import com.cu.sso.user.directory.internal.repository.UserStatus;
@@ -84,7 +84,7 @@ public final class DefaultUserManagement implements UserManagement {
         Integer enabled = normalized.enabled() == null ? null : (normalized.enabled() ? 1 : 0);
         Integer locked = normalized.locked() == null ? null : (normalized.locked() ? 1 : 0);
         int archived = Boolean.TRUE.equals(normalized.archived()) ? 1 : 0;
-        UserListCriteria criteria = new UserListCriteria(
+        UserListQuery criteria = new UserListQuery(
                 keyword == null ? null : "%" + keyword + "%",
                 deptIds,
                 Boolean.TRUE.equals(normalized.primaryOnly()),

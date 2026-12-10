@@ -79,7 +79,7 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
 
     @Override
     public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
-        SamlPluginConfig config = SamlPluginConfig.fromJson(instanceView.getAttributes());
+        SamlPluginConfig config = SamlPluginConfig.fromJson(instanceView.attributes());
         SamlAuthContext context = contextService.createContext(traceId, traceTtlSeconds);
         contextStore.save(context);
         return requestBuilder.build(config, context);
@@ -95,13 +95,13 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
     public AuthResult evaluateCallback(RedirectCallbackRequest request, AuthTraceView trace) {
         String relayState = requireBrowserBoundRelayState(request);
         SamlAuthContext context = findContext(relayState);
-        if (!context.getTraceId().equals(trace.getTraceId())) {
+        if (!context.getTraceId().equals(trace.traceId())) {
             throw invalidState();
         }
 
-        AuthenticationPluginInstanceView instanceView = request.getAuthenticationPluginInstanceView();
-        SamlPluginConfig config = SamlPluginConfig.fromJson(instanceView.getAttributes());
-        String samlResponse = request.getParameters().get("SAMLResponse");
+        AuthenticationPluginInstanceView instanceView = request.authenticationPluginInstanceView();
+        SamlPluginConfig config = SamlPluginConfig.fromJson(instanceView.attributes());
+        String samlResponse = request.parameters().get("SAMLResponse");
         if (samlResponse == null || samlResponse.isBlank()) {
             throw invalidResponse();
         }
@@ -115,7 +115,7 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
                 instanceView, nameId, externalIdentityResolver);
         String displayName = identityExtractor.extractAttribute(assertion, config.getDisplayNameAttribute());
         if (displayName == null || displayName.isBlank()) {
-            displayName = principal.getDisplayName();
+            displayName = principal.displayName();
         }
 
         // 上下文一次性消费：缓存 getAndDelete 原子完成，不依赖数据库事务回滚。
@@ -123,10 +123,8 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
             throw invalidState();
         }
 
-        AuthResult result = AuthResult.success(principal.getUsername(), principal.getUserId(),
-                principal.getEmployeeNo(), displayName);
-        result.setExternalSubject(nameId);
-        return result;
+        return AuthResult.success(principal.username(), principal.userId(),
+                principal.employeeNo(), displayName, nameId);
     }
 
     @Override
@@ -145,9 +143,9 @@ public class SamlPlugin implements RedirectAuthenticationPlugin {
     }
 
     private String requireBrowserBoundRelayState(RedirectCallbackRequest request) {
-        String relayState = request.getParameters().get("RelayState");
+        String relayState = request.parameters().get("RelayState");
         if (relayState == null || relayState.isBlank()
-                || !relayState.equals(request.getCookies().get(CALLBACK_COOKIE_NAME))) {
+                || !relayState.equals(request.cookies().get(CALLBACK_COOKIE_NAME))) {
             throw invalidState();
         }
         return relayState;

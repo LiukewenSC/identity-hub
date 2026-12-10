@@ -2,7 +2,7 @@ package com.cu.sso.server.application.repository;
 
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.cu.sso.server.application.repository.mybatis.entity.PluginStateEntity;
+import com.cu.sso.server.application.entity.PluginStateEntity;
 import com.cu.sso.server.application.repository.mybatis.mapper.PluginStateMapper;
 import java.time.Instant;
 import java.util.Optional;

@@ -34,7 +34,7 @@ public class SamlApplicationConfigParser {
      */
     public SamlApplicationConfig parse(ApplicationPluginInstanceView application) {
         try {
-            JsonNode root = objectMapper.readTree(application.getAttributes());
+            JsonNode root = objectMapper.readTree(application.attributes());
             if (root == null || !root.isObject()) {
                 throw invalidConfig();
             }

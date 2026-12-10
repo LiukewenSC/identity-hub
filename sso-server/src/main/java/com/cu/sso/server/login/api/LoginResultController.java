@@ -1,6 +1,6 @@
 package com.cu.sso.server.login.api;
 
-import com.cu.sso.server.login.service.FetchResultResponse;
+import com.cu.sso.server.login.api.dto.FetchResultResp;
 import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.web.api.ApiResult;
 import com.cu.sso.server.login.domain.LoginStage;
@@ -37,7 +37,7 @@ public class LoginResultController {
      * @throws BusinessException 登录态尚未完成或已被消费时抛出
      */
     @PostMapping("/fetch_result")
-    public ApiResult<FetchResultResponse> fetchResult(
+    public ApiResult<FetchResultResp> fetchResult(
             @LoginStateParam LoginStateContext context,
             HttpServletRequest request, HttpServletResponse response) {
         // 控制器先做阶段防御，服务层仍会重复校验，保证其他调用入口也不能提前消费结果。

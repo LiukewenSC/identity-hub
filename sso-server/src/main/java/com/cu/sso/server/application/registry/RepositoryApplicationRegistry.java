@@ -2,7 +2,7 @@ package com.cu.sso.server.application.registry;
 
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
-import com.cu.sso.server.application.domain.ApplicationPluginInstance;
+import com.cu.sso.server.application.domain.ApplicationPluginInstanceBo;
 import com.cu.sso.server.application.repository.ApplicationPluginInstanceRepository;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
@@ -53,7 +53,7 @@ public class RepositoryApplicationRegistry implements ApplicationRegistry {
     }
 
     /** 把宿主实体映射为插件侧只读视图。 */
-    private ApplicationPluginInstanceView toView(ApplicationPluginInstance instance) {
+    private ApplicationPluginInstanceView toView(ApplicationPluginInstanceBo instance) {
         return new ApplicationPluginInstanceView(
                 instance.getApplicationPluginInstanceId(),
                 instance.getApplicationPluginInstanceKey(),

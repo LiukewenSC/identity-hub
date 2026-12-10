@@ -3,7 +3,7 @@ package com.cu.sso.server.authentication.service;
 import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.server.error.BusinessException;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.user.directory.UserDirectory;
 import com.cu.sso.user.directory.UserView;
@@ -89,8 +89,8 @@ class LocalUserResolverTest {
         return new UserView(id, employeeNo, username, username, null, null, true, false, false);
     }
 
-    private AuthenticationPluginInstance instance(String id, String userFieldMapping) {
-        AuthenticationPluginInstance instance = new AuthenticationPluginInstance();
+    private AuthenticationPluginInstanceBo instance(String id, String userFieldMapping) {
+        AuthenticationPluginInstanceBo instance = new AuthenticationPluginInstanceBo();
         instance.setAuthenticationPluginInstanceId(id);
         instance.setUserFieldMapping(userFieldMapping);
         return instance;

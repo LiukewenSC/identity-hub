@@ -70,14 +70,14 @@ public class OidcTokenService {
         ApplicationUserView user = applicationUserDirectory.findByUserId(userId)
                 .orElseThrow(() -> new OAuth2EndpointException("invalid_grant", "User not found", 400));
         Map<String, Object> extraClaims = new LinkedHashMap<>();
-        extraClaims.put("preferred_username", user.getUsername());
-        extraClaims.put("employee_no", user.getEmployeeNo());
-        extraClaims.put("dept_code", user.getPrimaryDeptCode());
-        extraClaims.put("dept_codes", user.getDeptCodes());
+        extraClaims.put("preferred_username", user.username());
+        extraClaims.put("employee_no", user.employeeNo());
+        extraClaims.put("dept_code", user.primaryDeptCode());
+        extraClaims.put("dept_codes", user.deptCodes());
 
         // 4. 用 RS256 签发 id_token，iss/aud/sub/nonce 必须与 SP 请求一致。
         String idToken = keyManager.signIdToken(
-                issuer, user.getEmployeeNo(), clientId, nonce, idTokenTtlSeconds, extraClaims);
+                issuer, user.employeeNo(), clientId, nonce, idTokenTtlSeconds, extraClaims);
 
         return new TokenResult(
                 result.accessToken().getToken(),

@@ -5,7 +5,7 @@ import com.cu.sso.plugin.core.host.ExternalIdentityResolver;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.server.error.BusinessException;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.repository.AuthenticationPluginInstanceRepository;
 import com.cu.sso.user.directory.UserDirectory;
 import com.cu.sso.user.directory.UserView;
@@ -38,8 +38,8 @@ public class LocalUserResolver implements ExternalIdentityResolver {
     /** 按实例配置的映射字段解析本地账号，只返回插件可见的身份引用。 */
     @Override
     public Optional<AuthenticatedPrincipal> resolve(AuthenticationPluginInstanceView instanceView, String externalSubject) {
-        AuthenticationPluginInstance auth = instanceRepository
-                .findByAuthenticationPluginInstanceId(instanceView.getAuthenticationPluginInstanceId())
+        AuthenticationPluginInstanceBo auth = instanceRepository
+                .findByAuthenticationPluginInstanceId(instanceView.authenticationPluginInstanceId())
                 .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND));
         return find(externalSubject, auth.getUserFieldMapping())
                 .map(account -> new AuthenticatedPrincipal(

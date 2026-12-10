@@ -1,17 +1,17 @@
 package com.cu.sso.server.admin.notification;
 
-import com.cu.sso.server.admin.notification.dto.CreateNotificationSourceRequest;
-import com.cu.sso.server.admin.notification.dto.EnableNotificationSourceRequest;
-import com.cu.sso.server.admin.notification.dto.NotificationPluginCatalogItem;
-import com.cu.sso.server.admin.notification.dto.NotificationSettingsView;
-import com.cu.sso.server.admin.notification.dto.NotificationSourceDetail;
-import com.cu.sso.server.admin.notification.dto.NotificationSourceSummary;
-import com.cu.sso.server.admin.notification.dto.SetDefaultSystemNotificationPluginRequest;
-import com.cu.sso.server.admin.notification.dto.SetDefaultUserNotificationPluginRequest;
-import com.cu.sso.server.admin.notification.dto.TestNotificationRequest;
-import com.cu.sso.server.admin.notification.dto.UpdateNotificationSourceRequest;
+import com.cu.sso.server.admin.notification.dto.CreateNotificationSourceReq;
+import com.cu.sso.server.admin.notification.dto.EnableNotificationSourceReq;
+import com.cu.sso.server.admin.notification.dto.NotificationPluginCatalogItemResp;
+import com.cu.sso.server.admin.notification.dto.NotificationSettingsResp;
+import com.cu.sso.server.admin.notification.dto.NotificationSourceDetailResp;
+import com.cu.sso.server.admin.notification.dto.NotificationSourceSummaryResp;
+import com.cu.sso.server.admin.notification.dto.SetDefaultSystemNotificationPluginReq;
+import com.cu.sso.server.admin.notification.dto.SetDefaultUserNotificationPluginReq;
+import com.cu.sso.server.admin.notification.dto.TestNotificationReq;
+import com.cu.sso.server.admin.notification.dto.UpdateNotificationSourceReq;
 import com.cu.sso.server.web.api.ApiResult;
-import com.cu.sso.server.notification.service.NotificationSendResult;
+import com.cu.sso.server.admin.notification.dto.NotificationSendResp;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -47,7 +47,7 @@ public class NotificationSourceAdminController {
      * @return 插件目录
      */
     @GetMapping("/notification-plugins")
-    public ApiResult<List<NotificationPluginCatalogItem>> listPlugins() {
+    public ApiResult<List<NotificationPluginCatalogItemResp>> listPlugins() {
         return ApiResult.ok(adminService.listPlugins());
     }
 
@@ -57,7 +57,7 @@ public class NotificationSourceAdminController {
      * @return 通知源列表
      */
     @GetMapping("/notification-sources")
-    public ApiResult<List<NotificationSourceSummary>> listSources() {
+    public ApiResult<List<NotificationSourceSummaryResp>> listSources() {
         return ApiResult.ok(adminService.listSources());
     }
 
@@ -68,7 +68,7 @@ public class NotificationSourceAdminController {
      * @return 创建后的详情
      */
     @PostMapping("/notification-sources")
-    public ApiResult<NotificationSourceDetail> create(@RequestBody CreateNotificationSourceRequest request) {
+    public ApiResult<NotificationSourceDetailResp> create(@RequestBody CreateNotificationSourceReq request) {
         return ApiResult.ok(adminService.create(request));
     }
 
@@ -79,7 +79,7 @@ public class NotificationSourceAdminController {
      * @return 字段级配置视图
      */
     @GetMapping("/notification-sources/{instanceId}")
-    public ApiResult<NotificationSourceDetail> get(@PathVariable String instanceId) {
+    public ApiResult<NotificationSourceDetailResp> get(@PathVariable String instanceId) {
         return ApiResult.ok(adminService.getSource(instanceId));
     }
 
@@ -91,9 +91,9 @@ public class NotificationSourceAdminController {
      * @return 修改后的详情
      */
     @PutMapping("/notification-sources/{instanceId}")
-    public ApiResult<NotificationSourceDetail> update(
+    public ApiResult<NotificationSourceDetailResp> update(
             @PathVariable String instanceId,
-            @RequestBody UpdateNotificationSourceRequest request) {
+            @RequestBody UpdateNotificationSourceReq request) {
         return ApiResult.ok(adminService.update(instanceId, request));
     }
 
@@ -105,9 +105,9 @@ public class NotificationSourceAdminController {
      * @return 更新后的摘要
      */
     @PatchMapping("/notification-sources/{instanceId}/enabled")
-    public ApiResult<NotificationSourceSummary> setEnabled(
+    public ApiResult<NotificationSourceSummaryResp> setEnabled(
             @PathVariable String instanceId,
-            @RequestBody EnableNotificationSourceRequest request) {
+            @RequestBody EnableNotificationSourceReq request) {
         return ApiResult.ok(adminService.setEnabled(instanceId, request.enabled()));
     }
 
@@ -129,7 +129,7 @@ public class NotificationSourceAdminController {
      * @return 默认通知插件设置
      */
     @GetMapping("/notification-settings")
-    public ApiResult<NotificationSettingsView> getSettings() {
+    public ApiResult<NotificationSettingsResp> getSettings() {
         return ApiResult.ok(adminService.getSettings());
     }
 
@@ -140,8 +140,8 @@ public class NotificationSourceAdminController {
      * @return 更新后的设置
      */
     @PutMapping("/notification-settings/default-user-plugin")
-    public ApiResult<NotificationSettingsView> setDefaultUserPlugin(
-            @RequestBody SetDefaultUserNotificationPluginRequest request) {
+    public ApiResult<NotificationSettingsResp> setDefaultUserPlugin(
+            @RequestBody SetDefaultUserNotificationPluginReq request) {
         return ApiResult.ok(adminService.setDefaultUserPlugin(request));
     }
 
@@ -152,8 +152,8 @@ public class NotificationSourceAdminController {
      * @return 更新后的设置
      */
     @PutMapping("/notification-settings/default-system-plugin")
-    public ApiResult<NotificationSettingsView> setDefaultSystemPlugin(
-            @RequestBody SetDefaultSystemNotificationPluginRequest request) {
+    public ApiResult<NotificationSettingsResp> setDefaultSystemPlugin(
+            @RequestBody SetDefaultSystemNotificationPluginReq request) {
         return ApiResult.ok(adminService.setDefaultSystemPlugin(request));
     }
 
@@ -165,9 +165,9 @@ public class NotificationSourceAdminController {
      * @return 实际使用的插件与实例
      */
     @PostMapping("/notification-sources/{instanceId}/test")
-    public ApiResult<NotificationSendResult> testSend(
+    public ApiResult<NotificationSendResp> testSend(
             @PathVariable String instanceId,
-            @RequestBody TestNotificationRequest request) {
+            @RequestBody TestNotificationReq request) {
         return ApiResult.ok(adminService.testSend(instanceId, request));
     }
 }

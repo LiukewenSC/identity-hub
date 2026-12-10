@@ -91,13 +91,11 @@ class OidcPluginTest {
         AuthResult result = plugin.evaluateCallback(
                 request(Map.of("state", "state-1", "code", "code-1")), traceView());
 
-        assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getUserId()).isEqualTo(1L);
-        assertThat(result.getEmployeeNo()).isEqualTo("E0001");
-        assertThat(result.getExternalSubject()).isEqualTo("admin");
+        assertThat(result.principal().username()).isEqualTo("admin");
+        assertThat(result.principal().userId()).isEqualTo(1L);
+        assertThat(result.principal().employeeNo()).isEqualTo("E0001");
+        assertThat(result.externalSubject()).isEqualTo("admin");
         // traceId 与 loginStateId 由宿主回填，插件不再回显。
-        assertThat(result.getTraceId()).isNull();
-        assertThat(result.getLoginStateId()).isNull();
         verify(contextStore).consumeByState("state-1");
     }
 

@@ -1,15 +1,15 @@
 package com.cu.sso.server.admin.user;
 
-import com.cu.sso.server.admin.user.dto.ArchiveUserRequest;
-import com.cu.sso.server.admin.user.dto.CreateUserRequest;
-import com.cu.sso.server.admin.user.dto.CredentialEnabledRequest;
-import com.cu.sso.server.admin.user.dto.EnableUserRequest;
-import com.cu.sso.server.admin.user.dto.LockUserRequest;
-import com.cu.sso.server.admin.user.dto.ResetPasswordRequest;
-import com.cu.sso.server.admin.user.dto.UpdateUserRequest;
+import com.cu.sso.server.admin.user.dto.ArchiveUserReq;
+import com.cu.sso.server.admin.user.dto.CreateUserReq;
+import com.cu.sso.server.admin.user.dto.CredentialEnabledReq;
+import com.cu.sso.server.admin.user.dto.EnableUserReq;
+import com.cu.sso.server.admin.user.dto.LockUserReq;
+import com.cu.sso.server.admin.user.dto.ResetPasswordReq;
+import com.cu.sso.server.admin.user.dto.UpdateUserReq;
+import com.cu.sso.server.admin.user.dto.UserDetailResp;
+import com.cu.sso.server.admin.user.dto.UserPageResp;
 import com.cu.sso.server.web.api.ApiResult;
-import com.cu.sso.user.directory.UserDetail;
-import com.cu.sso.user.directory.UserPage;
 import com.cu.sso.user.directory.UserQuery;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -40,7 +40,7 @@ public class UserAdminController {
 
     /** 分页查询用户；默认排除已归档用户。 */
     @GetMapping("/users")
-    public ApiResult<UserPage> list(@RequestParam(required = false) String keyword,
+    public ApiResult<UserPageResp> list(@RequestParam(required = false) String keyword,
                                     @RequestParam(required = false) Long deptId,
                                     @RequestParam(defaultValue = "true") boolean includeDescendants,
                                     @RequestParam(required = false) Boolean primaryOnly,
@@ -55,43 +55,43 @@ public class UserAdminController {
 
     /** 查询用户详情，包含部门关系和凭据状态。 */
     @GetMapping("/users/{id}")
-    public ApiResult<UserDetail> get(@PathVariable long id) {
+    public ApiResult<UserDetailResp> get(@PathVariable long id) {
         return ApiResult.ok(adminService.get(id));
     }
 
     /** 创建用户；初始密码可选。 */
     @PostMapping("/users")
-    public ApiResult<UserDetail> create(@RequestBody CreateUserRequest request) {
+    public ApiResult<UserDetailResp> create(@RequestBody CreateUserReq request) {
         return ApiResult.ok(adminService.create(request));
     }
 
     /** 修改用户资料和部门关系；工号不可修改。 */
     @PutMapping("/users/{id}")
-    public ApiResult<UserDetail> update(@PathVariable long id, @RequestBody UpdateUserRequest request) {
+    public ApiResult<UserDetailResp> update(@PathVariable long id, @RequestBody UpdateUserReq request) {
         return ApiResult.ok(adminService.update(id, request));
     }
 
     /** 启用或禁用用户；禁用会立即删除已有登录会话。 */
     @PatchMapping("/users/{id}/enabled")
-    public ApiResult<UserDetail> setEnabled(@PathVariable long id, @RequestBody EnableUserRequest request) {
+    public ApiResult<UserDetailResp> setEnabled(@PathVariable long id, @RequestBody EnableUserReq request) {
         return ApiResult.ok(adminService.setEnabled(id, request.enabled()));
     }
 
     /** 锁定或解锁用户；锁定会立即删除已有登录会话。 */
     @PatchMapping("/users/{id}/locked")
-    public ApiResult<UserDetail> setLocked(@PathVariable long id, @RequestBody LockUserRequest request) {
+    public ApiResult<UserDetailResp> setLocked(@PathVariable long id, @RequestBody LockUserReq request) {
         return ApiResult.ok(adminService.setLocked(id, request.locked()));
     }
 
     /** 归档或恢复用户；归档会立即删除已有登录会话。 */
     @PatchMapping("/users/{id}/archived")
-    public ApiResult<UserDetail> setArchived(@PathVariable long id, @RequestBody ArchiveUserRequest request) {
+    public ApiResult<UserDetailResp> setArchived(@PathVariable long id, @RequestBody ArchiveUserReq request) {
         return ApiResult.ok(adminService.setArchived(id, request.archived()));
     }
 
     /** 重置密码；只保存哈希，不回显密码。 */
     @PutMapping("/users/{id}/password")
-    public ApiResult<Void> resetPassword(@PathVariable long id, @RequestBody ResetPasswordRequest request) {
+    public ApiResult<Void> resetPassword(@PathVariable long id, @RequestBody ResetPasswordReq request) {
         adminService.resetPassword(id, request.password());
         return ApiResult.ok();
     }
@@ -99,7 +99,7 @@ public class UserAdminController {
     /** 启用或停用密码凭据；不影响邮箱、短信和外部认证。 */
     @PatchMapping("/users/{id}/credential-enabled")
     public ApiResult<Void> setCredentialEnabled(@PathVariable long id,
-                                                @RequestBody CredentialEnabledRequest request) {
+                                                @RequestBody CredentialEnabledReq request) {
         adminService.setCredentialEnabled(id, request.enabled());
         return ApiResult.ok();
     }

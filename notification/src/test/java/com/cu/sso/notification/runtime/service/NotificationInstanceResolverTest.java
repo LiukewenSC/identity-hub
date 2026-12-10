@@ -1,7 +1,7 @@
 package com.cu.sso.notification.runtime.service;
 
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
-import com.cu.sso.notification.runtime.domain.NotificationPluginInstance;
+import com.cu.sso.notification.runtime.domain.NotificationPluginInstanceBo;
 import com.cu.sso.notification.runtime.repository.NotificationPluginInstanceRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -32,10 +32,10 @@ class NotificationInstanceResolverTest {
 
         NotificationPluginInstanceView view = resolver.findEnabled("system_notify_email").orElseThrow();
 
-        assertThat(view.getNotificationPluginInstanceId()).isEqualTo("email-primary");
-        assertThat(view.getNotificationPluginId()).isEqualTo("system_notify_email");
-        assertThat(view.getName()).isEqualTo("Email Primary");
-        assertThat(view.getAttributes()).contains("smtpHost");
+        assertThat(view.notificationPluginInstanceId()).isEqualTo("email-primary");
+        assertThat(view.notificationPluginId()).isEqualTo("system_notify_email");
+        assertThat(view.name()).isEqualTo("Email Primary");
+        assertThat(view.attributes()).contains("smtpHost");
     }
 
     @Test
@@ -45,8 +45,8 @@ class NotificationInstanceResolverTest {
         assertThat(resolver.findEnabled("missing")).isEmpty();
     }
 
-    private NotificationPluginInstance instance(String instanceId, String pluginId) {
-        NotificationPluginInstance instance = new NotificationPluginInstance();
+    private NotificationPluginInstanceBo instance(String instanceId, String pluginId) {
+        NotificationPluginInstanceBo instance = new NotificationPluginInstanceBo();
         instance.setNotificationPluginInstanceId(instanceId);
         instance.setNotificationPluginId(pluginId);
         instance.setName("Email Primary");

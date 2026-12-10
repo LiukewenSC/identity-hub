@@ -1,6 +1,6 @@
 package com.cu.sso.server.application.repository;
 
-import com.cu.sso.server.application.domain.ApplicationPluginInstance;
+import com.cu.sso.server.application.domain.ApplicationPluginInstanceBo;
 import com.cu.sso.test.support.MybatisTestSupport;
 import com.cu.sso.server.application.repository.mybatis.mapper.ApplicationPluginInstanceMapper;
 import org.junit.jupiter.api.Test;
@@ -30,7 +30,7 @@ class MybatisApplicationPluginInstanceRepositoryTest {
         MybatisApplicationPluginInstanceRepository repository = repository();
 
         assertThat(repository.findAllIncludingDisabled())
-                .extracting(ApplicationPluginInstance::getApplicationPluginInstanceId)
+                .extracting(ApplicationPluginInstanceBo::getApplicationPluginInstanceId)
                 .containsExactly("demo-app", "demo-app-b", "identity-hub-oauth2-demo",
                         "identity-hub-oidc-demo", "identity-hub-saml-demo");
 
@@ -80,20 +80,20 @@ class MybatisApplicationPluginInstanceRepositoryTest {
         repository.updateDefault("demo-app-b", true);
         assertThat(repository.findDefault()).isPresent()
                 .get()
-                .extracting(ApplicationPluginInstance::getApplicationPluginInstanceId)
+                .extracting(ApplicationPluginInstanceBo::getApplicationPluginInstanceId)
                 .isEqualTo("demo-app-b");
     }
 
     @Test
     void updatesNameAndAttributesWithoutChangingIdentityOrKey() {
         MybatisApplicationPluginInstanceRepository repository = repository();
-        ApplicationPluginInstance instance = repository.findByApplicationPluginInstanceId("demo-app").orElseThrow();
+        ApplicationPluginInstanceBo instance = repository.findByApplicationPluginInstanceId("demo-app").orElseThrow();
 
         instance.setName("Renamed Application");
         instance.setApplicationPluginAttributes("{\"clientSecret\":\"new-secret\"}");
         repository.update(instance);
 
-        ApplicationPluginInstance updated = repository.findByApplicationPluginInstanceId("demo-app").orElseThrow();
+        ApplicationPluginInstanceBo updated = repository.findByApplicationPluginInstanceId("demo-app").orElseThrow();
         assertThat(updated.getName()).isEqualTo("Renamed Application");
         assertThat(updated.getApplicationPluginAttributes()).contains("new-secret");
         assertThat(updated.getApplicationPluginInstanceKey()).isEqualTo("demo_app");
@@ -121,8 +121,8 @@ class MybatisApplicationPluginInstanceRepositoryTest {
         }
     }
 
-    private ApplicationPluginInstance instance(String instanceId, String pluginId, String key, boolean isDefault) {
-        ApplicationPluginInstance instance = new ApplicationPluginInstance();
+    private ApplicationPluginInstanceBo instance(String instanceId, String pluginId, String key, boolean isDefault) {
+        ApplicationPluginInstanceBo instance = new ApplicationPluginInstanceBo();
         instance.setApplicationPluginInstanceId(instanceId);
         instance.setApplicationPluginId(pluginId);
         instance.setApplicationPluginInstanceKey(key);

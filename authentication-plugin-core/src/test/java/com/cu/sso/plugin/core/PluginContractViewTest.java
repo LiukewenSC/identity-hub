@@ -4,7 +4,8 @@ import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticatedPrincipal;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -13,7 +14,6 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -53,17 +53,33 @@ class PluginContractViewTest {
     }
 
     @Test
-    void verificationCodeRequestCarriesOnlyChallengeInputs() {
+    void sendVerificationCodeRequestCarriesOnlyDestination() {
         AuthenticationPluginInstanceView instance = new AuthenticationPluginInstanceView(
                 "email-code", "system_plugin_email_code", "Email Login", "{}");
-        VerificationCodeRequest request = new VerificationCodeRequest(instance, "user@example.com", null);
+        SendVerificationCodeRequest request = new SendVerificationCodeRequest(instance, "user@example.com");
+
+        assertEquals(Set.of("authenticationPluginInstanceView", "destination"),
+                accessorNames(SendVerificationCodeRequest.class));
+        assertEquals(instance, request.authenticationPluginInstanceView());
+        assertEquals("user@example.com", request.destination());
+        assertReadonly(SendVerificationCodeRequest.class);
+    }
+
+    @Test
+    void verifyVerificationCodeRequestRequiresCode() {
+        AuthenticationPluginInstanceView instance = new AuthenticationPluginInstanceView(
+                "email-code", "system_plugin_email_code", "Email Login", "{}");
+        VerifyVerificationCodeRequest request =
+                new VerifyVerificationCodeRequest(instance, "user@example.com", "123456");
 
         assertEquals(Set.of("authenticationPluginInstanceView", "destination", "code"),
-                accessorNames(VerificationCodeRequest.class));
-        assertEquals(instance, request.getAuthenticationPluginInstanceView());
-        assertEquals("user@example.com", request.getDestination());
-        assertNull(request.getCode());
-        assertReadonly(VerificationCodeRequest.class);
+                accessorNames(VerifyVerificationCodeRequest.class));
+        assertEquals(instance, request.authenticationPluginInstanceView());
+        assertEquals("user@example.com", request.destination());
+        assertEquals("123456", request.code());
+        assertReadonly(VerifyVerificationCodeRequest.class);
+        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class,
+                () -> new VerifyVerificationCodeRequest(instance, "user@example.com", null));
     }
 
     /** 视图不得有 setter：插件改动作废后仍以为已落库，是最难排查的一类缺陷。 */
@@ -73,12 +89,18 @@ class PluginContractViewTest {
                 () -> type.getSimpleName() + " 不应暴露 setter");
     }
 
-    /** 取值方法对应的属性名集合，用于钉住跨边界字段清单。 */
+    /** 取值属性名集合（record 组件或 getter 均可），用于钉住跨边界字段清单。 */
     private Set<String> accessorNames(Class<?> type) {
-        return declaredNames(type).stream()
-                .filter(name -> name.startsWith("get"))
+        java.util.HashSet<String> names = new java.util.HashSet<>();
+        if (type.isRecord()) {
+            Arrays.stream(type.getRecordComponents())
+                    .forEach(component -> names.add(component.getName()));
+        }
+        declaredNames(type).stream()
+                .filter(name -> name.startsWith("get") && name.length() > 3)
                 .map(name -> Character.toLowerCase(name.charAt(3)) + name.substring(4))
-                .collect(Collectors.toSet());
+                .forEach(names::add);
+        return names;
     }
 
     private Set<String> declaredNames(Class<?> type) {

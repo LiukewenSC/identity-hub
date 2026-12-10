@@ -1,6 +1,6 @@
 package com.cu.sso.server.admin.authentication;
 
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -223,7 +223,7 @@ class AuthenticationSourceAdminControllerTest {
     @Test
     void detailHidesAndUpdatePreservesUnknownStoredKeys() throws Exception {
         createDefaultSource();
-        AuthenticationPluginInstance stored = repository.findByAuthenticationPluginInstanceId("corp-oidc").orElseThrow();
+        AuthenticationPluginInstanceBo stored = repository.findByAuthenticationPluginInstanceId("corp-oidc").orElseThrow();
         Map<String, Object> attributes = new LinkedHashMap<>(AdminTestFixture.oidcConfig("secret-1"));
         attributes.put("legacy", "keep");
         stored.setAuthPluginAttributes(AdminTestFixture.MAPPER.writeValueAsString(attributes));

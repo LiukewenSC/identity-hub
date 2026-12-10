@@ -1,6 +1,6 @@
 package com.cu.sso.server.authentication.repository;
 
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.test.support.MybatisTestSupport;
 import com.cu.sso.server.authentication.repository.mybatis.mapper.AuthenticationPluginInstanceMapper;
 import org.junit.jupiter.api.Test;
@@ -26,8 +26,8 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
     void readsAuthenticationPluginInstances() {
         MybatisAuthenticationPluginInstanceRepository repository = repository();
 
-        AuthenticationPluginInstance password = repository.findByAuthenticationPluginInstanceId("password").orElseThrow();
-        AuthenticationPluginInstance oidc = repository.findByAuthenticationPluginInstanceId("oidc").orElseThrow();
+        AuthenticationPluginInstanceBo password = repository.findByAuthenticationPluginInstanceId("password").orElseThrow();
+        AuthenticationPluginInstanceBo oidc = repository.findByAuthenticationPluginInstanceId("oidc").orElseThrow();
 
         assertThat(password.getAuthenticationPluginId()).isEqualTo("system_plugin_password");
         assertThat(password.getAuthPluginAttributes()).isEqualTo("{}");
@@ -35,7 +35,7 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
         assertThat(oidc.getAuthenticationPluginId()).isEqualTo("system_plugin_oidc");
         assertThat(oidc.getAuthPluginAttributes()).contains("instance-a-client");
         assertThat(oidc.getUserFieldMapping()).isEqualTo("username");
-        assertThat(repository.findAll()).extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
+        assertThat(repository.findAll()).extracting(AuthenticationPluginInstanceBo::getAuthenticationPluginInstanceId)
                 .containsExactly("password", "oidc", "email-code", "saml", "sms-code");
     }
 
@@ -55,10 +55,10 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
 
         repository.updateEnabled("password", false);
 
-        assertThat(repository.findAll()).extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
+        assertThat(repository.findAll()).extracting(AuthenticationPluginInstanceBo::getAuthenticationPluginInstanceId)
                 .containsExactly("oidc", "email-code", "saml", "sms-code");
         assertThat(repository.findAllIncludingDisabled())
-                .extracting(AuthenticationPluginInstance::getAuthenticationPluginInstanceId)
+                .extracting(AuthenticationPluginInstanceBo::getAuthenticationPluginInstanceId)
                 .containsExactly("password", "oidc", "email-code", "saml", "sms-code");
         assertThat(repository.findByAuthenticationPluginInstanceId("password").orElseThrow().isEnabled()).isFalse();
     }
@@ -67,7 +67,7 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
     void insertsUpdatesDeletesAndReusesBusinessId() {
         MybatisAuthenticationPluginInstanceRepository repository = repository();
 
-        AuthenticationPluginInstance created = new AuthenticationPluginInstance();
+        AuthenticationPluginInstanceBo created = new AuthenticationPluginInstanceBo();
         created.setAuthenticationPluginInstanceId("custom");
         created.setAuthenticationPluginId("system_plugin_password");
         created.setName("Custom Login");
@@ -91,7 +91,7 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
         created.setUserFieldMapping("phone");
         repository.update(created);
 
-        AuthenticationPluginInstance updated = repository.findByAuthenticationPluginInstanceId("custom").orElseThrow();
+        AuthenticationPluginInstanceBo updated = repository.findByAuthenticationPluginInstanceId("custom").orElseThrow();
         assertThat(updated.getName()).isEqualTo("Custom Login Updated");
         assertThat(updated.getSecurityLevel()).isEqualTo(4);
         assertThat(updated.isEnabled()).isFalse();

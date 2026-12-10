@@ -1,11 +1,11 @@
 package com.cu.sso.server.admin.department;
 
-import com.cu.sso.server.admin.department.dto.CreateDepartmentRequest;
-import com.cu.sso.server.admin.department.dto.UpdateDepartmentRequest;
+import com.cu.sso.server.admin.department.dto.CreateDepartmentReq;
+import com.cu.sso.server.admin.department.dto.DepartmentDetailResp;
+import com.cu.sso.server.admin.department.dto.DepartmentNodeResp;
+import com.cu.sso.server.admin.department.dto.DepartmentSummaryResp;
+import com.cu.sso.server.admin.department.dto.UpdateDepartmentReq;
 import com.cu.sso.server.web.api.ApiResult;
-import com.cu.sso.user.directory.DepartmentDetail;
-import com.cu.sso.user.directory.DepartmentNode;
-import com.cu.sso.user.directory.DepartmentSummary;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -37,40 +37,40 @@ public class DepartmentAdminController {
 
     /** 查询部门树；默认排除已归档部门。 */
     @GetMapping("/departments/tree")
-    public ApiResult<List<DepartmentNode>> tree(
+    public ApiResult<List<DepartmentNodeResp>> tree(
             @RequestParam(defaultValue = "false") boolean includeArchived) {
         return ApiResult.ok(adminService.tree(includeArchived));
     }
 
     /** 查询扁平部门列表，供用户表单选择。 */
     @GetMapping("/departments")
-    public ApiResult<List<DepartmentSummary>> list(
+    public ApiResult<List<DepartmentSummaryResp>> list(
             @RequestParam(defaultValue = "false") boolean includeArchived) {
         return ApiResult.ok(adminService.list(includeArchived));
     }
 
     /** 查询部门详情。 */
     @GetMapping("/departments/{id}")
-    public ApiResult<DepartmentDetail> get(@PathVariable long id) {
+    public ApiResult<DepartmentDetailResp> get(@PathVariable long id) {
         return ApiResult.ok(adminService.get(id));
     }
 
     /** 创建部门；未指定父部门时挂在根部门下。 */
     @PostMapping("/departments")
-    public ApiResult<DepartmentDetail> create(@RequestBody CreateDepartmentRequest request) {
+    public ApiResult<DepartmentDetailResp> create(@RequestBody CreateDepartmentReq request) {
         return ApiResult.ok(adminService.create(request));
     }
 
     /** 修改部门名称、父部门或排序；部门编码不可修改。 */
     @PutMapping("/departments/{id}")
-    public ApiResult<DepartmentDetail> update(@PathVariable long id,
-                                              @RequestBody UpdateDepartmentRequest request) {
+    public ApiResult<DepartmentDetailResp> update(@PathVariable long id,
+                                              @RequestBody UpdateDepartmentReq request) {
         return ApiResult.ok(adminService.update(id, request));
     }
 
     /** 归档部门；不是物理删除。存在子部门或关联用户时拒绝。 */
     @DeleteMapping("/departments/{id}")
-    public ApiResult<DepartmentDetail> archive(@PathVariable long id) {
+    public ApiResult<DepartmentDetailResp> archive(@PathVariable long id) {
         return ApiResult.ok(adminService.archive(id));
     }
 }

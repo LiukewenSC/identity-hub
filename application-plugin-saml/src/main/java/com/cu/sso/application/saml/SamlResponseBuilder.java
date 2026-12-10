@@ -204,14 +204,14 @@ public class SamlResponseBuilder {
     /** 按 NameID 格式解析用户标识。 */
     private String nameId(ApplicationUserView user, SamlApplicationConfig config, String format) {
         String value = switch (format) {
-            case SamlApplicationConfig.FORMAT_EMAIL_ADDRESS -> user.getEmail();
-            case SamlApplicationConfig.FORMAT_PERSISTENT -> user.getEmployeeNo();
+            case SamlApplicationConfig.FORMAT_EMAIL_ADDRESS -> user.email();
+            case SamlApplicationConfig.FORMAT_PERSISTENT -> user.employeeNo();
             case SamlApplicationConfig.FORMAT_TRANSIENT -> UUID.randomUUID().toString();
             default -> switch (config.getNameIdAttribute()) {
-                case SamlApplicationConfig.ATTRIBUTE_EMAIL -> user.getEmail();
-                case SamlApplicationConfig.ATTRIBUTE_EMPLOYEE_NO -> user.getEmployeeNo();
-                case SamlApplicationConfig.ATTRIBUTE_DISPLAY_NAME -> user.getDisplayName();
-                default -> user.getUsername();
+                case SamlApplicationConfig.ATTRIBUTE_EMAIL -> user.email();
+                case SamlApplicationConfig.ATTRIBUTE_EMPLOYEE_NO -> user.employeeNo();
+                case SamlApplicationConfig.ATTRIBUTE_DISPLAY_NAME -> user.displayName();
+                default -> user.username();
             };
         };
         if (!hasText(value)) {
@@ -226,13 +226,13 @@ public class SamlResponseBuilder {
     /** 构造标准 OID 用户属性。 */
     private AttributeStatement attributes(ApplicationUserView user) {
         AttributeStatement statement = new AttributeStatementBuilder().buildObject();
-        addAttribute(statement, "urn:oid:0.9.2342.19200300.100.1.1", "uid", user.getUsername());
-        addAttribute(statement, "urn:oid:2.16.840.1.113730.3.1.241", "displayName", user.getDisplayName());
-        addAttribute(statement, "urn:oid:0.9.2342.19200300.100.1.3", "mail", user.getEmail());
-        addAttribute(statement, "urn:oid:2.5.4.20", "telephoneNumber", user.getPhone());
-        addAttribute(statement, "urn:identity-hub:employeeNo", "employeeNo", user.getEmployeeNo());
-        addAttribute(statement, "urn:identity-hub:deptCode", "deptCode", user.getPrimaryDeptCode());
-        addAttribute(statement, "urn:identity-hub:deptCodes", "deptCodes", user.getDeptCodes());
+        addAttribute(statement, "urn:oid:0.9.2342.19200300.100.1.1", "uid", user.username());
+        addAttribute(statement, "urn:oid:2.16.840.1.113730.3.1.241", "displayName", user.displayName());
+        addAttribute(statement, "urn:oid:0.9.2342.19200300.100.1.3", "mail", user.email());
+        addAttribute(statement, "urn:oid:2.5.4.20", "telephoneNumber", user.phone());
+        addAttribute(statement, "urn:identity-hub:employeeNo", "employeeNo", user.employeeNo());
+        addAttribute(statement, "urn:identity-hub:deptCode", "deptCode", user.primaryDeptCode());
+        addAttribute(statement, "urn:identity-hub:deptCodes", "deptCodes", user.deptCodes());
         return statement;
     }
 

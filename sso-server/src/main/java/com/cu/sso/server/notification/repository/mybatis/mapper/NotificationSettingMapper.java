@@ -1,7 +1,7 @@
 package com.cu.sso.server.notification.repository.mybatis.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.cu.sso.server.notification.repository.mybatis.entity.NotificationSettingEntity;
+import com.cu.sso.server.notification.entity.NotificationSettingEntity;
 import org.apache.ibatis.annotations.Insert;
 
 /**

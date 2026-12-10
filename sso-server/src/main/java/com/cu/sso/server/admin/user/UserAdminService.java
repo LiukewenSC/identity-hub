@@ -1,21 +1,30 @@
 package com.cu.sso.server.admin.user;
 
-import com.cu.sso.server.admin.user.dto.CreateUserRequest;
-import com.cu.sso.server.admin.user.dto.UpdateUserRequest;
+import com.cu.sso.server.admin.user.dto.CreateUserReq;
+import com.cu.sso.server.admin.user.dto.DepartmentAssignmentResp;
+import com.cu.sso.server.admin.user.dto.UpdateUserReq;
+import com.cu.sso.server.admin.user.dto.UserDetailResp;
+import com.cu.sso.server.admin.user.dto.UserPageResp;
+import com.cu.sso.server.admin.user.dto.UserSummaryResp;
 import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.error.CommonErrors;
 import com.cu.sso.server.login.store.LoginSessionStore;
 import com.cu.sso.user.directory.CreateUserCommand;
+import com.cu.sso.user.directory.DepartmentAssignment;
 import com.cu.sso.user.directory.UpdateUserCommand;
 import com.cu.sso.user.directory.UserDetail;
 import com.cu.sso.user.directory.UserManagement;
 import com.cu.sso.user.directory.UserPage;
 import com.cu.sso.user.directory.UserQuery;
+import com.cu.sso.user.directory.UserSummary;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 /**
- * 用户管理服务：把管理端请求转换为 user-directory 命令，并在状态变更时删除登录会话。
+ * 用户管理服务：把管理端请求转换为 user-directory 命令，并在状态变更时删除登录会话；
+ * 库读模型在此映射为宿主 Resp，线格式归宿主所有。
  * user-directory 异常直接上抛，由 GlobalExceptionHandler 统一转换。
  *
  * @author kewen
@@ -34,13 +43,13 @@ public class UserAdminService {
     }
 
     /** 分页查询用户。 */
-    public UserPage list(UserQuery query) {
-        return userManagement.listUsers(query);
+    public UserPageResp list(UserQuery query) {
+        return toPageResp(userManagement.listUsers(query));
     }
 
     /** 查询用户详情。 */
-    public UserDetail get(long id) {
-        return userManagement.getUser(id);
+    public UserDetailResp get(long id) {
+        return toDetailResp(userManagement.getUser(id));
     }
 
     /**
@@ -48,11 +57,11 @@ public class UserAdminService {
      *
      * @throws BusinessException 主部门缺失时抛出
      */
-    public UserDetail create(CreateUserRequest request) {
+    public UserDetailResp create(CreateUserReq request) {
         if (request == null || request.primaryDeptId() == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "primaryDeptId: REQUIRED");
         }
-        return userManagement.createUser(new CreateUserCommand(
+        return toDetailResp(userManagement.createUser(new CreateUserCommand(
                 request.employeeNo(),
                 request.username(),
                 request.name(),
@@ -63,7 +72,7 @@ public class UserAdminService {
                 request.enabled(),
                 request.password(),
                 request.primaryDeptId(),
-                request.partTimeDeptIds()));
+                request.partTimeDeptIds())));
     }
 
     /**
@@ -71,11 +80,11 @@ public class UserAdminService {
      *
      * @throws BusinessException 主部门缺失时抛出
      */
-    public UserDetail update(long id, UpdateUserRequest request) {
+    public UserDetailResp update(long id, UpdateUserReq request) {
         if (request == null || request.primaryDeptId() == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "primaryDeptId: REQUIRED");
         }
-        return userManagement.updateUser(id, new UpdateUserCommand(
+        return toDetailResp(userManagement.updateUser(id, new UpdateUserCommand(
                 request.username(),
                 request.name(),
                 request.nickName(),
@@ -83,37 +92,37 @@ public class UserAdminService {
                 request.phone(),
                 request.gender(),
                 request.primaryDeptId(),
-                request.partTimeDeptIds()));
+                request.partTimeDeptIds())));
     }
 
     /** 切换启用状态；禁用前先写入用户级撤销时间戳，避免旧会话继续可用。 */
     @Transactional
-    public UserDetail setEnabled(long id, Boolean enabled) {
+    public UserDetailResp setEnabled(long id, Boolean enabled) {
         requireFlag(enabled, "enabled");
         if (!enabled) {
             loginSessionStore.revokeAllForUser(id);
         }
-        return userManagement.setEnabled(id, enabled);
+        return toDetailResp(userManagement.setEnabled(id, enabled));
     }
 
     /** 切换锁定状态；锁定前先写入用户级撤销时间戳，避免旧会话继续可用。 */
     @Transactional
-    public UserDetail setLocked(long id, Boolean locked) {
+    public UserDetailResp setLocked(long id, Boolean locked) {
         requireFlag(locked, "locked");
         if (locked) {
             loginSessionStore.revokeAllForUser(id);
         }
-        return userManagement.setLocked(id, locked);
+        return toDetailResp(userManagement.setLocked(id, locked));
     }
 
     /** 归档或恢复用户；归档前先写入用户级撤销时间戳，避免旧会话继续可用。 */
     @Transactional
-    public UserDetail setArchived(long id, Boolean archived) {
+    public UserDetailResp setArchived(long id, Boolean archived) {
         requireFlag(archived, "archived");
         if (archived) {
             loginSessionStore.revokeAllForUser(id);
         }
-        return userManagement.setArchived(id, archived);
+        return toDetailResp(userManagement.setArchived(id, archived));
     }
 
     /**
@@ -138,5 +147,40 @@ public class UserAdminService {
         if (value == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, field + ": REQUIRED");
         }
+    }
+
+    // 库读模型在此转为宿主 Resp：字段一一对应、雪花 ID 注解随 Resp 保留，保证线格式不变。
+    private static UserDetailResp toDetailResp(UserDetail detail) {
+        List<DepartmentAssignmentResp> departments = detail.departments() == null
+                ? List.of()
+                : detail.departments().stream().map(UserAdminService::toAssignmentResp).toList();
+        return new UserDetailResp(
+                detail.id(), detail.employeeNo(), detail.username(), detail.name(), detail.nickName(),
+                detail.displayName(), detail.email(), detail.phone(), detail.gender(),
+                detail.enabled(), detail.locked(), detail.archived(), departments,
+                detail.passwordConfigured(), detail.credentialEnabled(),
+                detail.passwordExpiredTime(), detail.accountLockedDeadline(),
+                detail.createdAt(), detail.updatedAt());
+    }
+
+    private static DepartmentAssignmentResp toAssignmentResp(DepartmentAssignment assignment) {
+        return new DepartmentAssignmentResp(
+                assignment.deptId(), assignment.deptCode(), assignment.deptName(), assignment.primary());
+    }
+
+    private static UserSummaryResp toSummaryResp(UserSummary summary) {
+        return new UserSummaryResp(
+                summary.id(), summary.employeeNo(), summary.username(), summary.name(), summary.nickName(),
+                summary.displayName(), summary.email(), summary.phone(), summary.gender(),
+                summary.enabled(), summary.locked(), summary.archived(),
+                summary.primaryDeptId(), summary.primaryDeptCode(), summary.primaryDeptName(),
+                summary.partTimeDeptCount());
+    }
+
+    private static UserPageResp toPageResp(UserPage page) {
+        List<UserSummaryResp> items = page.items() == null
+                ? List.of()
+                : page.items().stream().map(UserAdminService::toSummaryResp).toList();
+        return new UserPageResp(items, page.total(), page.page(), page.size());
     }
 }

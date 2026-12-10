@@ -84,7 +84,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
     /** 为 trace 创建并持久化 OIDC 上下文，然后使用当前实例配置返回外部授权 URL。 */
     @Override
     public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
-        OidcPluginConfig config = OidcPluginConfig.fromJson(instanceView.getAttributes());
+        OidcPluginConfig config = OidcPluginConfig.fromJson(instanceView.attributes());
         OidcAuthContext context = protocolContextService.createContext(traceId, traceTtlSeconds);
         oidcAuthContextStore.save(context);
         return authorizationUrlBuilder.build(config, context);
@@ -101,7 +101,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
     /** 第二阶段：验证授权响应与 ID Token，消费协议上下文并返回认证身份。 */
     @Override
     public AuthResult evaluateCallback(RedirectCallbackRequest request, AuthTraceView trace) {
-        Map<String, String> parameters = request.getParameters();
+        Map<String, String> parameters = request.parameters();
         String state = requireBrowserBoundState(request);
         if (parameters.containsKey("error")) {
             throw AuthenticationException.failed(AuthenticationPluginErrors.AUTHENTICATION_FAILED);
@@ -112,12 +112,12 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
         }
 
         OidcAuthContext context = findContext(state);
-        if (!context.getTraceId().equals(trace.getTraceId())) {
+        if (!context.getTraceId().equals(trace.traceId())) {
             throw invalidState();
         }
 
-        AuthenticationPluginInstanceView instanceView = request.getAuthenticationPluginInstanceView();
-        OidcPluginConfig config = OidcPluginConfig.fromJson(instanceView.getAttributes());
+        AuthenticationPluginInstanceView instanceView = request.authenticationPluginInstanceView();
+        OidcPluginConfig config = OidcPluginConfig.fromJson(instanceView.attributes());
         OidcTokenResponse tokenResponse = tokenClient.exchangeCode(config, code, context.getCodeVerifier());
         JWTClaimsSet claims = idTokenValidator.validate(config, tokenResponse.getIdToken(), context.getNonce());
         AuthenticatedPrincipal principal = externalIdentityResolver.resolve(instanceView, claims.getSubject())
@@ -126,7 +126,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
         Object nameClaim = claims.getClaim("name");
         String displayName = nameClaim instanceof String name ? name : null;
         if (displayName == null || displayName.isBlank()) {
-            displayName = principal.getDisplayName();
+            displayName = principal.displayName();
         }
 
         // 一次性消费协议上下文：缓存 getAndDelete 原子完成，不依赖数据库事务回滚。
@@ -134,10 +134,8 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
             throw invalidState();
         }
 
-        AuthResult result = AuthResult.success(principal.getUsername(), principal.getUserId(),
-                principal.getEmployeeNo(), displayName);
-        result.setExternalSubject(claims.getSubject());
-        return result;
+        return AuthResult.success(principal.username(), principal.userId(),
+                principal.employeeNo(), displayName, claims.getSubject());
     }
 
     /** OIDC 支持作为第一步认证源。 */
@@ -159,9 +157,9 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
 
     /** 校验回调 state 与浏览器绑定 Cookie 一致；不一致视为协议状态无效。 */
     private String requireBrowserBoundState(RedirectCallbackRequest request) {
-        String state = request.getParameters().get("state");
+        String state = request.parameters().get("state");
         if (state == null || state.isBlank()
-                || !state.equals(request.getCookies().get(callbackCookieName()))) {
+                || !state.equals(request.cookies().get(callbackCookieName()))) {
             throw invalidState();
         }
         return state;

@@ -1,6 +1,6 @@
 package com.cu.sso.notification.runtime.repository;
 
-import com.cu.sso.notification.runtime.domain.NotificationPluginInstance;
+import com.cu.sso.notification.runtime.domain.NotificationPluginInstanceBo;
 import com.cu.sso.notification.runtime.repository.mybatis.mapper.NotificationPluginInstanceMapper;
 import com.cu.sso.test.support.MybatisTestSupport;
 import org.junit.jupiter.api.Test;
@@ -54,7 +54,7 @@ class MybatisNotificationPluginInstanceRepositoryTest {
         repository.insert(instance("email-primary", "system_notify_email", "Email Primary", true));
 
         assertThat(repository.findAllIncludingDisabled())
-                .extracting(NotificationPluginInstance::getNotificationPluginInstanceId)
+                .extracting(NotificationPluginInstanceBo::getNotificationPluginInstanceId)
                 .containsExactly("email-backup", "email-primary");
 
         repository.updateEnabled("email-primary", false);
@@ -73,7 +73,7 @@ class MybatisNotificationPluginInstanceRepositoryTest {
         assertThat(repository.findEnabledByPluginId("system_notify_email"))
                 .isPresent()
                 .get()
-                .extracting(NotificationPluginInstance::getNotificationPluginInstanceId)
+                .extracting(NotificationPluginInstanceBo::getNotificationPluginInstanceId)
                 .isEqualTo("email-primary");
         assertThat(repository.findEnabledByPluginId("missing")).isEmpty();
     }
@@ -95,7 +95,7 @@ class MybatisNotificationPluginInstanceRepositoryTest {
     void updatesNameAndAttributesWithoutChangingIdentityOrEnabled() {
         MybatisNotificationPluginInstanceRepository repository = repository();
         repository.insert(instance("email-primary", "system_notify_email", "Email Primary", true));
-        NotificationPluginInstance instance = repository
+        NotificationPluginInstanceBo instance = repository
                 .findByInstanceIdIncludingDisabled("email-primary")
                 .orElseThrow();
 
@@ -103,7 +103,7 @@ class MybatisNotificationPluginInstanceRepositoryTest {
         instance.setNotificationPluginAttributes("{\"smtpHost\":\"smtp.example.com\"}");
         repository.update(instance);
 
-        NotificationPluginInstance updated = repository
+        NotificationPluginInstanceBo updated = repository
                 .findByInstanceIdIncludingDisabled("email-primary")
                 .orElseThrow();
         assertThat(updated.getName()).isEqualTo("Renamed Email");
@@ -140,9 +140,9 @@ class MybatisNotificationPluginInstanceRepositoryTest {
         }
     }
 
-    private NotificationPluginInstance instance(String instanceId, String pluginId,
+    private NotificationPluginInstanceBo instance(String instanceId, String pluginId,
                                                 String name, boolean enabled) {
-        NotificationPluginInstance instance = new NotificationPluginInstance();
+        NotificationPluginInstanceBo instance = new NotificationPluginInstanceBo();
         instance.setNotificationPluginInstanceId(instanceId);
         instance.setNotificationPluginId(pluginId);
         instance.setName(name);

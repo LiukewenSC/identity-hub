@@ -12,7 +12,7 @@ import com.cu.sso.notification.core.model.UserNotificationMessage;
 import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.error.CommonErrors;
 import com.cu.sso.server.notification.error.NotificationSourceErrors;
-import com.cu.sso.notification.runtime.domain.NotificationPluginInstance;
+import com.cu.sso.notification.runtime.domain.NotificationPluginInstanceBo;
 import com.cu.sso.notification.runtime.repository.NotificationPluginInstanceRepository;
 import com.cu.sso.server.notification.repository.NotificationSettingRepository;
 import org.slf4j.Logger;
@@ -75,7 +75,7 @@ public class NotificationService {
      * @param request 用户通知请求
      * @return 实际使用的插件与实例
      */
-    public NotificationSendResult sendUser(UserNotificationRequest request) {
+    public NotificationSendResult sendUser(UserNotificationCommand request) {
         return noTransactionTemplate.execute(status -> doSendUser(request));
     }
 
@@ -85,7 +85,7 @@ public class NotificationService {
      * @param request 系统通知请求
      * @return 实际使用的插件与实例
      */
-    public NotificationSendResult sendSystem(SystemNotificationRequest request) {
+    public NotificationSendResult sendSystem(SystemNotificationCommand request) {
         return noTransactionTemplate.execute(status -> doSendSystem(request));
     }
 
@@ -116,7 +116,7 @@ public class NotificationService {
     }
 
     /** 解析默认或指定插件，再调用用户通知能力。 */
-    private NotificationSendResult doSendUser(UserNotificationRequest request) {
+    private NotificationSendResult doSendUser(UserNotificationCommand request) {
         if (request == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
@@ -129,13 +129,13 @@ public class NotificationService {
             throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
         }
 
-        NotificationPluginInstance instance = enabledInstance(pluginId);
+        NotificationPluginInstanceBo instance = enabledInstance(pluginId);
         NotificationPluginInstanceView view = viewOf(instance);
         return dispatch(instance, () -> userPlugin.send(view, request.message()));
     }
 
     /** 解析默认或指定插件，再调用系统通知能力并注入管理员配置的收件人。 */
-    private NotificationSendResult doSendSystem(SystemNotificationRequest request) {
+    private NotificationSendResult doSendSystem(SystemNotificationCommand request) {
         if (request == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
@@ -148,7 +148,7 @@ public class NotificationService {
             throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
         }
 
-        NotificationPluginInstance instance = enabledInstance(pluginId);
+        NotificationPluginInstanceBo instance = enabledInstance(pluginId);
         String recipient = settingRepository.findDefaultSystemNotificationRecipient().orElse(null);
         if (systemPlugin.requiresSystemRecipient() && isBlank(recipient)) {
             throw new BusinessException(NotificationSourceErrors.NOTIFICATION_SYSTEM_RECIPIENT_NOT_CONFIGURED);
@@ -165,7 +165,7 @@ public class NotificationService {
                                                         UserNotificationMessage message) {
         requireInstanceId(notificationPluginInstanceId);
         requireUserMessage(message);
-        NotificationPluginInstance instance = loadInstance(notificationPluginInstanceId);
+        NotificationPluginInstanceBo instance = loadInstance(notificationPluginInstanceId);
         NotificationPlugin plugin = requirePlugin(instance.getNotificationPluginId());
         if (!(plugin instanceof UserNotificationPlugin userPlugin)) {
             throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
@@ -179,7 +179,7 @@ public class NotificationService {
                                                           SystemNotificationMessage message) {
         requireInstanceId(notificationPluginInstanceId);
         requireSystemMessage(message);
-        NotificationPluginInstance instance = loadInstance(notificationPluginInstanceId);
+        NotificationPluginInstanceBo instance = loadInstance(notificationPluginInstanceId);
         NotificationPlugin plugin = requirePlugin(instance.getNotificationPluginId());
         if (!(plugin instanceof SystemNotificationPlugin systemPlugin)) {
             throw new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_CATEGORY_UNSUPPORTED);
@@ -192,7 +192,7 @@ public class NotificationService {
     }
 
     /** 调用插件发送并统一映射异常；日志不记录收件人、正文或配置内容。 */
-    private NotificationSendResult dispatch(NotificationPluginInstance instance, Runnable sendAction) {
+    private NotificationSendResult dispatch(NotificationPluginInstanceBo instance, Runnable sendAction) {
         try {
             sendAction.run();
             return new NotificationSendResult(
@@ -226,17 +226,17 @@ public class NotificationService {
                 .orElseThrow(() -> new BusinessException(NotificationSourceErrors.NOTIFICATION_PLUGIN_NOT_FOUND));
     }
 
-    private NotificationPluginInstance enabledInstance(String pluginId) {
+    private NotificationPluginInstanceBo enabledInstance(String pluginId) {
         return instanceRepository.findEnabledByPluginId(pluginId)
                 .orElseThrow(() -> new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_ENABLED));
     }
 
-    private NotificationPluginInstance loadInstance(String notificationPluginInstanceId) {
+    private NotificationPluginInstanceBo loadInstance(String notificationPluginInstanceId) {
         return instanceRepository.findByInstanceIdIncludingDisabled(notificationPluginInstanceId)
                 .orElseThrow(() -> new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_NOT_FOUND));
     }
 
-    private NotificationPluginInstanceView viewOf(NotificationPluginInstance instance) {
+    private NotificationPluginInstanceView viewOf(NotificationPluginInstanceBo instance) {
         return new NotificationPluginInstanceView(
                 instance.getNotificationPluginInstanceId(),
                 instance.getNotificationPluginId(),

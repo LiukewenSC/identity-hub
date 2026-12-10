@@ -6,7 +6,7 @@ import com.cu.sso.application.oauth2.support.OAuth2EndpointException;
 import com.cu.sso.application.oauth2.support.OAuth2TokenEndpointService;
 import com.cu.sso.application.oauth2.support.OAuth2UserInfoService;
 import com.cu.sso.application.oidc.OidcTokenService;
-import com.cu.sso.server.login.service.FetchResultResponse;
+import com.cu.sso.server.login.api.dto.FetchResultResp;
 import com.cu.sso.server.TestAuthTraces;
 import com.cu.sso.server.TestLoginStates;
 import com.cu.sso.server.login.domain.LoginStage;
@@ -108,13 +108,13 @@ class ApplicationPluginIntegrationTest {
         assertThat(TestLoginStates.state(loginStateStore, loginStateId).getStage())
                 .isEqualTo(LoginStage.LOGIN_COMPLETE);
 
-        FetchResultResponse fetch = loginService.fetchResult(
+        FetchResultResp fetch = loginService.fetchResult(
                 TestLoginStates.context(loginStateStore, loginStateId),
                 new MockHttpServletRequest(), new MockHttpServletResponse());
-        assertThat(fetch.getCrossSiteRedirectDirective().getAction()).isEqualTo("/sp/callback");
-        String code = fetch.getCrossSiteRedirectDirective().getParameters().stream()
-                .filter(parameter -> "code".equals(parameter.getKey()))
-                .findFirst().orElseThrow().getValue();
+        assertThat(fetch.crossSiteRedirectDirective().action()).isEqualTo("/sp/callback");
+        String code = fetch.crossSiteRedirectDirective().parameters().stream()
+                .filter(parameter -> "code".equals(parameter.key()))
+                .findFirst().orElseThrow().value();
 
         Map<String, String> tokenParams = new HashMap<>();
         tokenParams.put("grant_type", "authorization_code");
@@ -175,13 +175,13 @@ class ApplicationPluginIntegrationTest {
         assertThat(TestLoginStates.state(loginStateStore, loginStateId).getStage())
                 .isEqualTo(LoginStage.LOGIN_COMPLETE);
 
-        FetchResultResponse fetch = loginService.fetchResult(
+        FetchResultResp fetch = loginService.fetchResult(
                 TestLoginStates.context(loginStateStore, loginStateId),
                 new MockHttpServletRequest(), new MockHttpServletResponse());
-        assertThat(fetch.getCrossSiteRedirectDirective().getAction()).isEqualTo(redirectUri);
-        String code = fetch.getCrossSiteRedirectDirective().getParameters().stream()
-                .filter(parameter -> "code".equals(parameter.getKey()))
-                .findFirst().orElseThrow().getValue();
+        assertThat(fetch.crossSiteRedirectDirective().action()).isEqualTo(redirectUri);
+        String code = fetch.crossSiteRedirectDirective().parameters().stream()
+                .filter(parameter -> "code".equals(parameter.key()))
+                .findFirst().orElseThrow().value();
 
         // OAuth2 token 端点不能读取或消费 OIDC 插件签发的授权码。
         Map<String, String> crossPluginParams = new HashMap<>();

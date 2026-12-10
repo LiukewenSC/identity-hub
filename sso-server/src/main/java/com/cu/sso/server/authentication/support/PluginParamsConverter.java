@@ -3,7 +3,7 @@ package com.cu.sso.server.authentication.support;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.server.authentication.domain.AuthTrace;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 
 /**
  * 宿主实体到插件契约视图的转换：插件侧只看见视图类型，
@@ -18,7 +18,7 @@ public final class PluginParamsConverter {
     }
 
     /** 把认证源实例实体映射为插件可见的实例视图。 */
-    public static AuthenticationPluginInstanceView toAuthenticationPluginInstanceView(AuthenticationPluginInstance auth) {
+    public static AuthenticationPluginInstanceView toAuthenticationPluginInstanceView(AuthenticationPluginInstanceBo auth) {
         return new AuthenticationPluginInstanceView(auth.getAuthenticationPluginInstanceId(), auth.getAuthenticationPluginId(),
                 auth.getName(), auth.getAuthPluginAttributes());
     }

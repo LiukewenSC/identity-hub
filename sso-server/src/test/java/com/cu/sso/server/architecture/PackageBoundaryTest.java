@@ -19,15 +19,17 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 @AnalyzeClasses(packages = "com.cu.sso.server", importOptions = ImportOption.DoNotIncludeTests.class)
 class PackageBoundaryTest {
 
-    /** MyBatis 实体与 Mapper 只能停留在各功能的 repository.mybatis 包内。 */
+    /** MyBatis 实体位于各功能功能级 entity 包，Mapper 位于 repository.mybatis.mapper 包。 */
     @ArchTest
     static final ArchRule mybatisTypesMustStayInFeatureRepository =
             noClasses()
-                    .that().resideOutsideOfPackage("com.cu.sso.server..repository..")
+                    .that().resideOutsideOfPackages(
+                            "com.cu.sso.server..repository..",
+                            "com.cu.sso.server..entity..")
                     .and().haveNameNotMatching(".*(Test|TestSupport)")
                     .should().dependOnClassesThat()
                     .resideInAnyPackage(
-                            "com.cu.sso.server..repository.mybatis.entity..",
+                            "com.cu.sso.server..entity..",
                             "com.cu.sso.server..repository.mybatis.mapper..")
                     .allowEmptyShould(true);
 
@@ -43,7 +45,7 @@ class PackageBoundaryTest {
                     .and().haveNameNotMatching(".*(Test|TestSupport)")
                     .should().dependOnClassesThat()
                     .resideInAnyPackage(
-                            "com.cu.sso.server..repository.mybatis.entity..",
+                            "com.cu.sso.server..entity..",
                             "com.cu.sso.server..repository.mybatis.mapper..")
                     .allowEmptyShould(true);
 

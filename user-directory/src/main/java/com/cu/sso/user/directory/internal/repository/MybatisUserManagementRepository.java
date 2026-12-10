@@ -45,13 +45,13 @@ public final class MybatisUserManagementRepository implements UserManagementRepo
     }
 
     @Override
-    public long countUsers(UserListCriteria criteria) {
+    public long countUsers(UserListQuery criteria) {
         return userMapper.countUsers(criteria.keywordPattern(), criteria.deptIds(), criteria.primaryOnly(),
                 criteria.enabled(), criteria.locked(), criteria.archived());
     }
 
     @Override
-    public List<UserSummary> findUsers(UserListCriteria criteria, int limit, long offset) {
+    public List<UserSummary> findUsers(UserListQuery criteria, int limit, long offset) {
         return userMapper.listUsers(criteria.keywordPattern(), criteria.deptIds(), criteria.primaryOnly(),
                         criteria.enabled(), criteria.locked(), criteria.archived(), limit, offset)
                 .stream()

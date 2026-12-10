@@ -1,7 +1,7 @@
 package com.cu.sso.application.oauth2;
 
 import com.cu.sso.application.core.ApplicationPlugin;
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationPluginException;
@@ -63,7 +63,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
      * redirect_uri 必须已登记。通过后把完整参数交给宿主持久化。
      */
     @Override
-    public ApplicationAuthorizeRequest parseAuthorizationRequest(
+    public ParsedAuthorizationRequest parseAuthorizationRequest(
             ApplicationPluginInstanceView application, Map<String, String> parameters) {
         // 1. 读取插件私有配置，不把 clientSecret/回调地址交给宿主解释。
         OAuth2ApplicationConfig config = configParser.parse(application);
@@ -79,7 +79,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
 
         // 3. client_id 必须与宿主解析出的应用键一致。
         String clientId = parameters.get("client_id");
-        if (clientId == null || !clientId.equals(application.getApplicationPluginInstanceKey())) {
+        if (clientId == null || !clientId.equals(application.applicationPluginInstanceKey())) {
             throw new ApplicationPluginException(
                     ApplicationPluginErrorCode.INVALID_AUTHORIZATION_REQUEST,
                     "invalid_request",
@@ -101,7 +101,7 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
                     "redirect_uri is not registered");
         }
 
-        return new ApplicationAuthorizeRequest(redirectUri, "GET", toKeyValues(parameters));
+        return new ParsedAuthorizationRequest(redirectUri, "GET", toKeyValues(parameters));
     }
 
     /**
@@ -111,35 +111,30 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
     @Override
     public CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session) {
         // 1. 读取应用配置，并决定回跳目标；直接登录回退到内置静态 SP。
-        ApplicationPluginInstanceView application = session.getApplicationPluginInstance();
+        ApplicationPluginInstanceView application = session.applicationPluginInstance();
         OAuth2ApplicationConfig config = configParser.parse(application);
 
-        String redirectUri = hasText(session.getRedirectUri()) ? session.getRedirectUri() : "/sp/callback";
+        String redirectUri = hasText(session.redirectUri()) ? session.redirectUri() : "/sp/callback";
         String state = session.parameter("state");
         String scope = hasText(session.parameter("scope")) ? session.parameter("scope") : config.scopeString();
 
         // 2. 签发一次性授权码，授权码记录同时绑定客户端、用户、回跳地址与会话。
         String code = protocolSupport.issueAuthorizationCode(
                 PLUGIN_ID,
-                application.getApplicationPluginInstanceKey(),
-                session.getUserId(),
+                application.applicationPluginInstanceKey(),
+                session.userId(),
                 redirectUri,
                 state,
-                session.getBindSessionId(),
+                session.bindSessionId(),
                 protocolData(scope));
 
         // 3. 生成 GET CSRD：把 code 与 state 作为 query 参数送回 SP。
-        CrossSiteRedirectDirective csrd = new CrossSiteRedirectDirective();
-        csrd.setAction(redirectUri);
-        csrd.setMethod("GET");
         List<KeyValue> params = new ArrayList<>();
         params.add(new KeyValue("code", code));
         if (state != null) {
             params.add(new KeyValue("state", state));
         }
-        csrd.setParameters(params);
-        csrd.setPostParameters(List.of());
-        return csrd;
+        return new CrossSiteRedirectDirective(redirectUri, "GET", params, List.of());
     }
 
     /** 把请求参数 Map 转为保持顺序的键值列表。 */

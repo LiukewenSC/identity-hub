@@ -5,7 +5,7 @@ import com.cu.sso.server.web.error.GlobalExceptionHandler;
 import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
 import com.cu.sso.application.core.host.ApplicationRegistry;
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
@@ -101,9 +101,9 @@ class ApplicationAuthorizeControllerTest {
         when(pluginRegistry.findByApplicationPluginId("oidc")).thenReturn(Optional.of(plugin));
         when(plugin.resolveApplication(eq(applicationRegistry), any())).thenReturn(Optional.of(application));
         when(plugin.parseAuthorizationRequest(eq(application), any()))
-                .thenReturn(new ApplicationAuthorizeRequest("/callback", "GET",
+                .thenReturn(new ParsedAuthorizationRequest("/callback", "GET",
                         List.of(new KeyValue("state", "s1"))));
-        when(loginService.initLoginState(eq(application), any(ApplicationAuthorizeRequest.class),
+        when(loginService.initLoginState(eq(application), any(ParsedAuthorizationRequest.class),
                 any(HttpServletRequest.class), any())).thenReturn(
                 new LoginInitResult("LS_1", LoginSteps.fromLoginState(state)));
 
@@ -118,17 +118,15 @@ class ApplicationAuthorizeControllerTest {
     @Test
     void existingSessionFinishesWithPluginCsrd() throws Exception {
         LoginState state = loginState(LoginStage.LOGIN_COMPLETE);
-        CrossSiteRedirectDirective csrd = new CrossSiteRedirectDirective();
-        csrd.setAction("/callback");
-        csrd.setMethod("GET");
-        csrd.setParameters(List.of(new KeyValue("code", "c1"), new KeyValue("state", "s1")));
+        CrossSiteRedirectDirective csrd = new CrossSiteRedirectDirective(
+                "/callback", "GET", List.of(new KeyValue("code", "c1"), new KeyValue("state", "s1")), List.of());
 
         when(pluginRegistry.findByApplicationPluginId("oidc")).thenReturn(Optional.of(plugin));
         when(plugin.resolveApplication(eq(applicationRegistry), any())).thenReturn(Optional.of(application));
         when(plugin.parseAuthorizationRequest(eq(application), any()))
-                .thenReturn(new ApplicationAuthorizeRequest("/callback", "GET",
+                .thenReturn(new ParsedAuthorizationRequest("/callback", "GET",
                         List.of(new KeyValue("state", "s1"))));
-        when(loginService.initLoginState(eq(application), any(ApplicationAuthorizeRequest.class),
+        when(loginService.initLoginState(eq(application), any(ParsedAuthorizationRequest.class),
                 any(HttpServletRequest.class), any())).thenReturn(
                 new LoginInitResult("LS_1", LoginSteps.fromLoginState(state)));
         when(loginStateStore.findById("LS_1")).thenReturn(Optional.of(new CacheEntry<>(state, "rev")));
@@ -136,7 +134,8 @@ class ApplicationAuthorizeControllerTest {
         when(applicationRegistry.findByApplicationPluginInstanceId("app_oidc")).thenReturn(Optional.of(application));
         when(sessionViewFactory.from(state, application))
                 .thenReturn(new ApplicationSessionView(application, "LS_1", 1L, "E0001", "SS_1",
-                        "/callback", "GET", List.of(new KeyValue("state", "s1"))));
+                        new ParsedAuthorizationRequest("/callback", "GET",
+                                List.of(new KeyValue("state", "s1")))));
         when(plugin.finishAuthorization(any(ApplicationSessionView.class))).thenReturn(csrd);
 
         mockMvc.perform(get("/application/oidc/authorize")

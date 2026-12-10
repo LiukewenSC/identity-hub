@@ -1,6 +1,6 @@
 package com.cu.sso.server.application.repository;
 
-import com.cu.sso.server.application.domain.ApplicationPluginInstance;
+import com.cu.sso.server.application.domain.ApplicationPluginInstanceBo;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,20 +12,20 @@ import java.util.Optional;
 public interface ApplicationPluginInstanceRepository {
 
     /** 管理面：返回全部实例（含禁用），按名称和实例标识稳定排序。 */
-    List<ApplicationPluginInstance> findAllIncludingDisabled();
+    List<ApplicationPluginInstanceBo> findAllIncludingDisabled();
 
     /** 管理面：按实例业务标识查询，包含禁用实例。 */
-    Optional<ApplicationPluginInstance> findByApplicationPluginInstanceIdIncludingDisabled(String applicationPluginInstanceId);
+    Optional<ApplicationPluginInstanceBo> findByApplicationPluginInstanceIdIncludingDisabled(String applicationPluginInstanceId);
 
     /** 公开授权：按实例业务标识查询启用实例。 */
-    Optional<ApplicationPluginInstance> findByApplicationPluginInstanceId(String applicationPluginInstanceId);
+    Optional<ApplicationPluginInstanceBo> findByApplicationPluginInstanceId(String applicationPluginInstanceId);
 
     /** 公开授权：按插件标识与实例键查询启用实例。 */
-    Optional<ApplicationPluginInstance> findByApplicationPluginIdAndKey(String applicationPluginId,
+    Optional<ApplicationPluginInstanceBo> findByApplicationPluginIdAndKey(String applicationPluginId,
                                                                         String applicationPluginInstanceKey);
 
     /** 公开授权：返回启用中的默认应用。 */
-    Optional<ApplicationPluginInstance> findDefault();
+    Optional<ApplicationPluginInstanceBo> findDefault();
 
     /** 实例业务标识是否已存在。 */
     boolean existsByApplicationPluginInstanceId(String applicationPluginInstanceId);
@@ -37,10 +37,10 @@ public interface ApplicationPluginInstanceRepository {
     long countBySystemId(long systemId);
 
     /** 插入实例；UUID 由服务层生成。 */
-    void insert(ApplicationPluginInstance instance);
+    void insert(ApplicationPluginInstanceBo instance);
 
     /** 更新名称与插件私有配置；身份字段和实例键不在此 SQL 中。 */
-    void update(ApplicationPluginInstance instance);
+    void update(ApplicationPluginInstanceBo instance);
 
     /** 只更新 enabled 列。 */
     void updateEnabled(String applicationPluginInstanceId, boolean enabled);

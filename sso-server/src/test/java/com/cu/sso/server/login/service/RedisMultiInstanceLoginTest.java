@@ -3,7 +3,7 @@ package com.cu.sso.server.login.service;
 import com.cu.sso.server.IdentityHubServerApp;
 import com.cu.sso.server.TestAuthTraces;
 import com.cu.sso.server.TestLoginStates;
-import com.cu.sso.server.login.service.FetchResultResponse;
+import com.cu.sso.server.login.api.dto.FetchResultResp;
 import com.cu.sso.server.login.domain.LoginStateContext;
 import com.cu.sso.server.login.service.BeginAuthResult;
 import com.cu.sso.server.login.service.LoginInitResult;
@@ -94,7 +94,7 @@ class RedisMultiInstanceLoginTest {
                     stateStoreB, init.getLoginStateId());
             MockHttpServletRequest fetchRequest = new MockHttpServletRequest();
             fetchRequest.setCookies(new Cookie("idaas_login_session", sessionCookie.getValue()));
-            FetchResultResponse result = loginA.fetchResult(finished, fetchRequest,
+            FetchResultResp result = loginA.fetchResult(finished, fetchRequest,
                     new MockHttpServletResponse());
 
             assertThat(result).isNotNull();

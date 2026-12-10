@@ -6,12 +6,12 @@ import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.plugin.core.RedirectAuthenticationPlugin;
 import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
-import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.error.BusinessException;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.service.AuthenticationCompletionService;
+import com.cu.sso.server.authentication.service.AuthenticationOutcome;
 import com.cu.sso.server.authentication.repository.AuthenticationPluginInstanceRepository;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -91,7 +91,7 @@ public class RedirectCallbackController {
                                 HttpServletRequest request, HttpServletResponse response) throws IOException {
         RedirectAuthenticationPlugin plugin = null;
         try {
-            AuthenticationPluginInstance auth = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
+            AuthenticationPluginInstanceBo auth = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
                     .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
                             "Authentication plugin instance not found: " + authenticationPluginInstanceId));
             if (!auth.isEnabled()) {
@@ -106,9 +106,9 @@ public class RedirectCallbackController {
             }
             plugin = redirectPlugin;
             // 两阶段回调与轨迹回填由宿主编排服务在同一事务内完成。
-            AuthResult result = completionService.completeRedirect(
+            AuthenticationOutcome outcome = completionService.completeRedirect(
                     redirectPlugin, auth, parameters, readCookies(request));
-            redirect(response, redirectUrl(null, result.getLoginStateId(), result.getTraceId()), plugin);
+            redirect(response, redirectUrl(null, outcome.loginStateId(), outcome.traceId()), plugin);
         } catch (AuthenticationException e) {
             redirect(response, redirectUrl(e.getCode(), null, null), plugin);
         } catch (BusinessException e) {

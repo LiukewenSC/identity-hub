@@ -4,7 +4,7 @@ import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.authentication.domain.AuthTrace;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.domain.TraceStatus;
 import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.authentication.service.AuthenticationCompletionService;
@@ -78,7 +78,7 @@ class RedirectCallbackControllerTest {
     @Test
     void dispatchesGetCallbackAndClearsProtocolCookie() throws Exception {
         when(redirectPlugin.evaluateCallback(any(RedirectCallbackRequest.class), any()))
-                .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator", "trace-1", "login-1"));
+                .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator"));
 
         mockMvc.perform(get("/api/bff/v2.0/public/authenticate/oidc/callback")
                         .cookie(new Cookie("oidc_state", "state-1"))
@@ -97,7 +97,7 @@ class RedirectCallbackControllerTest {
     @Test
     void dispatchesPostCallback() throws Exception {
         when(redirectPlugin.evaluateCallback(any(RedirectCallbackRequest.class), any()))
-                .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator", "trace-1", "login-1"));
+                .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator"));
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/oidc/callback")
                         .param("SAMLResponse", "response-1")
@@ -123,7 +123,7 @@ class RedirectCallbackControllerTest {
     // 禁用实例必须在插件解析轨迹之前被拒绝，避免调用插件协议逻辑。
     @Test
     void rejectsDisabledAuthenticationPluginInstanceWithoutCallingPlugin() throws Exception {
-        AuthenticationPluginInstance disabled = instance();
+        AuthenticationPluginInstanceBo disabled = instance();
         disabled.setEnabled(false);
         when(instanceRepository.findByAuthenticationPluginInstanceId("oidc")).thenReturn(Optional.of(disabled));
 
@@ -180,8 +180,8 @@ class RedirectCallbackControllerTest {
         return trace;
     }
 
-    private AuthenticationPluginInstance instance() {
-        AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
+    private AuthenticationPluginInstanceBo instance() {
+        AuthenticationPluginInstanceBo auth = new AuthenticationPluginInstanceBo();
         auth.setAuthenticationPluginInstanceId("oidc");
         auth.setAuthenticationPluginId("system_plugin_oidc");
         auth.setEnabled(true);

@@ -2,7 +2,7 @@ package com.cu.sso.application.core;
 
 import com.cu.sso.application.core.host.ApplicationPluginBootstrap;
 import com.cu.sso.application.core.host.ApplicationRegistry;
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
@@ -61,7 +61,7 @@ public interface ApplicationPlugin {
      * 校验并解析授权请求。插件 MUST 校验协议必需参数与已登记回调地址，
      * 并把宿主在登录完成时需要的协议材料原样放入返回值的参数列表。
      */
-    ApplicationAuthorizeRequest parseAuthorizationRequest(
+    ParsedAuthorizationRequest parseAuthorizationRequest(
             ApplicationPluginInstanceView application, Map<String, String> parameters);
 
     /**

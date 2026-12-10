@@ -1,6 +1,6 @@
 package com.cu.sso.application.core;
 
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationSessionView;
@@ -32,19 +32,20 @@ class ApplicationPluginContractTest {
         List<KeyValue> parameters = new ArrayList<>();
         parameters.add(new KeyValue("state", "s1"));
 
-        ApplicationAuthorizeRequest request = new ApplicationAuthorizeRequest("/callback", "GET", parameters);
+        ParsedAuthorizationRequest request = new ParsedAuthorizationRequest("/callback", "GET", parameters);
         parameters.add(new KeyValue("nonce", "n1"));
 
-        assertEquals(1, request.getParameters().size());
-        assertNotSame(parameters, request.getParameters());
+        assertEquals(1, request.parameters().size());
+        assertNotSame(parameters, request.parameters());
     }
 
     @Test
     void sessionViewFindsFirstParameterValue() {
         ApplicationSessionView session = new ApplicationSessionView(
                 new ApplicationPluginInstanceView("app", "client", "oidc", "App", "{}"),
-                "LS_1", 1L, "E0001", "SS_1", "/callback", "GET",
-                List.of(new KeyValue("state", "s1"), new KeyValue("nonce", "n1")));
+                "LS_1", 1L, "E0001", "SS_1",
+                new ParsedAuthorizationRequest("/callback", "GET",
+                        List.of(new KeyValue("state", "s1"), new KeyValue("nonce", "n1"))));
 
         assertEquals("s1", session.parameter("state"));
         assertEquals("n1", session.parameter("nonce"));
@@ -63,22 +64,16 @@ class ApplicationPluginContractTest {
 
     @Test
     void csrdSupportsGetAndPostShapes() {
-        CrossSiteRedirectDirective get = new CrossSiteRedirectDirective();
-        get.setAction("/callback");
-        get.setMethod("GET");
-        get.setParameters(List.of(new KeyValue("code", "c1")));
-        get.setPostParameters(List.of());
+        CrossSiteRedirectDirective get = new CrossSiteRedirectDirective(
+                "/callback", "GET", List.of(new KeyValue("code", "c1")), List.of());
 
-        CrossSiteRedirectDirective post = new CrossSiteRedirectDirective();
-        post.setAction("/acs");
-        post.setMethod("POST");
-        post.setParameters(List.of());
-        post.setPostParameters(List.of(new KeyValue("SAMLResponse", "r1")));
+        CrossSiteRedirectDirective post = new CrossSiteRedirectDirective(
+                "/acs", "POST", List.of(), List.of(new KeyValue("SAMLResponse", "r1")));
 
-        assertEquals("GET", get.getMethod());
-        assertEquals("c1", get.getParameters().get(0).getValue());
-        assertEquals("POST", post.getMethod());
-        assertEquals("r1", post.getPostParameters().get(0).getValue());
+        assertEquals("GET", get.method());
+        assertEquals("c1", get.parameters().get(0).value());
+        assertEquals("POST", post.method());
+        assertEquals("r1", post.postParameters().get(0).value());
     }
 
     private void assertFinalFields(Class<?> type) {

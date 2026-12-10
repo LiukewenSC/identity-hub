@@ -2,8 +2,8 @@ package com.cu.sso.notification.runtime.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.cu.sso.notification.runtime.domain.NotificationPluginInstance;
-import com.cu.sso.notification.runtime.repository.mybatis.entity.NotificationPluginInstanceEntity;
+import com.cu.sso.notification.runtime.domain.NotificationPluginInstanceBo;
+import com.cu.sso.notification.runtime.entity.NotificationPluginInstanceEntity;
 import com.cu.sso.notification.runtime.repository.mybatis.mapper.NotificationPluginInstanceMapper;
 import org.springframework.stereotype.Repository;
 
@@ -29,7 +29,7 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
     }
 
     @Override
-    public List<NotificationPluginInstance> findAllIncludingDisabled() {
+    public List<NotificationPluginInstanceBo> findAllIncludingDisabled() {
         return mapper.selectList(Wrappers.<NotificationPluginInstanceEntity>lambdaQuery()
                         .orderByAsc(NotificationPluginInstanceEntity::getNotificationPluginId)
                         .orderByAsc(NotificationPluginInstanceEntity::getName)
@@ -40,7 +40,7 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
     }
 
     @Override
-    public Optional<NotificationPluginInstance> findByInstanceIdIncludingDisabled(
+    public Optional<NotificationPluginInstanceBo> findByInstanceIdIncludingDisabled(
             String notificationPluginInstanceId) {
         return findOne(Wrappers.<NotificationPluginInstanceEntity>lambdaQuery()
                 .eq(NotificationPluginInstanceEntity::getNotificationPluginInstanceId,
@@ -48,7 +48,7 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
     }
 
     @Override
-    public Optional<NotificationPluginInstance> findEnabledByPluginId(String notificationPluginId) {
+    public Optional<NotificationPluginInstanceBo> findEnabledByPluginId(String notificationPluginId) {
         return findOne(Wrappers.<NotificationPluginInstanceEntity>lambdaQuery()
                 .eq(NotificationPluginInstanceEntity::getNotificationPluginId, notificationPluginId)
                 .eq(NotificationPluginInstanceEntity::isEnabled, true));
@@ -62,7 +62,7 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
     }
 
     @Override
-    public void insert(NotificationPluginInstance instance) {
+    public void insert(NotificationPluginInstanceBo instance) {
         long now = Instant.now().toEpochMilli();
         NotificationPluginInstanceEntity entity = toEntity(instance);
         entity.setCreateTime(now);
@@ -71,7 +71,7 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
     }
 
     @Override
-    public void update(NotificationPluginInstance instance) {
+    public void update(NotificationPluginInstanceBo instance) {
         mapper.update(null, Wrappers.<NotificationPluginInstanceEntity>lambdaUpdate()
                 .eq(NotificationPluginInstanceEntity::getNotificationPluginInstanceId,
                         instance.getNotificationPluginInstanceId())
@@ -96,13 +96,13 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
                         notificationPluginInstanceId));
     }
 
-    private Optional<NotificationPluginInstance> findOne(
+    private Optional<NotificationPluginInstanceBo> findOne(
             LambdaQueryWrapper<NotificationPluginInstanceEntity> query) {
         return Optional.ofNullable(mapper.selectOne(query)).map(this::toDomain);
     }
 
-    private NotificationPluginInstance toDomain(NotificationPluginInstanceEntity entity) {
-        NotificationPluginInstance instance = new NotificationPluginInstance();
+    private NotificationPluginInstanceBo toDomain(NotificationPluginInstanceEntity entity) {
+        NotificationPluginInstanceBo instance = new NotificationPluginInstanceBo();
         instance.setId(entity.getId());
         instance.setNotificationPluginInstanceId(entity.getNotificationPluginInstanceId());
         instance.setNotificationPluginId(entity.getNotificationPluginId());
@@ -112,7 +112,7 @@ public class MybatisNotificationPluginInstanceRepository implements Notification
         return instance;
     }
 
-    private NotificationPluginInstanceEntity toEntity(NotificationPluginInstance instance) {
+    private NotificationPluginInstanceEntity toEntity(NotificationPluginInstanceBo instance) {
         NotificationPluginInstanceEntity entity = new NotificationPluginInstanceEntity();
         entity.setId(instance.getId());
         entity.setNotificationPluginInstanceId(instance.getNotificationPluginInstanceId());

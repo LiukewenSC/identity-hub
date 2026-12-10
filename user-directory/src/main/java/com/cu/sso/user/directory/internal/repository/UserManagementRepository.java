@@ -21,7 +21,7 @@ public interface UserManagementRepository {
      * @param criteria 查询条件
      * @return 总数
      */
-    long countUsers(UserListCriteria criteria);
+    long countUsers(UserListQuery criteria);
 
     /**
      * 分页查询用户列表。
@@ -31,7 +31,7 @@ public interface UserManagementRepository {
      * @param offset   偏移量
      * @return 用户列表项
      */
-    List<UserSummary> findUsers(UserListCriteria criteria, int limit, long offset);
+    List<UserSummary> findUsers(UserListQuery criteria, int limit, long offset);
 
     /**
      * 查询用户详情，包含部门关系和凭据状态。

@@ -1,6 +1,6 @@
 package com.cu.sso.application.oauth2;
 
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.application.core.model.ApplicationSessionView;
@@ -39,16 +39,16 @@ class OAuth2ApplicationPluginTest {
 
     @Test
     void parsesValidAuthorizationRequest() {
-        ApplicationAuthorizeRequest request = plugin.parseAuthorizationRequest(application, Map.of(
+        ParsedAuthorizationRequest request = plugin.parseAuthorizationRequest(application, Map.of(
                 "response_type", "code",
                 "client_id", "demo_app",
                 "redirect_uri", "/sp/callback",
                 "state", "s1",
                 "scope", "openid"));
 
-        assertThat(request.getRedirectUri()).isEqualTo("/sp/callback");
-        assertThat(request.getHttpMethod()).isEqualTo("GET");
-        assertThat(request.getParameters()).extracting("key").contains("state", "scope");
+        assertThat(request.redirectUri()).isEqualTo("/sp/callback");
+        assertThat(request.httpMethod()).isEqualTo("GET");
+        assertThat(request.parameters()).extracting("key").contains("state", "scope");
     }
 
     @Test
@@ -74,18 +74,19 @@ class OAuth2ApplicationPluginTest {
     @Test
     void issuesCodeAndBuildsGetCsrd() {
         ApplicationSessionView session = new ApplicationSessionView(
-                application, "LS_1", 1L, "E0001", "SS_1", "/sp/callback", "GET",
-                List.of(new com.cu.sso.application.core.model.KeyValue("state", "s1"),
-                        new com.cu.sso.application.core.model.KeyValue("scope", "openid")));
+                application, "LS_1", 1L, "E0001", "SS_1",
+                new ParsedAuthorizationRequest("/sp/callback", "GET",
+                        List.of(new com.cu.sso.application.core.model.KeyValue("state", "s1"),
+                                new com.cu.sso.application.core.model.KeyValue("scope", "openid"))));
 
         CrossSiteRedirectDirective csrd = plugin.finishAuthorization(session);
 
-        assertThat(csrd.getMethod()).isEqualTo("GET");
-        assertThat(csrd.getAction()).isEqualTo("/sp/callback");
-        assertThat(csrd.getParameters()).extracting("key").contains("code", "state");
-        String code = csrd.getParameters().stream()
-                .filter(parameter -> "code".equals(parameter.getKey()))
-                .findFirst().orElseThrow().getValue();
+        assertThat(csrd.method()).isEqualTo("GET");
+        assertThat(csrd.action()).isEqualTo("/sp/callback");
+        assertThat(csrd.parameters()).extracting("key").contains("code", "state");
+        String code = csrd.parameters().stream()
+                .filter(parameter -> "code".equals(parameter.key()))
+                .findFirst().orElseThrow().value();
         OAuth2AuthorizationCode stored = protocolSupport.findAuthorizationCode(code, "oauth2").orElseThrow();
         assertThat(stored.getClientId()).isEqualTo("demo_app");
         assertThat(stored.getUserId()).isEqualTo(1L);
@@ -96,10 +97,11 @@ class OAuth2ApplicationPluginTest {
     @Test
     void defaultsToStaticSpCallbackWhenNoSpContext() {
         ApplicationSessionView session = new ApplicationSessionView(
-                application, "LS_1", 1L, "E0001", "SS_1", null, null, List.of());
+                application, "LS_1", 1L, "E0001", "SS_1",
+                new ParsedAuthorizationRequest(null, null, List.of()));
 
         CrossSiteRedirectDirective csrd = plugin.finishAuthorization(session);
 
-        assertThat(csrd.getAction()).isEqualTo("/sp/callback");
+        assertThat(csrd.action()).isEqualTo("/sp/callback");
     }
 }

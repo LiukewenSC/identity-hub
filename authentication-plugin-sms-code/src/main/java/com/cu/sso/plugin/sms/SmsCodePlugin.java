@@ -8,7 +8,8 @@ import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import com.cu.sso.user.directory.UserDirectory;
 import com.cu.sso.user.directory.UserView;
 
@@ -86,7 +87,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     @Override
     public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
         return "/frontend/login/#/sms-code?traceId=" + traceId
-                + "&authenticationPluginInstanceId=" + instanceView.getAuthenticationPluginInstanceId();
+                + "&authenticationPluginInstanceId=" + instanceView.authenticationPluginInstanceId();
     }
 
     @Override
@@ -100,10 +101,10 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     }
 
     @Override
-    public int sendCode(VerificationCodeRequest request, AuthTraceView trace) {
+    public int sendCode(SendVerificationCodeRequest request, AuthTraceView trace) {
         SmsCodePluginConfig config = SmsCodePluginConfig.fromJson(
-                request.getAuthenticationPluginInstanceView().getAttributes());
-        String phone = phoneNumberNormalizer.normalize(request.getDestination(), config.getPhoneRegion());
+                request.authenticationPluginInstanceView().attributes());
+        String phone = phoneNumberNormalizer.normalize(request.destination(), config.getPhoneRegion());
 
         Optional<UserView> user = userDirectory.findByPhone(phone);
         if (user.isEmpty()) {
@@ -116,7 +117,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
         }
 
         long now = Instant.now(clock).getEpochSecond();
-        Optional<SmsCodeChallenge> existing = challengeStore.findByTraceId(trace.getTraceId());
+        Optional<SmsCodeChallenge> existing = challengeStore.findByTraceId(trace.traceId());
         if (existing.isPresent()
                 && existing.get().getLastSentAt() + config.getResendIntervalSeconds() > now) {
             throw AuthenticationException.invalidRequest(
@@ -130,7 +131,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
         }
 
         long dayStart = (now / SECONDS_PER_DAY) * SECONDS_PER_DAY;
-        String instanceId = trace.getAuthenticationPluginInstanceId();
+        String instanceId = trace.authenticationPluginInstanceId();
         if (challengeStore.countByPhoneSince(instanceId, phone, dayStart)
                 >= config.getMaxPerPhonePerDay()
                 || challengeStore.countSince(instanceId, dayStart) >= config.getDailySendLimit()) {
@@ -141,7 +142,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
         String code = codeGenerator.generate(config.getCodeLength());
         String salt = codeHasher.newSalt();
         SmsCodeChallenge challenge = new SmsCodeChallenge();
-        challenge.setTraceId(trace.getTraceId());
+        challenge.setTraceId(trace.traceId());
         challenge.setAuthenticationPluginInstanceId(instanceId);
         challenge.setPhone(phone);
         challenge.setCodeSalt(salt);
@@ -149,17 +150,17 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
         challenge.setAttempts(0);
         challenge.setCreatedAt(now);
         long codeExpiresAt = now + Math.min(config.getCodeTtlSeconds(), traceTtlSeconds);
-        challenge.setExpiresAt(Math.min(codeExpiresAt, trace.getExpiresAt()));
+        challenge.setExpiresAt(Math.min(codeExpiresAt, trace.expiresAt()));
         challenge.setLastSentAt(now);
         challengeStore.saveOrReplace(challenge);
 
         try {
             smsCodeSender.send(config, new SmsCodeMessage(
-                    phone, code, challenge.getExpiresAt(), trace.getTraceId(),
+                    phone, code, challenge.getExpiresAt(), trace.traceId(),
                     config.renderMessage(code)));
         } catch (RuntimeException e) {
             // 短信未发出时删除刚写入的挑战，避免用户拿到一个永远不会到达的验证码状态。
-            challengeStore.deleteByTraceId(trace.getTraceId());
+            challengeStore.deleteByTraceId(trace.traceId());
             if (e instanceof AuthenticationException authenticationException) {
                 throw authenticationException;
             }
@@ -170,18 +171,18 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     }
 
     @Override
-    public AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace) {
+    public AuthResult verifyCode(VerifyVerificationCodeRequest request, AuthTraceView trace) {
         SmsCodePluginConfig config = SmsCodePluginConfig.fromJson(
-                request.getAuthenticationPluginInstanceView().getAttributes());
+                request.authenticationPluginInstanceView().attributes());
 
-        String phone = phoneNumberNormalizer.normalize(request.getDestination(), config.getPhoneRegion());
+        String phone = phoneNumberNormalizer.normalize(request.destination(), config.getPhoneRegion());
 
-        String code = request.getCode() == null ? "" : request.getCode().trim();
+        String code = request.code().trim();
         if (!code.matches("\\d{" + config.getCodeLength() + "}")) {
             throw invalidCode();
         }
 
-        Optional<SmsCodeChallenge> existing = challengeStore.findByTraceId(trace.getTraceId());
+        Optional<SmsCodeChallenge> existing = challengeStore.findByTraceId(trace.traceId());
         if (existing.isEmpty()) {
             throw invalidCode();
         }
@@ -198,12 +199,12 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
         }
 
         if (!phone.equals(challenge.getPhone())) {
-            challengeStore.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
-            throw attemptsOrInvalid(trace.getTraceId(), config);
+            challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
+            throw attemptsOrInvalid(trace.traceId(), config);
         }
         if (!codeHasher.matches(challenge.getCodeSalt(), code, challenge.getCodeHash())) {
-            challengeStore.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
-            throw attemptsOrInvalid(trace.getTraceId(), config);
+            challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
+            throw attemptsOrInvalid(trace.traceId(), config);
         }
 
         Optional<UserView> user = userDirectory.findByPhone(phone);
@@ -215,13 +216,11 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
             throw AuthenticationException.failed(accountStatusError(account));
         }
 
-        if (challengeStore.consume(trace.getTraceId(), now) != 1) {
+        if (challengeStore.consume(trace.traceId(), now) != 1) {
             throw invalidCode();
         }
-        AuthResult result = AuthResult.success(account.getUsername(), account.getId(),
-                account.getEmployeeNo(), account.getDisplayName());
-        result.setExternalSubject(phone);
-        return result;
+        return AuthResult.success(account.getUsername(), account.getId(),
+                account.getEmployeeNo(), account.getDisplayName(), phone);
     }
 
     private AuthenticationException attemptsOrInvalid(String traceId, SmsCodePluginConfig config) {

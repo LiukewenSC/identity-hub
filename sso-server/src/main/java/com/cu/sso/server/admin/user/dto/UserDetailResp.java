@@ -1,0 +1,52 @@
+package com.cu.sso.server.admin.user.dto;
+
+import com.cu.sso.core.json.JsonLongString;
+
+import java.util.List;
+
+/**
+ * 用户管理详情响应：包含资料、部门关系、凭据状态和只读时间字段，不含密码材料。
+ *
+ * @param id                  用户数字主键
+ * @param employeeNo          工号
+ * @param username            登录用户名
+ * @param name                姓名
+ * @param nickName            昵称
+ * @param displayName         显示名
+ * @param email               邮箱
+ * @param phone               手机号
+ * @param gender              性别编码，可空
+ * @param enabled             是否启用
+ * @param locked              是否锁定
+ * @param archived            是否归档
+ * @param departments         部门关系列表
+ * @param passwordConfigured  是否已配置密码
+ * @param credentialEnabled   密码凭据是否启用
+ * @param passwordExpiredTime 密码过期时间（毫秒），可空
+ * @param accountLockedDeadline 账号锁定截止时间（毫秒），可空
+ * @param createdAt           创建时间（毫秒）
+ * @param updatedAt           更新时间（毫秒）
+ * @author kewen
+ * @since 2026-12-10
+ */
+public record UserDetailResp(
+        @JsonLongString long id,
+        String employeeNo,
+        String username,
+        String name,
+        String nickName,
+        String displayName,
+        String email,
+        String phone,
+        Integer gender,
+        boolean enabled,
+        boolean locked,
+        boolean archived,
+        List<DepartmentAssignmentResp> departments,
+        boolean passwordConfigured,
+        boolean credentialEnabled,
+        Long passwordExpiredTime,
+        Long accountLockedDeadline,
+        long createdAt,
+        long updatedAt) {
+}

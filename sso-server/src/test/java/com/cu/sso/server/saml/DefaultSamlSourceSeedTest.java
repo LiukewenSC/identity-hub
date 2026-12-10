@@ -63,11 +63,11 @@ class DefaultSamlSourceSeedTest {
         ListAuthResult sources = loginService.listFirstAuthns(context);
 
         assertThat(sources.getItems()).anySatisfy(item -> {
-            assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("saml");
-            assertThat(item.getAuthenticationPluginId()).isEqualTo(SamlPlugin.SYSTEM_PLUGIN_SAML);
-            assertThat(item.getName()).isEqualTo("SAML Login");
-            assertThat(item.getAuthType()).isEqualTo("REDIRECT");
-            assertThat(item.isEnabled()).isTrue();
+            assertThat(item.authenticationPluginInstanceId()).isEqualTo("saml");
+            assertThat(item.authenticationPluginId()).isEqualTo(SamlPlugin.SYSTEM_PLUGIN_SAML);
+            assertThat(item.name()).isEqualTo("SAML Login");
+            assertThat(item.authType()).isEqualTo("REDIRECT");
+            assertThat(item.enabled()).isTrue();
         });
 
         String serialized = objectMapper.writeValueAsString(sources);

@@ -1,8 +1,8 @@
 package com.cu.sso.server.admin.settings;
 
-import com.cu.sso.server.admin.settings.dto.EmergencyRotateRequest;
-import com.cu.sso.server.admin.settings.dto.SigningKeyPluginView;
-import com.cu.sso.server.admin.settings.dto.SigningKeyView;
+import com.cu.sso.server.admin.settings.dto.EmergencyRotateReq;
+import com.cu.sso.server.admin.settings.dto.SigningKeyPluginResp;
+import com.cu.sso.server.admin.settings.dto.SigningKeyResp;
 import com.cu.sso.server.web.api.ApiResult;
 import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -43,7 +43,7 @@ public class SigningKeyAdminController {
      * @return 按插件分组的密钥视图
      */
     @GetMapping("/signing-keys")
-    public ApiResult<List<SigningKeyPluginView>> listKeys() {
+    public ApiResult<List<SigningKeyPluginResp>> listKeys() {
         return ApiResult.ok(adminService.listKeys());
     }
 
@@ -54,7 +54,7 @@ public class SigningKeyAdminController {
      * @return 新密钥视图
      */
     @PostMapping("/signing-keys/{pluginId}/rotate")
-    public ApiResult<SigningKeyView> rotate(@PathVariable String pluginId) {
+    public ApiResult<SigningKeyResp> rotate(@PathVariable String pluginId) {
         return ApiResult.ok(adminService.rotate(pluginId));
     }
 
@@ -66,7 +66,7 @@ public class SigningKeyAdminController {
      * @return 激活后的密钥视图
      */
     @PostMapping("/signing-keys/{pluginId}/{keyId}/activate")
-    public ApiResult<SigningKeyView> activate(@PathVariable String pluginId,
+    public ApiResult<SigningKeyResp> activate(@PathVariable String pluginId,
                                               @PathVariable String keyId) {
         return ApiResult.ok(adminService.activate(pluginId, keyId));
     }
@@ -79,7 +79,7 @@ public class SigningKeyAdminController {
      * @return 停用后的密钥视图
      */
     @PostMapping("/signing-keys/{pluginId}/{keyId}/disable")
-    public ApiResult<SigningKeyView> disable(@PathVariable String pluginId,
+    public ApiResult<SigningKeyResp> disable(@PathVariable String pluginId,
                                              @PathVariable String keyId) {
         return ApiResult.ok(adminService.disable(pluginId, keyId));
     }
@@ -92,7 +92,7 @@ public class SigningKeyAdminController {
      * @return 销毁后的密钥视图
      */
     @DeleteMapping("/signing-keys/{pluginId}/{keyId}")
-    public ApiResult<SigningKeyView> destroy(@PathVariable String pluginId,
+    public ApiResult<SigningKeyResp> destroy(@PathVariable String pluginId,
                                              @PathVariable String keyId) {
         return ApiResult.ok(adminService.destroy(pluginId, keyId));
     }
@@ -105,8 +105,8 @@ public class SigningKeyAdminController {
      * @return 新 ACTIVE 密钥视图
      */
     @PostMapping("/signing-keys/{pluginId}/emergency-rotate")
-    public ApiResult<SigningKeyView> emergencyRotate(@PathVariable String pluginId,
-                                                     @RequestBody EmergencyRotateRequest request) {
+    public ApiResult<SigningKeyResp> emergencyRotate(@PathVariable String pluginId,
+                                                     @RequestBody EmergencyRotateReq request) {
         return ApiResult.ok(adminService.emergencyRotate(pluginId,
                 request == null ? null : request.reason()));
     }

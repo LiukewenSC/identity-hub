@@ -106,7 +106,7 @@ public class SamlAuthnRequestParser {
         if (sp == null || sp.isBlank()) {
             throw invalidRequest();
         }
-        if (!sp.equals(application.getApplicationPluginInstanceKey())) {
+        if (!sp.equals(application.applicationPluginInstanceKey())) {
             throw invalidRequest();
         }
         return new SamlAuthnRequest(
@@ -160,7 +160,7 @@ public class SamlAuthnRequestParser {
                 .compareTo(ISSUE_INSTANT_WINDOW) > 0) {
             throw invalidProtocolState();
         }
-        if (!application.getApplicationPluginInstanceKey().equals(issuer(request))) {
+        if (!application.applicationPluginInstanceKey().equals(issuer(request))) {
             throw invalidRequest();
         }
         if (request.getDestination() != null && !request.getDestination().isBlank()

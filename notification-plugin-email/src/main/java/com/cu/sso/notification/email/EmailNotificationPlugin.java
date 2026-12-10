@@ -46,7 +46,7 @@ public class EmailNotificationPlugin implements UserNotificationPlugin, SystemNo
 
     @Override
     public void send(NotificationPluginInstanceView instance, UserNotificationMessage message) {
-        EmailNotificationConfig config = EmailNotificationConfig.fromJson(instance.getAttributes());
+        EmailNotificationConfig config = EmailNotificationConfig.fromJson(instance.attributes());
         String recipient = normalizeRecipient(message.recipient());
         if (!EmailAddressValidator.isValid(recipient)) {
             throw NotificationPluginException.invalidRecipient(NotificationPluginErrors.INVALID_RECIPIENT);
@@ -57,7 +57,7 @@ public class EmailNotificationPlugin implements UserNotificationPlugin, SystemNo
 
     @Override
     public void send(NotificationPluginInstanceView instance, SystemNotificationMessage message) {
-        EmailNotificationConfig config = EmailNotificationConfig.fromJson(instance.getAttributes());
+        EmailNotificationConfig config = EmailNotificationConfig.fromJson(instance.attributes());
         String recipient = normalizeRecipient(message.recipient());
         // 系统通知的收件人来自管理员设置，缺失属于配置问题而不是调用方参数问题。
         if (recipient.isBlank()) {

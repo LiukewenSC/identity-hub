@@ -1,6 +1,6 @@
 package com.cu.sso.application.oidc;
 
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.application.core.model.ApplicationSessionView;
@@ -46,7 +46,7 @@ class OidcApplicationPluginTest {
 
     @Test
     void parsesValidOidcAuthorizationRequest() {
-        ApplicationAuthorizeRequest request = plugin.parseAuthorizationRequest(application, Map.of(
+        ParsedAuthorizationRequest request = plugin.parseAuthorizationRequest(application, Map.of(
                 "response_type", "code",
                 "client_id", "client",
                 "redirect_uri", "http://localhost:8080/callback",
@@ -54,8 +54,8 @@ class OidcApplicationPluginTest {
                 "state", "s1",
                 "nonce", "n1"));
 
-        assertThat(request.getRedirectUri()).isEqualTo("http://localhost:8080/callback");
-        assertThat(request.getParameters()).extracting("key").contains("nonce", "scope", "state");
+        assertThat(request.redirectUri()).isEqualTo("http://localhost:8080/callback");
+        assertThat(request.parameters()).extracting("key").contains("nonce", "scope", "state");
     }
 
     @Test
@@ -97,18 +97,18 @@ class OidcApplicationPluginTest {
     void finishStoresNonceAndScopeWithCode() {
         ApplicationSessionView session = new ApplicationSessionView(
                 application, "LS_1", 1L, "E0001", "SS_1",
-                "http://localhost:8080/callback", "GET",
-                List.of(new KeyValue("state", "s1"),
-                        new KeyValue("scope", "openid profile"),
-                        new KeyValue("nonce", "n1")));
+                new ParsedAuthorizationRequest("http://localhost:8080/callback", "GET",
+                        List.of(new KeyValue("state", "s1"),
+                                new KeyValue("scope", "openid profile"),
+                                new KeyValue("nonce", "n1"))));
 
         CrossSiteRedirectDirective csrd = plugin.finishAuthorization(session);
 
-        assertThat(csrd.getMethod()).isEqualTo("GET");
-        assertThat(csrd.getAction()).isEqualTo("http://localhost:8080/callback");
-        String code = csrd.getParameters().stream()
-                .filter(parameter -> "code".equals(parameter.getKey()))
-                .findFirst().orElseThrow().getValue();
+        assertThat(csrd.method()).isEqualTo("GET");
+        assertThat(csrd.action()).isEqualTo("http://localhost:8080/callback");
+        String code = csrd.parameters().stream()
+                .filter(parameter -> "code".equals(parameter.key()))
+                .findFirst().orElseThrow().value();
         OAuth2AuthorizationCode stored = protocolSupport.findAuthorizationCode(code, "oidc").orElseThrow();
         assertThat(stored.getApplicationPluginId()).isEqualTo("oidc");
         assertThat(stored.getProtocolData()).contains("n1").contains("openid profile");

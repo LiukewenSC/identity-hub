@@ -1,7 +1,7 @@
 package com.cu.sso.notification.runtime.service;
 
 import com.cu.sso.notification.core.model.NotificationPluginInstanceView;
-import com.cu.sso.notification.runtime.domain.NotificationPluginInstance;
+import com.cu.sso.notification.runtime.domain.NotificationPluginInstanceBo;
 import com.cu.sso.notification.runtime.repository.NotificationPluginInstanceRepository;
 
 import java.util.Optional;
@@ -31,7 +31,7 @@ public final class DefaultNotificationInstanceResolver implements NotificationIn
     }
 
     /** 宿主实体到插件侧只读视图的转换：不暴露启用标记、审计字段或宿主专用字段。 */
-    private NotificationPluginInstanceView toView(NotificationPluginInstance instance) {
+    private NotificationPluginInstanceView toView(NotificationPluginInstanceBo instance) {
         return new NotificationPluginInstanceView(
                 instance.getNotificationPluginInstanceId(),
                 instance.getNotificationPluginId(),

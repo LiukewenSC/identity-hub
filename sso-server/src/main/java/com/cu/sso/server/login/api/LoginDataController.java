@@ -2,7 +2,7 @@ package com.cu.sso.server.login.api;
 
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
-import com.cu.sso.server.login.api.dto.LoginDataResponse;
+import com.cu.sso.server.login.api.dto.LoginDataResp;
 import com.cu.sso.server.web.api.ApiResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,13 +28,13 @@ public class LoginDataController {
 
     /** 返回默认应用的实例标识与名称；默认应用缺失时返回 null。 */
     @GetMapping("/login_data")
-    public ApiResult<LoginDataResponse> loginData() {
+    public ApiResult<LoginDataResp> loginData() {
         ApplicationPluginInstanceView defaultApplication = applicationRegistry.findDefault().orElse(null);
         if (defaultApplication == null) {
-            return ApiResult.ok(new LoginDataResponse(null, null));
+            return ApiResult.ok(new LoginDataResp(null, null));
         }
-        return ApiResult.ok(new LoginDataResponse(
-                defaultApplication.getApplicationPluginInstanceId(),
-                defaultApplication.getName()));
+        return ApiResult.ok(new LoginDataResp(
+                defaultApplication.applicationPluginInstanceId(),
+                defaultApplication.name()));
     }
 }

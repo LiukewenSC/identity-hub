@@ -10,7 +10,7 @@ import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.server.authentication.domain.AuthTrace;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.domain.TraceStatus;
 import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.server.authentication.repository.AuthenticationPluginInstanceRepository;
@@ -337,8 +337,8 @@ class AuthenticateControllerUnifiedEndpointTest {
         return trace;
     }
 
-    private AuthenticationPluginInstance instance(String instanceId, String pluginId, String uuid) {
-        AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
+    private AuthenticationPluginInstanceBo instance(String instanceId, String pluginId, String uuid) {
+        AuthenticationPluginInstanceBo auth = new AuthenticationPluginInstanceBo();
         auth.setAuthenticationPluginInstanceId(instanceId);
         auth.setAuthenticationPluginId(pluginId);
         auth.setEnabled(true);

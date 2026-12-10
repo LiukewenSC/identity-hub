@@ -5,7 +5,7 @@ import com.cu.sso.server.application.web.CrossSiteRedirectDirectiveWriter;
 import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
 import com.cu.sso.application.core.host.ApplicationRegistry;
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
@@ -95,7 +95,7 @@ public class ApplicationAuthorizationService {
                         "Application not found for plugin: " + applicationPluginId));
 
         // 4. 插件校验 response_type/redirect_uri/nonce 等协议参数。
-        ApplicationAuthorizeRequest authorizeRequest = plugin.parseAuthorizationRequest(application, parameters);
+        ParsedAuthorizationRequest authorizeRequest = plugin.parseAuthorizationRequest(application, parameters);
 
         // 5. 宿主创建登录态；已有会话时状态机会直接推进到 LOGIN_COMPLETE。
         LoginInitResult initResult = loginService.initLoginState(application, authorizeRequest, request, response);

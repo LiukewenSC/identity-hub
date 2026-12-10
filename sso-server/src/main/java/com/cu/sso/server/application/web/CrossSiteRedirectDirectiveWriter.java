@@ -26,12 +26,12 @@ public class CrossSiteRedirectDirectiveWriter {
      * @throws IOException 写回响应失败时抛出
      */
     public static void write(HttpServletResponse response, CrossSiteRedirectDirective csrd) throws IOException {
-        if (csrd == null || csrd.getAction() == null || csrd.getAction().isBlank()) {
+        if (csrd == null || csrd.action() == null || csrd.action().isBlank()) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid cross-site redirect directive");
             return;
         }
 
-        if (!"POST".equalsIgnoreCase(csrd.getMethod())) {
+        if (!"POST".equalsIgnoreCase(csrd.method())) {
             writeGet(response, csrd);
             return;
         }
@@ -44,12 +44,12 @@ public class CrossSiteRedirectDirectiveWriter {
 
     /** 拼接 query 参数并 302 到 SP 回调地址。 */
     private static void writeGet(HttpServletResponse response, CrossSiteRedirectDirective csrd) throws IOException {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(csrd.getAction());
-        List<KeyValue> parameters = csrd.getParameters();
+        UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(csrd.action());
+        List<KeyValue> parameters = csrd.parameters();
         if (parameters != null) {
             for (KeyValue parameter : parameters) {
                 if (hasValue(parameter)) {
-                    builder.queryParam(parameter.getKey(), parameter.getValue());
+                    builder.queryParam(parameter.key(), parameter.value());
                 }
             }
         }
@@ -61,16 +61,16 @@ public class CrossSiteRedirectDirectiveWriter {
         StringBuilder html = new StringBuilder(256);
         html.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title>Redirecting</title></head><body>");
         html.append("<form id=\"csrd-form\" method=\"post\" action=\"")
-                .append(HtmlUtils.htmlEscape(csrd.getAction()))
+                .append(HtmlUtils.htmlEscape(csrd.action()))
                 .append("\">");
-        List<KeyValue> postParameters = csrd.getPostParameters();
+        List<KeyValue> postParameters = csrd.postParameters();
         if (postParameters != null) {
             for (KeyValue parameter : postParameters) {
                 if (hasValue(parameter)) {
                     html.append("<input type=\"hidden\" name=\"")
-                            .append(HtmlUtils.htmlEscape(parameter.getKey()))
+                            .append(HtmlUtils.htmlEscape(parameter.key()))
                             .append("\" value=\"")
-                            .append(HtmlUtils.htmlEscape(parameter.getValue()))
+                            .append(HtmlUtils.htmlEscape(parameter.value()))
                             .append("\">");
                 }
             }
@@ -82,9 +82,9 @@ public class CrossSiteRedirectDirectiveWriter {
     /** 过滤空参数，与前端 handleCsrdRedirect 的行为保持一致。 */
     private static boolean hasValue(KeyValue parameter) {
         return parameter != null
-                && parameter.getKey() != null
-                && !parameter.getKey().isBlank()
-                && parameter.getValue() != null
-                && !parameter.getValue().isEmpty();
+                && parameter.key() != null
+                && !parameter.key().isBlank()
+                && parameter.value() != null
+                && !parameter.value().isEmpty();
     }
 }

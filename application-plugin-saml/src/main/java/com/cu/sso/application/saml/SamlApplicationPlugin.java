@@ -3,7 +3,7 @@ package com.cu.sso.application.saml;
 import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.host.ApplicationRegistry;
 import com.cu.sso.application.core.host.ApplicationUserDirectory;
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationPluginException;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
@@ -84,7 +84,7 @@ public class SamlApplicationPlugin implements ApplicationPlugin {
      * @return 宿主可持久化的授权上下文
      */
     @Override
-    public ApplicationAuthorizeRequest parseAuthorizationRequest(
+    public ParsedAuthorizationRequest parseAuthorizationRequest(
             ApplicationPluginInstanceView application, Map<String, String> parameters) {
         SamlApplicationConfig config = configParser.parse(application);
         SamlAuthnRequest request = authnRequestParser.parse(
@@ -102,7 +102,7 @@ public class SamlApplicationPlugin implements ApplicationPlugin {
         if (hasText(request.getRequestedNameIdFormat())) {
             values.add(new KeyValue("saml.requestedNameIdFormat", request.getRequestedNameIdFormat()));
         }
-        return new ApplicationAuthorizeRequest(request.getAcsUrl(), "POST", values);
+        return new ParsedAuthorizationRequest(request.getAcsUrl(), "POST", values);
     }
 
     /**
@@ -116,10 +116,10 @@ public class SamlApplicationPlugin implements ApplicationPlugin {
      */
     @Override
     public CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session) {
-        ApplicationPluginInstanceView application = session.getApplicationPluginInstance();
+        ApplicationPluginInstanceView application = session.applicationPluginInstance();
         SamlApplicationConfig config = configParser.parse(application);
 
-        String acsUrl = session.getRedirectUri();
+        String acsUrl = session.redirectUri();
         if (!hasText(acsUrl)) {
             throw invalidState();
         }
@@ -130,7 +130,7 @@ public class SamlApplicationPlugin implements ApplicationPlugin {
                     "Invalid SAML ACS");
         }
 
-        ApplicationUserView user = userDirectory.findByUserId(session.getUserId())
+        ApplicationUserView user = userDirectory.findByUserId(session.userId())
                 .orElseThrow(SamlApplicationPlugin::invalidState);
 
         boolean idpInitiated = Boolean.parseBoolean(session.parameter("saml.idpInitiated"));
@@ -146,13 +146,13 @@ public class SamlApplicationPlugin implements ApplicationPlugin {
 
         String samlResponse = responseBuilder.build(
                 config,
-                application.getApplicationPluginInstanceKey(),
+                application.applicationPluginInstanceKey(),
                 user,
                 idpEntityId,
                 acsUrl,
                 requestId,
                 session.parameter("saml.requestedNameIdFormat"),
-                session.getBindSessionId());
+                session.bindSessionId());
 
         List<KeyValue> postParameters = new ArrayList<>();
         postParameters.add(new KeyValue("SAMLResponse", samlResponse));
@@ -161,11 +161,8 @@ public class SamlApplicationPlugin implements ApplicationPlugin {
             postParameters.add(new KeyValue("RelayState", relayState));
         }
 
-        CrossSiteRedirectDirective directive = new CrossSiteRedirectDirective();
-        directive.setAction(acsUrl);
-        directive.setMethod("POST");
-        directive.setParameters(List.of());
-        directive.setPostParameters(postParameters);
+        CrossSiteRedirectDirective directive =
+                new CrossSiteRedirectDirective(acsUrl, "POST", List.of(), postParameters);
         return directive;
     }
 

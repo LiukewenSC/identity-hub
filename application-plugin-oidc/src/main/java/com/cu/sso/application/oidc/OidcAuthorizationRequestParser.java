@@ -1,6 +1,6 @@
 package com.cu.sso.application.oidc;
 
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationPluginErrorCode;
 import com.cu.sso.application.core.model.ApplicationPluginException;
@@ -29,7 +29,7 @@ public class OidcAuthorizationRequestParser {
      *
      * @throws ApplicationPluginException 响应类型、client_id 或回跳地址不合法时抛出
      */
-    public ApplicationAuthorizeRequest parse(ApplicationPluginInstanceView application, Map<String, String> parameters) {
+    public ParsedAuthorizationRequest parse(ApplicationPluginInstanceView application, Map<String, String> parameters) {
         OidcApplicationConfig config = configParser.parse(application);
 
         String responseType = parameters.get("response_type");
@@ -41,7 +41,7 @@ public class OidcAuthorizationRequestParser {
         }
 
         String clientId = parameters.get("client_id");
-        if (clientId == null || !clientId.equals(application.getApplicationPluginInstanceKey())) {
+        if (clientId == null || !clientId.equals(application.applicationPluginInstanceKey())) {
             throw new ApplicationPluginException(
                     ApplicationPluginErrorCode.INVALID_AUTHORIZATION_REQUEST,
                     "invalid_request",
@@ -78,7 +78,7 @@ public class OidcAuthorizationRequestParser {
                     "nonce is required");
         }
 
-        return new ApplicationAuthorizeRequest(redirectUri, "GET", toKeyValues(parameters));
+        return new ParsedAuthorizationRequest(redirectUri, "GET", toKeyValues(parameters));
     }
 
     /** 把请求参数 Map 转为保持顺序的键值列表，确保 nonce/scope 不丢失。 */

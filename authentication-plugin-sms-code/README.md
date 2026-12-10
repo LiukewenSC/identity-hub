@@ -57,7 +57,7 @@ POST /api/bff/v2.0/public/authenticate/sms-code/authenticate
 
 `send_verification_code` 仍作为独立的发送端点。旧 `validate_verification_code` 端点已删除，最终提交统一走 `authenticate`。
 
-统一端点由宿主调用 `CredentialAuthenticationPlugin.authenticate`，验证码插件通过默认实现把 `values.destination` / `values.code` 转换为 `VerificationCodeRequest`；凭据类型和必填字段校验都在插件侧完成。
+统一端点由宿主调用 `CredentialAuthenticationPlugin.authenticate`，验证码插件通过默认实现把 `values.destination` / `values.code` 转换为 `VerifyVerificationCodeRequest`；凭据类型和必填字段校验都在插件侧完成。
 
 ### 1.3 outbox 文件格式
 

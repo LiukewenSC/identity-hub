@@ -6,9 +6,9 @@ import com.cu.sso.permission.GrantService;
 import com.cu.sso.permission.MenuService;
 import com.cu.sso.permission.PermissionEvaluationService;
 import com.cu.sso.permission.PermissionPreview;
-import com.cu.sso.permission.PermissionSystemView;
 import com.cu.sso.permission.RoleService;
 import com.cu.sso.permission.RoleView;
+import com.cu.sso.server.admin.permission.dto.PermissionSystemResp;
 import com.cu.sso.server.admin.security.AdminTokenFilter;
 import com.cu.sso.server.config.AppProperties;
 import com.cu.sso.server.web.error.GlobalExceptionHandler;
@@ -64,7 +64,7 @@ class PermissionSystemAdminControllerTest {
     @Test
     void listsPermissionSystems() throws Exception {
         when(systemService.list()).thenReturn(List.of(
-                new PermissionSystemView(1L, "hr", "人力资源", null, false, true, 1, 1)));
+                new PermissionSystemResp(1L, "hr", "人力资源", null, false, true, 1, 1)));
 
         mvc.perform(get("/api/admin/v1/permission-systems"))
                 .andExpect(status().isOk())
@@ -75,7 +75,7 @@ class PermissionSystemAdminControllerTest {
     @Test
     void createsPermissionSystemFromCommandBody() throws Exception {
         when(systemService.create(any())).thenReturn(
-                new PermissionSystemView(2L, "crm", "客户", null, false, true, 1, 1));
+                new PermissionSystemResp(2L, "crm", "客户", null, false, true, 1, 1));
 
         mvc.perform(post("/api/admin/v1/permission-systems")
                         .contentType("application/json")

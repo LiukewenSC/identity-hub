@@ -30,9 +30,9 @@ class RepositoryApplicationRegistryTest {
         RepositoryApplicationRegistry registry = registry();
 
         ApplicationPluginInstanceView demo = registry.findByApplicationPluginInstanceId("demo-app").orElseThrow();
-        assertThat(demo.getApplicationPluginId()).isEqualTo("oauth2");
-        assertThat(demo.getApplicationPluginInstanceKey()).isEqualTo("demo_app");
-        assertThat(demo.getAttributes()).contains("demo_secret");
+        assertThat(demo.applicationPluginId()).isEqualTo("oauth2");
+        assertThat(demo.applicationPluginInstanceKey()).isEqualTo("demo_app");
+        assertThat(demo.attributes()).contains("demo_secret");
 
         assertThat(registry.findByApplicationPluginIdAndKey("oauth2", "demo_app")).isPresent();
         assertThat(registry.findByApplicationPluginIdAndKey("oidc", "identity-hub-oidc-demo")).isPresent();
@@ -60,8 +60,8 @@ class RepositoryApplicationRegistryTest {
 
         ApplicationPluginInstanceView defaultApp = registry.findDefault().orElseThrow();
 
-        assertThat(defaultApp.getApplicationPluginInstanceId()).isEqualTo("demo-app");
-        assertThat(defaultApp.getApplicationPluginInstanceKey()).isEqualTo("demo_app");
+        assertThat(defaultApp.applicationPluginInstanceId()).isEqualTo("demo-app");
+        assertThat(defaultApp.applicationPluginInstanceKey()).isEqualTo("demo_app");
     }
 
     @Test

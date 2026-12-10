@@ -10,11 +10,11 @@ import com.cu.sso.plugin.core.model.AuthCredential;
 import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
 import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.authentication.error.AuthTraceErrors;
 import com.cu.sso.server.authentication.domain.AuthTrace;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.domain.TraceStatus;
 import com.cu.sso.server.authentication.support.PluginParamsConverter;
 import com.cu.sso.server.authentication.store.AuthTraceStore;
@@ -44,8 +44,9 @@ public class AuthenticationCompletionService {
      * 完成一次跳转型认证回调：插件解析轨迹标识 -> 宿主核验轨迹 -> 插件求值协议 -> 宿主 CAS 回填轨迹。
      * 轨迹校验先于协议求值，重放或失效的轨迹不会再向 IdP 交换令牌。
      */
-    public AuthResult completeRedirect(RedirectAuthenticationPlugin plugin, AuthenticationPluginInstance auth,
-                                       Map<String, String> parameters, Map<String, String> cookies) {
+    public AuthenticationOutcome completeRedirect(RedirectAuthenticationPlugin plugin,
+                                                  AuthenticationPluginInstanceBo auth,
+                                                  Map<String, String> parameters, Map<String, String> cookies) {
         RedirectCallbackRequest request = new RedirectCallbackRequest(
                 PluginParamsConverter.toAuthenticationPluginInstanceView(auth), parameters, cookies);
         String traceId = plugin.resolveTraceId(request)
@@ -55,9 +56,7 @@ public class AuthenticationCompletionService {
 
         AuthResult result = plugin.evaluateCallback(request, PluginParamsConverter.toTraceView(trace));
         recordAuthenticated(trace, entry.revision(), result);
-        result.setTraceId(trace.getTraceId());
-        result.setLoginStateId(trace.getLoginStateId());
-        return result;
+        return new AuthenticationOutcome(result, trace.getTraceId(), trace.getLoginStateId());
     }
 
     /**
@@ -65,11 +64,11 @@ public class AuthenticationCompletionService {
      * 该方法不包事务，避免 SMTP 慢调用长期持有数据库连接。
      */
     public int requestVerificationCode(VerificationCodeAuthenticationPlugin plugin,
-                                       AuthenticationPluginInstance auth,
+                                       AuthenticationPluginInstanceBo auth,
                                        String traceId, String destination) {
         AuthTrace trace = loadVerifiableTrace(traceId, plugin.authenticationPluginId(), auth);
-        VerificationCodeRequest request = new VerificationCodeRequest(
-                PluginParamsConverter.toAuthenticationPluginInstanceView(auth), destination, null);
+        SendVerificationCodeRequest request = new SendVerificationCodeRequest(
+                PluginParamsConverter.toAuthenticationPluginInstanceView(auth), destination);
         return plugin.sendCode(request, PluginParamsConverter.toTraceView(trace));
     }
 
@@ -83,18 +82,16 @@ public class AuthenticationCompletionService {
      * @param credential 渠道无关凭据
      * @return 认证结果
      */
-    public AuthResult completeCredential(CredentialAuthenticationPlugin plugin,
-                                         AuthenticationPluginInstance auth,
-                                         String traceId, AuthCredential credential) {
+    public AuthenticationOutcome completeCredential(CredentialAuthenticationPlugin plugin,
+                                                    AuthenticationPluginInstanceBo auth,
+                                                    String traceId, AuthCredential credential) {
         CacheEntry<AuthTrace> entry = loadTraceEntry(traceId, plugin.authenticationPluginId(), auth);
         AuthTrace trace = entry.value();
         AuthCredentialRequest request = new AuthCredentialRequest(
                 traceId, PluginParamsConverter.toAuthenticationPluginInstanceView(auth), credential);
         AuthResult result = plugin.authenticate(request, PluginParamsConverter.toTraceView(trace));
         recordAuthenticated(trace, entry.revision(), result);
-        result.setTraceId(trace.getTraceId());
-        result.setLoginStateId(trace.getLoginStateId());
-        return result;
+        return new AuthenticationOutcome(result, trace.getTraceId(), trace.getLoginStateId());
     }
 
     /**
@@ -103,7 +100,7 @@ public class AuthenticationCompletionService {
      * @throws BusinessException 轨迹不存在、已过期/已认证，或归属不匹配时抛出
      */
     public AuthTrace loadVerifiableTrace(String traceId, String authenticationPluginId,
-                                         AuthenticationPluginInstance auth) {
+                                         AuthenticationPluginInstanceBo auth) {
         return loadTraceEntry(traceId, authenticationPluginId, auth).value();
     }
 
@@ -113,7 +110,7 @@ public class AuthenticationCompletionService {
      * @throws BusinessException 轨迹不存在、已过期/已认证，或归属不匹配时抛出
      */
     public CacheEntry<AuthTrace> loadTraceEntry(String traceId, String authenticationPluginId,
-                                                AuthenticationPluginInstance auth) {
+                                                AuthenticationPluginInstanceBo auth) {
         CacheEntry<AuthTrace> entry = authTraceStore.findById(traceId)
                 .orElseThrow(() -> new BusinessException(AuthTraceErrors.LOGIN_TRACE_ID_EXPIRED));
         AuthTrace trace = entry.value();
@@ -132,10 +129,10 @@ public class AuthenticationCompletionService {
      * @throws BusinessException 轨迹已被其他请求修改时抛出
      */
     public void recordAuthenticated(AuthTrace trace, String revision, AuthResult result) {
-        trace.setUsername(result.getUsername());
-        trace.setUserId(result.getUserId());
-        trace.setDisplayName(result.getDisplayName());
-        trace.setOpenId(result.getExternalSubject());
+        trace.setUsername(result.principal().username());
+        trace.setUserId(result.principal().userId());
+        trace.setDisplayName(result.principal().displayName());
+        trace.setOpenId(result.externalSubject());
         trace.setAuthSuccess(true);
         trace.setStatus(TraceStatus.AUTHENTICATED);
         if (!authTraceStore.replace(trace, revision)) {

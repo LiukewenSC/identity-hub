@@ -8,10 +8,11 @@ import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.authentication.domain.AuthTrace;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.TestLoginStates;
 import com.cu.sso.server.login.domain.LoginStateContext;
 import com.cu.sso.server.authentication.domain.TraceStatus;
@@ -97,14 +98,14 @@ class FakeVerificationCodePluginIntegrationTest {
 
         ListAuthResult sources = loginService.listFirstAuthns(context);
         assertThat(sources.getItems()).anySatisfy(item -> {
-            assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("fake_email_code");
-            assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_fake_email_code");
-            assertThat(item.getAuthType()).isEqualTo(AuthType.INLINE.name());
+            assertThat(item.authenticationPluginInstanceId()).isEqualTo("fake_email_code");
+            assertThat(item.authenticationPluginId()).isEqualTo("system_plugin_fake_email_code");
+            assertThat(item.authType()).isEqualTo(AuthType.INLINE.name());
         });
         context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
         BeginAuthResult begin = loginService.beginFirstAuth(context, "fake_email_code", null);
-        AuthenticationPluginInstance auth = instanceRepository
+        AuthenticationPluginInstanceBo auth = instanceRepository
                 .findByAuthenticationPluginInstanceId("fake_email_code").orElseThrow();
 
         int resendAfterSeconds = completionService.requestVerificationCode(
@@ -116,8 +117,8 @@ class FakeVerificationCodePluginIntegrationTest {
 
         AuthResult verified = completionService.completeCredential(
                 fakePlugin, auth, begin.getTraceId(),
-                AuthCredential.verificationCode("user@example.com", "123456"));
-        assertThat(verified.getUsername()).isEqualTo("admin");
+                AuthCredential.verificationCode("user@example.com", "123456")).result();
+        assertThat(verified.principal().username()).isEqualTo("admin");
         AuthTrace authenticated = authTraceStore.findById(begin.getTraceId()).orElseThrow().value();
         assertThat(authenticated.getStatus()).isEqualTo(TraceStatus.AUTHENTICATED);
         assertThat(authenticated.isAuthSuccess()).isTrue();
@@ -171,17 +172,17 @@ class FakeVerificationCodePluginIntegrationTest {
         @Override
         public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
             return "/fake-email-code?traceId=" + traceId
-                    + "&authenticationPluginInstanceId=" + instanceView.getAuthenticationPluginInstanceId();
+                    + "&authenticationPluginInstanceId=" + instanceView.authenticationPluginInstanceId();
         }
 
         @Override
-        public int sendCode(VerificationCodeRequest request, AuthTraceView trace) {
+        public int sendCode(SendVerificationCodeRequest request, AuthTraceView trace) {
             return 60;
         }
 
         @Override
-        public AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace) {
-            if ("123456".equals(request.getCode())) {
+        public AuthResult verifyCode(VerifyVerificationCodeRequest request, AuthTraceView trace) {
+            if ("123456".equals(request.code())) {
                 return AuthResult.success("admin", 30001L, "E0001", "Administrator");
             }
             throw AuthenticationException.failed(AuthenticationPluginErrors.VERIFICATION_CODE_INVALID);

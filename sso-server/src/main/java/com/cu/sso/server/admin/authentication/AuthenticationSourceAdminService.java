@@ -3,18 +3,18 @@ package com.cu.sso.server.admin.authentication;
 import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
-import com.cu.sso.server.admin.authentication.dto.AuthenticationSourceDetail;
-import com.cu.sso.server.admin.authentication.dto.AuthenticationSourceSummary;
-import com.cu.sso.server.admin.authentication.dto.CreateAuthenticationSourceRequest;
-import com.cu.sso.server.admin.authentication.dto.PluginCatalogItem;
-import com.cu.sso.server.admin.authentication.dto.UpdateAuthenticationSourceRequest;
+import com.cu.sso.server.admin.authentication.dto.AuthenticationSourceDetailResp;
+import com.cu.sso.server.admin.authentication.dto.AuthenticationSourceSummaryResp;
+import com.cu.sso.server.admin.authentication.dto.CreateAuthenticationSourceReq;
+import com.cu.sso.server.admin.authentication.dto.PluginCatalogItemResp;
+import com.cu.sso.server.admin.authentication.dto.UpdateAuthenticationSourceReq;
 import com.cu.sso.server.admin.authentication.schema.PluginConfigSchemaCatalog;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigField;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchema;
 import com.cu.sso.server.admin.pluginconfig.PluginConfigSchemaDescriptor;
 import com.cu.sso.server.error.BusinessException;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.repository.AuthenticationPluginInstanceRepository;
 import java.util.Comparator;
 import java.util.List;
@@ -65,12 +65,12 @@ public class AuthenticationSourceAdminService {
      * 返回当前进程已加载的插件目录，并附带各自的 schema 加载状态。
      * 这里只做展示层排序；插件是否支持第一步认证由插件自身声明。
      */
-    public List<PluginCatalogItem> listPlugins() {
+    public List<PluginCatalogItemResp> listPlugins() {
         return pluginRegistry.getAllPlugins().stream()
                 .sorted(Comparator.comparing(AuthenticationPlugin::displayName))
                 .map(plugin -> {
                     PluginConfigSchemaDescriptor descriptor = schemaCatalog.find(plugin.authenticationPluginId());
-                    return new PluginCatalogItem(
+                    return new PluginCatalogItemResp(
                             plugin.authenticationPluginId(),
                             plugin.displayName(),
                             plugin.authType().name(),
@@ -85,13 +85,13 @@ public class AuthenticationSourceAdminService {
     /**
      * 管理列表包含已禁用实例；公开登录列表仍走仓储的 findAll()，两者不能混用。
      */
-    public List<AuthenticationSourceSummary> listSources() {
+    public List<AuthenticationSourceSummaryResp> listSources() {
         return instanceRepository.findAllIncludingDisabled().stream()
                 .map(this::toSummary)
                 .toList();
     }
 
-    public AuthenticationSourceDetail getSource(String instanceId) {
+    public AuthenticationSourceDetailResp getSource(String instanceId) {
         return toDetail(load(instanceId));
     }
 
@@ -103,7 +103,7 @@ public class AuthenticationSourceAdminService {
      * @throws BusinessException 字段非法、实例已存在或插件配置校验失败时抛出
      */
     @Transactional
-    public AuthenticationSourceDetail create(CreateAuthenticationSourceRequest request) {
+    public AuthenticationSourceDetailResp create(CreateAuthenticationSourceReq request) {
         if (request == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
@@ -127,7 +127,7 @@ public class AuthenticationSourceAdminService {
         Map<String, Object> configValues = request.configValues() == null ? Map.of() : request.configValues();
         ObjectNode attributes = buildForCreate(schema, configValues);
 
-        AuthenticationPluginInstance instance = new AuthenticationPluginInstance();
+        AuthenticationPluginInstanceBo instance = new AuthenticationPluginInstanceBo();
         instance.setAuthenticationPluginInstanceId(instanceId);
         instance.setAuthenticationPluginId(pluginId);
         instance.setName(name);
@@ -150,11 +150,11 @@ public class AuthenticationSourceAdminService {
      * @throws BusinessException 实例不存在、身份字段被修改或配置校验失败时抛出
      */
     @Transactional
-    public AuthenticationSourceDetail update(String instanceId, UpdateAuthenticationSourceRequest request) {
+    public AuthenticationSourceDetailResp update(String instanceId, UpdateAuthenticationSourceReq request) {
         if (request == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
-        AuthenticationPluginInstance instance = load(instanceId);
+        AuthenticationPluginInstanceBo instance = load(instanceId);
 
         // 身份字段不可变；请求里若带了不同值，直接拒绝而不是静默忽略。
         if (request.authenticationPluginInstanceId() != null
@@ -198,11 +198,11 @@ public class AuthenticationSourceAdminService {
      * @throws BusinessException enabled 缺失或实例不存在时抛出
      */
     @Transactional
-    public AuthenticationSourceSummary setEnabled(String instanceId, Boolean enabled) {
+    public AuthenticationSourceSummaryResp setEnabled(String instanceId, Boolean enabled) {
         if (enabled == null) {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "enabled: REQUIRED");
         }
-        AuthenticationPluginInstance instance = load(instanceId);
+        AuthenticationPluginInstanceBo instance = load(instanceId);
         instanceRepository.updateEnabled(instance.getAuthenticationPluginInstanceId(), enabled);
         instance.setEnabled(enabled);
         return toSummary(instance);
@@ -213,22 +213,22 @@ public class AuthenticationSourceAdminService {
      */
     @Transactional
     public void delete(String instanceId) {
-        AuthenticationPluginInstance instance = load(instanceId);
+        AuthenticationPluginInstanceBo instance = load(instanceId);
         instanceRepository.deleteByInstanceId(instance.getAuthenticationPluginInstanceId());
     }
 
     /** 懒加载实例；不存在统一映射为 AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND。 */
-    private AuthenticationPluginInstance load(String instanceId) {
+    private AuthenticationPluginInstanceBo load(String instanceId) {
         return instanceRepository.findByAuthenticationPluginInstanceId(instanceId)
                 .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND));
     }
 
     /** 列表摘要不包含任何配置值，只暴露宿主字段和插件展示信息。 */
-    private AuthenticationSourceSummary toSummary(AuthenticationPluginInstance instance) {
+    private AuthenticationSourceSummaryResp toSummary(AuthenticationPluginInstanceBo instance) {
         AuthenticationPlugin plugin = pluginRegistry
                 .findByAuthenticationPluginId(instance.getAuthenticationPluginId())
                 .orElse(null);
-        return new AuthenticationSourceSummary(
+        return new AuthenticationSourceSummaryResp(
                 instance.getAuthenticationPluginInstanceId(),
                 instance.getAuthenticationPluginId(),
                 instance.getName(),
@@ -241,7 +241,7 @@ public class AuthenticationSourceAdminService {
                 instance.getUserFieldMapping());
     }
 
-    private AuthenticationSourceDetail toDetail(AuthenticationPluginInstance instance) {
+    private AuthenticationSourceDetailResp toDetail(AuthenticationPluginInstanceBo instance) {
         AuthenticationPlugin plugin = pluginRegistry
                 .findByAuthenticationPluginId(instance.getAuthenticationPluginId())
                 .orElse(null);
@@ -260,7 +260,7 @@ public class AuthenticationSourceAdminService {
             }
         }
 
-        return new AuthenticationSourceDetail(
+        return new AuthenticationSourceDetailResp(
                 instance.getAuthenticationPluginInstanceId(),
                 instance.getAuthenticationPluginId(),
                 instance.getName(),

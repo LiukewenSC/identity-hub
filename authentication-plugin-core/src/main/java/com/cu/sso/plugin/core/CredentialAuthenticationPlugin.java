@@ -36,8 +36,8 @@ public interface CredentialAuthenticationPlugin extends AuthenticationPlugin {
      * @throws AuthenticationException 凭据缺失或类型不匹配时抛出
      */
     static void requireType(AuthCredentialRequest request, String expectedType) {
-        if (request == null || request.getCredential() == null
-                || !expectedType.equals(request.getCredential().getType())) {
+        if (request == null || request.credential() == null
+                || !expectedType.equals(request.credential().type())) {
             throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_CREDENTIAL);
         }
     }
@@ -51,10 +51,10 @@ public interface CredentialAuthenticationPlugin extends AuthenticationPlugin {
      * @throws AuthenticationException 凭据或字段缺失时抛出
      */
     static String requiredValue(AuthCredentialRequest request, String key) {
-        if (request == null || request.getCredential() == null) {
+        if (request == null || request.credential() == null) {
             throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_CREDENTIAL);
         }
-        String value = request.getCredential().value(key);
+        String value = request.credential().value(key);
         if (value == null || value.isBlank()) {
             throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_CREDENTIAL);
         }

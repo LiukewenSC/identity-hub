@@ -56,13 +56,13 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
         // 内联插件返回前端密码表单的地址；
         // 前端渲染密码表单后 POST 到统一 authenticate 端点，由插件默认适配方法构造本请求。
         return "/frontend/login/#/password?traceId=" + traceId
-                + "&authenticationPluginInstanceId=" + instanceView.getAuthenticationPluginInstanceId();
+                + "&authenticationPluginInstanceId=" + instanceView.authenticationPluginInstanceId();
     }
 
     /** 查用户、判状态、校验凭据开关和密码；成功返回数字 ID 和工号。 */
     @Override
     public AuthResult authenticate(AuthRequest request, AuthTraceView trace) {
-        UserView user = userDirectory.findByUsername(request.getUsername()).orElse(null);
+        UserView user = userDirectory.findByUsername(request.username()).orElse(null);
         if (user == null) {
             throw AuthenticationException.failed(AuthenticationPluginErrors.USER_NOT_FOUND);
         }
@@ -80,8 +80,8 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
         if (credential == null || !credential.isEnabled()) {
             throw AuthenticationException.failed(AuthenticationPluginErrors.USER_CREDENTIAL_DISABLED);
         }
-        if (request.getPassword() == null
-                || !passwordEncoder.matches(request.getPassword(), credential.getPasswordHash())) {
+        if (request.password() == null
+                || !passwordEncoder.matches(request.password(), credential.getPasswordHash())) {
             throw AuthenticationException.failed(AuthenticationPluginErrors.USER_ERROR_PASSWORD);
         }
         return AuthResult.success(user.getUsername(), user.getId(), user.getEmployeeNo(), user.getDisplayName());

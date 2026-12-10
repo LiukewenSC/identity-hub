@@ -1,6 +1,6 @@
 package com.cu.sso.notification.runtime.repository;
 
-import com.cu.sso.notification.runtime.domain.NotificationPluginInstance;
+import com.cu.sso.notification.runtime.domain.NotificationPluginInstanceBo;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,7 +17,7 @@ public interface NotificationPluginInstanceRepository {
      *
      * @return 全部实例
      */
-    List<NotificationPluginInstance> findAllIncludingDisabled();
+    List<NotificationPluginInstanceBo> findAllIncludingDisabled();
 
     /**
      * 管理面：按实例业务标识查询，包含禁用实例。
@@ -25,7 +25,7 @@ public interface NotificationPluginInstanceRepository {
      * @param notificationPluginInstanceId 实例业务标识
      * @return 匹配实例
      */
-    Optional<NotificationPluginInstance> findByInstanceIdIncludingDisabled(String notificationPluginInstanceId);
+    Optional<NotificationPluginInstanceBo> findByInstanceIdIncludingDisabled(String notificationPluginInstanceId);
 
     /**
      * 发送解析：按插件标识查询启用实例；同一插件最多一个。
@@ -33,7 +33,7 @@ public interface NotificationPluginInstanceRepository {
      * @param notificationPluginId 插件标识
      * @return 启用实例
      */
-    Optional<NotificationPluginInstance> findEnabledByPluginId(String notificationPluginId);
+    Optional<NotificationPluginInstanceBo> findEnabledByPluginId(String notificationPluginId);
 
     /**
      * 实例业务标识是否已存在。
@@ -48,14 +48,14 @@ public interface NotificationPluginInstanceRepository {
      *
      * @param instance 通知源实例
      */
-    void insert(NotificationPluginInstance instance);
+    void insert(NotificationPluginInstanceBo instance);
 
     /**
      * 更新名称与插件私有配置；身份字段和启用状态不在此 SQL 中。
      *
      * @param instance 通知源实例
      */
-    void update(NotificationPluginInstance instance);
+    void update(NotificationPluginInstanceBo instance);
 
     /**
      * 只更新 enabled 列。

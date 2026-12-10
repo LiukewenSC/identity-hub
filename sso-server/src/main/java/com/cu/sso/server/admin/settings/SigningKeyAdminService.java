@@ -8,8 +8,8 @@ import com.cu.sso.application.core.signing.SigningKeyError;
 import com.cu.sso.application.core.signing.SigningKeyException;
 import com.cu.sso.application.core.signing.SigningKeyPluginDescriptor;
 import com.cu.sso.core.exception.ErrorCategory;
-import com.cu.sso.server.admin.settings.dto.SigningKeyPluginView;
-import com.cu.sso.server.admin.settings.dto.SigningKeyView;
+import com.cu.sso.server.admin.settings.dto.SigningKeyPluginResp;
+import com.cu.sso.server.admin.settings.dto.SigningKeyResp;
 import com.cu.sso.server.error.BusinessException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -68,21 +68,21 @@ public class SigningKeyAdminService {
      * @return 按插件分组的密钥视图
      * @throws BusinessException 插件密钥集损坏时抛出
      */
-    public List<SigningKeyPluginView> listKeys() {
+    public List<SigningKeyPluginResp> listKeys() {
         // 1. 准备返回结构：页面按“插件 → 密钥”分组渲染，一个插件对应一把全局签名密钥。
-        List<SigningKeyPluginView> views = new ArrayList<>();
+        List<SigningKeyPluginResp> views = new ArrayList<>();
         // 2. 按插件展示名排序，保证页面每次刷新顺序稳定，避免管理员看到列表跳动。
         for (ApplicationPluginSigningKeyManager manager : sortedManagers()) {
             try {
                 // 3. 每个插件只暴露一个全局签名密钥描述，宿主不再维护 purpose 维度。
                 SigningKeyPluginDescriptor plugin = manager.pluginDescriptor();
                 // 4. 插件负责把 key set 转成 descriptor；宿主只做 DTO 映射，不解析 JWK/X.509。
-                List<SigningKeyView> keys = manager.listKeys().stream()
+                List<SigningKeyResp> keys = manager.listKeys().stream()
                         // 5. 转成管理面 DTO：只保留公钥/证书和元数据，私钥字段不会进入视图。
-                        .map(SigningKeyView::from)
+                        .map(SigningKeyResp::from)
                         .toList();
                 // 6. 组合插件描述、插件展示名和密钥列表，形成页面可直接消费的结构。
-                views.add(new SigningKeyPluginView(
+                views.add(new SigningKeyPluginResp(
                         plugin.pluginId(),
                         pluginDisplayName(plugin.pluginId()),
                         plugin.scope(),
@@ -105,7 +105,7 @@ public class SigningKeyAdminService {
      * @return 新密钥视图
      * @throws BusinessException 插件或状态不允许时抛出
      */
-    public SigningKeyView rotate(String pluginId) {
+    public SigningKeyResp rotate(String pluginId) {
         return execute("ROTATE", pluginId, null, null, false,
                 ApplicationPluginSigningKeyManager::rotate);
     }
@@ -118,7 +118,7 @@ public class SigningKeyAdminService {
      * @return 激活后的密钥视图
      * @throws BusinessException 插件、密钥或状态不允许时抛出
      */
-    public SigningKeyView activate(String pluginId, String keyId) {
+    public SigningKeyResp activate(String pluginId, String keyId) {
         return execute("ACTIVATE", pluginId, keyId, null, false,
                 manager -> manager.activate(keyId));
     }
@@ -131,7 +131,7 @@ public class SigningKeyAdminService {
      * @return 停用后的密钥视图
      * @throws BusinessException 插件、密钥或状态不允许时抛出
      */
-    public SigningKeyView disable(String pluginId, String keyId) {
+    public SigningKeyResp disable(String pluginId, String keyId) {
         return execute("DISABLE", pluginId, keyId, null, false,
                 manager -> manager.disable(keyId));
     }
@@ -144,7 +144,7 @@ public class SigningKeyAdminService {
      * @return 销毁后的密钥视图
      * @throws BusinessException 插件、密钥或状态不允许时抛出
      */
-    public SigningKeyView destroy(String pluginId, String keyId) {
+    public SigningKeyResp destroy(String pluginId, String keyId) {
         return execute("DESTROY", pluginId, keyId, null, false,
                 manager -> manager.destroy(keyId));
     }
@@ -157,7 +157,7 @@ public class SigningKeyAdminService {
      * @return 新 ACTIVE 密钥视图
      * @throws BusinessException 原因缺失或状态不允许时抛出
      */
-    public SigningKeyView emergencyRotate(String pluginId, String reason) {
+    public SigningKeyResp emergencyRotate(String pluginId, String reason) {
         // 原因必填：这是审计和泄露事件定级的最小信息，缺少原因不能执行不可逆的旧密钥停用。
         if (reason == null || reason.isBlank()) {
             throw new BusinessException(SigningKeyErrors.REASON_REQUIRED, ErrorCategory.VALIDATION,
@@ -167,7 +167,7 @@ public class SigningKeyAdminService {
                 manager -> manager.emergencyRotate(reason));
     }
 
-    private SigningKeyView execute(String action,
+    private SigningKeyResp execute(String action,
                                    String pluginId,
                                    String keyId,
                                    String reason,
@@ -180,7 +180,7 @@ public class SigningKeyAdminService {
             SigningKeyDescriptor descriptor = operation.apply(manager);
             // 3. 成功后记录审计，并把插件 descriptor 映射为管理面 DTO。
             audit(action, pluginId, descriptor.keyId(), "SUCCESS", reason, emergency);
-            return SigningKeyView.from(descriptor);
+            return SigningKeyResp.from(descriptor);
         } catch (BusinessException e) {
             // 4. 业务错误记录稳定错误码，便于审计定位。
             audit(action, pluginId, keyId, "FAILED", e.getCode(), false);

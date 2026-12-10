@@ -9,7 +9,7 @@ import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
 import com.cu.sso.server.authentication.domain.AuthTrace;
 import com.cu.sso.plugin.core.model.AuthType;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.TestAuthTraces;
 import com.cu.sso.server.TestLoginStates;
 import com.cu.sso.server.login.domain.LoginStateContext;
@@ -100,14 +100,14 @@ class FakeRedirectPluginIntegrationTest {
 
         ListAuthResult sources = loginService.listFirstAuthns(context);
         assertThat(sources.getItems()).anySatisfy(item -> {
-            assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("fake_redirect");
-            assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_fake_redirect");
-            assertThat(item.getAuthType()).isEqualTo(AuthType.REDIRECT.name());
+            assertThat(item.authenticationPluginInstanceId()).isEqualTo("fake_redirect");
+            assertThat(item.authenticationPluginId()).isEqualTo("system_plugin_fake_redirect");
+            assertThat(item.authType()).isEqualTo(AuthType.REDIRECT.name());
         });
         context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
         BeginAuthResult begin = loginService.beginFirstAuth(context, "fake_redirect", null);
-        AuthenticationPluginInstance fakeRedirectAuth = instanceRepository.findByAuthenticationPluginInstanceId("fake_redirect").orElseThrow();
+        AuthenticationPluginInstanceBo fakeRedirectAuth = instanceRepository.findByAuthenticationPluginInstanceId("fake_redirect").orElseThrow();
         RedirectCallbackRequest callbackRequest = new RedirectCallbackRequest(
                 PluginParamsConverter.toAuthenticationPluginInstanceView(fakeRedirectAuth),
                 Map.of("result", "ok", "traceId", begin.getTraceId()), Map.of());
@@ -154,18 +154,17 @@ class FakeRedirectPluginIntegrationTest {
         @Override
         public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
             return "/fake-redirect?traceId=" + traceId
-                    + "&authenticationPluginInstanceId=" + instanceView.getAuthenticationPluginInstanceId();
+                    + "&authenticationPluginInstanceId=" + instanceView.authenticationPluginInstanceId();
         }
 
         @Override
         public Optional<String> resolveTraceId(RedirectCallbackRequest request) {
-            return Optional.ofNullable(request.getParameters().get("traceId"));
+            return Optional.ofNullable(request.parameters().get("traceId"));
         }
 
         @Override
         public AuthResult evaluateCallback(RedirectCallbackRequest request, AuthTraceView trace) {
-            return AuthResult.success("admin", 30001L, "E0001", "Administrator",
-                    trace.getTraceId(), trace.getLoginStateId());
+            return AuthResult.success("admin", 30001L, "E0001", "Administrator");
         }
     }
 }

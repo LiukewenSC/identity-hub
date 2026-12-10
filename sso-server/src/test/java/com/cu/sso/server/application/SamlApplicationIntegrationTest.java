@@ -6,7 +6,7 @@ import com.cu.sso.application.core.host.ApplicationPluginStateService;
 import com.cu.sso.application.saml.SamlSigningKeyManager;
 import com.cu.sso.application.saml.SamlOpenSamlBootstrap;
 import com.cu.sso.application.saml.SamlXmlSupport;
-import com.cu.sso.server.login.service.FetchResultResponse;
+import com.cu.sso.server.login.api.dto.FetchResultResp;
 import com.cu.sso.server.TestAuthTraces;
 import com.cu.sso.server.TestLoginStates;
 import com.cu.sso.server.login.domain.LoginStage;
@@ -118,10 +118,10 @@ class SamlApplicationIntegrationTest {
         LoginStateContext context = TestLoginStates.context(loginStateStore, loginStateId);
 
         completePasswordLogin(context, bindingCookie);
-        FetchResultResponse fetch = fetchResult(loginStateId);
+        FetchResultResp fetch = fetchResult(loginStateId);
 
-        assertThat(fetch.getCrossSiteRedirectDirective().getAction()).isEqualTo(ACS);
-        assertThat(fetch.getCrossSiteRedirectDirective().getMethod()).isEqualTo("POST");
+        assertThat(fetch.crossSiteRedirectDirective().action()).isEqualTo(ACS);
+        assertThat(fetch.crossSiteRedirectDirective().method()).isEqualTo("POST");
         String samlResponse = postParameter(fetch, "SAMLResponse");
         assertThat(postParameter(fetch, "RelayState")).isEqualTo("relay-1");
 
@@ -153,7 +153,7 @@ class SamlApplicationIntegrationTest {
         LoginStateContext context = TestLoginStates.context(loginStateStore, loginStateId);
 
         completePasswordLogin(context, bindingCookie);
-        FetchResultResponse fetch = fetchResult(loginStateId);
+        FetchResultResp fetch = fetchResult(loginStateId);
 
         Response response = parseResponse(postParameter(fetch, "SAMLResponse"));
         assertThat(response.getDestination()).isEqualTo(ACS);
@@ -187,7 +187,7 @@ class SamlApplicationIntegrationTest {
                 new MockHttpServletResponse());
     }
 
-    private FetchResultResponse fetchResult(String loginStateId) throws Exception {
+    private FetchResultResp fetchResult(String loginStateId) throws Exception {
         LoginStateContext context = TestLoginStates.context(loginStateStore, loginStateId);
         assertThat(context.state().getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/fetch_result");
@@ -245,10 +245,10 @@ class SamlApplicationIntegrationTest {
         return null;
     }
 
-    private String postParameter(FetchResultResponse fetch, String key) {
-        return fetch.getCrossSiteRedirectDirective().getPostParameters().stream()
-                .filter(parameter -> key.equals(parameter.getKey()))
-                .map(parameter -> parameter.getValue())
+    private String postParameter(FetchResultResp fetch, String key) {
+        return fetch.crossSiteRedirectDirective().postParameters().stream()
+                .filter(parameter -> key.equals(parameter.key()))
+                .map(parameter -> parameter.value())
                 .findFirst()
                 .orElse(null);
     }

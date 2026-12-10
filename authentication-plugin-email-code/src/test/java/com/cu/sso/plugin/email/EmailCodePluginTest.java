@@ -5,7 +5,8 @@ import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import com.cu.sso.user.directory.UserView;
 import com.cu.sso.user.directory.UserDirectory;
 import org.junit.jupiter.api.Test;
@@ -142,11 +143,11 @@ class EmailCodePluginTest {
 
         AuthResult result = plugin.verifyCode(verifyRequest("user@example.com", code), traceView());
 
-        assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getUserId()).isEqualTo(1L);
-        assertThat(result.getEmployeeNo()).isEqualTo("E_admin");
-        assertThat(result.getDisplayName()).isEqualTo("Administrator");
-        assertThat(result.getExternalSubject()).isEqualTo("user@example.com");
+        assertThat(result.principal().username()).isEqualTo("admin");
+        assertThat(result.principal().userId()).isEqualTo(1L);
+        assertThat(result.principal().employeeNo()).isEqualTo("E_admin");
+        assertThat(result.principal().displayName()).isEqualTo("Administrator");
+        assertThat(result.externalSubject()).isEqualTo("user@example.com");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isEqualTo(1000);
 
         assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", code), traceView()),
@@ -237,12 +238,12 @@ class EmailCodePluginTest {
                         .isEqualTo(expectedCode));
     }
 
-    private VerificationCodeRequest sendRequest(String email) {
-        return new VerificationCodeRequest(instanceView(), email, null);
+    private SendVerificationCodeRequest sendRequest(String email) {
+        return new SendVerificationCodeRequest(instanceView(), email);
     }
 
-    private VerificationCodeRequest verifyRequest(String email, String code) {
-        return new VerificationCodeRequest(instanceView(), email, code);
+    private VerifyVerificationCodeRequest verifyRequest(String email, String code) {
+        return new VerifyVerificationCodeRequest(instanceView(), email, code);
     }
 
     private AuthenticationPluginInstanceView instanceView() {

@@ -8,7 +8,8 @@ import com.cu.sso.plugin.core.model.AuthRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -43,11 +44,11 @@ class CredentialAuthenticationPluginTest {
                 request(AuthCredential.password("admin", "admin123")), TRACE_VIEW);
 
         assertNotNull(result);
-        assertEquals("admin", result.getUsername());
-        assertEquals("trace-1", plugin.received.getTraceId());
-        assertEquals("admin", plugin.received.getUsername());
-        assertEquals("admin123", plugin.received.getPassword());
-        assertSame(INSTANCE_VIEW, plugin.received.getAuthenticationPluginInstanceView());
+        assertEquals("admin", result.principal().username());
+        assertEquals("trace-1", plugin.received.traceId());
+        assertEquals("admin", plugin.received.username());
+        assertEquals("admin123", plugin.received.password());
+        assertSame(INSTANCE_VIEW, plugin.received.authenticationPluginInstanceView());
         assertSame(TRACE_VIEW, plugin.trace);
     }
 
@@ -86,10 +87,10 @@ class CredentialAuthenticationPluginTest {
                 request(AuthCredential.verificationCode("13900000003", "123456")), TRACE_VIEW);
 
         assertNotNull(result);
-        assertEquals("admin", result.getUsername());
-        assertEquals("13900000003", plugin.received.getDestination());
-        assertEquals("123456", plugin.received.getCode());
-        assertSame(INSTANCE_VIEW, plugin.received.getAuthenticationPluginInstanceView());
+        assertEquals("admin", result.principal().username());
+        assertEquals("13900000003", plugin.received.destination());
+        assertEquals("123456", plugin.received.code());
+        assertSame(INSTANCE_VIEW, plugin.received.authenticationPluginInstanceView());
         assertSame(TRACE_VIEW, plugin.trace);
     }
 
@@ -155,7 +156,7 @@ class CredentialAuthenticationPluginTest {
 
     private static final class FakeCodePlugin implements VerificationCodeAuthenticationPlugin {
 
-        private VerificationCodeRequest received;
+        private VerifyVerificationCodeRequest received;
         private AuthTraceView trace;
 
         @Override
@@ -175,12 +176,12 @@ class CredentialAuthenticationPluginTest {
         }
 
         @Override
-        public int sendCode(VerificationCodeRequest request, AuthTraceView trace) {
+        public int sendCode(SendVerificationCodeRequest request, AuthTraceView trace) {
             return 60;
         }
 
         @Override
-        public AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace) {
+        public AuthResult verifyCode(VerifyVerificationCodeRequest request, AuthTraceView trace) {
             this.received = request;
             this.trace = trace;
             return AuthResult.success("admin", 1L, "E0001", "Administrator");

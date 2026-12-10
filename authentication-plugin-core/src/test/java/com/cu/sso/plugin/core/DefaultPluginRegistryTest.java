@@ -4,7 +4,8 @@ import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthType;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -80,12 +81,12 @@ class DefaultPluginRegistryTest {
         }
 
         @Override
-        public int sendCode(VerificationCodeRequest request, AuthTraceView trace) {
+        public int sendCode(SendVerificationCodeRequest request, AuthTraceView trace) {
             return 60;
         }
 
         @Override
-        public AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace) {
+        public AuthResult verifyCode(VerifyVerificationCodeRequest request, AuthTraceView trace) {
             return AuthResult.success("admin", 1L, "E0001", "Administrator");
         }
     }

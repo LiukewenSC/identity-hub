@@ -7,7 +7,7 @@ import com.cu.sso.user.directory.UserErrors;
 import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.ApplicationPluginRegistry;
 import com.cu.sso.application.core.host.ApplicationRegistry;
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
@@ -16,13 +16,13 @@ import com.cu.sso.plugin.core.AuthenticationPlugin;
 import com.cu.sso.plugin.core.PluginRegistry;
 import com.cu.sso.server.application.service.ApplicationSessionViewFactory;
 import com.cu.sso.server.config.AppProperties;
-import com.cu.sso.server.login.service.FetchResultResponse;
+import com.cu.sso.server.login.api.dto.FetchResultResp;
 import com.cu.sso.server.login.service.FinishAuthResult;
-import com.cu.sso.server.login.service.LogoutResponse;
+import com.cu.sso.server.login.api.dto.LogoutResp;
 import com.cu.sso.server.error.BusinessException;
-import com.cu.sso.server.login.domain.AuthInfoDto;
+import com.cu.sso.server.login.api.dto.AuthInfoResp;
 import com.cu.sso.server.authentication.domain.AuthTrace;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.login.domain.LoginSession;
 import com.cu.sso.server.login.domain.LoginStage;
 import com.cu.sso.server.login.domain.LoginState;
@@ -174,14 +174,14 @@ public class LoginServiceImpl implements LoginService {
      */
     @Override
     public LoginInitResult initLoginState(ApplicationPluginInstanceView application,
-                                          ApplicationAuthorizeRequest authorizeRequest,
+                                          ParsedAuthorizationRequest authorizeRequest,
                                           HttpServletRequest request,
                                           HttpServletResponse response) {
         SpCodePayload payload = new SpCodePayload();
-        payload.setSpRedirectUrl(authorizeRequest.getRedirectUri());
-        payload.setApplicationPluginInstanceId(application.getApplicationPluginInstanceId());
-        payload.setHttpMethod(authorizeRequest.getHttpMethod());
-        payload.setParameters(authorizeRequest.getParameters());
+        payload.setSpRedirectUrl(authorizeRequest.redirectUri());
+        payload.setApplicationPluginInstanceId(application.applicationPluginInstanceId());
+        payload.setHttpMethod(authorizeRequest.httpMethod());
+        payload.setParameters(authorizeRequest.parameters());
         payload.setPostParameters(List.of());
         return createLoginState(application, payload, request, response);
     }
@@ -199,8 +199,8 @@ public class LoginServiceImpl implements LoginService {
         loginState.setLoginStateId("LS_" + UUID.randomUUID().toString().replace("-", ""));
         loginState.setStage(LoginStage.WAIT_STEP1_AUTHN);
         loginState.setLoginFlow("sso");
-        loginState.setApplicationPluginInstanceId(application.getApplicationPluginInstanceId());
-        loginState.setApplicationName(application.getName());
+        loginState.setApplicationPluginInstanceId(application.applicationPluginInstanceId());
+        loginState.setApplicationName(application.name());
         loginState.setSpCodePayload(spCodePayloadJson);
         loginState.setCheckApplicationPermission(true);
         loginState.setAuthEpoch(0);
@@ -275,11 +275,11 @@ public class LoginServiceImpl implements LoginService {
         if (loginState.getStage() != LoginStage.WAIT_STEP1_AUTHN) {
             throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "list_first_authns requires WAIT_STEP1_AUTHN");
         }
-        List<AuthenticationPluginInstance> instances = instanceRepository.findAll();
-        List<AuthInfoDto> items = new ArrayList<>();
+        List<AuthenticationPluginInstanceBo> instances = instanceRepository.findAll();
+        List<AuthInfoResp> items = new ArrayList<>();
         List<String> uuids = new ArrayList<>();
 
-        for (AuthenticationPluginInstance auth : instances) {
+        for (AuthenticationPluginInstanceBo auth : instances) {
             // 停用的认证源即使有对应插件，也不能出现在登录页。
             if (!auth.isEnabled()) {
                 continue;
@@ -289,14 +289,14 @@ public class LoginServiceImpl implements LoginService {
             if (pluginOpt.isEmpty() || !pluginOpt.get().supportFirstAuth()) {
                 continue;
             }
-            AuthInfoDto dto = new AuthInfoDto();
-            dto.setName(auth.getName());
-            dto.setAuthenticationPluginInstanceId(auth.getAuthenticationPluginInstanceId());
-            dto.setAuthenticationPluginId(auth.getAuthenticationPluginId());
-            dto.setAuthType(pluginOpt.get().authType().name());
-            dto.setSecurityLevel(auth.getSecurityLevel());
-            dto.setEnabled(auth.isEnabled());
-            dto.setAutoLogin(false);
+            AuthInfoResp dto = new AuthInfoResp(
+                    auth.getName(),
+                    auth.getAuthenticationPluginInstanceId(),
+                    auth.getAuthenticationPluginId(),
+                    pluginOpt.get().authType().name(),
+                    auth.getSecurityLevel(),
+                    auth.isEnabled(),
+                    false);
             items.add(dto);
             // 同步收集业务标识白名单，发起认证时会再次校验，防止跳过列表直接选择认证源。
             uuids.add(auth.getAuthenticationPluginInstanceId());
@@ -326,7 +326,7 @@ public class LoginServiceImpl implements LoginService {
         }
 
         // 按对外认证源 ID 找配置，并确认该源仍处于启用状态。
-        AuthenticationPluginInstance instance = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
+        AuthenticationPluginInstanceBo instance = instanceRepository.findByAuthenticationPluginInstanceId(authenticationPluginInstanceId)
                 .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
                         "Authentication plugin instance not found: " + authenticationPluginInstanceId));
         if (!instance.isEnabled()) {
@@ -453,7 +453,7 @@ public class LoginServiceImpl implements LoginService {
 
     /** 仅 LOGIN_COMPLETE 阶段可用：按目标应用插件生成 CSRD，并把登录态 CAS 置为 FINISHED。 */
     @Override
-    public FetchResultResponse fetchResult(LoginStateContext context,
+    public FetchResultResp fetchResult(LoginStateContext context,
                                            HttpServletRequest request, HttpServletResponse response) {
         LoginState loginState = context.state();
         if (loginState.getStage() != LoginStage.LOGIN_COMPLETE) {
@@ -465,9 +465,9 @@ public class LoginServiceImpl implements LoginService {
                 .findByApplicationPluginInstanceId(loginState.getApplicationPluginInstanceId())
                 .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APP_NOT_FOUND));
         ApplicationPlugin plugin = applicationPluginRegistry
-                .findByApplicationPluginId(application.getApplicationPluginId())
+                .findByApplicationPluginId(application.applicationPluginId())
                 .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_NOT_FOUND,
-                        "Application plugin not found: " + application.getApplicationPluginId()));
+                        "Application plugin not found: " + application.applicationPluginId()));
 
         ApplicationSessionView sessionView = sessionViewFactory.from(loginState, application);
         CrossSiteRedirectDirective csrd = plugin.finishAuthorization(sessionView);
@@ -479,14 +479,12 @@ public class LoginServiceImpl implements LoginService {
         }
         loginStateBindingService.clear(loginState, response);
 
-        FetchResultResponse fetchResponse = new FetchResultResponse();
-        fetchResponse.setCrossSiteRedirectDirective(csrd);
-        return fetchResponse;
+        return new FetchResultResp(csrd);
     }
 
     /** 删除当前会话 cookie 对应的登录会话，并清理会话与 CSRF cookie。 */
     @Override
-    public LogoutResponse logout(HttpServletRequest request, HttpServletResponse response) {
+    public LogoutResp logout(HttpServletRequest request, HttpServletResponse response) {
         // 没有会话 cookie 时无需删除缓存记录，但仍需清理浏览器可能残留的其他 cookie。
         String sessionId = sessionCookieManager.readSessionId(request);
         if (sessionId != null) {
@@ -494,7 +492,7 @@ public class LoginServiceImpl implements LoginService {
         }
         sessionCookieManager.clearAllCookies(response);
         loginStateBindingService.clear(response);
-        return new LogoutResponse("/sp/index.html", List.of());
+        return new LogoutResp("/sp/index.html", List.of());
     }
 
     /** 序列化为 JSON；失败抛出 RuntimeException。 */

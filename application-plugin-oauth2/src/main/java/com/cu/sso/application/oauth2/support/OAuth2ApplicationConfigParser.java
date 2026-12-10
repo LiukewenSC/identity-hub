@@ -28,7 +28,7 @@ public class OAuth2ApplicationConfigParser {
     /** 解析应用私有配置。 */
     public OAuth2ApplicationConfig parse(ApplicationPluginInstanceView application) {
         try {
-            JsonNode root = objectMapper.readTree(application.getAttributes());
+            JsonNode root = objectMapper.readTree(application.attributes());
             if (root == null || !root.isObject()) {
                 throw invalidConfig();
             }

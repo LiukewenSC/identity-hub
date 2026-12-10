@@ -9,13 +9,14 @@ import com.cu.sso.plugin.core.model.AuthCredential;
 import com.cu.sso.plugin.core.model.AuthCredentialRequest;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.RedirectCallbackRequest;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import com.cu.sso.core.cache.CacheEntry;
 import com.cu.sso.core.cache.CacheException;
 import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.authentication.error.AuthTraceErrors;
 import com.cu.sso.server.authentication.domain.AuthTrace;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.authentication.domain.TraceStatus;
 import com.cu.sso.server.authentication.store.AuthTraceStore;
 import java.time.Instant;
@@ -130,11 +131,11 @@ class AuthenticationCompletionServiceTest {
         when(traceStore.replace(any(), anyString())).thenReturn(true);
         when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(trace())));
 
-        AuthResult result = service.completeRedirect(redirectPlugin, auth(),
+        AuthenticationOutcome result = service.completeRedirect(redirectPlugin, auth(),
                 Map.of("state", "state-1"), Map.of());
 
-        assertThat(result.getTraceId()).isEqualTo("trace-1");
-        assertThat(result.getLoginStateId()).isEqualTo("login-1");
+        assertThat(result.traceId()).isEqualTo("trace-1");
+        assertThat(result.loginStateId()).isEqualTo("login-1");
         verify(traceStore).replace(argThat(trace ->
                 "admin".equals(trace.getUsername())
                         && Long.valueOf(1L).equals(trace.getUserId())
@@ -166,10 +167,10 @@ class AuthenticationCompletionServiceTest {
                 .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator"));
         when(traceStore.replace(any(), anyString())).thenReturn(true);
 
-        AuthResult result = service.completeCredential(credentialPlugin, passwordAuth(),
+        AuthenticationOutcome result = service.completeCredential(credentialPlugin, passwordAuth(),
                 "trace-1", AuthCredential.password("admin", "admin123"));
 
-        assertThat(result.getLoginStateId()).isEqualTo("login-1");
+        assertThat(result.loginStateId()).isEqualTo("login-1");
         verify(credentialPlugin).authenticate(any(AuthCredentialRequest.class), any());
         verify(traceStore).replace(argThat(trace ->
                 "admin".equals(trace.getUsername())
@@ -183,7 +184,7 @@ class AuthenticationCompletionServiceTest {
     void verificationCodeSendValidatesTraceWithoutRecordingIdentity() {
         when(verificationCodePlugin.authenticationPluginId()).thenReturn("system_plugin_email_code");
         when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(emailTrace())));
-        when(verificationCodePlugin.sendCode(any(VerificationCodeRequest.class), any())).thenReturn(60);
+        when(verificationCodePlugin.sendCode(any(SendVerificationCodeRequest.class), any())).thenReturn(60);
 
         int resendAfterSeconds = service.requestVerificationCode(
                 verificationCodePlugin, emailAuth(), "trace-1", "user@example.com");
@@ -191,8 +192,7 @@ class AuthenticationCompletionServiceTest {
         assertThat(resendAfterSeconds).isEqualTo(60);
         verify(verificationCodePlugin).sendCode(
                 org.mockito.ArgumentMatchers.argThat(request ->
-                        "user@example.com".equals(request.getDestination()) && request.getCode() == null),
-                any());
+                        "user@example.com".equals(request.destination())), any());
         verify(traceStore, never()).replace(any(), anyString());
 
     }
@@ -234,9 +234,7 @@ class AuthenticationCompletionServiceTest {
     }
 
     private AuthResult principalResult() {
-        AuthResult result = AuthResult.success("admin", 1L, "E0001", "Administrator");
-        result.setExternalSubject("subject-admin");
-        return result;
+        return AuthResult.success("admin", 1L, "E0001", "Administrator", "subject-admin");
     }
 
     private CacheEntry<AuthTrace> entry(AuthTrace trace) {
@@ -269,20 +267,20 @@ class AuthenticationCompletionServiceTest {
         return trace;
     }
 
-    private AuthenticationPluginInstance auth() {
+    private AuthenticationPluginInstanceBo auth() {
         return auth("oidc", "system_plugin_oidc", "auth_uuid_oidc");
     }
 
-    private AuthenticationPluginInstance passwordAuth() {
+    private AuthenticationPluginInstanceBo passwordAuth() {
         return auth("password", "system_plugin_password", "auth_uuid_password");
     }
 
-    private AuthenticationPluginInstance emailAuth() {
+    private AuthenticationPluginInstanceBo emailAuth() {
         return auth("email-code", "system_plugin_email_code", "auth_uuid_email_code");
     }
 
-    private AuthenticationPluginInstance auth(String authenticationPluginInstanceId, String pluginId, String uuid) {
-        AuthenticationPluginInstance auth = new AuthenticationPluginInstance();
+    private AuthenticationPluginInstanceBo auth(String authenticationPluginInstanceId, String pluginId, String uuid) {
+        AuthenticationPluginInstanceBo auth = new AuthenticationPluginInstanceBo();
         auth.setAuthenticationPluginInstanceId(authenticationPluginInstanceId);
         auth.setAuthenticationPluginId(pluginId);
         auth.setEnabled(true);

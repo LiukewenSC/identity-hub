@@ -5,8 +5,8 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.cu.sso.application.core.signing.SigningKeyError;
 import com.cu.sso.application.core.signing.SigningKeyException;
-import com.cu.sso.server.admin.settings.dto.SigningKeyPluginView;
-import com.cu.sso.server.admin.settings.dto.SigningKeyView;
+import com.cu.sso.server.admin.settings.dto.SigningKeyPluginResp;
+import com.cu.sso.server.admin.settings.dto.SigningKeyResp;
 import com.cu.sso.server.error.BusinessException;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -28,13 +28,13 @@ class SigningKeyAdminServiceTest {
         SigningKeyAdminTestFixture.FakeKeyManager manager = new SigningKeyAdminTestFixture.FakeKeyManager();
         SigningKeyAdminService service = SigningKeyAdminTestFixture.service(manager);
 
-        List<SigningKeyPluginView> views = service.listKeys();
+        List<SigningKeyPluginResp> views = service.listKeys();
 
         assertThat(views).hasSize(1);
-        SigningKeyPluginView plugin = views.get(0);
+        SigningKeyPluginResp plugin = views.get(0);
         assertThat(plugin.pluginDisplayName()).isEqualTo("OpenID Connect");
         assertThat(plugin.displayName()).isEqualTo("OIDC id_token 签名");
-        assertThat(plugin.keys()).extracting(SigningKeyView::keyId)
+        assertThat(plugin.keys()).extracting(SigningKeyResp::keyId)
                 .containsExactly("active", "next");
         assertThat(plugin.keys().get(0).publicMaterial()).isEqualTo("public-active");
         assertThat(plugin.toString()).doesNotContain("private");

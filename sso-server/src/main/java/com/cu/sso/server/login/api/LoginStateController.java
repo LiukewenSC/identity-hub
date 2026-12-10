@@ -1,8 +1,8 @@
 package com.cu.sso.server.login.api;
 
-import com.cu.sso.server.login.api.dto.InitLoginStateRequest;
-import com.cu.sso.server.login.api.dto.InitLoginStateResponse;
-import com.cu.sso.server.login.api.dto.QueryStepsResponse;
+import com.cu.sso.server.login.api.dto.InitLoginStateReq;
+import com.cu.sso.server.login.api.dto.InitLoginStateResp;
+import com.cu.sso.server.login.api.dto.QueryStepsResp;
 import com.cu.sso.server.web.api.ApiResult;
 import com.cu.sso.server.login.domain.LoginStateContext;
 import com.cu.sso.server.login.domain.LoginSteps;
@@ -33,26 +33,26 @@ public class LoginStateController {
 
     /** 初始化登录态：可选 spCode；命中已有会话时返回已推进的步骤。 */
     @PostMapping("/init_login_state")
-    public ApiResult<InitLoginStateResponse> initLoginState(
-            @RequestBody(required = false) InitLoginStateRequest request,
+    public ApiResult<InitLoginStateResp> initLoginState(
+            @RequestBody(required = false) InitLoginStateReq request,
             HttpServletRequest httpRequest, HttpServletResponse httpResponse) {
         // 请求体允许为空，空请求按普通登录处理；spCode 决定目标应用与 SP 回跳信息。
-        String spCode = (request != null) ? request.getSpCode() : null;
+        String spCode = (request != null) ? request.spCode() : null;
         // SSO 复用会话时服务层会通过 response 重新写入会话 cookie。
         LoginInitResult result = loginService.initLoginState(spCode, httpRequest, httpResponse);
-        return ApiResult.ok(new InitLoginStateResponse(result.getLoginStateId(), result.getCurrentSteps()));
+        return ApiResult.ok(new InitLoginStateResp(result.getLoginStateId(), result.getCurrentSteps()));
     }
 
     /** 查询当前登录步骤快照。 */
     @GetMapping("/query_steps")
-    public ApiResult<QueryStepsResponse> querySteps(@LoginStateParam LoginStateContext context) {
-        return ApiResult.ok(new QueryStepsResponse(loginService.querySteps(context)));
+    public ApiResult<QueryStepsResp> querySteps(@LoginStateParam LoginStateContext context) {
+        return ApiResult.ok(new QueryStepsResp(loginService.querySteps(context)));
     }
 
     /** 撤销第一步认证：仅 WAIT_STEP2_AUTHN 阶段可用。 */
     @PostMapping("/undo_step1_authn")
-    public ApiResult<QueryStepsResponse> undoStep1Authn(@LoginStateParam LoginStateContext context) {
+    public ApiResult<QueryStepsResp> undoStep1Authn(@LoginStateParam LoginStateContext context) {
         LoginSteps steps = loginService.undoStep1Authn(context);
-        return ApiResult.ok(new QueryStepsResponse(steps));
+        return ApiResult.ok(new QueryStepsResp(steps));
     }
 }

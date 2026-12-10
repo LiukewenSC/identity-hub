@@ -32,14 +32,14 @@ class DefaultApplicationUserDirectoryTest {
 
         ApplicationUserView user = directory.findByUserId(1L).orElseThrow();
 
-        assertThat(user.getId()).isEqualTo(1L);
-        assertThat(user.getEmployeeNo()).isEqualTo("E0001");
-        assertThat(user.getUsername()).isEqualTo("admin");
-        assertThat(user.getDisplayName()).isEqualTo("Admin");
-        assertThat(user.getEmail()).isEqualTo("admin@example.com");
-        assertThat(user.getPhone()).isEqualTo("13800000001");
-        assertThat(user.getPrimaryDeptCode()).isEqualTo("D001");
-        assertThat(user.getDeptCodes()).containsExactly("D001", "D002");
+        assertThat(user.id()).isEqualTo(1L);
+        assertThat(user.employeeNo()).isEqualTo("E0001");
+        assertThat(user.username()).isEqualTo("admin");
+        assertThat(user.displayName()).isEqualTo("Admin");
+        assertThat(user.email()).isEqualTo("admin@example.com");
+        assertThat(user.phone()).isEqualTo("13800000001");
+        assertThat(user.primaryDeptCode()).isEqualTo("D001");
+        assertThat(user.deptCodes()).containsExactly("D001", "D002");
     }
 
     @Test

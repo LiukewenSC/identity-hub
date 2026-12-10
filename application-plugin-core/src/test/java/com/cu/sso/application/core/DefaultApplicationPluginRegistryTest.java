@@ -1,6 +1,6 @@
 package com.cu.sso.application.core;
 
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
@@ -64,14 +64,14 @@ class DefaultApplicationPluginRegistryTest {
             }
 
             @Override
-            public ApplicationAuthorizeRequest parseAuthorizationRequest(
+            public ParsedAuthorizationRequest parseAuthorizationRequest(
                     ApplicationPluginInstanceView application, Map<String, String> parameters) {
-                return new ApplicationAuthorizeRequest("/callback", "GET", List.of());
+                return new ParsedAuthorizationRequest("/callback", "GET", List.of());
             }
 
             @Override
             public CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session) {
-                return new CrossSiteRedirectDirective();
+                return new CrossSiteRedirectDirective(null, null, List.of(), List.of());
             }
 
             @Override

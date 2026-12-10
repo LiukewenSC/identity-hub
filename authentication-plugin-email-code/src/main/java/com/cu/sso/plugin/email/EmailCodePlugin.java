@@ -8,7 +8,8 @@ import com.cu.sso.plugin.core.host.PluginBootstrap;
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.AuthTraceView;
-import com.cu.sso.plugin.core.model.VerificationCodeRequest;
+import com.cu.sso.plugin.core.model.SendVerificationCodeRequest;
+import com.cu.sso.plugin.core.model.VerifyVerificationCodeRequest;
 import com.cu.sso.user.directory.UserDirectory;
 import com.cu.sso.user.directory.UserView;
 
@@ -82,7 +83,7 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
     @Override
     public String buildAuthUrl(AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
         return "/frontend/login/#/email-code?traceId=" + traceId
-                + "&authenticationPluginInstanceId=" + instanceView.getAuthenticationPluginInstanceId();
+                + "&authenticationPluginInstanceId=" + instanceView.authenticationPluginInstanceId();
     }
 
     @Override
@@ -96,10 +97,10 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
     }
 
     @Override
-    public int sendCode(VerificationCodeRequest request, AuthTraceView trace) {
+    public int sendCode(SendVerificationCodeRequest request, AuthTraceView trace) {
         EmailCodePluginConfig config = EmailCodePluginConfig.fromJson(
-                request.getAuthenticationPluginInstanceView().getAttributes());
-        String email = normalizeEmail(request.getDestination());
+                request.authenticationPluginInstanceView().attributes());
+        String email = normalizeEmail(request.destination());
         if (!EmailAddressValidator.isValid(email)) {
             throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_EMAIL_ADDRESS);
         }
@@ -115,7 +116,7 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         }
 
         long now = Instant.now(clock).getEpochSecond();
-        Optional<EmailCodeChallenge> existing = challengeStore.findByTraceId(trace.getTraceId());
+        Optional<EmailCodeChallenge> existing = challengeStore.findByTraceId(trace.traceId());
         if (existing.isPresent()
                 && existing.get().getLastSentAt() + config.getResendIntervalSeconds() > now) {
             throw AuthenticationException.invalidRequest(
@@ -125,14 +126,14 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         String code = codeGenerator.generate(config.getCodeLength());
         String salt = codeHasher.newSalt();
         EmailCodeChallenge challenge = new EmailCodeChallenge();
-        challenge.setTraceId(trace.getTraceId());
+        challenge.setTraceId(trace.traceId());
         challenge.setEmail(email);
         challenge.setCodeSalt(salt);
         challenge.setCodeHash(codeHasher.hash(salt, code));
         challenge.setAttempts(0);
         challenge.setCreatedAt(now);
         long codeExpiresAt = now + Math.min(config.getCodeTtlSeconds(), traceTtlSeconds);
-        challenge.setExpiresAt(Math.min(codeExpiresAt, trace.getExpiresAt()));
+        challenge.setExpiresAt(Math.min(codeExpiresAt, trace.expiresAt()));
         challenge.setLastSentAt(now);
         challengeStore.saveOrReplace(challenge);
 
@@ -140,7 +141,7 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
             emailCodeSender.send(config, new EmailCodeMessage(email, config.getSubject(), body(code, config)));
         } catch (RuntimeException e) {
             // 邮件未发出时删除刚写入的挑战，避免用户拿到一个永远不会到达的验证码状态。
-            challengeStore.deleteByTraceId(trace.getTraceId());
+            challengeStore.deleteByTraceId(trace.traceId());
             if (e instanceof AuthenticationException authenticationException) {
                 throw authenticationException;
             }
@@ -150,19 +151,19 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
     }
 
     @Override
-    public AuthResult verifyCode(VerificationCodeRequest request, AuthTraceView trace) {
+    public AuthResult verifyCode(VerifyVerificationCodeRequest request, AuthTraceView trace) {
         EmailCodePluginConfig config = EmailCodePluginConfig.fromJson(
-                request.getAuthenticationPluginInstanceView().getAttributes());
-        String email = normalizeEmail(request.getDestination());
+                request.authenticationPluginInstanceView().attributes());
+        String email = normalizeEmail(request.destination());
         if (!EmailAddressValidator.isValid(email)) {
             throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_EMAIL_ADDRESS);
         }
-        String code = request.getCode() == null ? "" : request.getCode().trim();
+        String code = request.code().trim();
         if (!code.matches("\\d{" + config.getCodeLength() + "}")) {
             throw invalidCode();
         }
 
-        Optional<EmailCodeChallenge> existing = challengeStore.findByTraceId(trace.getTraceId());
+        Optional<EmailCodeChallenge> existing = challengeStore.findByTraceId(trace.traceId());
         if (existing.isEmpty()) {
             throw invalidCode();
         }
@@ -179,12 +180,12 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         }
 
         if (!email.equals(challenge.getEmail())) {
-            challengeStore.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
-            throw attemptsOrInvalid(trace.getTraceId(), config);
+            challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
+            throw attemptsOrInvalid(trace.traceId(), config);
         }
         if (!codeHasher.matches(challenge.getCodeSalt(), code, challenge.getCodeHash())) {
-            challengeStore.incrementAttempts(trace.getTraceId(), config.getMaxAttempts(), now);
-            throw attemptsOrInvalid(trace.getTraceId(), config);
+            challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
+            throw attemptsOrInvalid(trace.traceId(), config);
         }
 
         Optional<UserView> user = userDirectory.findByEmail(email);
@@ -196,13 +197,11 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
             throw AuthenticationException.failed(accountStatusError(account));
         }
 
-        if (challengeStore.consume(trace.getTraceId(), now) != 1) {
+        if (challengeStore.consume(trace.traceId(), now) != 1) {
             throw invalidCode();
         }
-        AuthResult result = AuthResult.success(account.getUsername(), account.getId(),
-                account.getEmployeeNo(), account.getDisplayName());
-        result.setExternalSubject(email);
-        return result;
+        return AuthResult.success(account.getUsername(), account.getId(),
+                account.getEmployeeNo(), account.getDisplayName(), email);
     }
 
     private AuthenticationException attemptsOrInvalid(String traceId, EmailCodePluginConfig config) {

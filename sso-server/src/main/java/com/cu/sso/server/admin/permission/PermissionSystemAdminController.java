@@ -1,31 +1,51 @@
 package com.cu.sso.server.admin.permission;
 
 import com.cu.sso.permission.AddGrantCommand;
+import com.cu.sso.permission.AllowedOperation;
 import com.cu.sso.permission.CreateFunctionCommand;
 import com.cu.sso.permission.CreateMenuCommand;
-import com.cu.sso.permission.CreatePermissionSystemCommand;
 import com.cu.sso.permission.CreateRoleCommand;
+import com.cu.sso.permission.FunctionOperation;
 import com.cu.sso.permission.FunctionService;
 import com.cu.sso.permission.FunctionView;
+import com.cu.sso.permission.GrantItem;
 import com.cu.sso.permission.GrantService;
 import com.cu.sso.permission.GrantView;
-import com.cu.sso.permission.MenuService;
 import com.cu.sso.permission.MenuNode;
+import com.cu.sso.permission.MenuService;
 import com.cu.sso.permission.MenuView;
 import com.cu.sso.permission.PermissionEvaluationService;
 import com.cu.sso.permission.PermissionException;
 import com.cu.sso.permission.PermissionPreview;
 import com.cu.sso.permission.PermissionSystemErrors;
-import com.cu.sso.permission.PermissionSystemView;
 import com.cu.sso.permission.RoleService;
 import com.cu.sso.permission.RoleView;
 import com.cu.sso.permission.UpdateFunctionCommand;
 import com.cu.sso.permission.UpdateMenuCommand;
-import com.cu.sso.permission.UpdatePermissionSystemCommand;
 import com.cu.sso.permission.UpdateRoleCommand;
-import com.cu.sso.server.admin.permission.dto.ReplaceRoleGrantsRequest;
-import com.cu.sso.server.admin.permission.dto.ReplaceUserRolesRequest;
-import com.cu.sso.server.admin.permission.dto.SetEnabledRequest;
+import com.cu.sso.server.admin.permission.dto.AddGrantReq;
+import com.cu.sso.server.admin.permission.dto.AllowedOperationResp;
+import com.cu.sso.server.admin.permission.dto.CreateFunctionReq;
+import com.cu.sso.server.admin.permission.dto.CreateMenuReq;
+import com.cu.sso.server.admin.permission.dto.CreatePermissionSystemReq;
+import com.cu.sso.server.admin.permission.dto.CreateRoleReq;
+import com.cu.sso.server.admin.permission.dto.FunctionOperationReq;
+import com.cu.sso.server.admin.permission.dto.FunctionOperationResp;
+import com.cu.sso.server.admin.permission.dto.FunctionResp;
+import com.cu.sso.server.admin.permission.dto.GrantItemReq;
+import com.cu.sso.server.admin.permission.dto.GrantResp;
+import com.cu.sso.server.admin.permission.dto.MenuResp;
+import com.cu.sso.server.admin.permission.dto.MenuTreeResp;
+import com.cu.sso.server.admin.permission.dto.PermissionPreviewResp;
+import com.cu.sso.server.admin.permission.dto.PermissionSystemResp;
+import com.cu.sso.server.admin.permission.dto.ReplaceRoleGrantsReq;
+import com.cu.sso.server.admin.permission.dto.ReplaceUserRolesReq;
+import com.cu.sso.server.admin.permission.dto.RoleResp;
+import com.cu.sso.server.admin.permission.dto.SetEnabledReq;
+import com.cu.sso.server.admin.permission.dto.UpdateFunctionReq;
+import com.cu.sso.server.admin.permission.dto.UpdateMenuReq;
+import com.cu.sso.server.admin.permission.dto.UpdatePermissionSystemReq;
+import com.cu.sso.server.admin.permission.dto.UpdateRoleReq;
 import com.cu.sso.server.web.api.ApiResult;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,7 +62,7 @@ import java.util.List;
 
 /**
  * 权限系统管理接口：权限系统、角色、用户角色、功能、授权、菜单和授权预览。
- * 所有请求由 AdminTokenFilter 保护。
+ * 所有请求由 AdminTokenFilter 保护；宿主 Req/Resp 在此与库 Command/读模型互转，线格式归宿主所有。
  *
  * @author kewen
  * @since 2026-12-10
@@ -85,33 +105,33 @@ public class PermissionSystemAdminController {
 
     /** 返回全部权限系统。 */
     @GetMapping
-    public ApiResult<List<PermissionSystemView>> list() {
+    public ApiResult<List<PermissionSystemResp>> list() {
         return ApiResult.ok(systemService.list());
     }
 
     /** 创建权限系统。 */
     @PostMapping
-    public ApiResult<PermissionSystemView> create(@RequestBody CreatePermissionSystemCommand command) {
-        return ApiResult.ok(systemService.create(command));
+    public ApiResult<PermissionSystemResp> create(@RequestBody CreatePermissionSystemReq request) {
+        return ApiResult.ok(systemService.create(request));
     }
 
     /** 查询权限系统详情。 */
     @GetMapping("/{systemId}")
-    public ApiResult<PermissionSystemView> get(@PathVariable long systemId) {
+    public ApiResult<PermissionSystemResp> get(@PathVariable long systemId) {
         return ApiResult.ok(systemService.get(systemId));
     }
 
     /** 修改权限系统名称和描述。 */
     @PutMapping("/{systemId}")
-    public ApiResult<PermissionSystemView> update(@PathVariable long systemId,
-                                                  @RequestBody UpdatePermissionSystemCommand command) {
-        return ApiResult.ok(systemService.update(systemId, command));
+    public ApiResult<PermissionSystemResp> update(@PathVariable long systemId,
+                                                  @RequestBody UpdatePermissionSystemReq request) {
+        return ApiResult.ok(systemService.update(systemId, request));
     }
 
     /** 启用或禁用权限系统。 */
     @PatchMapping("/{systemId}/enabled")
-    public ApiResult<PermissionSystemView> setEnabled(@PathVariable long systemId,
-                                                      @RequestBody SetEnabledRequest request) {
+    public ApiResult<PermissionSystemResp> setEnabled(@PathVariable long systemId,
+                                                      @RequestBody SetEnabledReq request) {
         return ApiResult.ok(systemService.setEnabled(systemId, requireEnabled(request)));
     }
 
@@ -124,35 +144,36 @@ public class PermissionSystemAdminController {
 
     /** 返回权限系统下的角色。 */
     @GetMapping("/{systemId}/roles")
-    public ApiResult<List<RoleView>> listRoles(@PathVariable long systemId) {
-        return ApiResult.ok(roleService.list(systemId));
+    public ApiResult<List<RoleResp>> listRoles(@PathVariable long systemId) {
+        return ApiResult.ok(roleService.list(systemId).stream()
+                .map(PermissionSystemAdminController::toRoleResp).toList());
     }
 
     /** 创建角色。 */
     @PostMapping("/{systemId}/roles")
-    public ApiResult<RoleView> createRole(@PathVariable long systemId,
-                                          @RequestBody CreateRoleCommand command) {
-        return ApiResult.ok(roleService.create(systemId, command));
+    public ApiResult<RoleResp> createRole(@PathVariable long systemId,
+                                          @RequestBody CreateRoleReq request) {
+        return ApiResult.ok(toRoleResp(roleService.create(systemId, toCreateRoleCommand(request))));
     }
 
     /** 查询角色详情。 */
     @GetMapping("/{systemId}/roles/{roleId}")
-    public ApiResult<RoleView> getRole(@PathVariable long systemId, @PathVariable long roleId) {
-        return ApiResult.ok(roleService.get(systemId, roleId));
+    public ApiResult<RoleResp> getRole(@PathVariable long systemId, @PathVariable long roleId) {
+        return ApiResult.ok(toRoleResp(roleService.get(systemId, roleId)));
     }
 
     /** 修改角色名称和描述。 */
     @PutMapping("/{systemId}/roles/{roleId}")
-    public ApiResult<RoleView> updateRole(@PathVariable long systemId, @PathVariable long roleId,
-                                          @RequestBody UpdateRoleCommand command) {
-        return ApiResult.ok(roleService.update(systemId, roleId, command));
+    public ApiResult<RoleResp> updateRole(@PathVariable long systemId, @PathVariable long roleId,
+                                          @RequestBody UpdateRoleReq request) {
+        return ApiResult.ok(toRoleResp(roleService.update(systemId, roleId, toUpdateRoleCommand(request))));
     }
 
     /** 启用或禁用角色。 */
     @PatchMapping("/{systemId}/roles/{roleId}/enabled")
-    public ApiResult<RoleView> setRoleEnabled(@PathVariable long systemId, @PathVariable long roleId,
-                                              @RequestBody SetEnabledRequest request) {
-        return ApiResult.ok(roleService.setEnabled(systemId, roleId, requireEnabled(request)));
+    public ApiResult<RoleResp> setRoleEnabled(@PathVariable long systemId, @PathVariable long roleId,
+                                              @RequestBody SetEnabledReq request) {
+        return ApiResult.ok(toRoleResp(roleService.setEnabled(systemId, roleId, requireEnabled(request))));
     }
 
     /** 删除角色；仍被授权引用时拒绝。 */
@@ -164,50 +185,55 @@ public class PermissionSystemAdminController {
 
     /** 返回用户在权限系统下的角色。 */
     @GetMapping("/{systemId}/users/{userId}/roles")
-    public ApiResult<List<RoleView>> listUserRoles(@PathVariable long systemId, @PathVariable long userId) {
-        return ApiResult.ok(roleService.listUserRoles(systemId, userId));
+    public ApiResult<List<RoleResp>> listUserRoles(@PathVariable long systemId, @PathVariable long userId) {
+        return ApiResult.ok(roleService.listUserRoles(systemId, userId).stream()
+                .map(PermissionSystemAdminController::toRoleResp).toList());
     }
 
     /** 批量替换用户在权限系统下的角色。 */
     @PutMapping("/{systemId}/users/{userId}/roles")
-    public ApiResult<List<RoleView>> replaceUserRoles(@PathVariable long systemId, @PathVariable long userId,
-                                                      @RequestBody ReplaceUserRolesRequest request) {
+    public ApiResult<List<RoleResp>> replaceUserRoles(@PathVariable long systemId, @PathVariable long userId,
+                                                      @RequestBody ReplaceUserRolesReq request) {
         return ApiResult.ok(roleService.replaceUserRoles(systemId, userId,
-                request == null ? List.of() : request.roleIds()));
+                request == null ? List.of() : request.roleIds()).stream()
+                .map(PermissionSystemAdminController::toRoleResp).toList());
     }
 
     /** 返回功能资源。 */
     @GetMapping("/{systemId}/functions")
-    public ApiResult<List<FunctionView>> listFunctions(@PathVariable long systemId,
+    public ApiResult<List<FunctionResp>> listFunctions(@PathVariable long systemId,
                                                        @RequestParam(defaultValue = "false") boolean includeDeleted) {
-        return ApiResult.ok(functionService.list(systemId, includeDeleted));
+        return ApiResult.ok(functionService.list(systemId, includeDeleted).stream()
+                .map(PermissionSystemAdminController::toFunctionResp).toList());
     }
 
     /** 创建功能资源。 */
     @PostMapping("/{systemId}/functions")
-    public ApiResult<FunctionView> createFunction(@PathVariable long systemId,
-                                                  @RequestBody CreateFunctionCommand command) {
-        return ApiResult.ok(functionService.create(systemId, command));
+    public ApiResult<FunctionResp> createFunction(@PathVariable long systemId,
+                                                  @RequestBody CreateFunctionReq request) {
+        return ApiResult.ok(toFunctionResp(functionService.create(systemId, toCreateFunctionCommand(request))));
     }
 
     /** 查询功能详情。 */
     @GetMapping("/{systemId}/functions/{functionId}")
-    public ApiResult<FunctionView> getFunction(@PathVariable long systemId, @PathVariable long functionId) {
-        return ApiResult.ok(functionService.get(systemId, functionId));
+    public ApiResult<FunctionResp> getFunction(@PathVariable long systemId, @PathVariable long functionId) {
+        return ApiResult.ok(toFunctionResp(functionService.get(systemId, functionId)));
     }
 
     /** 修改功能名称、描述和操作目录。 */
     @PutMapping("/{systemId}/functions/{functionId}")
-    public ApiResult<FunctionView> updateFunction(@PathVariable long systemId, @PathVariable long functionId,
-                                                  @RequestBody UpdateFunctionCommand command) {
-        return ApiResult.ok(functionService.update(systemId, functionId, command));
+    public ApiResult<FunctionResp> updateFunction(@PathVariable long systemId, @PathVariable long functionId,
+                                                  @RequestBody UpdateFunctionReq request) {
+        return ApiResult.ok(toFunctionResp(functionService.update(systemId, functionId,
+                toUpdateFunctionCommand(request))));
     }
 
     /** 启用或禁用功能。 */
     @PatchMapping("/{systemId}/functions/{functionId}/enabled")
-    public ApiResult<FunctionView> setFunctionEnabled(@PathVariable long systemId, @PathVariable long functionId,
-                                                      @RequestBody SetEnabledRequest request) {
-        return ApiResult.ok(functionService.setEnabled(systemId, functionId, requireEnabled(request)));
+    public ApiResult<FunctionResp> setFunctionEnabled(@PathVariable long systemId, @PathVariable long functionId,
+                                                      @RequestBody SetEnabledReq request) {
+        return ApiResult.ok(toFunctionResp(functionService.setEnabled(systemId, functionId,
+                requireEnabled(request))));
     }
 
     /** 软删除功能。 */
@@ -219,17 +245,18 @@ public class PermissionSystemAdminController {
 
     /** 查询授权；functionId 和 roleId 均可选。 */
     @GetMapping("/{systemId}/grants")
-    public ApiResult<List<GrantView>> listGrants(@PathVariable long systemId,
+    public ApiResult<List<GrantResp>> listGrants(@PathVariable long systemId,
                                                  @RequestParam(required = false) Long functionId,
                                                  @RequestParam(required = false) Long roleId) {
-        return ApiResult.ok(grantService.list(systemId, functionId, roleId));
+        return ApiResult.ok(grantService.list(systemId, functionId, roleId).stream()
+                .map(PermissionSystemAdminController::toGrantResp).toList());
     }
 
     /** 新增一条授权。 */
     @PostMapping("/{systemId}/grants")
-    public ApiResult<GrantView> addGrant(@PathVariable long systemId,
-                                         @RequestBody AddGrantCommand command) {
-        return ApiResult.ok(grantService.add(systemId, command));
+    public ApiResult<GrantResp> addGrant(@PathVariable long systemId,
+                                         @RequestBody AddGrantReq request) {
+        return ApiResult.ok(toGrantResp(grantService.add(systemId, toAddGrantCommand(request))));
     }
 
     /** 删除一条授权。 */
@@ -241,44 +268,49 @@ public class PermissionSystemAdminController {
 
     /** 以传入集合替换某角色的全部授权。 */
     @PutMapping("/{systemId}/roles/{roleId}/grants")
-    public ApiResult<List<GrantView>> replaceRoleGrants(@PathVariable long systemId, @PathVariable long roleId,
-                                                        @RequestBody ReplaceRoleGrantsRequest request) {
-        return ApiResult.ok(grantService.replaceRoleGrants(systemId, roleId,
-                request == null ? List.of() : request.grants()));
+    public ApiResult<List<GrantResp>> replaceRoleGrants(@PathVariable long systemId, @PathVariable long roleId,
+                                                        @RequestBody ReplaceRoleGrantsReq request) {
+        List<GrantItem> grants = request == null || request.grants() == null
+                ? List.of()
+                : request.grants().stream().map(PermissionSystemAdminController::toGrantItem).toList();
+        return ApiResult.ok(grantService.replaceRoleGrants(systemId, roleId, grants).stream()
+                .map(PermissionSystemAdminController::toGrantResp).toList());
     }
 
     /** 返回菜单列表。 */
     @GetMapping("/{systemId}/menus")
-    public ApiResult<List<MenuView>> listMenus(@PathVariable long systemId,
+    public ApiResult<List<MenuResp>> listMenus(@PathVariable long systemId,
                                                @RequestParam(defaultValue = "false") boolean includeDeleted) {
-        return ApiResult.ok(menuService.list(systemId, includeDeleted));
+        return ApiResult.ok(menuService.list(systemId, includeDeleted).stream()
+                .map(PermissionSystemAdminController::toMenuResp).toList());
     }
 
     /** 返回菜单树。 */
     @GetMapping("/{systemId}/menus/tree")
-    public ApiResult<List<MenuNode>> menuTree(@PathVariable long systemId,
-                                              @RequestParam(defaultValue = "false") boolean includeDeleted) {
-        return ApiResult.ok(menuService.tree(systemId, includeDeleted));
+    public ApiResult<List<MenuTreeResp>> menuTree(@PathVariable long systemId,
+                                                  @RequestParam(defaultValue = "false") boolean includeDeleted) {
+        return ApiResult.ok(menuService.tree(systemId, includeDeleted).stream()
+                .map(PermissionSystemAdminController::toMenuTreeResp).toList());
     }
 
     /** 创建菜单。 */
     @PostMapping("/{systemId}/menus")
-    public ApiResult<MenuView> createMenu(@PathVariable long systemId,
-                                          @RequestBody CreateMenuCommand command) {
-        return ApiResult.ok(menuService.create(systemId, command));
+    public ApiResult<MenuResp> createMenu(@PathVariable long systemId,
+                                          @RequestBody CreateMenuReq request) {
+        return ApiResult.ok(toMenuResp(menuService.create(systemId, toCreateMenuCommand(request))));
     }
 
     /** 查询菜单详情。 */
     @GetMapping("/{systemId}/menus/{menuId}")
-    public ApiResult<MenuView> getMenu(@PathVariable long systemId, @PathVariable long menuId) {
-        return ApiResult.ok(menuService.get(systemId, menuId));
+    public ApiResult<MenuResp> getMenu(@PathVariable long systemId, @PathVariable long menuId) {
+        return ApiResult.ok(toMenuResp(menuService.get(systemId, menuId)));
     }
 
     /** 修改菜单。 */
     @PutMapping("/{systemId}/menus/{menuId}")
-    public ApiResult<MenuView> updateMenu(@PathVariable long systemId, @PathVariable long menuId,
-                                          @RequestBody UpdateMenuCommand command) {
-        return ApiResult.ok(menuService.update(systemId, menuId, command));
+    public ApiResult<MenuResp> updateMenu(@PathVariable long systemId, @PathVariable long menuId,
+                                          @RequestBody UpdateMenuReq request) {
+        return ApiResult.ok(toMenuResp(menuService.update(systemId, menuId, toUpdateMenuCommand(request))));
     }
 
     /** 软删除菜单；存在子节点时拒绝。 */
@@ -290,23 +322,123 @@ public class PermissionSystemAdminController {
 
     /** 预览用户在权限系统下的主体、操作和菜单。 */
     @GetMapping("/{systemId}/preview")
-    public ApiResult<PermissionPreview> preview(@PathVariable long systemId,
-                                                @RequestParam String employeeNo) {
-        return ApiResult.ok(evaluation.preview(systemId, employeeNo));
+    public ApiResult<PermissionPreviewResp> preview(@PathVariable long systemId,
+                                                    @RequestParam String employeeNo) {
+        return ApiResult.ok(toPreviewResp(evaluation.preview(systemId, employeeNo)));
     }
 
     /** 按用户主键预览授权。 */
     @GetMapping("/{systemId}/preview/users/{userId}")
-    public ApiResult<PermissionPreview> previewByUserId(@PathVariable long systemId,
-                                                        @PathVariable long userId) {
-        return ApiResult.ok(evaluation.previewByUserId(systemId, userId));
+    public ApiResult<PermissionPreviewResp> previewByUserId(@PathVariable long systemId,
+                                                            @PathVariable long userId) {
+        return ApiResult.ok(toPreviewResp(evaluation.previewByUserId(systemId, userId)));
     }
 
-    private boolean requireEnabled(SetEnabledRequest request) {
+    private boolean requireEnabled(SetEnabledReq request) {
         if (request == null || request.enabled() == null) {
             throw new PermissionException(PermissionSystemErrors.INVALID_FIELD,
                     "enabled", "enabled: REQUIRED");
         }
         return request.enabled();
+    }
+
+    // 请求为 null 时保留 null 命令下传库校验，避免控制器层把业务校验异常变成空指针。
+    private static CreateRoleCommand toCreateRoleCommand(CreateRoleReq request) {
+        return request == null ? null
+                : new CreateRoleCommand(request.code(), request.name(), request.description());
+    }
+
+    private static UpdateRoleCommand toUpdateRoleCommand(UpdateRoleReq request) {
+        return request == null ? null
+                : new UpdateRoleCommand(request.name(), request.description());
+    }
+
+    private static CreateFunctionCommand toCreateFunctionCommand(CreateFunctionReq request) {
+        return request == null ? null
+                : new CreateFunctionCommand(request.code(), request.name(), request.description(),
+                        toFunctionOperations(request.operations()));
+    }
+
+    private static UpdateFunctionCommand toUpdateFunctionCommand(UpdateFunctionReq request) {
+        return request == null ? null
+                : new UpdateFunctionCommand(request.name(), request.description(),
+                        toFunctionOperations(request.operations()));
+    }
+
+    private static List<FunctionOperation> toFunctionOperations(List<FunctionOperationReq> operations) {
+        return operations == null ? null
+                : operations.stream().map(op -> new FunctionOperation(op.code(), op.name(), op.endpoint())).toList();
+    }
+
+    private static AddGrantCommand toAddGrantCommand(AddGrantReq request) {
+        return request == null ? null
+                : new AddGrantCommand(request.functionId(), request.operationCode(),
+                        request.subject(), request.description());
+    }
+
+    private static GrantItem toGrantItem(GrantItemReq request) {
+        return new GrantItem(request.functionId(), request.operationCode(),
+                request.subject(), request.description());
+    }
+
+    private static CreateMenuCommand toCreateMenuCommand(CreateMenuReq request) {
+        return request == null ? null
+                : new CreateMenuCommand(request.parentId(), request.code(), request.name(), request.type(),
+                        request.path(), request.redirect(), request.component(), request.icon(),
+                        request.sortOrder(), request.hidden(), request.meta(), request.functionId(),
+                        request.operationCode(), request.description());
+    }
+
+    private static UpdateMenuCommand toUpdateMenuCommand(UpdateMenuReq request) {
+        return request == null ? null
+                : new UpdateMenuCommand(request.parentId(), request.name(), request.type(), request.path(),
+                        request.redirect(), request.component(), request.icon(), request.sortOrder(),
+                        request.hidden(), request.meta(), request.functionId(), request.operationCode(),
+                        request.description());
+    }
+
+    // 库读模型在此一一映射为宿主 Resp，雪花 ID 注解随 Resp 保留，保证线格式不变。
+    private static RoleResp toRoleResp(RoleView view) {
+        return new RoleResp(view.id(), view.systemId(), view.code(), view.name(), view.description(),
+                view.enabled(), view.createdAt(), view.updatedAt());
+    }
+
+    private static FunctionResp toFunctionResp(FunctionView view) {
+        List<FunctionOperationResp> operations = view.operations() == null ? List.of()
+                : view.operations().stream()
+                        .map(op -> new FunctionOperationResp(op.code(), op.name(), op.endpoint())).toList();
+        return new FunctionResp(view.id(), view.systemId(), view.code(), view.name(), view.description(),
+                operations, view.enabled(), view.deleted(), view.createdAt(), view.updatedAt());
+    }
+
+    private static GrantResp toGrantResp(GrantView view) {
+        return new GrantResp(view.id(), view.systemId(), view.functionId(), view.functionCode(),
+                view.operationCode(), view.subject(), view.description(), view.createdAt(), view.updatedAt());
+    }
+
+    private static MenuResp toMenuResp(MenuView view) {
+        return new MenuResp(view.id(), view.systemId(), view.parentId(), view.code(), view.name(), view.type(),
+                view.path(), view.redirect(), view.component(), view.icon(), view.sortOrder(), view.hidden(),
+                view.meta(), view.functionId(), view.operationCode(), view.description(), view.deleted(),
+                view.createdAt(), view.updatedAt());
+    }
+
+    private static MenuTreeResp toMenuTreeResp(MenuNode node) {
+        List<MenuTreeResp> children = node.children() == null ? List.of()
+                : node.children().stream().map(PermissionSystemAdminController::toMenuTreeResp).toList();
+        return new MenuTreeResp(node.id(), node.systemId(), node.parentId(), node.code(), node.name(), node.type(),
+                node.path(), node.redirect(), node.component(), node.icon(), node.sortOrder(), node.hidden(),
+                node.meta(), node.functionId(), node.operationCode(), node.description(), node.deleted(),
+                node.createdAt(), node.updatedAt(), children);
+    }
+
+    private static PermissionPreviewResp toPreviewResp(PermissionPreview preview) {
+        List<AllowedOperationResp> operations = preview.operations() == null ? List.of()
+                : preview.operations().stream()
+                        .map(op -> new AllowedOperationResp(op.functionCode(), op.operationCode())).toList();
+        List<MenuTreeResp> menus = preview.menus() == null ? List.of()
+                : preview.menus().stream().map(PermissionSystemAdminController::toMenuTreeResp).toList();
+        return new PermissionPreviewResp(preview.systemId(), preview.employeeNo(),
+                preview.subjects(), operations, menus);
     }
 }

@@ -34,8 +34,8 @@ public interface InlineAuthenticationPlugin extends CredentialAuthenticationPlug
         String username = CredentialAuthenticationPlugin.requiredValue(request, "username");
         String password = CredentialAuthenticationPlugin.requiredValue(request, "password");
         return authenticate(new AuthRequest(
-                request.getTraceId(),
-                request.getAuthenticationPluginInstanceView(),
+                request.traceId(),
+                request.authenticationPluginInstanceView(),
                 username,
                 password), trace);
     }

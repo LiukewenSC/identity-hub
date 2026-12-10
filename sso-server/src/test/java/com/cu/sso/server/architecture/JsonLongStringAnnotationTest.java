@@ -1,10 +1,10 @@
 package com.cu.sso.server.architecture;
 
 import com.cu.sso.core.json.JsonLongString;
-import com.cu.sso.server.admin.department.dto.CreateDepartmentRequest;
-import com.cu.sso.server.admin.department.dto.UpdateDepartmentRequest;
-import com.cu.sso.server.admin.user.dto.CreateUserRequest;
-import com.cu.sso.server.admin.user.dto.UpdateUserRequest;
+import com.cu.sso.server.admin.department.dto.CreateDepartmentReq;
+import com.cu.sso.server.admin.department.dto.UpdateDepartmentReq;
+import com.cu.sso.server.admin.user.dto.CreateUserReq;
+import com.cu.sso.server.admin.user.dto.UpdateUserReq;
 import com.cu.sso.user.directory.DepartmentAssignment;
 import com.cu.sso.user.directory.DepartmentDetail;
 import com.cu.sso.user.directory.DepartmentNode;
@@ -37,10 +37,10 @@ class JsonLongStringAnnotationTest {
             DepartmentSummary.class,
             DepartmentDetail.class,
             UserView.class,
-            CreateUserRequest.class,
-            UpdateUserRequest.class,
-            CreateDepartmentRequest.class,
-            UpdateDepartmentRequest.class);
+            CreateUserReq.class,
+            UpdateUserReq.class,
+            CreateDepartmentReq.class,
+            UpdateDepartmentReq.class);
 
     @Test
     void allLongIdFieldsAreAnnotated() {

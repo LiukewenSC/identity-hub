@@ -2,9 +2,9 @@ package com.cu.sso.server.application.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.cu.sso.server.application.domain.ApplicationPluginInstance;
+import com.cu.sso.server.application.domain.ApplicationPluginInstanceBo;
 import com.cu.sso.server.application.repository.ApplicationPluginInstanceRepository;
-import com.cu.sso.server.application.repository.mybatis.entity.ApplicationPluginInstanceEntity;
+import com.cu.sso.server.application.entity.ApplicationPluginInstanceEntity;
 import com.cu.sso.server.application.repository.mybatis.mapper.ApplicationPluginInstanceMapper;
 import org.springframework.stereotype.Repository;
 
@@ -30,7 +30,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
     }
 
     @Override
-    public List<ApplicationPluginInstance> findAllIncludingDisabled() {
+    public List<ApplicationPluginInstanceBo> findAllIncludingDisabled() {
         return mapper.selectList(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
                         .orderByAsc(ApplicationPluginInstanceEntity::getName)
                         .orderByAsc(ApplicationPluginInstanceEntity::getId))
@@ -40,21 +40,21 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
     }
 
     @Override
-    public Optional<ApplicationPluginInstance> findByApplicationPluginInstanceIdIncludingDisabled(
+    public Optional<ApplicationPluginInstanceBo> findByApplicationPluginInstanceIdIncludingDisabled(
             String applicationPluginInstanceId) {
         return findOne(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId));
     }
 
     @Override
-    public Optional<ApplicationPluginInstance> findByApplicationPluginInstanceId(String applicationPluginInstanceId) {
+    public Optional<ApplicationPluginInstanceBo> findByApplicationPluginInstanceId(String applicationPluginInstanceId) {
         return findOne(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
                 .eq(ApplicationPluginInstanceEntity::isEnabled, true));
     }
 
     @Override
-    public Optional<ApplicationPluginInstance> findByApplicationPluginIdAndKey(String applicationPluginId,
+    public Optional<ApplicationPluginInstanceBo> findByApplicationPluginIdAndKey(String applicationPluginId,
                                                                                String applicationPluginInstanceKey) {
         return findOne(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginId, applicationPluginId)
@@ -63,7 +63,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
     }
 
     @Override
-    public Optional<ApplicationPluginInstance> findDefault() {
+    public Optional<ApplicationPluginInstanceBo> findDefault() {
         return findOne(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
                 .eq(ApplicationPluginInstanceEntity::isDefaultApplication, true)
                 .eq(ApplicationPluginInstanceEntity::isEnabled, true)
@@ -93,7 +93,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
     }
 
     @Override
-    public void insert(ApplicationPluginInstance instance) {
+    public void insert(ApplicationPluginInstanceBo instance) {
         long now = Instant.now().toEpochMilli();
         ApplicationPluginInstanceEntity entity = toEntity(instance);
         entity.setCreateTime(now);
@@ -102,7 +102,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
     }
 
     @Override
-    public void update(ApplicationPluginInstance instance) {
+    public void update(ApplicationPluginInstanceBo instance) {
         long now = Instant.now().toEpochMilli();
         mapper.update(null, Wrappers.<ApplicationPluginInstanceEntity>lambdaUpdate()
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId,
@@ -152,12 +152,12 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId));
     }
 
-    private Optional<ApplicationPluginInstance> findOne(LambdaQueryWrapper<ApplicationPluginInstanceEntity> query) {
+    private Optional<ApplicationPluginInstanceBo> findOne(LambdaQueryWrapper<ApplicationPluginInstanceEntity> query) {
         return Optional.ofNullable(mapper.selectOne(query)).map(this::toDomain);
     }
 
-    private ApplicationPluginInstance toDomain(ApplicationPluginInstanceEntity entity) {
-        ApplicationPluginInstance instance = new ApplicationPluginInstance();
+    private ApplicationPluginInstanceBo toDomain(ApplicationPluginInstanceEntity entity) {
+        ApplicationPluginInstanceBo instance = new ApplicationPluginInstanceBo();
         instance.setId(entity.getId());
         instance.setApplicationPluginInstanceId(entity.getApplicationPluginInstanceId());
         instance.setApplicationPluginId(entity.getApplicationPluginId());
@@ -170,7 +170,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
         return instance;
     }
 
-    private ApplicationPluginInstanceEntity toEntity(ApplicationPluginInstance instance) {
+    private ApplicationPluginInstanceEntity toEntity(ApplicationPluginInstanceBo instance) {
         ApplicationPluginInstanceEntity entity = new ApplicationPluginInstanceEntity();
         entity.setId(instance.getId());
         entity.setApplicationPluginInstanceId(instance.getApplicationPluginInstanceId());

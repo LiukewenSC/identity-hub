@@ -2,9 +2,9 @@ package com.cu.sso.server.saml;
 
 import com.cu.sso.plugin.core.model.AuthResult;
 import com.cu.sso.plugin.saml.SamlPlugin;
-import com.cu.sso.server.login.service.FetchResultResponse;
+import com.cu.sso.server.login.api.dto.FetchResultResp;
 import com.cu.sso.server.authentication.domain.AuthTrace;
-import com.cu.sso.server.authentication.domain.AuthenticationPluginInstance;
+import com.cu.sso.server.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.sso.server.login.domain.LoginStage;
 import com.cu.sso.server.TestLoginStates;
 import com.cu.sso.server.login.domain.LoginStateContext;
@@ -103,9 +103,9 @@ class SamlAuthenticationPluginIntegrationTest {
 
         ListAuthResult sources = loginService.listFirstAuthns(context);
         assertThat(sources.getItems()).anySatisfy(item -> {
-            assertThat(item.getAuthenticationPluginId()).isEqualTo(SAML_PLUGIN_ID);
-            assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("saml");
-            assertThat(item.getAuthType()).isEqualTo("REDIRECT");
+            assertThat(item.authenticationPluginId()).isEqualTo(SAML_PLUGIN_ID);
+            assertThat(item.authenticationPluginInstanceId()).isEqualTo("saml");
+            assertThat(item.authType()).isEqualTo("REDIRECT");
         });
         context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
@@ -117,16 +117,16 @@ class SamlAuthenticationPluginIntegrationTest {
 
         String samlResponse = SamlTestResponseFactory.signedResponse(
                 idp, requestId, IDP_ENTITY_ID, SP_ENTITY_ID, ACS_URL, "admin", "Administrator");
-        AuthenticationPluginInstance instance = instanceRepository
+        AuthenticationPluginInstanceBo instance = instanceRepository
                 .findByAuthenticationPluginInstanceId("saml").orElseThrow();
 
         AuthResult result = completionService.completeRedirect(samlPlugin, instance,
                 Map.of("RelayState", relayState, "SAMLResponse", samlResponse),
-                Map.of("saml_relay_state", relayState));
+                Map.of("saml_relay_state", relayState)).result();
 
-        assertThat(result.getUsername()).isEqualTo("admin");
-        assertThat(result.getUserId()).isEqualTo(30001L);
-        assertThat(result.getEmployeeNo()).isEqualTo("E0001");
+        assertThat(result.principal().username()).isEqualTo("admin");
+        assertThat(result.principal().userId()).isEqualTo(30001L);
+        assertThat(result.principal().employeeNo()).isEqualTo("E0001");
         AuthTrace trace = authTraceStore.findById(begin.getTraceId()).orElseThrow().value();
         assertThat(trace.isAuthSuccess()).isTrue();
         assertThat(trace.getUserId()).isEqualTo(30001L);
@@ -136,16 +136,16 @@ class SamlAuthenticationPluginIntegrationTest {
         assertThat(finished.getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
         assertThat(finished.getBindSessionId()).isNotBlank();
 
-        FetchResultResponse fetch = loginService.fetchResult(
+        FetchResultResp fetch = loginService.fetchResult(
                 TestLoginStates.context(loginStateStore, init.getLoginStateId()), request, response);
-        assertThat(fetch.getCrossSiteRedirectDirective()).isNotNull();
+        assertThat(fetch.crossSiteRedirectDirective()).isNotNull();
         assertThat(TestLoginStates.state(loginStateStore, init.getLoginStateId()).getStage())
                 .isEqualTo(LoginStage.FINISHED);
     }
 
     @Test
     void rejectsMissingCookieTamperedSignatureAndReplay() throws Exception {
-        AuthenticationPluginInstance instance = instanceRepository
+        AuthenticationPluginInstanceBo instance = instanceRepository
                 .findByAuthenticationPluginInstanceId("saml").orElseThrow();
 
         SamlFlow missingCookie = beginFlow();
@@ -179,8 +179,8 @@ class SamlAuthenticationPluginIntegrationTest {
                 idp, replayFlow.requestId(), IDP_ENTITY_ID, SP_ENTITY_ID, ACS_URL, "admin", "Administrator");
         AuthResult first = completionService.completeRedirect(samlPlugin, instance,
                 Map.of("RelayState", replayFlow.relayState(), "SAMLResponse", validForReplay),
-                Map.of("saml_relay_state", replayFlow.relayState()));
-        assertThat(first.getUsername()).isEqualTo("admin");
+                Map.of("saml_relay_state", replayFlow.relayState())).result();
+        assertThat(first.principal().username()).isEqualTo("admin");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> completionService.completeRedirect(
                         samlPlugin, instance,
                         Map.of("RelayState", replayFlow.relayState(), "SAMLResponse", validForReplay),

@@ -5,13 +5,15 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * 渠道无关的认证凭据：{@code type} 标识凭据类型，{@code values} 保存该类型的字段。
- * 插件负责解释字段含义与校验必填项，宿主不感知具体凭据形状。
+ * 渠道无关的认证凭据：{@code type} 标识凭据类型，{@code values} 承载类型特定的字段（如密码、验证码）。
+ * 具体字段语义由插件定义，宿主不解释。
  *
+ * @param type   凭据类型
+ * @param values 凭据字段键值对，不可变
  * @author kewen
  * @since 2026-12-07
  */
-public final class AuthCredential {
+public record AuthCredential(String type, Map<String, String> values) {
 
     /** 密码凭据类型。 */
     public static final String TYPE_PASSWORD = "password";
@@ -19,28 +21,18 @@ public final class AuthCredential {
     /** 验证码凭据类型。 */
     public static final String TYPE_VERIFICATION_CODE = "verification_code";
 
-    /** 凭据类型。 */
-    private final String type;
-
-    /** 凭据字段；允许 null 值，由插件负责校验。 */
-    private final Map<String, String> values;
-
-    public AuthCredential(String type, Map<String, String> values) {
-        this.type = type;
-        this.values = values == null
+    public AuthCredential {
+        values = values == null
                 ? Map.of()
                 : Collections.unmodifiableMap(new LinkedHashMap<>(values));
     }
 
-    public String getType() {
-        return type;
-    }
-
-    public Map<String, String> getValues() {
-        return values;
-    }
-
-    /** 读取凭据字段；不存在返回 null。 */
+    /**
+     * 读取凭据字段；不存在时返回 null。
+     *
+     * @param key 字段名
+     * @return 字段值
+     */
     public String value(String key) {
         return values.get(key);
     }

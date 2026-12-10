@@ -4,6 +4,7 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 /**
@@ -21,4 +22,12 @@ class NotificationPluginCoreArchitectureTest {
                     .that().resideInAPackage("com.cu.sso.notification.core..")
                     .should().dependOnClassesThat()
                     .resideInAPackage("com.cu.sso.server..");
+
+    /** 宿主分层后缀不得出现在 SPI 类型名中（命中即失败：该包不存在，合法 SPI 类型不会落入）。 */
+    @ArchTest
+    static final ArchRule spiTypesMustNotUseHostSuffixes =
+            classes()
+                    .that().haveNameMatching(".*(Req|Resp|Bo|Entity)$")
+                    .should().resideInAPackage("com.cu.sso.notification.core.__spi_suffix_ban__")
+                    .allowEmptyShould(true);
 }

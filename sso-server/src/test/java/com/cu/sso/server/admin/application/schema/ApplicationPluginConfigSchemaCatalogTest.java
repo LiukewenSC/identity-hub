@@ -2,7 +2,7 @@ package com.cu.sso.server.admin.application.schema;
 
 import com.cu.sso.application.core.ApplicationPlugin;
 import com.cu.sso.application.core.DefaultApplicationPluginRegistry;
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
 import com.cu.sso.application.core.model.ApplicationSessionView;
 import com.cu.sso.application.core.model.CrossSiteRedirectDirective;
@@ -87,7 +87,7 @@ class ApplicationPluginConfigSchemaCatalogTest {
         }
 
         @Override
-        public ApplicationAuthorizeRequest parseAuthorizationRequest(
+        public ParsedAuthorizationRequest parseAuthorizationRequest(
                 ApplicationPluginInstanceView application, Map<String, String> parameters) {
             throw new UnsupportedOperationException();
         }

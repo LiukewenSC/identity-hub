@@ -1,10 +1,10 @@
 package com.cu.sso.server.login.service;
 
-import com.cu.sso.application.core.model.ApplicationAuthorizeRequest;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
 import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
-import com.cu.sso.server.login.service.FetchResultResponse;
+import com.cu.sso.server.login.api.dto.FetchResultResp;
 import com.cu.sso.server.login.service.FinishAuthResult;
-import com.cu.sso.server.login.service.LogoutResponse;
+import com.cu.sso.server.login.api.dto.LogoutResp;
 import com.cu.sso.server.login.domain.LoginStateContext;
 import com.cu.sso.server.login.domain.LoginSteps;
 import jakarta.servlet.http.HttpServletRequest;
@@ -24,7 +24,7 @@ public interface LoginService {
 
     /** 由通用应用授权入口创建登录态：应用与授权参数已由应用插件解析完成。 */
     LoginInitResult initLoginState(ApplicationPluginInstanceView application,
-                                   ApplicationAuthorizeRequest authorizeRequest,
+                                   ParsedAuthorizationRequest authorizeRequest,
                                    HttpServletRequest request,
                                    HttpServletResponse response);
 
@@ -46,9 +46,9 @@ public interface LoginService {
                                      HttpServletRequest request, HttpServletResponse response);
 
     /** 获取登录结果：仅 LOGIN_COMPLETE 阶段可用；生成 CSRD 并把登录态 CAS 置为 FINISHED。 */
-    FetchResultResponse fetchResult(LoginStateContext context,
+    FetchResultResp fetchResult(LoginStateContext context,
                                     HttpServletRequest request, HttpServletResponse response);
 
     /** 登出：删除绑定的登录会话并清理会话 cookie。 */
-    LogoutResponse logout(HttpServletRequest request, HttpServletResponse response);
+    LogoutResp logout(HttpServletRequest request, HttpServletResponse response);
 }
