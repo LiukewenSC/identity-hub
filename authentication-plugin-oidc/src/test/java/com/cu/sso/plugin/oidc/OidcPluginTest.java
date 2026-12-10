@@ -167,7 +167,7 @@ class OidcPluginTest {
     }
 
     private AuthenticationPluginInstanceView oidcSource(String authenticationPluginInstanceId) {
-        return new AuthenticationPluginInstanceView(authenticationPluginInstanceId, "system_plugin_oidc", "OIDC Login", """
+        return new AuthenticationPluginInstanceView(authenticationPluginInstanceId, OidcPlugin.SYSTEM_PLUGIN_OIDC, "OIDC Login", """
                 {
                   "issuer":"%s",
                   "clientId":"login-plugins-demo",

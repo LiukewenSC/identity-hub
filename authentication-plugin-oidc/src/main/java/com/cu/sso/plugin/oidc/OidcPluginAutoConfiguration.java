@@ -56,7 +56,8 @@ public class OidcPluginAutoConfiguration {
     /** 插件私有协议上下文 Store，使用宿主提供的 scoped cache。 */
     @Bean
     public OidcAuthContextStore oidcAuthContextStore(PluginBootstrap bootstrap) {
-        return new CacheOidcAuthContextStore(bootstrap.cacheFor("system_plugin_oidc", "v1"));
+        return new CacheOidcAuthContextStore(
+                bootstrap.cacheFor(OidcPlugin.SYSTEM_PLUGIN_OIDC, "v1"));
     }
 
     /** 装配 OIDC 插件并触发宿主初始化钩子。 */

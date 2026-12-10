@@ -143,7 +143,7 @@ class PasswordPluginTest {
 
     @Test
     void exposesInlineEntryPoint() {
-        assertThat(plugin.authenticationPluginId()).isEqualTo("system_plugin_password");
+        assertThat(plugin.authenticationPluginId()).isEqualTo(PasswordPlugin.SYSTEM_PLUGIN_PASSWORD);
         assertThat(plugin.authType()).isEqualTo(AuthType.INLINE);
         assertThat(plugin.supportFirstAuth()).isTrue();
         assertThat(plugin.supportSecondAuth()).isFalse();
@@ -157,7 +157,7 @@ class PasswordPluginTest {
     }
 
     private AuthenticationPluginInstanceView instanceView() {
-        return new AuthenticationPluginInstanceView("password", "system_plugin_password", "Password Login", null);
+        return new AuthenticationPluginInstanceView("password", PasswordPlugin.SYSTEM_PLUGIN_PASSWORD, "Password Login", null);
     }
 
     private AuthRequest request(String username, String password) {

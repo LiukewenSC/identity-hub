@@ -33,7 +33,7 @@ class EmailCodePluginAutoConfigurationTest {
             assertThat(context).hasSingleBean(EmailCodePlugin.class);
             assertThat(context).hasSingleBean(EmailCodeChallengeStore.class);
             EmailCodePlugin plugin = context.getBean(EmailCodePlugin.class);
-            assertThat(plugin.authenticationPluginId()).isEqualTo("system_plugin_email_code");
+            assertThat(plugin.authenticationPluginId()).isEqualTo(EmailCodePlugin.SYSTEM_PLUGIN_EMAIL_CODE);
             assertThat(plugin.displayName()).isEqualTo("Email Login");
         });
     }

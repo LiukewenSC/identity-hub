@@ -1,5 +1,6 @@
 package com.cu.sso.server.saml;
 
+import com.cu.sso.plugin.saml.SamlPlugin;
 import com.cu.sso.server.TestLoginStates;
 import com.cu.sso.server.login.domain.LoginStateContext;
 import com.cu.sso.server.login.service.ListAuthResult;
@@ -63,7 +64,7 @@ class DefaultSamlSourceSeedTest {
 
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("saml");
-            assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_saml");
+            assertThat(item.getAuthenticationPluginId()).isEqualTo(SamlPlugin.SYSTEM_PLUGIN_SAML);
             assertThat(item.getName()).isEqualTo("SAML Login");
             assertThat(item.getAuthType()).isEqualTo("REDIRECT");
             assertThat(item.isEnabled()).isTrue();

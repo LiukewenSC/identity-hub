@@ -20,7 +20,7 @@ class SamlIdentityExtractorTest {
     private static SamlTestSupport.TestIdentity idp;
     private final SamlIdentityExtractor extractor = new SamlIdentityExtractor();
     private final AuthenticationPluginInstanceView instanceView = new AuthenticationPluginInstanceView(
-            "saml", "system_plugin_saml", "SAML Login", "{}");
+            "saml", SamlPlugin.SYSTEM_PLUGIN_SAML, "SAML Login", "{}");
 
     @BeforeAll
     static void setUpIdentity() throws Exception {

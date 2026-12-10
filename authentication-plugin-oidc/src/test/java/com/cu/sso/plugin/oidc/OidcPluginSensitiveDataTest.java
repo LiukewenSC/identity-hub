@@ -54,7 +54,7 @@ class OidcPluginSensitiveDataTest {
                     .reduce("\n", (left, right) -> left + right);
             assertThat(logs).doesNotContain(
                     "sensitive-code", "sensitive-state", "id-token", "client-secret", "code-verifier");
-            assertThat(plugin.authenticationPluginId()).isEqualTo("system_plugin_oidc");
+            assertThat(plugin.authenticationPluginId()).isEqualTo(OidcPlugin.SYSTEM_PLUGIN_OIDC);
         } finally {
             root.detachAppender(appender);
             appender.stop();
@@ -67,7 +67,7 @@ class OidcPluginSensitiveDataTest {
     }
 
     private AuthenticationPluginInstanceView instanceView() {
-        return new AuthenticationPluginInstanceView("oidc", "system_plugin_oidc", "OIDC Login",
+        return new AuthenticationPluginInstanceView("oidc", OidcPlugin.SYSTEM_PLUGIN_OIDC, "OIDC Login",
                 "{\"issuer\":\"http://localhost:9010\",\"clientId\":\"login-plugins-demo\","
                         + "\"clientSecret\":\"sensitive-client-secret\","
                         + "\"redirectUri\":\"http://localhost:9001/callback\"}");

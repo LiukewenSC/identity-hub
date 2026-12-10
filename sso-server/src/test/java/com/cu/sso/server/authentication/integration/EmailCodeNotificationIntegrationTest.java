@@ -15,7 +15,7 @@ import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
 import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
-import com.cu.sso.plugin.email.ConfigModeEmailCodeSender;
+import com.cu.sso.plugin.email.DelegateEmailCodeSender;
 import com.cu.sso.plugin.email.EmailCodeChallenge;
 import com.cu.sso.plugin.email.EmailCodeChallengeStore;
 import com.cu.sso.plugin.email.EmailCodeGenerator;
@@ -52,7 +52,7 @@ class EmailCodeNotificationIntegrationTest {
 
     private static final String INSTANCE_ID = "email-code";
 
-    private static final String PLUGIN_ID = "system_plugin_email_code";
+    private static final String PLUGIN_ID = EmailCodePlugin.SYSTEM_PLUGIN_EMAIL_CODE;
 
     private static final Clock CLOCK = Clock.fixed(Instant.ofEpochSecond(1000), ZoneOffset.UTC);
 
@@ -138,7 +138,7 @@ class EmailCodeNotificationIntegrationTest {
     private EmailCodePlugin pluginWith(DefaultNotificationPluginRegistry registry) {
         NotificationInstanceResolver resolver = new DefaultNotificationInstanceResolver(instances);
         AuthenticationNotificationBridge bridge = new AuthenticationNotificationBridge(resolver, registry);
-        ConfigModeEmailCodeSender sender = new ConfigModeEmailCodeSender(
+        DelegateEmailCodeSender sender = new DelegateEmailCodeSender(
                 new AssertingOwnSender(), bridge);
         return new EmailCodePlugin(users, challenges, new EmailCodeGenerator(),
                 new EmailCodeHasher(), sender, CLOCK);

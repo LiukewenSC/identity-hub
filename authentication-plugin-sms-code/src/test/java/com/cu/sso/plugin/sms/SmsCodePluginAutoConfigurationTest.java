@@ -33,7 +33,7 @@ class SmsCodePluginAutoConfigurationTest {
             assertThat(context).hasSingleBean(SmsCodePlugin.class);
             assertThat(context).hasSingleBean(SmsCodeChallengeStore.class);
             SmsCodePlugin plugin = context.getBean(SmsCodePlugin.class);
-            assertThat(plugin.authenticationPluginId()).isEqualTo("system_plugin_sms_code");
+            assertThat(plugin.authenticationPluginId()).isEqualTo(SmsCodePlugin.SYSTEM_PLUGIN_SMS_CODE);
             assertThat(plugin.displayName()).isEqualTo("SMS Login");
         });
     }

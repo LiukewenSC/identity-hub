@@ -1,4 +1,4 @@
-package com.cu.sso.plugin.sms;
+package com.cu.sso.plugin.email;
 
 import com.cu.sso.plugin.core.exception.AuthenticationException;
 import com.cu.sso.plugin.core.exception.AuthenticationPluginErrors;
@@ -8,12 +8,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 验证短信发送模式路由：own 使用 mock，notification 使用桥接端口，桥接缺失时 fail-closed。
+ * 验证邮件发送模式路由：own 使用 SMTP，notification 使用桥接端口，桥接缺失时 fail-closed。
  *
  * @author kewen
  * @since 2026-12-09
  */
-class ConfigModeSmsCodeSenderTest {
+class DelegateEmailCodeSenderTest {
 
     private final CapturingOwnSender ownSender = new CapturingOwnSender();
 
@@ -21,7 +21,7 @@ class ConfigModeSmsCodeSenderTest {
 
     @Test
     void ownModeUsesOwnSender() {
-        new ConfigModeSmsCodeSender(ownSender, notificationSender)
+        new DelegateEmailCodeSender(ownSender, notificationSender)
                 .send(ownConfig(), message());
 
         assertThat(ownSender.message).isEqualTo(message());
@@ -30,7 +30,7 @@ class ConfigModeSmsCodeSenderTest {
 
     @Test
     void notificationModeUsesNotificationSender() {
-        new ConfigModeSmsCodeSender(ownSender, notificationSender)
+        new DelegateEmailCodeSender(ownSender, notificationSender)
                 .send(notificationConfig(), message());
 
         assertThat(notificationSender.message).isEqualTo(message());
@@ -39,7 +39,7 @@ class ConfigModeSmsCodeSenderTest {
 
     @Test
     void notificationModeWithoutBridgeFailsClosed() {
-        assertThatThrownBy(() -> new ConfigModeSmsCodeSender(ownSender, null)
+        assertThatThrownBy(() -> new DelegateEmailCodeSender(ownSender, null)
                 .send(notificationConfig(), message()))
                 .isInstanceOf(AuthenticationException.class)
                 .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
@@ -49,49 +49,58 @@ class ConfigModeSmsCodeSenderTest {
 
     @Test
     void notificationSenderFailurePropagates() {
-        SmsCodeNotificationSender failing = ignored -> {
-            throw AuthenticationException.channelFailure(AuthenticationPluginErrors.SMS_SEND_FAILED);
+        EmailCodeNotificationSender failing = ignored -> {
+            throw AuthenticationException.channelFailure(AuthenticationPluginErrors.EMAIL_SEND_FAILED);
         };
 
-        assertThatThrownBy(() -> new ConfigModeSmsCodeSender(ownSender, failing)
+        assertThatThrownBy(() -> new DelegateEmailCodeSender(ownSender, failing)
                 .send(notificationConfig(), message()))
                 .isInstanceOf(AuthenticationException.class)
                 .satisfies(error -> assertThat(((AuthenticationException) error).getCode())
-                        .isEqualTo(AuthenticationPluginErrors.SMS_SEND_FAILED.code()));
+                        .isEqualTo(AuthenticationPluginErrors.EMAIL_SEND_FAILED.code()));
     }
 
-    private SmsCodePluginConfig ownConfig() {
-        return SmsCodePluginConfig.fromJson("""
-                {"provider":"mock"}
+    private EmailCodePluginConfig ownConfig() {
+        return EmailCodePluginConfig.fromJson("""
+                {
+                  "deliveryMode": "own",
+                  "smtpHost": "localhost",
+                  "smtpPort": 1025,
+                  "smtpStarttls": false,
+                  "fromAddress": "noreply@example.com"
+                }
                 """);
     }
 
-    private SmsCodePluginConfig notificationConfig() {
-        return SmsCodePluginConfig.fromJson("""
-                {"deliveryMode":"notification","messageTemplate":"Code {code}"}
+    private EmailCodePluginConfig notificationConfig() {
+        return EmailCodePluginConfig.fromJson("""
+                {
+                  "deliveryMode": "notification",
+                  "subject": "Login code"
+                }
                 """);
     }
 
-    private SmsCodeMessage message() {
-        return new SmsCodeMessage("13800000001", "123456", 2000, "trace-1", "Code 123456");
+    private EmailCodeMessage message() {
+        return new EmailCodeMessage("user@example.com", "Login code", "123456");
     }
 
-    private static final class CapturingOwnSender implements SmsCodeSender {
+    private static final class CapturingOwnSender implements EmailCodeSender {
 
-        private SmsCodeMessage message;
+        private EmailCodeMessage message;
 
         @Override
-        public void send(SmsCodePluginConfig config, SmsCodeMessage message) {
+        public void send(EmailCodePluginConfig config, EmailCodeMessage message) {
             this.message = message;
         }
     }
 
-    private static final class CapturingNotificationSender implements SmsCodeNotificationSender {
+    private static final class CapturingNotificationSender implements EmailCodeNotificationSender {
 
-        private SmsCodeMessage message;
+        private EmailCodeMessage message;
 
         @Override
-        public void send(SmsCodeMessage message) {
+        public void send(EmailCodeMessage message) {
             this.message = message;
         }
     }

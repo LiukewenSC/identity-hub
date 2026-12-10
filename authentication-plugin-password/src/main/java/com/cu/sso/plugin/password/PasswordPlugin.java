@@ -22,6 +22,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  */
 public class PasswordPlugin implements InlineAuthenticationPlugin {
 
+    /** 插件类型 ID。 */
+    public static final String SYSTEM_PLUGIN_PASSWORD = "system_plugin_password";
+
     /** 用户身份目录。 */
     private final UserDirectory userDirectory;
 
@@ -40,7 +43,7 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
 
     @Override
     public String authenticationPluginId() {
-        return "system_plugin_password";
+        return SYSTEM_PLUGIN_PASSWORD;
     }
 
     @Override

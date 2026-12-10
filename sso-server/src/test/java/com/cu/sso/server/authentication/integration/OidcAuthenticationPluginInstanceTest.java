@@ -113,12 +113,12 @@ class OidcAuthenticationPluginInstanceTest {
         context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
         assertThat(sources.getItems()).anySatisfy(item -> {
-            assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_oidc");
+            assertThat(item.getAuthenticationPluginId()).isEqualTo(OidcPlugin.SYSTEM_PLUGIN_OIDC);
             assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("oidc");
             assertThat(item.getName()).isEqualTo("OIDC Login");
         });
         assertThat(sources.getItems()).anySatisfy(item -> {
-            assertThat(item.getAuthenticationPluginId()).isEqualTo("system_plugin_oidc");
+            assertThat(item.getAuthenticationPluginId()).isEqualTo(OidcPlugin.SYSTEM_PLUGIN_OIDC);
             assertThat(item.getAuthenticationPluginInstanceId()).isEqualTo("oidc_b");
             assertThat(item.getName()).isEqualTo("OIDC Instance B");
         });

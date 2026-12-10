@@ -47,7 +47,8 @@ public class SamlPluginAutoConfiguration {
 
     @Bean
     public SamlAuthContextStore samlAuthContextStore(PluginBootstrap bootstrap) {
-        return new CacheSamlAuthContextStore(bootstrap.cacheFor("system_plugin_saml", "v1"));
+        return new CacheSamlAuthContextStore(
+                bootstrap.cacheFor(SamlPlugin.SYSTEM_PLUGIN_SAML, "v1"));
     }
 
     /** 组装 SAML 插件，并把宿主共享上下文注入插件实例。 */

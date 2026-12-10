@@ -16,7 +16,7 @@ import com.cu.sso.plugin.core.model.AuthTraceView;
 import com.cu.sso.plugin.core.model.AuthenticationPluginInstanceView;
 import com.cu.sso.plugin.core.model.VerificationCodeRequest;
 import com.cu.sso.plugin.notification.bridge.AuthenticationNotificationBridge;
-import com.cu.sso.plugin.sms.ConfigModeSmsCodeSender;
+import com.cu.sso.plugin.sms.DelegateSmsCodeSender;
 import com.cu.sso.plugin.sms.PhoneNumberNormalizer;
 import com.cu.sso.plugin.sms.SmsCodeChallenge;
 import com.cu.sso.plugin.sms.SmsCodeChallengeStore;
@@ -55,7 +55,7 @@ class SmsCodeNotificationIntegrationTest {
 
     private static final String INSTANCE_ID = "sms-code";
 
-    private static final String PLUGIN_ID = "system_plugin_sms_code";
+    private static final String PLUGIN_ID = SmsCodePlugin.SYSTEM_PLUGIN_SMS_CODE;
 
     private static final Clock CLOCK = Clock.fixed(Instant.ofEpochSecond(1000), ZoneOffset.UTC);
 
@@ -144,7 +144,7 @@ class SmsCodeNotificationIntegrationTest {
     private SmsCodePlugin pluginWith(DefaultNotificationPluginRegistry registry) {
         NotificationInstanceResolver resolver = new DefaultNotificationInstanceResolver(instances);
         AuthenticationNotificationBridge bridge = new AuthenticationNotificationBridge(resolver, registry);
-        ConfigModeSmsCodeSender sender = new ConfigModeSmsCodeSender(
+        DelegateSmsCodeSender sender = new DelegateSmsCodeSender(
                 new AssertingOwnSender(), bridge);
         return new SmsCodePlugin(users, challenges, new SmsCodeGenerator(),
                 new SmsCodeHasher(), sender, new PhoneNumberNormalizer(), CLOCK);

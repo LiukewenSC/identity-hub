@@ -46,7 +46,7 @@ import com.cu.sso.plugin.core.exception.AuthenticationException;
 @SpringBootTest
 class SamlAuthenticationPluginIntegrationTest {
 
-    private static final String SAML_PLUGIN_ID = "system_plugin_saml";
+    private static final String SAML_PLUGIN_ID = SamlPlugin.SYSTEM_PLUGIN_SAML;
     private static final String IDP_ENTITY_ID = "idp-integration-test";
     private static final String SP_ENTITY_ID = "identity-hub-sp";
     private static final String ACS_URL =

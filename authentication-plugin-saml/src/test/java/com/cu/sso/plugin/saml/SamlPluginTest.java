@@ -270,7 +270,7 @@ class SamlPluginTest {
 
     private AuthenticationPluginInstanceView source(String instanceId, String idpSsoUrl,
                                                     String spEntityId, String certificateBase64) {
-        return new AuthenticationPluginInstanceView(instanceId, "system_plugin_saml", "SAML Login", """
+        return new AuthenticationPluginInstanceView(instanceId, SamlPlugin.SYSTEM_PLUGIN_SAML, "SAML Login", """
                 {
                   "idpEntityId":"idp-test",
                   "idpSsoUrl":"%s",

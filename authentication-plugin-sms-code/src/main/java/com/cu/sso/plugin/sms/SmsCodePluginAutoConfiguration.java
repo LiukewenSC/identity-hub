@@ -34,14 +34,14 @@ public class SmsCodePluginAutoConfiguration {
     @Bean
     public SmsCodeSender smsCodeSender(
             ObjectProvider<SmsCodeNotificationSender> notificationSender) {
-        return new ConfigModeSmsCodeSender(new MockSmsCodeSender(),
+        return new DelegateSmsCodeSender(new MockSmsCodeSender(),
                 notificationSender.getIfAvailable());
     }
 
     @Bean
     public SmsCodeChallengeStore smsCodeChallengeStore(PluginBootstrap bootstrap) {
         return new CacheSmsCodeChallengeStore(
-                bootstrap.cacheFor("system_plugin_sms_code", "v1"));
+                bootstrap.cacheFor(SmsCodePlugin.SYSTEM_PLUGIN_SMS_CODE, "v1"));
     }
 
     /**

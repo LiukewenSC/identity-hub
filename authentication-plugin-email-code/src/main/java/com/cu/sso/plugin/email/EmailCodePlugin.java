@@ -26,8 +26,10 @@ import java.util.Optional;
  */
 public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
 
+    /** 插件类型 ID。 */
+    public static final String SYSTEM_PLUGIN_EMAIL_CODE = "system_plugin_email_code";
+
     private static final int FALLBACK_TRACE_TTL_SECONDS = 3600;
-    public static final String SYSTEM_PLUGIN_EMAIL_CODE ="system_plugin_email_code";
 
     private final UserDirectory userDirectory;
     private final EmailCodeChallengeStore challengeStore;

@@ -29,7 +29,7 @@ public class EmailCodePluginAutoConfiguration {
     @Bean
     public EmailCodeSender emailCodeSender(
             ObjectProvider<EmailCodeNotificationSender> notificationSender) {
-        return new ConfigModeEmailCodeSender(new SmtpEmailCodeSender(),
+        return new DelegateEmailCodeSender(new SmtpEmailCodeSender(),
                 notificationSender.getIfAvailable());
     }
 

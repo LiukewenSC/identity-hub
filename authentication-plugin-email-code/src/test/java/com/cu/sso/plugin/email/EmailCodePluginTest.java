@@ -246,7 +246,7 @@ class EmailCodePluginTest {
     }
 
     private AuthenticationPluginInstanceView instanceView() {
-        return new AuthenticationPluginInstanceView("email-code", "system_plugin_email_code",
+        return new AuthenticationPluginInstanceView("email-code", EmailCodePlugin.SYSTEM_PLUGIN_EMAIL_CODE,
                 "Email Login", CONFIG);
     }
 

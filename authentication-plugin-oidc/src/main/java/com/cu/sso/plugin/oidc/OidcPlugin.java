@@ -23,6 +23,9 @@ import java.util.Optional;
  */
 public class OidcPlugin implements RedirectAuthenticationPlugin {
 
+    /** 插件类型 ID。 */
+    public static final String SYSTEM_PLUGIN_OIDC = "system_plugin_oidc";
+
     /** 宿主未交付有效期时的兜底值（秒）。 */
     private static final int FALLBACK_TRACE_TTL_SECONDS = 3600;
 
@@ -70,7 +73,7 @@ public class OidcPlugin implements RedirectAuthenticationPlugin {
 
     @Override
     public String authenticationPluginId() {
-        return "system_plugin_oidc";
+        return SYSTEM_PLUGIN_OIDC;
     }
 
     @Override

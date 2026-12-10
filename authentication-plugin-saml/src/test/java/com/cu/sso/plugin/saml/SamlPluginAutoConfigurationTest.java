@@ -33,7 +33,7 @@ class SamlPluginAutoConfigurationTest {
                     assertThat(context).hasNotFailed();
                     assertThat(context).hasSingleBean(SamlPlugin.class);
                     assertThat(context.getBean(SamlPlugin.class).authenticationPluginId())
-                            .isEqualTo("system_plugin_saml");
+                            .isEqualTo(SamlPlugin.SYSTEM_PLUGIN_SAML);
                     assertThat(context.getBean(SamlPlugin.class).callbackCookieName())
                             .isEqualTo("saml_relay_state");
                 });

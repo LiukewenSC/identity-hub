@@ -25,6 +25,9 @@ import java.util.Optional;
  */
 public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
 
+    /** 插件类型 ID。 */
+    public static final String SYSTEM_PLUGIN_SMS_CODE = "system_plugin_sms_code";
+
     private static final int FALLBACK_TRACE_TTL_SECONDS = 3600;
     private static final long SECONDS_PER_DAY = 86400L;
 
@@ -72,7 +75,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
 
     @Override
     public String authenticationPluginId() {
-        return "system_plugin_sms_code";
+        return SYSTEM_PLUGIN_SMS_CODE;
     }
 
     @Override

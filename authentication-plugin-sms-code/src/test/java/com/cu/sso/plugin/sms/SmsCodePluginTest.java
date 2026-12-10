@@ -359,7 +359,7 @@ class SmsCodePluginTest {
     }
 
     private AuthenticationPluginInstanceView instanceView(String config) {
-        return new AuthenticationPluginInstanceView("sms-code", "system_plugin_sms_code",
+        return new AuthenticationPluginInstanceView("sms-code", SmsCodePlugin.SYSTEM_PLUGIN_SMS_CODE,
                 "SMS Login", config);
     }
 
