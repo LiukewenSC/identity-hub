@@ -1,0 +1,2 @@
+com.cu.identityhub.host.notification.internal.config.NotificationRuntimeAutoConfiguration
+com.cu.identityhub.host.notification.internal.NotificationAutoConfiguration

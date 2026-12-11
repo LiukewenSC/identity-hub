@@ -1,0 +1,2 @@
+com.cu.identityhub.kernel.KernelAutoConfiguration
+com.cu.identityhub.kernel.authentication.bridge.AuthenticationNotificationBridgeAutoConfiguration

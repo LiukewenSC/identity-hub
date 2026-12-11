@@ -1,0 +1,49 @@
+package com.cu.identityhub.host.authentication.internal.service;
+
+import com.cu.identityhub.host.userdirectory.UserDirectory;
+import com.cu.identityhub.host.userdirectory.UserView;
+import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
+import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
+import java.util.Optional;
+
+/**
+ * 本地账号查找回调适配器：把用户目录视图映射为插件可见的中立账号视图（不含口令材料）。
+ *
+ * @author kewen
+ * @since 2026-12-11
+ */
+public class LocalAccountLookupAdapter implements LocalAccountLookup {
+
+    /** 用户身份目录。 */
+    private final UserDirectory userDirectory;
+
+    /**
+     * 构造适配器。
+     *
+     * @param userDirectory 用户身份目录
+     */
+    public LocalAccountLookupAdapter(UserDirectory userDirectory) {
+        this.userDirectory = userDirectory;
+    }
+
+    @Override
+    public Optional<LocalAccountView> findByUsername(String username) {
+        return userDirectory.findByUsername(username).map(LocalAccountLookupAdapter::toView);
+    }
+
+    @Override
+    public Optional<LocalAccountView> findByEmail(String email) {
+        return userDirectory.findByEmail(email).map(LocalAccountLookupAdapter::toView);
+    }
+
+    @Override
+    public Optional<LocalAccountView> findByPhone(String phone) {
+        return userDirectory.findByPhone(phone).map(LocalAccountLookupAdapter::toView);
+    }
+
+    /** 把用户目录视图映射为插件回调视图。 */
+    private static LocalAccountView toView(UserView user) {
+        return new LocalAccountView(user.getId(), user.getEmployeeNo(), user.getUsername(), user.getDisplayName(),
+                user.getEmail(), user.getPhone(), user.isEnabled(), user.isLocked(), user.isArchived());
+    }
+}

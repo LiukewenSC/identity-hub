@@ -1,0 +1,220 @@
+package com.cu.identityhub.host.application.internal.service;
+
+import com.cu.identityhub.core.exception.BusinessException;
+import com.cu.identityhub.core.exception.CommonErrors;
+import com.cu.identityhub.host.application.ApplicationInstanceManagementService;
+import com.cu.identityhub.host.application.CreateApplicationInstanceCommand;
+import com.cu.identityhub.host.application.UpdateApplicationInstanceCommand;
+import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
+import com.cu.identityhub.host.application.domain.SystemApplicationIds;
+import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
+import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
+import com.cu.identityhub.host.permission.PermissionSystemService;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 应用实例管理服务实现：承载宿主字段校验、唯一性、不可变与系统应用保护规则，
+ * 插件私有配置的 schema 校验由管理端在调用前完成，本类不解释协议语义。
+ *
+ * @author kewen
+ * @since 2026-12-11
+ */
+public class DefaultApplicationInstanceManagementService implements ApplicationInstanceManagementService {
+
+    /** 实例业务 ID 用于管理路径与登录态，限制为 URL 安全的小写字符。 */
+    private static final Pattern INSTANCE_ID_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9_-]{1,63}$");
+
+    /** 实例键最大长度；OAuth2 client_id 与 SAML entityID 都能容纳。 */
+    private static final int INSTANCE_KEY_MAX_LENGTH = 255;
+
+    /** 应用实例仓储。 */
+    private final ApplicationPluginInstanceRepository instanceRepository;
+
+    /** 权限系统服务（绑定校验）。 */
+    private final PermissionSystemService permissionSystemService;
+
+    /**
+     * 构造管理服务。
+     *
+     * @param instanceRepository    应用实例仓储
+     * @param permissionSystemService 权限系统服务
+     */
+    public DefaultApplicationInstanceManagementService(ApplicationPluginInstanceRepository instanceRepository,
+                                                       PermissionSystemService permissionSystemService) {
+        this.instanceRepository = instanceRepository;
+        this.permissionSystemService = permissionSystemService;
+    }
+
+    @Override
+    public List<ApplicationPluginInstanceBo> listAllIncludingDisabled() {
+        return instanceRepository.findAllIncludingDisabled();
+    }
+
+    @Override
+    public Optional<ApplicationPluginInstanceBo> findByIdIncludingDisabled(String applicationPluginInstanceId) {
+        return instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled(applicationPluginInstanceId);
+    }
+
+    @Override
+    @Transactional
+    public ApplicationPluginInstanceBo create(CreateApplicationInstanceCommand command) {
+        String instanceId = requireInstanceId(command.applicationPluginInstanceId());
+        String pluginId = requirePluginId(command.applicationPluginId());
+        String instanceKey = requireInstanceKey(command.applicationPluginInstanceKey());
+        String name = requireName(command.name());
+
+        if (instanceRepository.existsByApplicationPluginInstanceId(instanceId)) {
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_ALREADY_EXISTS,
+                    "applicationPluginInstanceId: ALREADY_EXISTS");
+        }
+        if (instanceRepository.existsByApplicationPluginIdAndKey(pluginId, instanceKey)) {
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_ALREADY_EXISTS,
+                    "applicationPluginInstanceKey: ALREADY_EXISTS");
+        }
+
+        ApplicationPluginInstanceBo instance = new ApplicationPluginInstanceBo();
+        instance.setApplicationPluginInstanceId(instanceId);
+        instance.setApplicationPluginId(pluginId);
+        instance.setApplicationPluginInstanceKey(instanceKey);
+        instance.setName(name);
+        instance.setEnabled(command.enabled());
+        instance.setApplicationPluginAttributes(command.applicationPluginAttributes());
+        if (command.systemId() != null) {
+            permissionSystemService.requireBindable(command.systemId());
+            instance.setSystemId(command.systemId());
+        }
+
+        instanceRepository.insert(instance);
+        return load(instanceId);
+    }
+
+    @Override
+    @Transactional
+    public ApplicationPluginInstanceBo update(String applicationPluginInstanceId,
+                                              UpdateApplicationInstanceCommand command) {
+        ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+
+        if (command.requestedApplicationPluginInstanceId() != null
+                && !command.requestedApplicationPluginInstanceId().equals(applicationPluginInstanceId)) {
+            throw fieldError("applicationPluginInstanceId", "IMMUTABLE");
+        }
+        if (command.requestedApplicationPluginId() != null
+                && !command.requestedApplicationPluginId().equals(instance.getApplicationPluginId())) {
+            throw fieldError("applicationPluginId", "IMMUTABLE");
+        }
+        if (command.requestedApplicationPluginInstanceKey() != null
+                && !command.requestedApplicationPluginInstanceKey().equals(instance.getApplicationPluginInstanceKey())) {
+            throw fieldError("applicationPluginInstanceKey", "IMMUTABLE");
+        }
+
+        if (command.name() != null) {
+            instance.setName(requireName(command.name()));
+        }
+        if (command.systemId() != null) {
+            permissionSystemService.requireBindable(command.systemId());
+            instance.setSystemId(command.systemId());
+        }
+        if (command.applicationPluginAttributes() != null) {
+            instance.setApplicationPluginAttributes(command.applicationPluginAttributes());
+        }
+
+        instanceRepository.update(instance);
+        return load(applicationPluginInstanceId);
+    }
+
+    @Override
+    @Transactional
+    public ApplicationPluginInstanceBo setEnabled(String applicationPluginInstanceId, boolean enabled) {
+        ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+        // 系统应用被停用将导致两端无法登录，拒绝停用以保证入口可用。
+        if (SystemApplicationIds.isSystem(instance.getApplicationPluginInstanceId()) && !enabled) {
+            throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
+                    "applicationPluginInstanceId: SYSTEM_PROTECTED");
+        }
+        instanceRepository.updateEnabled(instance.getApplicationPluginInstanceId(), enabled);
+        instance.setEnabled(enabled);
+        return instance;
+    }
+
+    @Override
+    @Transactional
+    public ApplicationPluginInstanceBo setSystemId(String applicationPluginInstanceId, Long systemId) {
+        ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+        if (systemId != null) {
+            permissionSystemService.requireBindable(systemId);
+        }
+        instanceRepository.updateSystemId(instance.getApplicationPluginInstanceId(), systemId);
+        instance.setSystemId(systemId);
+        return instance;
+    }
+
+    @Override
+    @Transactional
+    public void delete(String applicationPluginInstanceId) {
+        ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+        if (SystemApplicationIds.isSystem(instance.getApplicationPluginInstanceId())) {
+            throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
+                    "applicationPluginInstanceId: SYSTEM_PROTECTED");
+        }
+        instanceRepository.deleteByInstanceId(instance.getApplicationPluginInstanceId());
+    }
+
+    @Override
+    public long countBySystemId(long systemId) {
+        return instanceRepository.countBySystemId(systemId);
+    }
+
+    /** 按业务标识懒加载；不存在统一映射为 not found 错误。 */
+    private ApplicationPluginInstanceBo load(String instanceId) {
+        return instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled(instanceId)
+                .orElseThrow(() -> new BusinessException(
+                        ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_NOT_FOUND));
+    }
+
+    /** 校验实例业务标识格式。 */
+    private String requireInstanceId(String instanceId) {
+        if (instanceId == null || !INSTANCE_ID_PATTERN.matcher(instanceId).matches()) {
+            throw new BusinessException(ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_ID,
+                    "applicationPluginInstanceId: INVALID");
+        }
+        return instanceId;
+    }
+
+    /** 校验非空白的插件标识（插件是否已加载由管理端校验）。 */
+    private String requirePluginId(String pluginId) {
+        if (pluginId == null || pluginId.isBlank()) {
+            throw new BusinessException(CommonErrors.MISSING_PARAMS,
+                    "applicationPluginId: REQUIRED");
+        }
+        return pluginId;
+    }
+
+    /** 校验实例键非空且不超过上限，返回去空白后的值。 */
+    private String requireInstanceKey(String instanceKey) {
+        if (instanceKey == null || instanceKey.isBlank()) {
+            throw fieldError("applicationPluginInstanceKey", "REQUIRED");
+        }
+        String trimmed = instanceKey.trim();
+        if (trimmed.length() > INSTANCE_KEY_MAX_LENGTH) {
+            throw fieldError("applicationPluginInstanceKey", "TOO_LONG");
+        }
+        return trimmed;
+    }
+
+    /** 校验名称非空。 */
+    private String requireName(String name) {
+        if (name == null || name.isBlank()) {
+            throw fieldError("name", "REQUIRED");
+        }
+        return name;
+    }
+
+    /** 构造字段级配置错误。 */
+    private BusinessException fieldError(String field, String error) {
+        return new BusinessException(ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG,
+                field + ": " + error);
+    }
+}

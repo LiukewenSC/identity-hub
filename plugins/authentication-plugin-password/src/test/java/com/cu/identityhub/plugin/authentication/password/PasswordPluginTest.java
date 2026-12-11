@@ -1,0 +1,161 @@
+package com.cu.identityhub.plugin.authentication.password;
+
+import com.cu.identityhub.core.exception.ErrorCategory;
+import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
+import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
+import com.cu.identityhub.plugin.authentication.core.host.PasswordVerifier;
+import com.cu.identityhub.plugin.authentication.core.model.AuthRequest;
+import com.cu.identityhub.plugin.authentication.core.model.AuthResult;
+import com.cu.identityhub.plugin.authentication.core.model.AuthenticationPluginInstanceView;
+import com.cu.identityhub.plugin.authentication.core.model.AuthTraceView;
+import com.cu.identityhub.plugin.authentication.core.model.AuthType;
+import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
+import com.cu.identityhub.plugin.authentication.core.model.PasswordVerificationOutcome;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+/**
+ * 验证密码插件经宿主回调完成用户查询、账号状态判断与口令校验结论映射。
+ *
+ * @author kewen
+ * @since 2026-12-05
+ */
+class PasswordPluginTest {
+
+    private static final long USER_ID = 1L;
+
+    private static final String EMPLOYEE_NO = "E0001";
+
+    private final LocalAccountLookup accountLookup = mock(LocalAccountLookup.class);
+
+    private final PasswordVerifier passwordVerifier = mock(PasswordVerifier.class);
+
+    private final PasswordPlugin plugin = new PasswordPlugin(accountLookup, passwordVerifier);
+
+    @Test
+    void authenticatesWhenUserIsActiveAndPasswordMatches() {
+        when(accountLookup.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
+        when(passwordVerifier.verify(USER_ID, "admin123")).thenReturn(PasswordVerificationOutcome.MATCHED);
+
+        AuthResult result = plugin.authenticate(request("admin", "admin123"), traceView());
+
+        assertThat(result.principal().username()).isEqualTo("admin");
+        assertThat(result.principal().userId()).isEqualTo(USER_ID);
+        assertThat(result.principal().employeeNo()).isEqualTo(EMPLOYEE_NO);
+        assertThat(result.principal().displayName()).isEqualTo("Administrator");
+    }
+
+    @Test
+    void rejectsWrongPassword() {
+        when(accountLookup.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
+        when(passwordVerifier.verify(USER_ID, "wrong")).thenReturn(PasswordVerificationOutcome.MISMATCHED);
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "wrong"), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("USER_ERROR_PASSWORD");
+        assertThat(error.getCategory()).isEqualTo(ErrorCategory.AUTHENTICATION);
+    }
+
+    @Test
+    void rejectsMissingUser() {
+        when(accountLookup.findByUsername("missing")).thenReturn(Optional.empty());
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("missing", "admin123"), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("USER_NOT_FOUND");
+        verifyNoInteractions(passwordVerifier);
+    }
+
+    @Test
+    void rejectsLockedAccountWithoutReadingCredential() {
+        when(accountLookup.findByUsername("admin")).thenReturn(Optional.of(account(true, true, false)));
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("USER_IS_LOCKED");
+        verify(passwordVerifier, never()).verify(USER_ID, "admin123");
+    }
+
+    @Test
+    void rejectsDisabledAccount() {
+        when(accountLookup.findByUsername("admin")).thenReturn(Optional.of(account(false, false, false)));
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("USER_IS_NOT_ENABLED");
+    }
+
+    @Test
+    void rejectsArchivedAccount() {
+        when(accountLookup.findByUsername("admin")).thenReturn(Optional.of(account(true, false, true)));
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("USER_IS_ARCHIVED");
+    }
+
+    @Test
+    void rejectsMissingCredential() {
+        when(accountLookup.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
+        when(passwordVerifier.verify(USER_ID, "admin123"))
+                .thenReturn(PasswordVerificationOutcome.CREDENTIAL_UNAVAILABLE);
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("USER_CREDENTIAL_DISABLED");
+    }
+
+    @Test
+    void rejectsDisabledCredential() {
+        when(accountLookup.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
+        when(passwordVerifier.verify(USER_ID, "admin123"))
+                .thenReturn(PasswordVerificationOutcome.CREDENTIAL_UNAVAILABLE);
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("USER_CREDENTIAL_DISABLED");
+    }
+
+    @Test
+    void exposesInlineEntryPoint() {
+        assertThat(plugin.authenticationPluginId()).isEqualTo(PasswordPlugin.SYSTEM_PLUGIN_PASSWORD);
+        assertThat(plugin.authType()).isEqualTo(AuthType.INLINE);
+        assertThat(plugin.supportFirstAuth()).isTrue();
+        assertThat(plugin.supportSecondAuth()).isFalse();
+        assertThat(plugin.buildAuthUrl(instanceView(), "trace-1", null)).isEqualTo(
+                "/frontend/login/#/password?traceId=trace-1&authenticationPluginInstanceId=password");
+    }
+
+    private LocalAccountView account(boolean enabled, boolean locked, boolean archived) {
+        return new LocalAccountView(USER_ID, EMPLOYEE_NO, "admin", "Administrator",
+                "admin@example.com", "13800000001", enabled, locked, archived);
+    }
+
+    private AuthenticationPluginInstanceView instanceView() {
+        return new AuthenticationPluginInstanceView("password", PasswordPlugin.SYSTEM_PLUGIN_PASSWORD, "Password Login", null);
+    }
+
+    private AuthRequest request(String username, String password) {
+        return new AuthRequest("trace-1", instanceView(), username, password);
+    }
+
+    private AuthTraceView traceView() {
+        return new AuthTraceView("trace-1", "login-1", "password",
+                null, 0L, Long.MAX_VALUE);
+    }
+}

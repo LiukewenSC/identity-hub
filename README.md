@@ -6,36 +6,34 @@
 
 ```text
 identity-hub (聚合父工程, packaging=pom)
-├── sso-server                     主模块，可执行 jar（Spring Boot 4.1 / Java 21）
-├── authentication-plugin-core     认证源插件契约，纯 Java，零 Spring、零 JDBC
-├── authentication-plugin-oidc     OIDC 认证源插件
-├── authentication-plugin-password 密码认证源插件
-├── authentication-plugin-saml     SAML 2.0 认证源插件
-├── authentication-plugin-email-code 邮箱验证码认证源插件
-├── authentication-plugin-sms-code  短信验证码认证源插件
-├── user-directory                 用户、凭据、组织机构与用户部门关系
-├── notification-plugin-core       通知插件契约，纯 Java，零 Spring、零 JDBC
-├── notification                   通知运行时核心：实例解析、插件注册表与 bootstrap
-├── notification-plugin-email      SMTP 邮件通知插件
-├── notification-plugin-sms        短信通知插件（v1 仅 mock 通道）
-└── authentication-notification-bridge 认证验证码统一通知桥接
+├── host/                              宿主家族
+│   ├── identity-hub-core              平台契约：缓存/异常/ID/JSON 抽象，零依赖
+│   ├── identity-hub-cache             缓存运行期实现（内存/Redis）与装配
+│   ├── identity-hub-test-support      测试支持（MySQL schema/MyBatis 测试上下文）
+│   ├── identity-hub-{application,authentication,notification,user-directory,permission}-api/-impl
+│   │                                  五个宿主域的接口契约与实现（impl 只由 starter 引用）
+│   └── identity-hub-sso-api/-impl     SSO 内核契约（登录服务等）与实现（登录编排、web 基础设施）
+├── apps/                              应用端
+│   ├── identity-hub-admin-web         管理端 Web（管理接口与登录会话保护）
+│   ├── identity-hub-portal-web        用户端 Web（门户应用列表与登录会话保护）
+│   └── identity-hub-starter           唯一可运行入口，唯一允许依赖全部 impl 的装配模块
+└── plugins/                           插件家族（可整组搬出，只依赖各自 *-plugin-core 与 core）
+    ├── authentication-plugin-{core,oidc,password,saml,email-code,sms-code}
+    ├── application-plugin-{core,oauth2,oidc,saml}
+    └── notification-plugin-{core,email,sms,serverchan}
 ```
 
-依赖方向单向：
+依赖方向单向：应用端与内核只依赖各域 `-api`、`*-plugin-core` 与平台模块；域 impl 只依赖其他域的 api；插件只依赖自身 `*-plugin-core` 与 `identity-hub-core`，认证插件经 plugin-core 的宿主回调（`LocalAccountLookup`、`PasswordVerifier`、`ExternalIdentityResolver`）使用本地账号与口令校验，不直连用户目录。
 
-- 认证插件只依赖 `authentication-plugin-core`、用户目录和共享基础模块，不依赖通知运行时或通知插件。
-- 通知插件只依赖 `notification-plugin-core`；`notification` 运行时负责实例解析和插件注册表，`sso-server` 的 `NotificationService` 继续负责默认/系统通知编排。
-- `authentication-notification-bridge` 依赖两个认证插件、`notification` 运行时和 `notification-plugin-core`，不依赖 `sso-server` 或具体通知插件实现；主模块依赖桥接和通知插件，仅仅为了把它们的 Bean 带进容器。
-
-`frontend/` 是独立的 Vue 3 + Vite 工程，构建产物放在 `sso-server/src/main/resources/static/`。
+`frontend/` 是独立的 Vue 3 + Vite 工程，构建产物放在 `host/identity-hub-sso-impl/src/main/resources/static/`。
 
 ## 依赖归属
 
 | 依赖 | 所在模块 | 原因 |
 |---|---|---|
-| `spring-boot-starter-web/jdbc/validation` | `sso-server` | 主流程与 Web 层 |
-| `mysql-connector-j` | `sso-server`（插件模块仅 test 作用域） | MySQL 驱动 |
-| `spring-security-crypto` | `user-directory` | Spring Security `PasswordEncoder`（委托编码器，默认 bcrypt）由用户目录统一持有 |
+| `spring-boot-starter-web/jdbc/validation` | `identity-hub-sso-impl` | 主流程与 Web 层 |
+| `mysql-connector-j` | `identity-hub-sso-impl`（插件模块仅 test 作用域） | MySQL 驱动 |
+| `spring-security-crypto` | `identity-hub-user-directory-impl` | Spring Security `PasswordEncoder`（委托编码器，默认 bcrypt）由用户目录统一持有 |
 | `nimbus-jose-jwt` | `authentication-plugin-oidc` | 只有 OIDC 插件解析 JWT |
 | `opensaml-saml-api`、`opensaml-saml-impl` | `authentication-plugin-saml` | 只有 SAML 插件解析/校验 SAML XML 与签名 |
 | `bcprov-jdk18on` | `authentication-plugin-saml` | OpenSAML 的 EC 曲线注册需要 BouncyCastle 运行时支持 |
@@ -43,16 +41,16 @@ identity-hub (聚合父工程, packaging=pom)
 | `spring-boot-autoconfigure`、`spring-jdbc`、`spring-web` | `authentication-plugin-saml` | 装配、访问宿主数据源、Redirect binding URL |
 | `spring-boot-autoconfigure` | `authentication-plugin-password` | 仅装配 |
 | `spring-boot-starter-mail` | `authentication-plugin-email-code`、`notification-plugin-email` | 标准 SMTP 邮件发送 |
-| `mybatis-plus-spring-boot4-starter` | `sso-server`、`notification` | 通知源实例与通知设置持久化 |
-| `spring-boot-autoconfigure` | `notification`、`authentication-notification-bridge`、`notification-plugin-sms` | 通知运行时与桥接装配 |
+| `mybatis-plus-spring-boot4-starter` | `identity-hub-sso-impl`、各域 impl | 各域实例与设置持久化 |
+| `spring-boot-autoconfigure` | `notification-plugin-sms` | 通知运行时与桥接装配 |
 | `spring-boot-maven-plugin` | 只在 `identity-hub-starter` | 只有主模块需要可执行 jar |
 
 ## 构建与运行
 
 ```bash
-mvn -q -DskipTests package     # 构建全部模块，产出 identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
+mvn -q -DskipTests package     # 构建全部模块，产出 apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
 mvn test                       # 全部模块测试
-java -jar identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
+java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
 ```
 
 在**仓库根目录**运行。数据库只支持 MySQL 8；首次启动前需创建数据库并配置连接：
@@ -64,7 +62,7 @@ export IDENTITY_HUB_DB_USERNAME=root
 export IDENTITY_HUB_DB_PASSWORD=your-password
 ```
 
-初始化脚本统一放在 `relation/sql/schema.sql` 与 `relation/sql/data.sql`，由 Maven 打包到 `classpath:relation/sql` 后交给 `spring.sql.init` 执行。运行时主键使用雪花 `BIGINT`，种子 ID 使用 `10000-99999` 保留区段，根部门 `id=0`。`identity-hub-starter/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl identity-hub-starter spring-boot:run` 同样有效。
+初始化脚本统一放在 `relation/sql/schema.sql` 与 `relation/sql/data.sql`，由 Maven 打包到 `classpath:relation/sql` 后交给 `spring.sql.init` 执行。运行时主键使用雪花 `BIGINT`，种子 ID 使用 `10000-99999` 保留区段，根部门 `id=0`。`apps/identity-hub-starter/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl :identity-hub-starter spring-boot:run` 同样有效。
 
 测试连接固定 MySQL 实例，每个测试类自动创建独立 schema：
 
@@ -85,7 +83,7 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 
 ### 用户目录与旧库处理
 
-`ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 的表结构、索引和演示种子统一由 `relation/sql` 维护，`user-directory` 只负责数据访问与业务校验。开发阶段表结构变化时直接删除并重建 MySQL 数据库，不提供自动迁移。
+`ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 的表结构、索引和演示种子统一由 `relation/sql` 维护，`identity-hub-user-directory-impl` 只负责数据访问与业务校验。开发阶段表结构变化时直接删除并重建 MySQL 数据库，不提供自动迁移。
 
 演示账号的工号为 `E0001`（admin）、`E0002`（user1）、`E0003`（kewen）；OIDC `sub`、SAML NameID 和认证源映射均使用工号，不再使用 UUID。
 
@@ -149,7 +147,7 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 ### 在 9002 端口测试
 
 ```bash
-java -jar identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar \
+java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar \
   --server.port=9002 \
   --spring.datasource.url="jdbc:mysql://localhost:3306/identity_hub_9002?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false" \
   --spring.datasource.username=root \
@@ -317,11 +315,11 @@ POST /api/bff/v2.0/public/authenticate/{authenticationPluginInstanceId}/authenti
 ## 新增一个认证源插件模块
 
 1. 新建 Maven 模块，父工程指向 `identity-hub`，依赖只声明 `authentication-plugin-core` 加协议自身所需的库。
-2. 实现 `com.cu.sso.plugin.core.AuthenticationPlugin` 的分支接口：内联表单实现 `InlineAuthenticationPlugin`，跳转外部 IdP 实现 `RedirectAuthenticationPlugin`（必须实现 `resolveTraceId` 与 `evaluateCallback` 两个阶段），邮箱/短信/通知等验证码方式实现 `VerificationCodeAuthenticationPlugin`（发送与校验两阶段）。
-3. 需要宿主能力时依赖契约而不是主模块：本地账号解析用 `UserDirectory`，凭据校验用 `PasswordValidationService`，数据源与宿主参数从 `initialize(PluginBootstrap)` 拿。
+2. 实现 `com.cu.identityhub.plugin.authentication.core.AuthenticationPlugin` 的分支接口：内联表单实现 `InlineAuthenticationPlugin`，跳转外部 IdP 实现 `RedirectAuthenticationPlugin`（必须实现 `resolveTraceId` 与 `evaluateCallback` 两个阶段），邮箱/短信/通知等验证码方式实现 `VerificationCodeAuthenticationPlugin`（发送与校验两阶段）。
+3. 需要宿主能力时依赖契约而不是主模块：本地账号解析用 `LocalAccountLookup`，口令校验用 `PasswordVerifier`（均由宿主适配器实现），数据源与宿主参数从 `initialize(PluginBootstrap)` 拿。
 4. 插件不得建表：所有表结构统一在 `relation/sql/schema.sql` 维护；插件的临时状态走宿主 scoped cache，需要持久状态时使用宿主提供的存储契约。
 5. 用 `@AutoConfiguration` 声明 Bean 并在 `@Bean` 方法里调用 `plugin.initialize(bootstrap)`，然后注册到 `src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`。
-6. 在主模块 `sso-server/pom.xml` 加一条依赖即可。不改主模块源码、不改 `application.yml`、不扩组件扫描范围。
+6. 在装配模块 `apps/identity-hub-starter/pom.xml` 加一条依赖即可。不改主模块源码、不改 `application.yml`、不扩组件扫描范围。
 7. 在 `authentication_plugin_instance` 里插入一条实例记录，`authentication_plugin_id` 填插件的 `authenticationPluginId()`，私有配置放 `auth_plugin_attributes`。
 
 ### 插件必须遵守的约束
@@ -330,7 +328,7 @@ POST /api/bff/v2.0/public/authenticate/{authenticationPluginInstanceId}/authenti
 - 不得执行 `CREATE TABLE`、`ALTER TABLE`、`DROP TABLE` 等 DDL；表结构由宿主中央 schema 拥有。
 - 不得读写 `auth_trace`。认证轨迹的核验与回填由宿主的 `AuthenticationCompletionService` 独占。
 - 不得自建数据库连接池，不得裸调 `DataSource.getConnection()`。必须经 `JdbcTemplate` / `DataSourceUtils` 取连接，否则插件的写入会脱离宿主事务，出现"协议上下文已消费但轨迹未认证成功"。
-- 失败一律抛 `AuthenticationPluginException`（携带 `PluginErrorCode` 与对外错误码），不要抛宿主异常类型。
+- 失败一律抛契约的 `AuthenticationException`（携带错误码与对外错误码），不要抛宿主异常类型。
 - 不得把授权码、令牌、`client_secret`、`state`、`nonce`、`code_verifier`、验证码明文、SMTP 密码写进响应、异常消息或日志。
 
 ## 通知插件族
@@ -363,7 +361,7 @@ notification-plugin-sms    system_notify_sms，仅支持用户通知，v1 provid
 3. 系统通知如果需要明确收件人，覆盖 `requiresSystemRecipient()` 返回 true；固定目的地渠道保持默认 false。
 4. 在 `META-INF/notification-plugin/<pluginId>/schema.json` 声明配置字段；密码、AccessKey 等密钥字段必须标记 `secret: true` 且不得提供默认值。
 5. 用 `@AutoConfiguration` 声明 Bean，并注册到 `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`。
-6. 在 `sso-server/pom.xml` 加一条依赖，宿主即可自动发现插件；不改主模块源码和 `application.yml`。
+6. 在装配模块 `apps/identity-hub-starter/pom.xml` 加一条依赖，宿主即可自动发现插件；不改主模块源码和 `application.yml`。
 7. 插件只负责传输：不得生成验证码、管理挑战状态或实施登录限流；不得把收件人、正文、密钥或提供方原始错误写进响应、异常消息或日志。
 
 ### 邮件通知配置

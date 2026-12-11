@@ -1,0 +1,103 @@
+package com.cu.identityhub.host.authentication.internal.service;
+
+import com.cu.identityhub.core.exception.BusinessException;
+import com.cu.identityhub.host.authentication.CreateAuthenticationSourceCommand;
+import com.cu.identityhub.host.authentication.UpdateAuthenticationSourceCommand;
+import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanceBo;
+import com.cu.identityhub.host.authentication.internal.repository.AuthenticationPluginInstanceRepository;
+import com.cu.identityhub.host.userdirectory.PasswordCredentialManager;
+import com.cu.identityhub.host.userdirectory.PasswordVerificationResult;
+import com.cu.identityhub.host.userdirectory.UserDirectory;
+import com.cu.identityhub.host.userdirectory.UserView;
+import com.cu.identityhub.plugin.authentication.core.model.PasswordVerificationOutcome;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * 认证源管理服务与回调适配器单测：域规则下沉后在此覆盖，适配器只做类型映射。
+ *
+ * @author kewen
+ * @since 2026-12-11
+ */
+class AuthenticationSourceServicesTest {
+
+    private final AuthenticationPluginInstanceRepository repository =
+            mock(AuthenticationPluginInstanceRepository.class);
+    private final DefaultAuthenticationSourceManagementService management =
+            new DefaultAuthenticationSourceManagementService(repository);
+
+    @Test
+    void createRejectsDuplicateInstanceId() {
+        when(repository.existsByInstanceId("corp-oidc")).thenReturn(true);
+        assertThatThrownBy(() -> management.create(
+                new CreateAuthenticationSourceCommand("corp-oidc", "system_plugin_oidc", "Corp",
+                        5, 1, true, "username", "{}")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("ALREADY_EXISTS");
+    }
+
+    @Test
+    void createRejectsUnsupportedUserFieldMapping() {
+        assertThatThrownBy(() -> management.create(
+                new CreateAuthenticationSourceCommand("corp-oidc", "system_plugin_oidc", "Corp",
+                        5, 1, true, "phoneNumber", "{}")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("UNSUPPORTED");
+    }
+
+    @Test
+    void updateRejectsImmutablePluginId() {
+        when(repository.findByAuthenticationPluginInstanceId("corp-oidc"))
+                .thenReturn(Optional.of(instance("corp-oidc", "system_plugin_oidc")));
+        assertThatThrownBy(() -> management.update("corp-oidc",
+                new UpdateAuthenticationSourceCommand(null, "system_plugin_saml", null, null, null, null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("IMMUTABLE");
+    }
+
+    @Test
+    void lookupAdapterMapsUserViewWithoutPasswordMaterial() {
+        UserDirectory userDirectory = mock(UserDirectory.class);
+        when(userDirectory.findByEmail("u@example.com")).thenReturn(Optional.of(
+                new UserView(10L, "E0001", "user1", "User One", "u@example.com", "13800000000", true, false, false)));
+        LocalAccountLookupAdapter adapter = new LocalAccountLookupAdapter(userDirectory);
+        assertThat(adapter.findByEmail("u@example.com"))
+                .get()
+                .satisfies(view -> {
+                    assertThat(view.userId()).isEqualTo(10L);
+                    assertThat(view.employeeNo()).isEqualTo("E0001");
+                    assertThat(view.enabled()).isTrue();
+                });
+        assertThat(adapter.findByUsername("missing")).isEmpty();
+    }
+
+    @Test
+    void passwordVerifierAdapterMapsAllOutcomes() {
+        PasswordCredentialManager manager = mock(PasswordCredentialManager.class);
+        when(manager.verifyPassword(1L, "ok")).thenReturn(PasswordVerificationResult.MATCHED);
+        when(manager.verifyPassword(1L, "bad")).thenReturn(PasswordVerificationResult.MISMATCHED);
+        when(manager.verifyPassword(2L, "ok")).thenReturn(PasswordVerificationResult.CREDENTIAL_UNAVAILABLE);
+        PasswordVerifierAdapter adapter = new PasswordVerifierAdapter(manager);
+        assertThat(adapter.verify(1L, "ok")).isEqualTo(PasswordVerificationOutcome.MATCHED);
+        assertThat(adapter.verify(1L, "bad")).isEqualTo(PasswordVerificationOutcome.MISMATCHED);
+        assertThat(adapter.verify(2L, "ok")).isEqualTo(PasswordVerificationOutcome.CREDENTIAL_UNAVAILABLE);
+    }
+
+    private AuthenticationPluginInstanceBo instance(String instanceId, String pluginId) {
+        AuthenticationPluginInstanceBo bo = new AuthenticationPluginInstanceBo();
+        bo.setAuthenticationPluginInstanceId(instanceId);
+        bo.setAuthenticationPluginId(pluginId);
+        bo.setName("Corp");
+        bo.setSecurityLevel(5);
+        bo.setEnabled(true);
+        bo.setDisplayOrder(1);
+        bo.setAuthPluginAttributes("{}");
+        bo.setUserFieldMapping("username");
+        return bo;
+    }
+}

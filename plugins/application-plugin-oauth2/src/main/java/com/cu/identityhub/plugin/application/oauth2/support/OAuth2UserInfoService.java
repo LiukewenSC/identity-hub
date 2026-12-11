@@ -1,0 +1,64 @@
+package com.cu.identityhub.plugin.application.oauth2.support;
+
+import com.cu.identityhub.plugin.application.core.host.ApplicationUserDirectory;
+import com.cu.identityhub.plugin.application.core.model.ApplicationUserView;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * OAuth2/OIDC userinfo 共享逻辑：校验 Bearer token 并生成用户声明。
+ *
+ * @author kewen
+ * @since 2026-12-07
+ */
+public class OAuth2UserInfoService {
+
+    /** 授权码/token 私有状态支持。 */
+    private final OAuth2ProtocolSupport protocolSupport;
+
+    /** 应用插件用户目录。 */
+    private final ApplicationUserDirectory applicationUserDirectory;
+
+    public OAuth2UserInfoService(OAuth2ProtocolSupport protocolSupport,
+                                 ApplicationUserDirectory applicationUserDirectory) {
+        this.protocolSupport = protocolSupport;
+        this.applicationUserDirectory = applicationUserDirectory;
+    }
+
+    /**
+     * 查询用户声明；token 缺失、过期或用户不存在时返回 401。
+     *
+     * @throws OAuth2EndpointException token 无效或对应用户不存在时抛出
+     */
+    public Map<String, Object> userInfo(String applicationPluginId, String authorizationHeader) {
+        String token = bearerToken(authorizationHeader);
+        if (token == null) {
+            throw new OAuth2EndpointException("invalid_token", "Missing or invalid Bearer token", 401);
+        }
+        OAuth2AccessToken accessToken = protocolSupport.findValidAccessToken(token, applicationPluginId)
+                .orElseThrow(() -> new OAuth2EndpointException(
+                        "invalid_token", "Access token not found or expired", 401));
+        ApplicationUserView user = applicationUserDirectory.findByUserId(accessToken.getUserId())
+                .orElseThrow(() -> new OAuth2EndpointException("invalid_token", "User not found", 401));
+
+        Map<String, Object> claims = new LinkedHashMap<>();
+        claims.put("sub", user.employeeNo());
+        claims.put("employee_no", user.employeeNo());
+        claims.put("dept_code", user.primaryDeptCode());
+        claims.put("dept_codes", user.deptCodes());
+        claims.put("preferred_username", user.username());
+        claims.put("name", user.displayName());
+        claims.put("email", user.email());
+        claims.put("phone_number", user.phone());
+        return claims;
+    }
+
+    /** 从 Authorization 头提取 Bearer token；格式不符返回 null。 */
+    private String bearerToken(String authorizationHeader) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            return null;
+        }
+        String token = authorizationHeader.substring(7).trim();
+        return token.isEmpty() ? null : token;
+    }
+}

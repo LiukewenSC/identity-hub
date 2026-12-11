@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.cu</groupId>
+        <artifactId>identity-hub</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>identity-hub-plugins</artifactId>
+    <packaging>pom</packaging>
+    <name>identity-hub-plugins</name>
+    <description>插件家族聚合：三类插件契约与实现</description>
+
+    <modules>
+        <module>authentication-plugin-core</module>
+        <module>authentication-plugin-password</module>
+        <module>authentication-plugin-email-code</module>
+        <module>authentication-plugin-sms-code</module>
+        <module>authentication-plugin-oidc</module>
+        <module>authentication-plugin-saml</module>
+                <module>application-plugin-core</module>
+        <module>application-plugin-oauth2</module>
+        <module>application-plugin-oidc</module>
+        <module>application-plugin-saml</module>
+        <module>notification-plugin-core</module>
+        <module>notification-plugin-email</module>
+        <module>notification-plugin-sms</module>
+        <module>notification-plugin-serverchan</module>
+    </modules>
+
+</project>
