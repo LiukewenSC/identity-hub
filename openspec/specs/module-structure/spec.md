@@ -50,7 +50,7 @@ application、authentication、notification、user-directory、permission 五个
 
 - **WHEN** 查看 `identity-hub-starter` 与 `identity-hub-admin-web` 的编译依赖树
 - **THEN** starter 的依赖树 MUST 包含全部宿主域 impl 与插件实现
-- **AND** admin-web 的编译依赖树 MUST NOT 包含任何宿主域 impl
+- **AND** `identity-hub-admin-web` 的编译依赖树 MUST NOT 包含任何宿主域 impl
 
 ### Requirement: 依赖方向必须沿契约向下
 
