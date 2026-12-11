@@ -3,7 +3,7 @@ package com.cu.identityhub.portal.application;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
-import com.cu.identityhub.host.application.domain.SystemApplicationIds;
+import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
 import com.cu.identityhub.plugin.application.core.ApplicationPluginRegistry;
 import com.cu.identityhub.portal.application.dto.PortalApplicationResp;
 import java.util.List;
@@ -53,7 +53,7 @@ public class PortalApplicationService {
      */
     public List<PortalApplicationResp> listApplications(String employeeNo) {
         List<ApplicationPluginInstanceBo> ordinary = instanceQueryService.listEnabled().stream()
-                .filter(instance -> !SystemApplicationIds.isSystem(instance.getApplicationPluginInstanceId()))
+                .filter(instance -> !SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId()))
                 .toList();
         Map<String, Boolean> allowed = accessDecisionService.evaluateAll(
                 ordinary.stream().map(ApplicationPluginInstanceBo::getApplicationPluginInstanceId).toList(),

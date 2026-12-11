@@ -1,7 +1,7 @@
 package com.cu.identityhub.kernel.internalclient;
 
 import com.cu.identityhub.core.exception.ErrorDefinition;
-import com.cu.identityhub.host.application.domain.SystemApplicationIds;
+import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
 import com.cu.identityhub.core.exception.CommonErrors;
 
 /**
@@ -13,10 +13,10 @@ import com.cu.identityhub.core.exception.CommonErrors;
 public enum InternalAppEnd {
 
     /** 管理端。 */
-    ADMIN(SystemApplicationIds.ADMIN, "ih_admin_session", CommonErrors.ADMIN_SESSION_REQUIRED),
+    ADMIN(SystemApplicationConstant.ADMIN, "ih_admin_session", CommonErrors.ADMIN_SESSION_REQUIRED),
 
     /** 用户端门户。 */
-    PORTAL(SystemApplicationIds.PORTAL, "ih_portal_session", CommonErrors.PORTAL_SESSION_REQUIRED);
+    PORTAL(SystemApplicationConstant.PORTAL, "ih_portal_session", CommonErrors.PORTAL_SESSION_REQUIRED);
 
     /** 系统应用实例业务标识（同时为 OIDC client_id）。 */
     private final String instanceId;

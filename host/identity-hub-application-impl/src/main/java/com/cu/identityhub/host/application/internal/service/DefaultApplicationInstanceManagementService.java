@@ -6,7 +6,7 @@ import com.cu.identityhub.host.application.ApplicationInstanceManagementService;
 import com.cu.identityhub.host.application.CreateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.UpdateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
-import com.cu.identityhub.host.application.domain.SystemApplicationIds;
+import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
@@ -140,7 +140,7 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
     public ApplicationPluginInstanceBo setEnabled(String applicationPluginInstanceId, boolean enabled) {
         ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
         // 系统应用被停用将导致两端无法登录，拒绝停用以保证入口可用。
-        if (SystemApplicationIds.isSystem(instance.getApplicationPluginInstanceId()) && !enabled) {
+        if (SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId()) && !enabled) {
             throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
                     "applicationPluginInstanceId: SYSTEM_PROTECTED");
         }
@@ -166,7 +166,7 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
     @Transactional
     public void delete(String applicationPluginInstanceId) {
         ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
-        if (SystemApplicationIds.isSystem(instance.getApplicationPluginInstanceId())) {
+        if (SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId())) {
             throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
                     "applicationPluginInstanceId: SYSTEM_PROTECTED");
         }

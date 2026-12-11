@@ -6,7 +6,7 @@ package com.cu.identityhub.host.application.domain;
  * @author kewen
  * @since 2026-12-11
  */
-public final class SystemApplicationIds {
+public final class SystemApplicationConstant {
 
     /** 管理端系统应用实例业务标识，同时也是其 OIDC `client_id`。 */
     public static final String ADMIN = "identity-hub-admin";
@@ -20,7 +20,7 @@ public final class SystemApplicationIds {
     /** 内置权限系统 code（种子固定，承载 identity-hub 自身管理端授权）。 */
     public static final String BUILTIN_PERMISSION_SYSTEM_CODE = "identity-hub";
 
-    private SystemApplicationIds() {
+    private SystemApplicationConstant() {
     }
 
     /**

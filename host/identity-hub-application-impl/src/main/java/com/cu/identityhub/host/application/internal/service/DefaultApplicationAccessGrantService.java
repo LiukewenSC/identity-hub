@@ -6,7 +6,7 @@ import com.cu.identityhub.host.application.ApplicationAccessGrantService;
 import com.cu.identityhub.host.application.domain.ApplicationAccessGrantBo;
 import com.cu.identityhub.host.application.domain.ApplicationAccessSubjectType;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
-import com.cu.identityhub.host.application.domain.SystemApplicationIds;
+import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
@@ -76,14 +76,14 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
     public ApplicationAccessGrantBo add(String applicationPluginInstanceId, AddApplicationAccessGrantCommand command) {
         ApplicationPluginInstanceBo instance = loadInstance(applicationPluginInstanceId);
         // 用户端系统应用准入固定（任意已认证），不维护准入行；管理端应用仅放开 ROLE 型（见下）。
-        if (SystemApplicationIds.PORTAL.equals(instance.getApplicationPluginInstanceId())) {
+        if (SystemApplicationConstant.PORTAL.equals(instance.getApplicationPluginInstanceId())) {
             throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
                     "applicationPluginInstanceId: SYSTEM_PROTECTED");
         }
         if (command == null || command.subjectType() == null) {
             throw subjectUnavailable("subjectType", "REQUIRED");
         }
-        boolean adminApp = SystemApplicationIds.ADMIN.equals(instance.getApplicationPluginInstanceId());
+        boolean adminApp = SystemApplicationConstant.ADMIN.equals(instance.getApplicationPluginInstanceId());
         if (adminApp && command.subjectType() != ApplicationAccessSubjectType.ROLE) {
             throw subjectUnavailable("subjectType", "ADMIN_ROLE_ONLY");
         }
@@ -104,16 +104,16 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
     @Transactional
     public void delete(String applicationPluginInstanceId, long grantId) {
         ApplicationPluginInstanceBo instance = loadInstance(applicationPluginInstanceId);
-        if (SystemApplicationIds.PORTAL.equals(instance.getApplicationPluginInstanceId())) {
+        if (SystemApplicationConstant.PORTAL.equals(instance.getApplicationPluginInstanceId())) {
             throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
                     "applicationPluginInstanceId: SYSTEM_PROTECTED");
         }
         // 管理端防锁死：平台管理员准入行不可删（其角色本身亦受 PlatformAdminProtection 保护），
         // 且至少保留一行准入角色行（删最后一行拒绝）。
-        if (SystemApplicationIds.ADMIN.equals(instance.getApplicationPluginInstanceId())) {
+        if (SystemApplicationConstant.ADMIN.equals(instance.getApplicationPluginInstanceId())) {
             requireDeletableAdminRow(instance.getApplicationPluginInstanceId(), grantId);
         }
-        if (SystemApplicationIds.ADMIN.equals(instance.getApplicationPluginInstanceId())
+        if (SystemApplicationConstant.ADMIN.equals(instance.getApplicationPluginInstanceId())
                 && accessRepository.countRoleRowsByInstanceId(instance.getApplicationPluginInstanceId()) <= 1) {
             throw new BusinessException(ApplicationInstanceErrors.APPLICATION_ACCESS_LAST_ROLE_PROTECTED,
                     "subject: LAST_ROLE_ROW_PROTECTED");
@@ -143,8 +143,8 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
         try {
             PermissionSubject subject = PermissionSubjectCodec.parse(subjectText);
             return subject.type() == PermissionSubjectType.ROLE
-                    && SystemApplicationIds.BUILTIN_PERMISSION_SYSTEM_CODE.equals(subject.systemCode())
-                    && SystemApplicationIds.PLATFORM_ADMIN_ROLE_CODE.equals(subject.codes().get(0));
+                    && SystemApplicationConstant.BUILTIN_PERMISSION_SYSTEM_CODE.equals(subject.systemCode())
+                    && SystemApplicationConstant.PLATFORM_ADMIN_ROLE_CODE.equals(subject.codes().get(0));
         } catch (RuntimeException e) {
             return false;
         }

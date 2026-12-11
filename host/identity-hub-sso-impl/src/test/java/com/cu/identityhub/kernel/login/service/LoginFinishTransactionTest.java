@@ -8,7 +8,7 @@ import com.cu.identityhub.kernel.login.domain.LoginStateContext;
 import com.cu.identityhub.kernel.login.domain.LoginStage;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
 import com.cu.identityhub.plugin.application.core.model.ParsedAuthorizationRequest;
-import com.cu.identityhub.host.application.domain.SystemApplicationIds;
+import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
 import com.cu.identityhub.kernel.login.service.BeginAuthResult;
 import com.cu.identityhub.kernel.login.service.ListAuthResult;
 import com.cu.identityhub.kernel.login.service.LoginInitResult;
@@ -107,8 +107,8 @@ class LoginFinishTransactionTest {
     // 本期不做应用与认证源绑定：管理端与用户端登录态均列出全部已启用认证源。
     @Test
     void listsAllEnabledSourcesForBothInternalApplications() {
-        List<String> adminIds = listSourceIdsFor(SystemApplicationIds.ADMIN, "/frontend/admin/#/oidc/callback");
-        List<String> portalIds = listSourceIdsFor(SystemApplicationIds.PORTAL, "/frontend/portal/#/oidc/callback");
+        List<String> adminIds = listSourceIdsFor(SystemApplicationConstant.ADMIN, "/frontend/admin/#/oidc/callback");
+        List<String> portalIds = listSourceIdsFor(SystemApplicationConstant.PORTAL, "/frontend/portal/#/oidc/callback");
 
         assertThat(adminIds).contains("password");
         assertThat(portalIds).containsExactlyElementsOf(adminIds);

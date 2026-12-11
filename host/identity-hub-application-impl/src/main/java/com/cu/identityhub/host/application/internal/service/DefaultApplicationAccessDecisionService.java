@@ -2,7 +2,7 @@ package com.cu.identityhub.host.application.internal.service;
 
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
-import com.cu.identityhub.host.application.domain.SystemApplicationIds;
+import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
 import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
 import com.cu.identityhub.host.permission.PermissionException;
@@ -133,10 +133,10 @@ public class DefaultApplicationAccessDecisionService implements ApplicationAcces
                            Map<Long, Set<String>> subjectsBySystem, Map<Long, String> systemCodeById,
                            Set<String> builtinSubjects, String builtinCode) {
         String instanceId = instance.getApplicationPluginInstanceId();
-        if (SystemApplicationIds.PORTAL.equals(instanceId)) {
+        if (SystemApplicationConstant.PORTAL.equals(instanceId)) {
             return true;
         }
-        if (SystemApplicationIds.ADMIN.equals(instanceId)) {
+        if (SystemApplicationConstant.ADMIN.equals(instanceId)) {
             return adminAdmitted(employeeNo, builtinSubjects, builtinCode);
         }
         for (var grant : accessRepository.listByInstanceId(instanceId)) {
@@ -157,7 +157,7 @@ public class DefaultApplicationAccessDecisionService implements ApplicationAcces
         if (builtinCode == null) {
             return false;
         }
-        for (var grant : accessRepository.listByInstanceId(SystemApplicationIds.ADMIN)) {
+        for (var grant : accessRepository.listByInstanceId(SystemApplicationConstant.ADMIN)) {
             String subjectText = grant.getSubject();
             try {
                 PermissionSubject subject = PermissionSubjectCodec.parse(subjectText);

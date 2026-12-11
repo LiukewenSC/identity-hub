@@ -19,7 +19,7 @@ import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.host.application.ApplicationInstanceManagementService;
 import com.cu.identityhub.host.application.CreateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.UpdateApplicationInstanceCommand;
-import com.cu.identityhub.host.application.domain.SystemApplicationIds;
+import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -230,7 +230,7 @@ final class ApplicationAdminTestFixture {
         @Override
         public ApplicationPluginInstanceBo setEnabled(String applicationPluginInstanceId, boolean enabled) {
             ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
-            if (SystemApplicationIds.isSystem(instance.getApplicationPluginInstanceId()) && !enabled) {
+            if (SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId()) && !enabled) {
                 throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
                         "applicationPluginInstanceId: SYSTEM_PROTECTED");
             }
@@ -251,7 +251,7 @@ final class ApplicationAdminTestFixture {
         @Override
         public void delete(String applicationPluginInstanceId) {
             ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
-            if (SystemApplicationIds.isSystem(instance.getApplicationPluginInstanceId())) {
+            if (SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId())) {
                 throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
                         "applicationPluginInstanceId: SYSTEM_PROTECTED");
             }
