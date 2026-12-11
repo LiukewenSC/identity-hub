@@ -64,3 +64,12 @@
 需要同步更新 application-plugin-spi、database-baseline、oidc-application-plugin、saml-application-plugin、admin-console 及对应测试。
 触发条件：需要 SQL 直接查询密钥状态、按密钥做审计/统计、接入 KMS/HSM、多租户或按应用实例分密钥时，再单独开 change。
 ```
+
+# 架构设计备注
+## OIDC和SAML的 OP/IDP 退出，通知RP/SP退出没做   back-channel 
+
+这个退出没做，因为依赖网络，除了实现标准协议依赖的，还需要考虑网络无法从 OP -> RP 的情况下的RP主动轮询
+
+## saml还没实现 AuthnRequest  请求带签名的
+
+

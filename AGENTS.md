@@ -1,24 +1,41 @@
 # identity-hub
 
-统一身份认证中枢（Java 21、Spring Boot 4.1、Maven 多模块）：可插拔认证源、可插拔应用协议、登录流程编排、SSO 会话与授权码下发。
+统一身份认证中枢（Java 21、Spring Boot 4.1.2、Maven 多模块，无 mvnw）：可插拔认证源、可插拔应用协议、登录流程编排、SSO 会话与授权码下发。唯一可运行入口是 `apps/identity-hub-starter`（`IdentityHubStarterApp`），仓库内无 CI，校验全部本地跑。
 
-## 构建与校验
+## 构建与校验（仓库根目录执行）
 
-- 全量构建（含注释校验）：`mvn -q verify`
-- 单模块测试：`mvn -pl <module> test -Dtest=<类名>`（`<module>` 可用路径如 `host/identity-hub-sso-impl` 或 artifact 选择器如 `:identity-hub-sso-impl`）
-- 单模块注释校验：`mvn -pl <module> checkstyle:check`
+- 全量构建（含 Enforcer、ArchUnit、注释校验）：`mvn -q verify`
+- 打包运行：`mvn -q -DskipTests package` 后 `java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar`（端口 9001）
+- 单模块测试：`mvn -pl :<artifactId> -am test -Dtest=<类名> -Dsurefire.failIfNoSpecifiedTests=false`（加 `-am` 构建上游依赖，后者避免上游模块无匹配测试时失败）
+- 单模块注释校验：`mvn -pl :<artifactId> checkstyle:check`；只查依赖禁令：`mvn -pl :<artifactId> validate`
+- 前端（`frontend/`，Vue 3 + Vite，无 lint/typecheck 脚本）：`npm run build` 一次构建登录/管理/门户三端；`npm run dev`/`dev:admin`/`dev:portal` 分别为 5173/5174/5175，均代理到后端 9001。starter 已把 surefire 与 spring-boot 插件的 `workingDirectory` 固定为仓库根，`data/*` 相对路径依赖这一点。
+
+## 运行与测试前置
+
+- 数据库只支持 MySQL 8：`IDENTITY_HUB_DB_URL/USERNAME/PASSWORD`（默认 `localhost:3306/identity_hub`、`root/root`）。表与种子统一由 `relation/sql/{schema,data}.sql` 经 `spring.sql.init` 执行（starter 打包进 `classpath:relation/sql`），无自动迁移，改表直接删库重建。
+- DB 测试需固定 MySQL 实例的 `IDENTITY_HUB_TEST_MYSQL_URL`（只到服务器、不含 schema）/`_USER`/`_PASSWORD`，账号须能 CREATE/DROP 数据库；`MySqlTestSchema` 会为每个测试类建随机 `ih_test_*` 库并执行中央脚本。未配会直接报错，不要指望 H2/嵌入式替代。
+- Redis 契约测试用 Testcontainers，无 Docker 自动跳过（`disabledWithoutDocker`），本地跳过不等于通过。
+- 默认缓存为进程内 memory，仅单机本地开发；登录态、认证轨迹、会话等权威状态存缓存而非 DB 表，进程重启即丢失需重新登录。生产走 `prod` profile 用 Redis（`IDENTITY_HUB_CACHE_REDIS_*`、`IDENTITY_HUB_CACHE_KEY_HMAC_SECRET`），Redis 故障 fail-closed、不自动降级到内存。
+- 多实例部署必须给每实例设不同的 `IDENTITY_HUB_SNOWFLAKE_WORKER_ID`/`_DATACENTER_ID`；雪花 ID 在 JSON 中以字符串传输（`@JsonLongString`），前端按字符串处理。
+
+## 前端构建产物
+
+- 三端 Vite 配置的 outDir 直接指向各模块的 `src/main/resources/static/frontend/{login,admin,portal}`（login 在 sso-impl，admin/portal 在对应 web 模块），产物是入库文件、`emptyOutDir: true` 会清目录。改前端后必须跑 `npm run build` 提交新产物，不要手改生成文件，也不要另建 dist 部署路径。
 
 ## 工程约束
 
-- **兼容性**：工程处于开发阶段、尚未发布，所有变更不保留向后兼容，直接修改现有实现与契约：不保留废弃接口、旧配置别名、过渡迁移或双写方案；重构须同步更新全部调用方与测试。
-- **模块边界**：三类插件只依赖各自的 `*-plugin-core` 与 `identity-hub-core`，不得引用任何宿主类型；宿主域分 `-api`/`-impl` 双模块，消费方只依赖 api，`*-impl` 仅 `identity-hub-starter` 可依赖（Enforcer + ArchUnit 强制）；宿主只做通用结构校验与流程编排，不解释 OIDC / SAML 等协议语义。插件经 plugin-core 宿主回调（账号查找、口令校验、外部主体解析）使用宿主能力，不直连宿主域模块。业务规则归域服务承载，admin/portal 只做 HTTP 映射与插件 schema 校验，内核只做登录编排与装配、不承载域规则。
-- **模块结构与准入**：模块按 `host/`（平台、宿主域 api/impl、内核 api/impl）、`apps/`（admin/portal/starter）、`plugins/`（三族插件）家族分组；宿主 artifact 统一 `identity-hub-` 前缀，包根统一 `com.cu.identityhub.*` 且源码目录必须与包声明一致。新增模块须在 leaf pom 本地声明 Enforcer 执行（聚合/根 pom 的执行继承在本机 Maven 不触发，starter 豁免）、自带 ArchUnit 边界测试、并经 `AutoConfiguration.imports` 自注册装配；impl 与插件实现只能经 starter 装配。完整契约见 `openspec/specs/module-structure/spec.md`，准入清单见 `conventions/共享内核规范.md` 第 11 节。
-- **注释**：所有类型（类、接口、枚举、record）必须有类级 Javadoc，带 `@author kewen`、`@since yyyy-MM-dd`；public / protected 方法必须有 Javadoc，用 `@param`、`@return`、`@throws` 说明业务语义。所有属性必须有Javadoc。完整规则见 `conventions/代码注释规范.md`。
-- **对象分层与命名**：PO=`*Entity`（域 impl 的 `internal.entity` 包、与表对齐）、DAO=`*Mapper`；HTTP 边界用宿主 `*Req`/`*Resp` 家族 record（库读模型、`*Command`、内部 `*Result` 不得直接作 HTTP 签名）；业务传递用 BO 伞（`*Command` 写、`*Query` 读条件、`*Result` 内部步骤、`*Bo` 仓储聚合），值对象与状态/消息/配置语义名豁免；插件 SPI 用 Request/View/Message/Config/Result 语词汇族并禁止宿主术语泄漏。Repository 接口只返回业务对象/读模型，Service、Controller、插件不得引用 Entity 或 Mapper；超过 2 个查询参数必须封装为 `*Query`，禁止用 `Map` 传递查询条件。完整规则见 `conventions/持久化对象规范.md`。
-- **核心链路**：认证编排、状态机迁移、轨迹核验、令牌与凭证、协议回调、加解密、权限判定等，必须在关键判断处用中文行内注释解释「为什么」。测试类需有类级注释，测试方法由方法名自解释。
-- **安全**：授权码、令牌、密钥、验证码、SMTP 密码等敏感信息不得出现在响应、异常消息或日志中。初始化 SQL（`relation/sql/data.sql`）允许包含本地联调凭据，但生产前必须轮换，且不得复制到其他代码、文档或配置。
-- **数据库基线**：所有表结构统一由 `relation/sql/schema.sql` 与 `data.sql` 维护；运行时主键使用雪花 `BIGINT`，初始化种子使用 `10000-99999` 保留区段，根部门 `id=0` 为例外；所有表含毫秒 `create_time`/`update_time`，禁止数据库外键和插件建表。完整规则见 `openspec/specs/database-baseline/spec.md`。
+- **兼容性**：工程处于开发阶段、尚未发布，所有变更不保留向后兼容：不留废弃接口、旧配置别名、过渡迁移或双写；重构同步更新全部调用方与测试（HTTP 路径与 JSON 线格式、OAuth2/OIDC/SAML 协议端点格式除外，归协议标准）。
+- **模块边界**：三类插件只依赖各自 `*-plugin-core` 与 `identity-hub-core`，整组可搬出，不引用任何宿主类型，经 plugin-core 宿主回调（账号查找、口令校验、外部主体解析）用宿主能力，不直连宿主域模块。宿主域分 `-api`/`-impl`，消费方只依赖 api；`*-impl` 与插件实现仅 `identity-hub-starter` 可依赖（Enforcer 本地在 leaf pom 声明，聚合/根 pom 执行不触发；starter 以 `<skip>` 豁免）。内核对具体插件实现的编译期依赖是装配例外（当前仅 OIDC 应用配置解析、邮箱/短信验证码通知桥接三项），新增例外必须在 sso-impl 的 ArchUnit 测试与 pom 注释中集中列明。业务规则归域服务，admin/portal 只做 HTTP 映射与 schema 校验，宿主不解释 OIDC/SAML 协议语义。
+- **模块结构与准入**：家族为 `host/`（平台、宿主域 api/impl、内核 api/impl）、`apps/`（admin/portal/starter）、`plugins/`（三族插件）；宿主 artifact 以 `identity-hub-` 开头，包根 `com.cu.identityhub.*` 且目录与包声明一致。新增模块须自带 ArchUnit 边界测试、经 `META-INF/spring/...AutoConfiguration.imports` 自注册、实现只在 starter pom 登记。完整契约见 `openspec/specs/module-structure/spec.md`，准入清单见 `conventions/共享内核规范.md` 第 11 节。
+- **共享内核**：`identity-hub-core` 零框架依赖（无 Spring/JDBC/Jackson/Redis 及任何项目模块），只放两模块以上共用的 SPI/纯算法；实现放 `identity-hub-cache` 或域 impl。依赖不要上提根 pom 或 core，协议库只落在拥有它的插件（如 Nimbus 仅 OIDC 插件、OpenSAML+BouncyCastle 仅 SAML 插件），密码编码器由用户目录统一持有，`spring-boot-maven-plugin` 只在 starter（见 README「依赖归属」表）。
+- **缓存语义**：缓存是短期权威状态存储而非可丢读缓存；一次性消费用 `getAndDelete`/CAS，禁止 read-then-delete；业务代码不拼 key，走领域 Store + `PrefixedCache`；bearer 凭据（授权码、token、state、session）作键前 SHA-256，PII 用 HMAC，禁止明文凭据、密码、验证码进键、日志或响应。详见 `conventions/共享内核规范.md` §5–§7。
+- **插件红线**：不得建表/DDL（表统一中央 `relation/sql`）、不得读写 `auth_trace`（宿主 `AuthenticationCompletionService` 独占）、不得自建连接池或裸调 `DataSource.getConnection()`（必须经 `JdbcTemplate`/`DataSourceUtils`，否则脱离宿主事务出现上下文已消费但轨迹未认证）、失败抛契约 `AuthenticationException` 而非宿主异常。插件配置由 `META-INF/<种类>-plugin/{pluginId}/schema.json` 声明，`secret: true` 字段不得设默认值，密钥只写不回显。插件私有状态走 scoped cache，持久密钥材料走宿主持久存储、不要进缓存。
+- **对象分层与命名**：后缀即层级：PO=`*Entity`（域 impl `internal.entity` 包，与表对齐）、DAO=`*Mapper`；HTTP 用宿主 `*Req`/`*Resp` record 家族，库读模型、`*Command`、内部 `*Result` 不得直接作 HTTP 签名；业务传递用 `*Command`（写）/`*Query`（读条件，超 2 个查询参数必须封装，禁止 `Map` 传查询条件）/`*Result`（内部步骤）/`*Bo`（仓储聚合）；插件 SPI 用 Request/View/Message/Config/Result 语义词汇、禁止宿主术语（Req/Resp/Entity 等）。Repository 只返回业务对象/读模型，Entity/Mapper 不得泄漏到 Service/Controller/插件。完整规则见 `conventions/持久化对象规范.md`，由 ArchUnit 强制（豁免须集中列常量）。
+- **数据库基线**：主键雪花 `BIGINT`，种子 ID 用 `10000-99999` 保留段（根部门 `id=0` 例外），含毫秒 `create_time`/`update_time`，禁止数据库外键。详见 `openspec/specs/database-baseline/spec.md`。
+- **注释**：中文注释。所有类型须有类级 Javadoc（职责与边界），带 `@author kewen`、`@since yyyy-MM-dd`（首次入仓日期，不随修改更新）；字段须说明业务含义；public/protected 方法须有 Javadoc 说明 `@param`/`@return`/`@throws`（简单 getter/setter、`@Override` 可免，但 `@Bean`、接口与跨层公共 API 不免）。核心链路（登录编排、轨迹、令牌/验证码、协议回调、加解密、权限判定、schema 密钥合并）必须在关键判断处注释解释「为什么」。Checkstyle 只强制 `src/main/java`，失败先补注释、禁止关规则绕过；测试类须有类级 Javadoc、测试方法靠方法名自解释。完整规则见 `conventions/代码注释规范.md`。
+- **安全**：授权码、令牌、密钥、验证码、SMTP 密码等不得出现在响应、异常消息、日志或缓存键中。`relation/sql/data.sql` 允许本地联调凭据，生产前必须轮换，且不得复制到其他代码、文档或配置。本地 mock 短信验证码只写 gitignore 的 `data/sms-outbox/`、`data/notification-sms-outbox/`，不得打日志或回响应。
 
-## 变更流程
+## 变更与文档指针
 
-- 行为变更通过 OpenSpec 管理：已发布契约在 `openspec/specs/`，进行中的变更在 `openspec/changes/`。
+- 行为变更走 OpenSpec：已发布契约 `openspec/specs/`，进行中变更 `openspec/changes/`；动到模块边界/共享内核先开变更再改代码。
+- 细节不要重复造在本文档里：登录流程看 `docs/登录流程完全指南.md`，协议与插件配置看 `README.md`，SAML 本地联调看 `docs/SAML本地联调.md` 与 `scripts/saml-live-e2e.ps1`（该脚本要求 identity-hub 与 kw-idp-simple 两端已启动）。
