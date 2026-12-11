@@ -45,7 +45,7 @@ identity-hub:
     memory:
       max-entries: 10000
   internal-app:
-    issuer-base-url: ${IDENTITY_HUB_ISSUER_BASE_URL:http://localhost:9001}
+    issuer-base-url: ${IDENTITY_HUB_ISSUER_BASE_URL:http://localhost:${server.port}}
 
 login-demo:
   sp-code-secret: "0123456789abcdef0123456789abcdef"
@@ -55,7 +55,7 @@ login-demo:
   oauth-code-ttl-seconds: 300
   access-token-ttl-seconds: 3600
   # 协议回调完成后前端静态页面根地址。
-  frontend-base-url: http://localhost:9001/frontend/login/
+  frontend-base-url: http://localhost:${server.port}/frontend/login/
   # 本地演示 OIDC 密钥：环境变量优先，其次读取已忽略的本地文件。
   oidc-client-secret: ${LOGIN_DEMO_OIDC_CLIENT_SECRET:}
   oidc-client-secret-file: data/oidc-client-secret.txt
