@@ -1,5 +1,8 @@
 package com.cu.identityhub.plugin.notification.serverchan;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.cu.identityhub.plugin.notification.core.model.NotificationPluginException;
 import com.cu.identityhub.plugin.notification.core.model.SystemNotificationMessage;
 import com.sun.net.httpserver.HttpServer;
@@ -7,6 +10,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -156,6 +160,28 @@ class HttpServerChanSenderTest {
         assertThat(exception).isNotNull();
         assertThat(exception.getCode()).isEqualTo("NOTIFICATION_SEND_FAILED");
         assertNoSecretOrContent(exception);
+    }
+
+    @Test
+    void logsHttpStatusWithoutSendKeyOrMessageContent() throws Exception {
+        startServer(429);
+        Logger logger = (Logger) LoggerFactory.getLogger(HttpServerChanSender.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            sendExpectingFailure();
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(appender.list).anySatisfy(event -> {
+            String message = event.getFormattedMessage();
+            assertThat(message).contains("429");
+            assertThat(message).doesNotContain(SEND_KEY);
+            assertThat(message).doesNotContain("标题");
+            assertThat(message).doesNotContain("正文");
+        });
     }
 
     private AtomicInteger startServer(int status) throws Exception {

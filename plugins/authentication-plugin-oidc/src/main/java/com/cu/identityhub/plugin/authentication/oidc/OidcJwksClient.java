@@ -3,6 +3,8 @@ package com.cu.identityhub.plugin.authentication.oidc;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationPluginErrors;
 import com.nimbusds.jose.jwk.JWK;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import org.springframework.http.MediaType;
@@ -18,6 +20,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * @since 2026-12-05
  */
 public class OidcJwksClient {
+
+    /** JWKS 加载失败诊断日志；只记录异常类型，不记录 jwks_uri 或密钥内容。 */
+    private static final Logger log = LoggerFactory.getLogger(OidcJwksClient.class);
 
     /** 用于解析 JWKS URI 的 Discovery 客户端。 */
     private final OidcDiscoveryClient discoveryClient;
@@ -72,6 +77,7 @@ public class OidcJwksClient {
         } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
+            log.warn("OIDC JWKS load failed: exception={}", e.getClass().getSimpleName());
             throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_JWKS_FAILED);
         }
     }

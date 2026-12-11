@@ -199,17 +199,19 @@ public class DefaultNotificationService implements com.cu.identityhub.host.notif
             return new NotificationSendResult(
                     instance.getNotificationPluginId(), instance.getNotificationPluginInstanceId());
         } catch (NotificationPluginException e) {
-            log.warn("Notification plugin error: plugin={}, instance={}, code={}",
+            log.warn("Notification plugin error: plugin={}, instance={}, code={}, exception={}",
                     instance.getNotificationPluginId(),
                     instance.getNotificationPluginInstanceId(),
-                    e.getCode());
+                    e.getCode(),
+                    e.getClass().getSimpleName());
             throw e;
         } catch (RuntimeException e) {
             // 未预期异常统一归一为发送失败；不记录异常消息，避免提供方原始错误进入日志。
-            log.warn("Notification send failed: plugin={}, instance={}, code={}",
+            log.warn("Notification send failed: plugin={}, instance={}, code={}, exception={}",
                     instance.getNotificationPluginId(),
                     instance.getNotificationPluginInstanceId(),
-                    NotificationPluginErrors.SEND_FAILED.code());
+                    NotificationPluginErrors.SEND_FAILED.code(),
+                    e.getClass().getSimpleName());
             throw NotificationPluginException.sendFailed(NotificationPluginErrors.SEND_FAILED);
         }
     }

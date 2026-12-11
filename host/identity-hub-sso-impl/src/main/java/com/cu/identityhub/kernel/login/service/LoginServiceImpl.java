@@ -452,7 +452,8 @@ public class LoginServiceImpl implements LoginService {
         try {
             authTraceStore.deleteById(traceId);
         } catch (RuntimeException e) {
-            log.warn("Failed to delete consumed auth trace from cache");
+            log.warn("Failed to delete consumed auth trace from cache: exception={}",
+                    e.getClass().getSimpleName());
         }
 
         String sessionId = engine.getSessionIdToWrite();

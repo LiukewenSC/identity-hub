@@ -2,6 +2,8 @@ package com.cu.identityhub.plugin.authentication.oidc;
 
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationPluginErrors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
@@ -19,6 +21,9 @@ import java.util.Base64;
  * @since 2026-12-05
  */
 public class OidcTokenClient {
+
+    /** 令牌交换失败诊断日志；只记录异常类型，不记录授权码、令牌或客户端密钥。 */
+    private static final Logger log = LoggerFactory.getLogger(OidcTokenClient.class);
 
     /** 用于解析令牌端点的 Discovery 客户端。 */
     private final OidcDiscoveryClient discoveryClient;
@@ -63,6 +68,7 @@ public class OidcTokenClient {
         } catch (AuthenticationException e) {
             throw e;
         } catch (RuntimeException e) {
+            log.warn("OIDC token exchange failed: exception={}", e.getClass().getSimpleName());
             throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_TOKEN_EXCHANGE_FAILED);
         }
     }

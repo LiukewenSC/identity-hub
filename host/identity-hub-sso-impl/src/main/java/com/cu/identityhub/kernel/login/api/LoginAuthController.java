@@ -15,6 +15,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -27,6 +29,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/open/v2.0/public/login")
 public class LoginAuthController {
+
+    /** 请求体解析诊断日志；只记录异常类型，不记录请求体内容。 */
+    private static final Logger log = LoggerFactory.getLogger(LoginAuthController.class);
 
     /** 登录流程服务。 */
     private final LoginService loginService;
@@ -87,7 +92,8 @@ public class LoginAuthController {
             }
         } catch (Exception e) {
             // JSON 损坏不作为控制器异常抛出，统一由服务层的轨迹查询返回业务错误。
-            // 忽略解析异常
+            log.debug("Failed to parse traceId from request body: exception={}",
+                    e.getClass().getSimpleName());
         }
         return null;
     }

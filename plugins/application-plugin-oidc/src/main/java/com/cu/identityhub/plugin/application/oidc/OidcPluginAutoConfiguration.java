@@ -7,6 +7,8 @@ import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationCon
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2TokenEndpointService;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2UserInfoService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import tools.jackson.databind.ObjectMapper;
@@ -20,6 +22,9 @@ import tools.jackson.databind.ObjectMapper;
  */
 @AutoConfiguration
 public class OidcPluginAutoConfiguration {
+
+    /** 启动配置回退诊断日志；只记录配置键与异常类型。 */
+    private static final Logger log = LoggerFactory.getLogger(OidcPluginAutoConfiguration.class);
 
     /** OIDC 应用配置解析器。 */
     @Bean
@@ -99,6 +104,8 @@ public class OidcPluginAutoConfiguration {
         try {
             return Integer.parseInt(bootstrap.setting(key, String.valueOf(defaultValue)));
         } catch (NumberFormatException e) {
+            log.warn("Invalid OIDC plugin setting; using default: key={}, exception={}",
+                    key, e.getClass().getSimpleName());
             return defaultValue;
         }
     }

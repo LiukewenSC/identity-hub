@@ -11,6 +11,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -28,6 +30,9 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @Component
 public class PluginConfigAttributesCodec {
+
+    /** 配置编解码诊断日志；只记录异常类型，不记录配置值。 */
+    private static final Logger log = LoggerFactory.getLogger(PluginConfigAttributesCodec.class);
 
     /** JSON 处理器。 */
     private final ObjectMapper objectMapper;
@@ -278,6 +283,8 @@ public class PluginConfigAttributesCodec {
             JsonNode node = objectMapper.readTree(attributesJson);
             return node instanceof ObjectNode objectNode ? objectNode : objectMapper.createObjectNode();
         } catch (Exception e) {
+            log.warn("Failed to parse plugin attributes; treating as empty: exception={}",
+                    e.getClass().getSimpleName());
             return objectMapper.createObjectNode();
         }
     }
@@ -291,6 +298,8 @@ public class PluginConfigAttributesCodec {
         try {
             return objectMapper.writeValueAsString(attributes);
         } catch (Exception e) {
+            log.error("Failed to serialize plugin attributes: exception={}",
+                    e.getClass().getSimpleName());
             throw new IllegalStateException("attributes: SERIALIZATION_FAILED");
         }
     }

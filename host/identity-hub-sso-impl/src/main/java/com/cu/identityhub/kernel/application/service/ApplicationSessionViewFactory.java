@@ -9,6 +9,8 @@ import com.cu.identityhub.kernel.login.domain.LoginState;
 import com.cu.identityhub.kernel.login.domain.SpCodePayload;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -23,6 +25,9 @@ import com.cu.identityhub.kernel.login.error.LoginErrors;
  */
 @Component
 public class ApplicationSessionViewFactory {
+
+    /** 授权上下文解析失败诊断日志；只记录异常类型，不记录协议载荷。 */
+    private static final Logger log = LoggerFactory.getLogger(ApplicationSessionViewFactory.class);
 
     /** JSON 处理器，用于解析登录态中持久化的授权上下文。 */
     private final ObjectMapper objectMapper;
@@ -66,6 +71,8 @@ public class ApplicationSessionViewFactory {
         try {
             return objectMapper.readValue(json, SpCodePayload.class);
         } catch (JacksonException e) {
+            log.warn("Failed to parse persisted spCodePayload: exception={}",
+                    e.getClass().getSimpleName());
             throw new BusinessException(LoginErrors.INVALID_SP_CODE, "Failed to parse spCodePayload");
         }
     }

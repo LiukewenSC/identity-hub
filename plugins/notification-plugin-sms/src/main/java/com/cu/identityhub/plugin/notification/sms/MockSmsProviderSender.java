@@ -2,6 +2,8 @@ package com.cu.identityhub.plugin.notification.sms;
 
 import com.cu.identityhub.plugin.notification.core.model.NotificationPluginErrors;
 import com.cu.identityhub.plugin.notification.core.model.NotificationPluginException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +26,9 @@ public class MockSmsProviderSender implements SmsProviderSender {
     public static final Path DEFAULT_OUTBOX_DIR = Path.of("data", "notification-sms-outbox");
 
     private static final String PROVIDER = "mock";
+
+    /** 本地 outbox 写入失败诊断日志；不记录手机号或消息正文。 */
+    private static final Logger log = LoggerFactory.getLogger(MockSmsProviderSender.class);
 
     private final Path outboxDir;
 
@@ -51,6 +56,8 @@ public class MockSmsProviderSender implements SmsProviderSender {
             Files.writeString(outboxDir.resolve(fileName), body, StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch (IOException e) {
+            log.warn("Mock SMS notification write failed: exception={}",
+                    e.getClass().getSimpleName());
             throw NotificationPluginException.sendFailed(NotificationPluginErrors.SEND_FAILED);
         }
     }

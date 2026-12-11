@@ -12,6 +12,8 @@ import com.cu.identityhub.plugin.authentication.core.model.SendVerificationCodeR
 import com.cu.identityhub.plugin.authentication.core.model.VerifyVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -29,6 +31,9 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
 
     /** 插件类型 ID。 */
     public static final String SYSTEM_PLUGIN_EMAIL_CODE = "system_plugin_email_code";
+
+    /** 发送失败诊断日志；不记录邮箱、验证码或邮件正文。 */
+    private static final Logger log = LoggerFactory.getLogger(EmailCodePlugin.class);
 
     private static final int FALLBACK_TRACE_TTL_SECONDS = 3600;
 
@@ -145,6 +150,8 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
             if (e instanceof AuthenticationException authenticationException) {
                 throw authenticationException;
             }
+            log.warn("Email verification code send failed: exception={}",
+                    e.getClass().getSimpleName());
             throw AuthenticationException.channelFailure(AuthenticationPluginErrors.EMAIL_SEND_FAILED);
         }
         return config.getResendIntervalSeconds();

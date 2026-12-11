@@ -9,6 +9,8 @@ import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.text.ParseException;
 import java.time.Instant;
@@ -21,6 +23,9 @@ import java.util.Date;
  * @since 2026-12-05
  */
 public class OidcIdTokenValidator {
+
+    /** ID Token 校验诊断日志；只记录异常类型，不记录令牌或声明内容。 */
+    private static final Logger log = LoggerFactory.getLogger(OidcIdTokenValidator.class);
 
     /** 用于按 kid 获取 JWKS 公钥的客户端。 */
     private final OidcJwksClient jwksClient;
@@ -62,6 +67,7 @@ public class OidcIdTokenValidator {
         } catch (AuthenticationException e) {
             throw e;
         } catch (ParseException | JOSEException | RuntimeException e) {
+            log.debug("OIDC ID token validation failed: exception={}", e.getClass().getSimpleName());
             throw AuthenticationException.failed(AuthenticationPluginErrors.OIDC_INVALID_ID_TOKEN);
         }
     }

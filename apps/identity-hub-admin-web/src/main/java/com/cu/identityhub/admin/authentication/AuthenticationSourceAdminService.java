@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
@@ -38,6 +40,9 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @Service
 public class AuthenticationSourceAdminService {
+
+    /** 认证源配置读写诊断日志；只记录异常类型，不记录配置值。 */
+    private static final Logger log = LoggerFactory.getLogger(AuthenticationSourceAdminService.class);
 
     /** 实例业务 ID 会进入公开回调路径，限制为 URL 安全的小写字符。 */
     private static final Pattern INSTANCE_ID_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9_-]{1,63}$");
@@ -239,6 +244,8 @@ public class AuthenticationSourceAdminService {
                 configValues = configCodec.visibleValues(descriptor.schema(), instance.getAuthPluginAttributes());
                 secretStates = configCodec.secretStates(descriptor.schema(), instance.getAuthPluginAttributes());
             } catch (IllegalArgumentException e) {
+                log.warn("Stored authentication source config is invalid: exception={}",
+                        e.getClass().getSimpleName());
                 throw new BusinessException(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
             }
         }
@@ -266,6 +273,8 @@ public class AuthenticationSourceAdminService {
         } catch (IllegalArgumentException e) {
             throw new BusinessException(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
         } catch (IllegalStateException e) {
+            log.error("Authentication source config serialization failed: exception={}",
+                    e.getClass().getSimpleName());
             throw new BusinessException(CommonErrors.INTERNAL_ERROR, e.getMessage());
         }
     }
@@ -280,6 +289,8 @@ public class AuthenticationSourceAdminService {
         } catch (IllegalArgumentException e) {
             throw new BusinessException(AuthenticationPluginErrors.INVALID_AUTHENTICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
         } catch (IllegalStateException e) {
+            log.error("Authentication source config merge failed: exception={}",
+                    e.getClass().getSimpleName());
             throw new BusinessException(CommonErrors.INTERNAL_ERROR, e.getMessage());
         }
     }

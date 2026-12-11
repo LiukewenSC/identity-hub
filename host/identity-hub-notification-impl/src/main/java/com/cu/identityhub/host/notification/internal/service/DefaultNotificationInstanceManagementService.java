@@ -12,6 +12,8 @@ import com.cu.identityhub.plugin.notification.core.model.NotificationPluginError
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
  * @since 2026-12-11
  */
 public class DefaultNotificationInstanceManagementService implements NotificationInstanceManagementService {
+
+    /** 并发启用冲突诊断日志；只记录异常类型。 */
+    private static final Logger log = LoggerFactory.getLogger(DefaultNotificationInstanceManagementService.class);
 
     /** 实例业务标识会进入管理 API 路径，限制为 URL 安全的小写字符。 */
     private static final Pattern INSTANCE_ID_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9_-]{1,63}$");
@@ -122,6 +127,8 @@ public class DefaultNotificationInstanceManagementService implements Notificatio
                 instanceRepository.updateEnabled(notificationPluginInstanceId, true);
             } catch (DataIntegrityViolationException e) {
                 // 并发启用时由部分唯一索引兜底，统一映射为业务错误。
+                log.warn("Concurrent notification source enable rejected: exception={}",
+                        e.getClass().getSimpleName());
                 throw new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_ALREADY_ENABLED);
             }
         } else {

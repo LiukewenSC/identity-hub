@@ -1,11 +1,17 @@
 package com.cu.identityhub.plugin.notification.email;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.cu.identityhub.plugin.notification.core.model.NotificationPluginErrors;
 import com.cu.identityhub.plugin.notification.core.model.NotificationPluginException;
 import com.cu.identityhub.plugin.notification.core.model.UserNotificationMessage;
 import jakarta.mail.Address;
+import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
@@ -110,6 +116,40 @@ class SmtpEmailNotificationSenderTest {
                 .isEqualTo(NotificationPluginErrors.SEND_FAILED.code());
     }
 
+    @Test
+    void logsExceptionTypeAndSmtpCodeWithoutRecipientOrBody() {
+        Logger logger = (Logger) LoggerFactory.getLogger(SmtpEmailNotificationSender.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            EmailNotificationConfig config = config("""
+                    {"smtpHost":"smtp.example.com","smtpPort":587,"smtpStarttls":true,
+                     "smtpUsername":"noreply@example.com","smtpPassword":"secret",
+                     "fromAddress":"noreply@example.com"}
+                    """);
+            SmtpEmailNotificationSender sender = new SmtpEmailNotificationSender(ignored ->
+                    new FailingMailSender(new MailAuthenticationException(
+                            new AuthenticationFailedException(
+                                    "535 5.7.8 authentication failed for user@example.com"))));
+
+            assertThatThrownBy(() -> sender.send(config,
+                    new UserNotificationMessage("user@example.com", "Title", "Body")))
+                    .isInstanceOf(NotificationPluginException.class);
+
+            assertThat(appender.list).anySatisfy(event -> {
+                String message = event.getFormattedMessage();
+                assertThat(message).contains("MailAuthenticationException");
+                assertThat(message).contains("535");
+                assertThat(message).doesNotContain("user@example.com");
+                assertThat(message).doesNotContain("secret");
+                assertThat(message).doesNotContain("Body");
+            });
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
     private EmailNotificationConfig config(String json) {
         return EmailNotificationConfig.fromJson(json);
     }
@@ -126,9 +166,19 @@ class SmtpEmailNotificationSenderTest {
 
     private static final class FailingMailSender extends JavaMailSenderImpl {
 
+        private final RuntimeException failure;
+
+        private FailingMailSender() {
+            this(new MailSendException("simulated failure"));
+        }
+
+        private FailingMailSender(RuntimeException failure) {
+            this.failure = failure;
+        }
+
         @Override
         public void send(MimeMessage mimeMessage) {
-            throw new MailSendException("simulated failure");
+            throw failure;
         }
     }
 }

@@ -38,6 +38,8 @@ import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -52,6 +54,9 @@ import tools.jackson.databind.node.ObjectNode;
  * @since 2026-12-07
  */
 public class SamlSigningKeyManager implements ApplicationPluginSigningKeyManager {
+
+    /** 密钥材料诊断日志；只记录异常类型，不记录私钥或证书内容。 */
+    private static final Logger log = LoggerFactory.getLogger(SamlSigningKeyManager.class);
 
     /** 插件标识。 */
     private static final String PLUGIN_ID = SamlApplicationPlugin.PLUGIN_ID;
@@ -316,7 +321,9 @@ public class SamlSigningKeyManager implements ApplicationPluginSigningKeyManager
         } catch (SigningKeyException e) {
             throw e;
         } catch (Exception e) {
-            // 解析失败只抛归一化异常，不把 bundle 内容带进消息或日志。
+            // 解析失败只记录异常类型，不把 bundle 内容带进消息或日志。
+            log.warn("SAML IdP signing key material is invalid: exception={}",
+                    e.getClass().getSimpleName());
             throw new SigningKeyException(SigningKeyError.INVALID_STATE,
                     "invalid SAML IdP signing key material");
         }
@@ -336,6 +343,8 @@ public class SamlSigningKeyManager implements ApplicationPluginSigningKeyManager
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(certificate.getEncoded());
             return HexFormat.of().formatHex(digest);
         } catch (Exception e) {
+            log.error("SAML IdP certificate fingerprint failed: exception={}",
+                    e.getClass().getSimpleName());
             throw new SigningKeyException(SigningKeyError.INVALID_STATE,
                     "invalid SAML IdP certificate");
         }
@@ -347,6 +356,8 @@ public class SamlSigningKeyManager implements ApplicationPluginSigningKeyManager
                     .encodeToString(certificate.getEncoded());
             return "-----BEGIN CERTIFICATE-----\n" + base64 + "\n-----END CERTIFICATE-----";
         } catch (Exception e) {
+            log.error("SAML IdP certificate PEM encoding failed: exception={}",
+                    e.getClass().getSimpleName());
             throw new SigningKeyException(SigningKeyError.INVALID_STATE,
                     "invalid SAML IdP certificate");
         }

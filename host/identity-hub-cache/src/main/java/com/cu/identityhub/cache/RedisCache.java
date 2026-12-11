@@ -3,6 +3,8 @@ package com.cu.identityhub.cache;
 import com.cu.identityhub.core.cache.Cache;
 import com.cu.identityhub.core.cache.CacheEntry;
 import com.cu.identityhub.core.cache.CacheException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -27,6 +29,9 @@ import java.util.function.Supplier;
  * @since 2026-12-08
  */
 public class RedisCache implements Cache {
+
+    /** 损坏缓存值诊断日志；只记录异常类型，不记录缓存值或完整 key。 */
+    private static final Logger log = LoggerFactory.getLogger(RedisCache.class);
 
     /** 仅当 revision 匹配时替换。 */
     private static final RedisScript<Long> REPLACE_SCRIPT = redisScript("""
@@ -103,6 +108,8 @@ public class RedisCache implements Cache {
             return Optional.of(decode(raw, type));
         } catch (CacheException e) {
             // 损坏的值按 miss 处理并删除，避免持续阻断同一 key。
+            log.warn("Corrupted cache value treated as miss: operation=get, exception={}",
+                    e.getClass().getSimpleName());
             withRedis("delete-corrupted", () -> template.delete(key));
             return Optional.empty();
         }
@@ -148,6 +155,8 @@ public class RedisCache implements Cache {
         try {
             return Optional.of(decode(raw, type).value());
         } catch (CacheException e) {
+            log.warn("Corrupted cache value treated as miss: operation=get-and-delete, exception={}",
+                    e.getClass().getSimpleName());
             return Optional.empty();
         }
     }
