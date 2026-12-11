@@ -266,21 +266,21 @@ public final class DefaultPermissionEvaluationService implements PermissionEvalu
         }
         Set<String> subjects = new LinkedHashSet<>();
         String prefix = system.code();
-        subjects.add(prefix + ":USER:" + user.getEmployeeNo());
+        subjects.add("USER:" + user.getEmployeeNo());
         List<RoleView> roles = repository.listUserRoles(system.id(), user.getId()).stream()
                 .filter(RoleView::enabled)
                 .toList();
         for (RoleView role : roles) {
-            subjects.add(prefix + ":ROLE:" + role.code());
+            subjects.add("ROLE:" + prefix + ":" + role.code());
         }
         List<DepartmentIdentity> depts = organizationDirectory.listUserDepartments(user.getId());
         for (DepartmentIdentity dept : depts) {
-            subjects.add(prefix + ":DEPT:" + dept.deptCode());
+            subjects.add("DEPT:" + dept.deptCode());
             for (DepartmentIdentity ancestor : organizationDirectory.listAncestors(dept.id())) {
-                subjects.add(prefix + ":RELATIONDEPT:" + ancestor.deptCode());
+                subjects.add("RELATIONDEPT:" + ancestor.deptCode());
             }
             for (RoleView role : roles) {
-                subjects.add(prefix + ":DEPT_ROLE:" + dept.deptCode() + ":" + role.code());
+                subjects.add("DEPT_ROLE:" + dept.deptCode() + ":" + prefix + ":" + role.code());
             }
         }
         return List.copyOf(subjects);

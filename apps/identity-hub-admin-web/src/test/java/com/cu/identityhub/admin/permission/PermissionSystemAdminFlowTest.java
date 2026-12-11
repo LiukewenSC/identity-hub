@@ -13,6 +13,7 @@ import com.cu.identityhub.host.userdirectory.OrganizationDirectory;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserView;
 import com.cu.identityhub.test.support.MySqlTestSchema;
+import com.cu.identityhub.host.application.ApplicationAccessReferenceService;
 import com.cu.identityhub.host.application.ApplicationInstanceManagementService;
 import com.cu.identityhub.kernel.web.error.GlobalExceptionHandler;
 import org.junit.jupiter.api.Test;
@@ -69,6 +70,8 @@ class PermissionSystemAdminFlowTest {
                     .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
                     .withBean(UserDirectory.class, () -> userDirectory)
                     .withBean(OrganizationDirectory.class, () -> organizationDirectory)
+                    .withBean(ApplicationAccessReferenceService.class,
+                            () -> mock(ApplicationAccessReferenceService.class))
                     .withPropertyValues("mybatis-plus.global-config.banner=false")
                     .withConfiguration(AutoConfigurations.of(
                             MybatisPlusAutoConfiguration.class, PermissionSystemAutoConfiguration.class))
@@ -125,7 +128,7 @@ class PermissionSystemAdminFlowTest {
         mvc.perform(put("/api/admin/v1/permission-systems/" + systemId + "/roles/" + roleId + "/grants")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"grants\":[{\"functionId\":\"" + functionId
-                                + "\",\"operationCode\":\"read\",\"subject\":\"hr:ROLE:admin\"}]}"))
+                                + "\",\"operationCode\":\"read\",\"subject\":\"ROLE:hr:admin\"}]}"))
                 .andExpect(status().isOk());
 
         mvc.perform(put("/api/admin/v1/permission-systems/" + systemId + "/users/10/roles")

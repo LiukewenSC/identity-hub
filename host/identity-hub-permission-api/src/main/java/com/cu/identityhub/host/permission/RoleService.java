@@ -33,4 +33,15 @@ public interface RoleService {
 
     /** 批量替换用户在权限系统下的角色。 */
     List<RoleView> replaceUserRoles(long systemId, long userId, List<Long> roleIds);
+
+    /**
+     * 判断用户是否为内置系统管理员角色（platform-admin）的最后一个有效持有者。
+     *
+     * <p>有效持有者指用户存在、已启用、未锁定、未归档且持有关系存在；计数为 1 且包含该用户时返回 true。
+     * 供用户归档/锁定/禁用前的守卫调用。</p>
+     *
+     * @param userId 用户 ID
+     * @return 是最后一个有效持有者返回 true
+     */
+    boolean isLastPlatformAdminHolder(long userId);
 }

@@ -4,6 +4,7 @@ import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.host.application.CreateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.UpdateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
+import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import java.util.Optional;
@@ -26,8 +27,9 @@ class DefaultApplicationInstanceManagementServiceTest {
 
     private final ApplicationPluginInstanceRepository repository = mock(ApplicationPluginInstanceRepository.class);
     private final PermissionSystemService permissionSystemService = mock(PermissionSystemService.class);
+    private final ApplicationAccessGrantRepository accessGrantRepository = mock(ApplicationAccessGrantRepository.class);
     private final DefaultApplicationInstanceManagementService service =
-            new DefaultApplicationInstanceManagementService(repository, permissionSystemService);
+            new DefaultApplicationInstanceManagementService(repository, permissionSystemService, accessGrantRepository);
 
     @Test
     void createRejectsDuplicateInstanceId() {
@@ -97,6 +99,33 @@ class DefaultApplicationInstanceManagementServiceTest {
         ApplicationPluginInstanceBo result = service.setSystemId("corp-app", 9L);
         verify(permissionSystemService).requireBindable(9L);
         assertThat(result.getSystemId()).isEqualTo(9L);
+    }
+
+    @Test
+    void bindingChangeBlockedWhileRoleAccessRowsExist() {
+        ApplicationPluginInstanceBo bound = instance("corp-app", "oauth2", "client_a", true);
+        bound.setSystemId(5L);
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
+                .thenReturn(Optional.of(bound));
+        when(accessGrantRepository.countRoleRowsByInstanceId("corp-app")).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.setSystemId("corp-app", 9L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("ROLE_GRANTS_EXIST");
+        assertThatThrownBy(() -> service.setSystemId("corp-app", null))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("ROLE_GRANTS_EXIST");
+    }
+
+    @Test
+    void deleteCascadesAccessGrants() {
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
+                .thenReturn(Optional.of(instance("corp-app", "oauth2", "client_a", true)));
+
+        service.delete("corp-app");
+
+        verify(accessGrantRepository).deleteByInstanceId("corp-app");
+        verify(repository).deleteByInstanceId("corp-app");
     }
 
     private CreateApplicationInstanceCommand command(String instanceId, String pluginId, String key) {

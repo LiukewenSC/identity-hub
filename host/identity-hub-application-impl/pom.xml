@@ -36,6 +36,12 @@
 
         <dependency>
             <groupId>com.cu</groupId>
+            <artifactId>identity-hub-user-directory-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
             <artifactId>identity-hub-test-support</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>

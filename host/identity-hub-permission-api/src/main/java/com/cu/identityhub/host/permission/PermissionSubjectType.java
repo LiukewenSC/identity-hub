@@ -30,4 +30,14 @@ public enum PermissionSubjectType {
     public int codeCount() {
         return codeCount;
     }
+
+    /**
+     * 是否携带权限系统 code 段：仅角色型主体携带（系统 code 与角色 code 相邻成对），
+     * 用户与部门型主体与权限系统无关、只带自身 code。
+     *
+     * @return 角色型返回 true
+     */
+    public boolean requiresSystemCode() {
+        return this == ROLE || this == DEPT_ROLE;
+    }
 }

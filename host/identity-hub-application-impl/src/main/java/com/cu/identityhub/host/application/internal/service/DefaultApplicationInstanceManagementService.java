@@ -8,9 +8,11 @@ import com.cu.identityhub.host.application.UpdateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
 import com.cu.identityhub.host.application.domain.SystemApplicationIds;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
+import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,16 +38,22 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
     /** 权限系统服务（绑定校验）。 */
     private final PermissionSystemService permissionSystemService;
 
+    /** 准入行仓储（绑定守卫与删除联动）。 */
+    private final ApplicationAccessGrantRepository accessGrantRepository;
+
     /**
      * 构造管理服务。
      *
      * @param instanceRepository    应用实例仓储
      * @param permissionSystemService 权限系统服务
+     * @param accessGrantRepository 准入行仓储
      */
     public DefaultApplicationInstanceManagementService(ApplicationPluginInstanceRepository instanceRepository,
-                                                       PermissionSystemService permissionSystemService) {
+                                                       PermissionSystemService permissionSystemService,
+                                                       ApplicationAccessGrantRepository accessGrantRepository) {
         this.instanceRepository = instanceRepository;
         this.permissionSystemService = permissionSystemService;
+        this.accessGrantRepository = accessGrantRepository;
     }
 
     @Override
@@ -114,6 +122,8 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
             instance.setName(requireName(command.name()));
         }
         if (command.systemId() != null) {
+            // 换绑须先清理角色型准入行（行内系统引用等于原绑定，换绑后将失效为悬空引用）。
+            requireNoRoleAccessRowsOnBindingChange(instance, command.systemId());
             permissionSystemService.requireBindable(command.systemId());
             instance.setSystemId(command.systemId());
         }
@@ -143,6 +153,7 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
     @Transactional
     public ApplicationPluginInstanceBo setSystemId(String applicationPluginInstanceId, Long systemId) {
         ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+        requireNoRoleAccessRowsOnBindingChange(instance, systemId);
         if (systemId != null) {
             permissionSystemService.requireBindable(systemId);
         }
@@ -159,7 +170,23 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
             throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
                     "applicationPluginInstanceId: SYSTEM_PROTECTED");
         }
+        // 准入行无外键，同事务联动清理避免孤儿行。
+        accessGrantRepository.deleteByInstanceId(instance.getApplicationPluginInstanceId());
         instanceRepository.deleteByInstanceId(instance.getApplicationPluginInstanceId());
+    }
+
+    /**
+     * 绑定变更守卫：目标绑定与当前不同且存在角色型准入行时拒绝，须先删除角色型准入行。
+     * 同值设置（如重复显式绑定当前系统）不是变更，不拦截。
+     */
+    private void requireNoRoleAccessRowsOnBindingChange(ApplicationPluginInstanceBo instance, Long targetSystemId) {
+        if (Objects.equals(instance.getSystemId(), targetSystemId)) {
+            return;
+        }
+        if (accessGrantRepository.countRoleRowsByInstanceId(instance.getApplicationPluginInstanceId()) > 0) {
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_ACCESS_BINDING_BLOCKED,
+                    "systemId: ROLE_GRANTS_EXIST");
+        }
     }
 
     @Override

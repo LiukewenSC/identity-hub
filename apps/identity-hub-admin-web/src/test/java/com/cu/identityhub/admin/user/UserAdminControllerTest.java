@@ -44,11 +44,14 @@ class UserAdminControllerTest {
 
     private final LoginSessionStore loginSessionStore = mock(LoginSessionStore.class);
 
+    private final com.cu.identityhub.host.permission.RoleService roleService =
+            mock(com.cu.identityhub.host.permission.RoleService.class);
+
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        UserAdminService service = new UserAdminService(userManagement, loginSessionStore);
+        UserAdminService service = new UserAdminService(userManagement, loginSessionStore, roleService);
         mvc = MockMvcBuilders.standaloneSetup(new UserAdminController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -149,6 +152,19 @@ class UserAdminControllerTest {
                         .doesNotContain("new-secret"));
 
         verify(userManagement).resetPassword(1L, "new-secret");
+    }
+
+    @Test
+    void archivingLastPlatformAdminHolderIsRejected() throws Exception {
+        when(roleService.isLastPlatformAdminHolder(30001L)).thenReturn(true);
+
+        mvc.perform(patch("/api/admin/v1/users/30001/archived")
+                        .contentType("application/json")
+                        .content("{\"archived\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("LAST_PLATFORM_ADMIN_PROTECTED"));
+
+        verify(userManagement, org.mockito.Mockito.never()).setArchived(30001L, true);
     }
 
     private UserSummary summary() {

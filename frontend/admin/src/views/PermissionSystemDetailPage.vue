@@ -564,49 +564,13 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="主体类型">
-          <el-select v-model="grantForm.subjectType">
-            <el-option label="角色" value="ROLE" />
-            <el-option label="用户" value="USER" />
-            <el-option label="机构" value="DEPT" />
-            <el-option label="上级机构" value="RELATIONDEPT" />
-            <el-option label="机构 + 角色" value="DEPT_ROLE" />
-          </el-select>
-        </el-form-item>
-        <el-form-item
-          v-if="grantForm.subjectType === 'ROLE' || grantForm.subjectType === 'DEPT_ROLE'"
-          label="角色"
-        >
-          <el-select v-model="grantForm.roleId" filterable placeholder="选择角色">
-            <el-option v-for="role in roles" :key="role.id" :label="role.name" :value="String(role.id)" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="grantForm.subjectType === 'USER'" label="用户">
-          <el-select v-model="grantForm.userId" filterable placeholder="选择用户">
-            <el-option
-              v-for="user in users"
-              :key="user.id"
-              :label="`${user.displayName} (${user.employeeNo})`"
-              :value="String(user.id)"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item
-          v-if="['DEPT', 'RELATIONDEPT', 'DEPT_ROLE'].includes(grantForm.subjectType)"
-          label="机构"
-        >
-          <el-select v-model="grantForm.deptId" filterable placeholder="选择机构">
-            <el-option
-              v-for="dept in departments"
-              :key="dept.id"
-              :label="`${dept.name} (${dept.deptCode})`"
-              :value="String(dept.id)"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="主体表达式">
-          <code class="permission-subject-preview">{{ grantSubject || '—' }}</code>
-        </el-form-item>
+        <SubjectSelector
+          v-model="grantSubjectSelection"
+          :roles="roles"
+          :users="users"
+          :departments="departments"
+          :system-code="system?.code || ''"
+        />
         <el-form-item label="描述">
           <el-input v-model="grantForm.description" type="textarea" :rows="2" maxlength="255" />
         </el-form-item>
@@ -703,6 +667,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, Plus, Refresh } from '@element-plus/icons-vue'
 import AdminPageHeader from '../components/layout/AdminPageHeader.vue'
 import EmptyState from '../components/common/EmptyState.vue'
+import SubjectSelector from '../components/SubjectSelector.vue'
+import { buildSubjectExpression, subjectTypeLabelOf, subjectTypeOf } from '../components/subjectExpression.js'
 import {
   addGrant,
   createFunction,
@@ -786,30 +752,32 @@ const grantForm = ref({
 const grantFormError = ref('')
 const grantFunction = computed(() => functions.value.find((fn) => String(fn.id) === grantForm.value.functionId) || null)
 const grantOperations = computed(() => grantFunction.value?.operations || [])
+// 共享选择器的双向桥：grantForm 字段不变，表达式由共享建构器按类型打头语法生成。
+const grantSubjectSelection = computed({
+  get: () => ({
+    subjectType: grantForm.value.subjectType,
+    userId: grantForm.value.userId,
+    deptId: grantForm.value.deptId,
+    roleId: grantForm.value.roleId
+  }),
+  set: (value) => {
+    grantForm.value = { ...grantForm.value, ...value }
+  }
+})
 const grantSubject = computed(() => {
   if (!system.value) return ''
-  const role = roles.value.find((item) => String(item.id) === grantForm.value.roleId)
-  const user = users.value.find((item) => String(item.id) === grantForm.value.userId)
-  const dept = departments.value.find((item) => String(item.id) === grantForm.value.deptId)
-  let parts = null
-  if (grantForm.value.subjectType === 'ROLE' && role) {
-    parts = ['ROLE', role.code]
-  } else if (grantForm.value.subjectType === 'USER' && user) {
-    parts = ['USER', user.employeeNo]
-  } else if (grantForm.value.subjectType === 'DEPT' && dept) {
-    parts = ['DEPT', dept.deptCode]
-  } else if (grantForm.value.subjectType === 'RELATIONDEPT' && dept) {
-    parts = ['RELATIONDEPT', dept.deptCode]
-  } else if (grantForm.value.subjectType === 'DEPT_ROLE' && dept && role) {
-    parts = ['DEPT_ROLE', dept.deptCode, role.code]
-  }
-  return parts ? [system.value.code, ...parts].join(':') : ''
+  return buildSubjectExpression(grantSubjectSelection.value, {
+    roles: roles.value,
+    users: users.value,
+    departments: departments.value,
+    systemCode: system.value.code
+  })
 })
 
 const filteredGrants = computed(() => {
   const keyword = grantKeyword.value.trim().toLowerCase()
   return grants.value.filter((grant) => {
-    const type = String(grant.subject || '').split(':')[1] || ''
+    const type = subjectTypeOf(grant.subject)
     if (grantSubjectFilter.value && type !== grantSubjectFilter.value) return false
     if (!keyword) return true
     return [grant.subject, grant.functionCode, functionName(grant.functionCode), grant.description]
@@ -953,14 +921,7 @@ function functionName(code) {
 }
 
 function subjectTypeLabel(subject) {
-  const type = String(subject || '').split(':')[1] || ''
-  return {
-    USER: '用户',
-    ROLE: '角色',
-    DEPT: '机构',
-    RELATIONDEPT: '上级机构',
-    DEPT_ROLE: '机构 + 角色'
-  }[type] || type || '—'
+  return subjectTypeLabelOf(subject)
 }
 
 function functionNameById(id) {

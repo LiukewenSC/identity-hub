@@ -62,9 +62,7 @@ export const menuGroups = [
         key: 'authorization-apps',
         title: '应用授权',
         path: '/authorization/apps',
-        status: 'planned',
-        description: '用户、部门与应用之间的访问授权将在后续版本提供。',
-        plannedFeatures: ['应用访问策略', '用户与部门授权', '授权审计']
+        status: 'ready'
       }
     ]
   },

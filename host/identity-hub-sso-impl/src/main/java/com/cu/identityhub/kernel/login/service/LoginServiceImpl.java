@@ -54,6 +54,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.host.authentication.error.AuthenticationSourceErrors;
 import com.cu.identityhub.kernel.authentication.error.AuthTraceErrors;
@@ -117,6 +118,9 @@ public class LoginServiceImpl implements LoginService {
     /** 应用配置，提供登录态、轨迹、会话等 TTL。 */
     private final AppProperties appProperties;
 
+    /** 应用准入判定服务（规则在应用域，登录编排只在签发前调用）。 */
+    private final ApplicationAccessDecisionService accessDecisionService;
+
     public LoginServiceImpl(LoginStateStore loginStateStore,
                             AuthTraceStore authTraceStore,
                             LoginSessionStore loginSessionStore,
@@ -130,7 +134,8 @@ public class LoginServiceImpl implements LoginService {
                             SessionCookieManager sessionCookieManager,
                             LoginStateBindingService loginStateBindingService,
                             ObjectMapper objectMapper,
-                            AppProperties appProperties) {
+                            AppProperties appProperties,
+                            ApplicationAccessDecisionService accessDecisionService) {
         this.loginStateStore = loginStateStore;
         this.authTraceStore = authTraceStore;
         this.loginSessionStore = loginSessionStore;
@@ -145,6 +150,7 @@ public class LoginServiceImpl implements LoginService {
         this.loginStateBindingService = loginStateBindingService;
         this.objectMapper = objectMapper;
         this.appProperties = appProperties;
+        this.accessDecisionService = accessDecisionService;
     }
 
     /**
@@ -484,6 +490,11 @@ public class LoginServiceImpl implements LoginService {
                         "Application plugin not found: " + application.applicationPluginId()));
 
         ApplicationSessionView sessionView = sessionViewFactory.from(loginState, application);
+        // 准入判定须在签发之前：身份已在认证后确定，未命中拒绝且不结束登录态、不签发凭据。
+        if (!accessDecisionService.canAccess(application.applicationPluginInstanceId(), sessionView.employeeNo())) {
+            throw new BusinessException(ApplicationInstanceErrors.APP_ACCESS_DENIED,
+                    "applicationPluginInstanceId: ACCESS_DENIED");
+        }
         CrossSiteRedirectDirective csrd = plugin.finishAuthorization(sessionView);
 
         // 先生成结果再结束登录态，确保终态只在成功取得 CSRD 后提交。

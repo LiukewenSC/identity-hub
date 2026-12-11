@@ -57,6 +57,14 @@ public interface OrganizationRepository {
     Optional<DepartmentIdentity> findIdentityByCode(String deptCode);
 
     /**
+     * 按部门 ID 查询部门身份（含已归档标记）。
+     *
+     * @param deptId 部门 ID
+     * @return 部门身份；不存在时为空
+     */
+    Optional<DepartmentIdentity> findIdentityById(long deptId);
+
+    /**
      * 查询用户关联的未归档部门身份。
      *
      * @param userId 用户 ID

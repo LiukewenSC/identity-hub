@@ -1,0 +1,101 @@
+package com.cu.identityhub.host.application.internal.repository;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.cu.identityhub.host.application.domain.ApplicationAccessGrantBo;
+import com.cu.identityhub.host.application.internal.entity.ApplicationAccessGrantEntity;
+import com.cu.identityhub.host.application.internal.repository.mybatis.mapper.ApplicationAccessGrantMapper;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.stereotype.Repository;
+
+/**
+ * 应用准入行仓储的 MyBatis-Plus 实现：实体与领域模型在本类转换。
+ *
+ * @author kewen
+ * @since 2026-12-11
+ */
+@Repository
+public class MybatisApplicationAccessGrantRepository implements ApplicationAccessGrantRepository {
+
+    /** 准入行 Mapper。 */
+    private final ApplicationAccessGrantMapper mapper;
+
+    public MybatisApplicationAccessGrantRepository(ApplicationAccessGrantMapper mapper) {
+        this.mapper = mapper;
+    }
+
+    @Override
+    public List<ApplicationAccessGrantBo> listByInstanceId(String applicationPluginInstanceId) {
+        return mapper.selectList(Wrappers.<ApplicationAccessGrantEntity>lambdaQuery()
+                        .eq(ApplicationAccessGrantEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
+                        .orderByAsc(ApplicationAccessGrantEntity::getSubject))
+                .stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    @Override
+    public boolean existsByInstanceIdAndSubject(String applicationPluginInstanceId, String subject) {
+        return mapper.exists(Wrappers.<ApplicationAccessGrantEntity>lambdaQuery()
+                .eq(ApplicationAccessGrantEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
+                .eq(ApplicationAccessGrantEntity::getSubject, subject));
+    }
+
+    @Override
+    public long countRoleRowsByInstanceId(String applicationPluginInstanceId) {
+        return mapper.selectCount(Wrappers.<ApplicationAccessGrantEntity>lambdaQuery()
+                .eq(ApplicationAccessGrantEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
+                .and(w -> w.likeRight(ApplicationAccessGrantEntity::getSubject, "ROLE:")
+                        .or()
+                        .likeRight(ApplicationAccessGrantEntity::getSubject, "DEPT_ROLE:")));
+    }
+
+    @Override
+    public boolean existsRoleReference(String systemCode, String roleCode) {
+        // 角色 code 不含冒号与通配符，后缀精确匹配 :<system_code>:<role_code> 且类型段限定，避免误配。
+        return mapper.exists(Wrappers.<ApplicationAccessGrantEntity>lambdaQuery()
+                .and(w -> w.eq(ApplicationAccessGrantEntity::getSubject, "ROLE:" + systemCode + ":" + roleCode)
+                        .or()
+                        .likeLeft(ApplicationAccessGrantEntity::getSubject, ":" + systemCode + ":" + roleCode)
+                        .likeRight(ApplicationAccessGrantEntity::getSubject, "DEPT_ROLE:")));
+    }
+
+    @Override
+    public void insert(ApplicationAccessGrantBo grant) {
+        long now = Instant.now().toEpochMilli();
+        ApplicationAccessGrantEntity entity = toEntity(grant);
+        entity.setCreateTime(now);
+        entity.setUpdateTime(now);
+        mapper.insert(entity);
+        grant.setId(entity.getId());
+    }
+
+    @Override
+    public void deleteById(String applicationPluginInstanceId, long grantId) {
+        mapper.delete(Wrappers.<ApplicationAccessGrantEntity>lambdaQuery()
+                .eq(ApplicationAccessGrantEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
+                .eq(ApplicationAccessGrantEntity::getId, grantId));
+    }
+
+    @Override
+    public void deleteByInstanceId(String applicationPluginInstanceId) {
+        mapper.delete(Wrappers.<ApplicationAccessGrantEntity>lambdaQuery()
+                .eq(ApplicationAccessGrantEntity::getApplicationPluginInstanceId, applicationPluginInstanceId));
+    }
+
+    private ApplicationAccessGrantBo toDomain(ApplicationAccessGrantEntity entity) {
+        ApplicationAccessGrantBo grant = new ApplicationAccessGrantBo();
+        grant.setId(entity.getId());
+        grant.setApplicationPluginInstanceId(entity.getApplicationPluginInstanceId());
+        grant.setSubject(entity.getSubject());
+        return grant;
+    }
+
+    private ApplicationAccessGrantEntity toEntity(ApplicationAccessGrantBo grant) {
+        ApplicationAccessGrantEntity entity = new ApplicationAccessGrantEntity();
+        entity.setId(grant.getId());
+        entity.setApplicationPluginInstanceId(grant.getApplicationPluginInstanceId());
+        entity.setSubject(grant.getSubject());
+        return entity;
+    }
+}

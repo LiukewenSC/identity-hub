@@ -99,6 +99,13 @@ class SamlApplicationIntegrationTest {
                         + "\"nameIdFormat\":\"urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified\","
                         + "\"nameIdAttribute\":\"username\"}")
                 .update();
+        // 准入失败关闭：为夹具应用显式授权种子管理员（E0001），否则签发前被拒。
+        jdbcClient.sql("""
+                        INSERT IGNORE INTO application_access_grant
+                          (id, application_plugin_instance_id, subject, create_time, update_time)
+                        VALUES (10014, 'identity-hub-saml-demo', 'USER:E0001', 1700000000000, 1700000000000)
+                        """)
+                .update();
     }
 
     @Autowired

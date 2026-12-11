@@ -28,6 +28,11 @@ public final class DefaultOrganizationDirectory implements OrganizationDirectory
     }
 
     @Override
+    public Optional<DepartmentIdentity> findById(long deptId) {
+        return repository.findIdentityById(deptId);
+    }
+
+    @Override
     public List<DepartmentIdentity> listUserDepartments(long userId) {
         return repository.listUserDepartments(userId);
     }

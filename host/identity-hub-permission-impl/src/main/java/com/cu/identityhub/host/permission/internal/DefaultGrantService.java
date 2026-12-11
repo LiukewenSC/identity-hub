@@ -100,7 +100,7 @@ public class DefaultGrantService implements GrantService {
             throw new PermissionException(PermissionSystemErrors.SUBJECT_UNAVAILABLE,
                     "roleId", "roleId: DISABLED");
         }
-        String subject = system.code() + ":ROLE:" + role.code();
+        String subject = "ROLE:" + system.code() + ":" + role.code();
         List<GrantItem> normalized = new ArrayList<>();
         Set<String> keys = new HashSet<>();
         if (grants != null) {
@@ -162,7 +162,8 @@ public class DefaultGrantService implements GrantService {
 
     private String validateAndCanonicalizeSubject(PermissionSystemView system, String value) {
         PermissionSubject subject = PermissionSubjectCodec.parse(value);
-        if (!subject.systemCode().equals(system.code())) {
+        // 仅角色型携带系统段，须与授权行所在系统一致；用户与部门型无系统段，按行系统隔离校验。
+        if (subject.systemCode() != null && !subject.systemCode().equals(system.code())) {
             throw new PermissionException(PermissionSystemErrors.CROSS_SYSTEM_REFERENCE,
                     "subject", "subject.systemCode: SYSTEM_MISMATCH");
         }

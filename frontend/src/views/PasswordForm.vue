@@ -5,8 +5,9 @@
       <p class="card-subtitle">Sign in with your username and password</p>
 
       <div v-if="error" class="msg-error">{{ error }}</div>
+      <div v-if="accessDenied" class="msg-error">您没有访问该应用的权限，请联系管理员授权。</div>
 
-      <form @submit.prevent="onSubmit">
+      <form v-else @submit.prevent="onSubmit">
         <div class="form-group">
           <label class="form-label" for="username">Username</label>
           <input
@@ -66,6 +67,7 @@ const authenticationPluginInstanceId = route.query.authenticationPluginInstanceI
 const username = ref('')
 const password = ref('')
 const error = ref('')
+const accessDenied = ref(false)
 const submitting = ref(false)
 
 async function onSubmit() {
@@ -128,7 +130,12 @@ async function onSubmit() {
   } catch (err) {
     console.error('[PasswordForm] submit error:', err)
     const respData = err.response?.data
-    error.value = respData?.message || err.message || 'Authentication failed'
+    // 准入拒绝是终态：隐藏表单并提示联系管理员，不自动重试。
+    if (respData?.code === 'APP_ACCESS_DENIED') {
+      accessDenied.value = true
+    } else {
+      error.value = respData?.message || err.message || 'Authentication failed'
+    }
   } finally {
     submitting.value = false
   }

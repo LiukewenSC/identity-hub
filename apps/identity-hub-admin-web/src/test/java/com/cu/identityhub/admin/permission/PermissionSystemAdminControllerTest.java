@@ -101,7 +101,7 @@ class PermissionSystemAdminControllerTest {
     @Test
     void returnsPreviewOperationsAndMenus() throws Exception {
         when(evaluation.preview(1L, "E0001")).thenReturn(new PermissionPreview(
-                1L, "E0001", List.of("hr:ROLE:admin"),
+                1L, "E0001", List.of("ROLE:hr:admin"),
                 List.of(new AllowedOperation("user", "read")), List.of()));
 
         mvc.perform(get("/api/admin/v1/permission-systems/1/preview").param("employeeNo", "E0001"))

@@ -115,6 +115,11 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
     }
 
     @Override
+    public Optional<DepartmentIdentity> findIdentityById(long deptId) {
+        return Optional.ofNullable(deptMapper.selectById(deptId)).map(this::toIdentity);
+    }
+
+    @Override
     public List<DepartmentIdentity> listUserDepartments(long userId) {
         List<Long> deptIds = userDeptMapper.selectList(Wrappers.<UdUserDeptEntity>lambdaQuery()
                         .eq(UdUserDeptEntity::getUserId, userId))
