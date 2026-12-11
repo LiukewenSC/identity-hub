@@ -9,7 +9,8 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 /**
  * 约束内核与宿主域 impl 的边界：内核主代码只能依赖各域 api，
- * 不得穿透到任何域 impl 的内部持久化类型（插件装配例外由依赖图审计单独列明）。
+ * 不得穿透到任何域 impl 的内部持久化类型；插件实现依赖仅允许三项装配例外
+ * （OIDC 配置解析器、邮箱/短信验证码发送端口），见 kernelMustNotDependOnPluginImplementations。
  *
  * @author kewen
  * @since 2026-12-11
@@ -30,5 +31,27 @@ class KernelModuleBoundaryTest {
                             "com.cu.identityhub.host.notification.internal..",
                             "com.cu.identityhub.host.userdirectory.internal..",
                             "com.cu.identityhub.host.permission.internal..")
+                    .allowEmptyShould(true);
+
+    /**
+     * 内核主代码不得依赖插件实现包，集中列明的装配例外只有三项：
+     * plugin.application.oidc（内部客户端回环登录的配置解析器）、
+     * plugin.authentication.emailcode 与 plugin.authentication.smscode
+     * （内核内验证码通知桥接实现的发送端口）。
+     */
+    @ArchTest
+    static final ArchRule kernelMustNotDependOnPluginImplementations =
+            noClasses()
+                    .that().resideInAPackage("com.cu.identityhub.kernel..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage(
+                            "com.cu.identityhub.plugin.application.oauth2..",
+                            "com.cu.identityhub.plugin.application.saml..",
+                            "com.cu.identityhub.plugin.authentication.oidc..",
+                            "com.cu.identityhub.plugin.authentication.password..",
+                            "com.cu.identityhub.plugin.authentication.saml..",
+                            "com.cu.identityhub.plugin.notification.email..",
+                            "com.cu.identityhub.plugin.notification.sms..",
+                            "com.cu.identityhub.plugin.notification.serverchan..")
                     .allowEmptyShould(true);
 }

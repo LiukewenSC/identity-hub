@@ -54,7 +54,7 @@ application、authentication、notification、user-directory、permission 五个
 
 ### Requirement: 依赖方向必须沿契约向下
 
-宿主域 impl MUST 只依赖其他域的 api、`*-plugin-core` 与平台模块；宿主内核 impl MUST 只依赖宿主域 api、`*-plugin-core` 与平台模块（唯一例外见下）；应用端（admin/portal）MUST 只依赖宿主域 api、内核 api、`*-plugin-core` 与平台模块；任何模块 MUST NOT 反向依赖应用端或 starter。内核 impl 对 application-plugin-oidc 配置解析器的依赖为内部客户端的既定装配例外，MUST 集中列明。
+宿主域 impl MUST 只依赖其他域的 api、`*-plugin-core` 与平台模块；宿主内核 impl MUST 只依赖宿主域 api、`*-plugin-core` 与平台模块（装配例外见下）；应用端（admin/portal）MUST 只依赖宿主域 api、内核 api、`*-plugin-core` 与平台模块；任何模块 MUST NOT 反向依赖应用端或 starter。内核 impl 的装配例外集中列明为三项：对 `application-plugin-oidc` 配置解析器的依赖（内部客户端回环登录）、对 `authentication-plugin-email-code` 与 `authentication-plugin-sms-code` 发送端口的依赖（内核内验证码通知桥接实现）。
 
 #### Scenario: 检查反向依赖
 
@@ -64,7 +64,7 @@ application、authentication、notification、user-directory、permission 五个
 #### Scenario: 装配例外集中列明
 
 - **WHEN** 检查内核 impl 的编译依赖
-- **THEN** 允许出现的插件实现依赖 MUST 只有 application-plugin-oidc，且守卫测试 MUST 显式列明该例外
+- **THEN** 允许出现的插件实现依赖 MUST 只有 `application-plugin-oidc`、`authentication-plugin-email-code` 与 `authentication-plugin-sms-code`，且守卫测试 MUST 显式列明各例外的用途
 
 ### Requirement: 包名必须与模块对齐且基础域统一
 
