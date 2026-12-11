@@ -67,6 +67,20 @@ class ApplicationPluginIntegrationTest {
                 "{\"clientSecret\":\"demo_secret\",\"redirectUris\":[\"/sp/callback\"],\"scopes\":[\"openid\"]}");
         insertRow(jdbcClient, 10004, "identity-hub-oidc-demo", "oidc", "identity-hub-oidc-demo",
                 "{\"clientSecret\":\"identity-hub-oidc-secret\",\"redirectUris\":[\"http://localhost:8080/login/oauth2/code/identity-hub-oidc\"],\"scopes\":[\"openid\",\"profile\",\"email\"]}");
+        // 准入失败关闭：为夹具应用显式授权种子管理员（E0001），否则签发前被拒。
+        insertAccessRow(jdbcClient, 10011, "demo-app");
+        insertAccessRow(jdbcClient, 10012, "identity-hub-oidc-demo");
+    }
+
+    private static void insertAccessRow(JdbcClient jdbcClient, long id, String instanceId) {
+        jdbcClient.sql("""
+                        INSERT IGNORE INTO application_access_grant
+                          (id, application_plugin_instance_id, subject, create_time, update_time)
+                        VALUES (:id, :instanceId, 'USER:E0001', 1700000000000, 1700000000000)
+                        """)
+                .param("id", id)
+                .param("instanceId", instanceId)
+                .update();
     }
 
     private static void insertRow(JdbcClient jdbcClient, long id, String instanceId, String pluginId,

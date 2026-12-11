@@ -68,6 +68,15 @@ public interface AuthzRepository {
     /** 返回用户的角色。 */
     List<RoleView> listUserRoles(long systemId, long userId);
 
+    /** 返回持有指定角色的用户 ID 集合。 */
+    List<Long> listUserIdsByRole(long systemId, long roleId);
+
+    /** 同上但加行级锁（FOR UPDATE），供最后持有者守卫串行化并发移除。 */
+    List<Long> listUserIdsByRoleForUpdate(long systemId, long roleId);
+
+    /** 锁定角色行（FOR UPDATE），供最后持有者守卫串行化并发变更。 */
+    void lockRoleRow(long roleId);
+
     /** 删除用户在权限系统下的全部角色关系。 */
     void deleteUserRoles(long systemId, long userId);
 

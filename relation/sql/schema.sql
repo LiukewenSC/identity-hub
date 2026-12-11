@@ -264,3 +264,16 @@ CREATE TABLE IF NOT EXISTS authz_menu (
   KEY idx_authz_menu_parent (system_id, parent_id),
   KEY idx_authz_menu_function (system_id, function_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 17. 应用准入授权：subject 为类型打头字符串表达式（用户/部门型不带系统段，角色型内嵌系统 code），表上不设系统列
+CREATE TABLE IF NOT EXISTS application_access_grant (
+  id                               BIGINT       NOT NULL,
+  application_plugin_instance_id   VARCHAR(64)  NOT NULL,
+  subject                          VARCHAR(255) NOT NULL,
+  create_time                      BIGINT       NOT NULL,
+  update_time                      BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_application_access_grant_subject
+    (application_plugin_instance_id, subject),
+  KEY idx_application_access_grant_instance (application_plugin_instance_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

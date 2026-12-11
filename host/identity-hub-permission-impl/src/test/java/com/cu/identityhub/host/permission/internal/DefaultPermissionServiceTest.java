@@ -78,7 +78,8 @@ class DefaultPermissionServiceTest {
         when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
 
         PermissionSystemService systems = new DefaultPermissionSystemService(repository);
-        RoleService roles = new DefaultRoleService(repository, userDirectory);
+        RoleService roles = new DefaultRoleService(repository, userDirectory,
+                mock(com.cu.identityhub.host.application.ApplicationAccessReferenceService.class));
         FunctionService functions = new DefaultFunctionService(repository, codec);
         GrantService grants = new DefaultGrantService(repository, userDirectory, organizationDirectory, codec);
         MenuService menus = new DefaultMenuService(repository, codec);
@@ -91,7 +92,7 @@ class DefaultPermissionServiceTest {
                 List.of(new FunctionOperation("read", "查看", null),
                         new FunctionOperation("create", "新建", null))));
         roles.replaceUserRoles(system.id(), 10L, List.of(role.id()));
-        grants.add(system.id(), new AddGrantCommand(function.id(), "read", "hr:ROLE:admin", null));
+        grants.add(system.id(), new AddGrantCommand(function.id(), "read", "ROLE:hr:admin", null));
 
         MenuView root = menus.create(system.id(), new CreateMenuCommand(0L, "root", "用户管理", "DIRECTORY",
                 null, null, null, null, 1, false, null, null, null, null));

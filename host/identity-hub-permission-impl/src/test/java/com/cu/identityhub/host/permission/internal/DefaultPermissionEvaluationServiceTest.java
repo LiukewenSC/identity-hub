@@ -78,16 +78,16 @@ class DefaultPermissionEvaluationServiceTest {
         List<String> subjects = evaluation.listSubjects(1L, "E0001");
 
         assertThat(subjects).contains(
-                "hr:USER:E0001",
-                "hr:ROLE:admin",
-                "hr:ROLE:viewer",
-                "hr:DEPT:D001",
-                "hr:DEPT:D002",
-                "hr:RELATIONDEPT:D001",
-                "hr:DEPT_ROLE:D001:admin",
-                "hr:DEPT_ROLE:D001:viewer",
-                "hr:DEPT_ROLE:D002:admin",
-                "hr:DEPT_ROLE:D002:viewer");
+                "USER:E0001",
+                "ROLE:hr:admin",
+                "ROLE:hr:viewer",
+                "DEPT:D001",
+                "DEPT:D002",
+                "RELATIONDEPT:D001",
+                "DEPT_ROLE:D001:hr:admin",
+                "DEPT_ROLE:D001:hr:viewer",
+                "DEPT_ROLE:D002:hr:admin",
+                "DEPT_ROLE:D002:hr:viewer");
     }
 
     @Test
@@ -98,7 +98,7 @@ class DefaultPermissionEvaluationServiceTest {
         when(organizationDirectory.listUserDepartments(10L)).thenReturn(List.of(dept));
         lenient().when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
 
-        assertThat(evaluation.listSubjects(1L, "E0001")).contains("hr:USER:E0001").doesNotContain("hr:ROLE:admin");
+        assertThat(evaluation.listSubjects(1L, "E0001")).contains("USER:E0001").doesNotContain("ROLE:hr:admin");
 
         UserView archived = new UserView(10L, "E0001", "user1", "User One", null, null, true, false, true);
         when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(archived));
@@ -113,8 +113,8 @@ class DefaultPermissionEvaluationServiceTest {
         when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
         when(repository.findFunctionByCode(1L, "user")).thenReturn(Optional.of(function));
         List<GrantView> grants = List.of(
-                grant(40L, "read", "hr:ROLE:admin"),
-                grant(41L, "*", "hr:ROLE:viewer"));
+                grant(40L, "read", "ROLE:hr:admin"),
+                grant(41L, "*", "ROLE:hr:viewer"));
         when(repository.listGrants(1L, 30L, null)).thenReturn(grants);
         when(repository.listFunctions(1L, false)).thenReturn(List.of(function));
         when(repository.listGrants(1L, null, null)).thenReturn(grants);
@@ -135,7 +135,7 @@ class DefaultPermissionEvaluationServiceTest {
         when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
         when(repository.listFunctions(1L, false)).thenReturn(List.of(function));
         when(repository.listGrants(1L, null, null)).thenReturn(List.of(
-                grant(40L, "read", "hr:ROLE:admin")));
+                grant(40L, "read", "ROLE:hr:admin")));
         when(repository.listMenus(1L, false)).thenReturn(List.of(
                 menu(1L, 0L, "root", "用户管理", "DIRECTORY", null, null, false),
                 menu(2L, 1L, "user.list", "用户列表", "MENU", 30L, "read", false),

@@ -10,6 +10,7 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanc
 import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
 import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.kernel.login.domain.LoginStage;
 import com.cu.identityhub.kernel.login.domain.LoginState;
@@ -56,19 +57,23 @@ public class ApplicationAuthorizationService {
     /** 登录态浏览器绑定服务。 */
     private final LoginStateBindingService loginStateBindingService;
 
+    /** 应用准入判定服务（规则在应用域，本类只编排调用）。 */
+    private final ApplicationAccessDecisionService accessDecisionService;
 
     public ApplicationAuthorizationService(ApplicationPluginRegistry applicationPluginRegistry,
                                            ApplicationRegistry applicationRegistry,
                                            LoginService loginService,
                                            LoginStateStore loginStateStore,
                                            ApplicationSessionViewFactory sessionViewFactory,
-                                           LoginStateBindingService loginStateBindingService) {
+                                           LoginStateBindingService loginStateBindingService,
+                                           ApplicationAccessDecisionService accessDecisionService) {
         this.applicationPluginRegistry = applicationPluginRegistry;
         this.applicationRegistry = applicationRegistry;
         this.loginService = loginService;
         this.loginStateStore = loginStateStore;
         this.sessionViewFactory = sessionViewFactory;
         this.loginStateBindingService = loginStateBindingService;
+        this.accessDecisionService = accessDecisionService;
     }
 
     /**
@@ -114,8 +119,11 @@ public class ApplicationAuthorizationService {
                 .findByApplicationPluginInstanceId(loginState.getApplicationPluginInstanceId())
                 .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APP_NOT_FOUND));
 
-        // 8. 插件签发协议凭据并生成 CSRD；登录态以 CAS 一次性结束。
+        // 8. 准入判定须在签发之前：已有会话身份已知，未命中直接拒绝且不改登录态终态。
         ApplicationSessionView sessionView = sessionViewFactory.from(loginState, currentApplication);
+        requireAccess(currentApplication.applicationPluginInstanceId(), sessionView.employeeNo());
+
+        // 9. 插件签发协议凭据并生成 CSRD；登录态以 CAS 一次性结束。
         CrossSiteRedirectDirective csrd = plugin.finishAuthorization(sessionView);
         loginState.setStage(LoginStage.FINISHED);
         if (!loginStateStore.replace(loginState, entry.revision())) {
@@ -124,6 +132,14 @@ public class ApplicationAuthorizationService {
         // 快速路径同样要清理浏览器绑定，避免 Cookie 与绑定缓存残留到 TTL。
         loginStateBindingService.clear(loginState, response);
         CrossSiteRedirectDirectiveWriter.write(response, csrd);
+    }
+
+    /** 准入守卫：判定未命中抛 APP_ACCESS_DENIED，绝不进入插件签发。 */
+    private void requireAccess(String applicationPluginInstanceId, String employeeNo) {
+        if (!accessDecisionService.canAccess(applicationPluginInstanceId, employeeNo)) {
+            throw new BusinessException(ApplicationInstanceErrors.APP_ACCESS_DENIED,
+                    "applicationPluginInstanceId: ACCESS_DENIED");
+        }
     }
 
     /** 读取 query 与 form 参数，同名参数取第一个值。 */

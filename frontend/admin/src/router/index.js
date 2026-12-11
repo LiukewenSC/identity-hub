@@ -6,6 +6,7 @@ import AuthenticationSourcesPage from '../views/AuthenticationSourcesPage.vue'
 import NotificationSourcesPage from '../views/NotificationSourcesPage.vue'
 import SigningKeysPage from '../views/settings/SigningKeysPage.vue'
 import PermissionSystemDetailPage from '../views/PermissionSystemDetailPage.vue'
+import ApplicationAuthorizationPage from '../views/ApplicationAuthorizationPage.vue'
 import PermissionSystemsPage from '../views/PermissionSystemsPage.vue'
 import OidcCallbackPage from '../views/OidcCallbackPage.vue'
 
@@ -78,8 +79,12 @@ const routes = [
   {
     path: '/authorization/apps',
     name: 'authorization-apps',
-    component: AdminPlaceholder,
-    meta: { title: '应用授权', group: '授权管理' }
+    component: ApplicationAuthorizationPage,
+    meta: {
+      title: '应用授权',
+      group: '授权管理',
+      description: '按用户、机构与角色配置每个应用的准入主体'
+    }
   },
   {
     path: '/applications/instances',

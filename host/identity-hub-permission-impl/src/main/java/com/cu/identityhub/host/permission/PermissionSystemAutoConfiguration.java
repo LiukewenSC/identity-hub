@@ -1,6 +1,7 @@
 package com.cu.identityhub.host.permission;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.cu.identityhub.host.application.ApplicationAccessReferenceService;
 import com.cu.identityhub.host.permission.internal.DefaultFunctionService;
 import com.cu.identityhub.host.permission.internal.DefaultGrantService;
 import com.cu.identityhub.host.permission.internal.DefaultMenuService;
@@ -54,8 +55,9 @@ public class PermissionSystemAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(RoleService.class)
-    public RoleService roleService(AuthzRepository repository, UserDirectory userDirectory) {
-        return new DefaultRoleService(repository, userDirectory);
+    public RoleService roleService(AuthzRepository repository, UserDirectory userDirectory,
+                                   ApplicationAccessReferenceService accessReferenceService) {
+        return new DefaultRoleService(repository, userDirectory, accessReferenceService);
     }
 
     /**

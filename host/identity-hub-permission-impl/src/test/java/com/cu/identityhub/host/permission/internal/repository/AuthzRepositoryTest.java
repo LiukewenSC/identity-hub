@@ -73,13 +73,13 @@ class AuthzRepositoryTest {
         assertThat(repository.findFunction(system.id(), function.id()).orElseThrow().enabled()).isFalse();
         repository.setFunctionEnabled(system.id(), function.id(), true);
 
-        repository.insertGrant(system.id(), function.id(), "read", "hr:ROLE:admin", null);
+        repository.insertGrant(system.id(), function.id(), "read", "ROLE:hr:admin", null);
         assertThat(repository.listGrants(system.id(), function.id(), null)).hasSize(1);
-        assertThat(repository.countGrantsBySubject(system.id(), "hr:ROLE:admin")).isEqualTo(1);
+        assertThat(repository.countGrantsBySubject(system.id(), "ROLE:hr:admin")).isEqualTo(1);
 
-        repository.deleteGrantsBySubject(system.id(), "hr:ROLE:admin");
-        repository.insertGrant(system.id(), function.id(), "read", "hr:ROLE:admin", null);
-        repository.insertGrant(system.id(), function.id(), "*", "hr:ROLE:admin", null);
+        repository.deleteGrantsBySubject(system.id(), "ROLE:hr:admin");
+        repository.insertGrant(system.id(), function.id(), "read", "ROLE:hr:admin", null);
+        repository.insertGrant(system.id(), function.id(), "*", "ROLE:hr:admin", null);
         assertThat(repository.listGrants(system.id(), null, role.id()))
                 .extracting(grant -> grant.operationCode())
                 .containsExactlyInAnyOrder("read", "*");

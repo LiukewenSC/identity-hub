@@ -39,7 +39,7 @@ class PermissionApiJsonTest {
                 null, List.of(new FunctionOperation("read", "查看", null)), true, false, 1, 1)))
                 .contains("\"id\":\"9007199254740995\"");
         assertThat(serialize(new GrantView(9007199254740996L, 9007199254740993L, 9007199254740995L,
-                "user", "read", "hr:ROLE:admin", null, 1, 1)))
+                "user", "read", "ROLE:hr:admin", null, 1, 1)))
                 .contains("\"functionId\":\"9007199254740995\"");
         assertThat(serialize(new MenuView(9007199254740997L, 9007199254740993L, 0L, "hr.users", "Users",
                 "MENU", "/hr/users", null, null, null, 1, false, null, 9007199254740995L, "read",

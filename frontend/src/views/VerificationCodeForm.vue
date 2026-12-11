@@ -9,8 +9,9 @@
       </p>
 
       <div v-if="error" class="msg-error">{{ error }}</div>
+      <div v-if="accessDenied" class="msg-error">您没有访问该应用的权限，请联系管理员授权。</div>
 
-      <form v-if="step === 'destination'" @submit.prevent="onSend">
+      <form v-if="step === 'destination' && !accessDenied" @submit.prevent="onSend">
         <div class="form-group">
           <label class="form-label" for="destination">{{ config.destinationLabel }}</label>
           <input
@@ -34,7 +35,7 @@
         </button>
       </form>
 
-      <form v-else @submit.prevent="onVerify">
+      <form v-else-if="!accessDenied" @submit.prevent="onVerify">
         <div class="form-group">
           <label class="form-label" for="code">Verification Code</label>
           <input
@@ -138,6 +139,7 @@ const destination = ref('')
 const code = ref('')
 const step = ref('destination')
 const error = ref('')
+const accessDenied = ref(false)
 const sending = ref(false)
 const verifying = ref(false)
 const resendAfter = ref(0)
@@ -235,7 +237,12 @@ async function onVerify() {
   } catch (err) {
     console.error('[VerificationCodeForm] submit error:', err)
     const respData = err.response?.data
-    error.value = respData?.message || err.message || 'Verification failed'
+    // 准入拒绝是终态：隐藏表单并提示联系管理员，不自动重试。
+    if (respData?.code === 'APP_ACCESS_DENIED') {
+      accessDenied.value = true
+    } else {
+      error.value = respData?.message || err.message || 'Verification failed'
+    }
   } finally {
     verifying.value = false
   }

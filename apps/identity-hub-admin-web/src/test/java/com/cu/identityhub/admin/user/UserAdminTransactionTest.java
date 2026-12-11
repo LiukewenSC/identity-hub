@@ -79,7 +79,8 @@ class UserAdminTransactionTest {
     void userStatusUpdateFailsAfterRevocation() {
         UserManagement management = mock(UserManagement.class);
         LoginSessionStore store = mock(LoginSessionStore.class);
-        UserAdminService service = new UserAdminService(management, store);
+        UserAdminService service = new UserAdminService(management, store,
+                mock(com.cu.identityhub.host.permission.RoleService.class));
         when(management.setEnabled(1L, false)).thenThrow(new IllegalStateException("update failed"));
 
         assertThatThrownBy(() -> service.setEnabled(1L, false))

@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
 import com.cu.identityhub.plugin.application.core.ApplicationPluginRegistry;
+import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
 import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
 import com.cu.identityhub.kernel.internalclient.InternalAppEnd;
@@ -21,6 +22,7 @@ import com.cu.identityhub.kernel.web.error.GlobalExceptionHandler;
 import com.cu.identityhub.kernel.web.filter.FilterTestSupport;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -58,7 +60,11 @@ class PortalApplicationListTest {
         when(pluginRegistry.findByApplicationPluginId("oauth2")).thenReturn(Optional.of(oauth2Plugin));
         when(pluginRegistry.findByApplicationPluginId("oidc")).thenReturn(Optional.of(oidcPlugin));
 
-        service = new PortalApplicationService(repository, pluginRegistry);
+        ApplicationAccessDecisionService decisionService = mock(ApplicationAccessDecisionService.class);
+        when(decisionService.evaluateAll(org.mockito.ArgumentMatchers.anyList(), eq("E0002")))
+                .thenReturn(Map.of("corp-oauth2", true, "corp-oidc", false));
+
+        service = new PortalApplicationService(repository, pluginRegistry, decisionService);
 
         loginClient = mock(InternalAppLoginClient.class);
         InternalAppSession session = new InternalAppSession();
@@ -70,11 +76,11 @@ class PortalApplicationListTest {
     }
 
     @Test
-    void listExcludesSystemAndDisabledApplications() {
-        assertThat(service.listApplications())
+    void listExcludesSystemAndUnauthorizedApplications() {
+        assertThat(service.listApplications("E0002"))
                 .extracting(app -> app.applicationPluginInstanceId())
-                .containsExactly("corp-oauth2", "corp-oidc");
-        assertThat(service.listApplications().get(0).pluginDisplayName()).isEqualTo("OAuth2");
+                .containsExactly("corp-oauth2");
+        assertThat(service.listApplications("E0002").get(0).pluginDisplayName()).isEqualTo("OAuth2");
     }
 
     @Test
@@ -89,7 +95,7 @@ class PortalApplicationListTest {
         mvc().perform(get("/api/portal/v1/applications")
                         .cookie(new Cookie("ih_portal_session", "good-session")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].name").value("企业 OAuth 应用"))
                 .andExpect(jsonPath("$.data[0].pluginDisplayName").value("OAuth2"));
     }

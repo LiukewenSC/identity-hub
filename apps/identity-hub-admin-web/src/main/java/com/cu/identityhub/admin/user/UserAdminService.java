@@ -8,6 +8,9 @@ import com.cu.identityhub.admin.user.dto.UserPageResp;
 import com.cu.identityhub.admin.user.dto.UserSummaryResp;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.core.exception.CommonErrors;
+import com.cu.identityhub.host.permission.PermissionException;
+import com.cu.identityhub.host.permission.PermissionSystemErrors;
+import com.cu.identityhub.host.permission.RoleService;
 import com.cu.identityhub.kernel.login.store.LoginSessionStore;
 import com.cu.identityhub.host.userdirectory.CreateUserCommand;
 import com.cu.identityhub.host.userdirectory.DepartmentAssignment;
@@ -37,9 +40,13 @@ public class UserAdminService {
 
     private final LoginSessionStore loginSessionStore;
 
-    public UserAdminService(UserManagement userManagement, LoginSessionStore loginSessionStore) {
+    /** 角色服务：最后一个内置系统管理员持有者守卫（归档/锁定/禁用前校验）。 */
+    private final RoleService roleService;
+
+    public UserAdminService(UserManagement userManagement, LoginSessionStore loginSessionStore, RoleService roleService) {
         this.userManagement = userManagement;
         this.loginSessionStore = loginSessionStore;
+        this.roleService = roleService;
     }
 
     /** 分页查询用户。 */
@@ -100,6 +107,7 @@ public class UserAdminService {
     public UserDetailResp setEnabled(long id, Boolean enabled) {
         requireFlag(enabled, "enabled");
         if (!enabled) {
+            requireNotLastPlatformAdmin(id);
             loginSessionStore.revokeAllForUser(id);
         }
         return toDetailResp(userManagement.setEnabled(id, enabled));
@@ -110,6 +118,7 @@ public class UserAdminService {
     public UserDetailResp setLocked(long id, Boolean locked) {
         requireFlag(locked, "locked");
         if (locked) {
+            requireNotLastPlatformAdmin(id);
             loginSessionStore.revokeAllForUser(id);
         }
         return toDetailResp(userManagement.setLocked(id, locked));
@@ -120,6 +129,7 @@ public class UserAdminService {
     public UserDetailResp setArchived(long id, Boolean archived) {
         requireFlag(archived, "archived");
         if (archived) {
+            requireNotLastPlatformAdmin(id);
             loginSessionStore.revokeAllForUser(id);
         }
         return toDetailResp(userManagement.setArchived(id, archived));
@@ -141,6 +151,14 @@ public class UserAdminService {
     public void setCredentialEnabled(long id, Boolean enabled) {
         requireFlag(enabled, "enabled");
         userManagement.setCredentialEnabled(id, enabled);
+    }
+
+    /** 最后持有者守卫：归档/锁定/禁用将使该用户不再是有效持有者，唯一持有者时整单拒绝。 */
+    private void requireNotLastPlatformAdmin(long id) {
+        if (roleService.isLastPlatformAdminHolder(id)) {
+            throw new PermissionException(PermissionSystemErrors.LAST_PLATFORM_ADMIN_PROTECTED,
+                    "userId", "userId: LAST_HOLDER_PROTECTED");
+        }
     }
 
     private void requireFlag(Boolean value, String field) {

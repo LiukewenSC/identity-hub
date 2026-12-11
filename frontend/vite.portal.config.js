@@ -18,7 +18,7 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: resolve(frontendRoot, '../portal-web/src/main/resources/static/frontend/portal'),
+    outDir: resolve(frontendRoot, '../apps/identity-hub-portal-web/src/main/resources/static/frontend/portal'),
     emptyOutDir: true
   }
 })

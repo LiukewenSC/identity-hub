@@ -1,7 +1,10 @@
 package com.cu.identityhub.portal.application;
 
 import com.cu.identityhub.portal.application.dto.PortalApplicationResp;
+import com.cu.identityhub.portal.security.PortalSessionFilter;
+import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import com.cu.identityhub.core.web.ApiResult;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,12 +33,15 @@ public class PortalApplicationController {
     }
 
     /**
-     * 列出门户可见的应用。
+     * 列出门户可见的应用（当前登录人被准入授权者）。
      *
-     * @return 已启用普通应用列表
+     * @param request HTTP 请求（会话属性含当前登录人，sub 即工号）
+     * @return 当前用户被授权的已启用普通应用列表
      */
     @GetMapping("/applications")
-    public ApiResult<List<PortalApplicationResp>> listApplications() {
-        return ApiResult.ok(portalApplicationService.listApplications());
+    public ApiResult<List<PortalApplicationResp>> listApplications(HttpServletRequest request) {
+        InternalAppSession session = (InternalAppSession) request.getAttribute(
+                PortalSessionFilter.SESSION_ATTRIBUTE);
+        return ApiResult.ok(portalApplicationService.listApplications(session.getSub()));
     }
 }

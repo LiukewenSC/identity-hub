@@ -26,7 +26,7 @@ public class AuthzFunctionGrantEntity {
     /** 操作码；`*` 表示该功能下所有操作。 */
     private String operationCode;
 
-    /** 主体表达式，例如 `hr:ROLE:admin`。 */
+    /** 主体表达式（类型打头），例如 `ROLE:hr:admin`。 */
     private String subject;
 
     /** 描述。 */

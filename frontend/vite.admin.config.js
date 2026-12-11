@@ -18,7 +18,7 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: resolve(frontendRoot, '../admin-web/src/main/resources/static/frontend/admin'),
+    outDir: resolve(frontendRoot, '../apps/identity-hub-admin-web/src/main/resources/static/frontend/admin'),
     emptyOutDir: true
   }
 })

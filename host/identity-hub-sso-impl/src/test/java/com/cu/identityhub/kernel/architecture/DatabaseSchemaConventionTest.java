@@ -77,7 +77,8 @@ class DatabaseSchemaConventionTest {
                 "authz_user_role",
                 "authz_function",
                 "authz_function_grant",
-                "authz_menu");
+                "authz_menu",
+                "application_access_grant");
     }
 
     @Test

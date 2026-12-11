@@ -170,3 +170,24 @@ INSERT IGNORE INTO authz_permission_system
 SELECT 70001, 'identity-hub', '内置权限系统', 'identity-hub 管理端自身使用的权限系统', 1, 1,
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM authz_permission_system WHERE code = 'identity-hub');
+
+-- 内置系统管理员角色与种子管理员持有关系：持有该角色才可进入管理端；删除/禁用与最后持有者保护由域服务强制
+INSERT IGNORE INTO authz_role
+  (id, system_id, code, name, description, enabled, create_time, update_time)
+SELECT 70002, 70001, 'platform-admin', '系统管理员', '内置系统管理员角色：管理端准入（路线甲）', 1,
+  UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+WHERE EXISTS (SELECT 1 FROM authz_permission_system WHERE id = 70001 AND builtin = 1)
+  AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-platform-admin-v1');
+
+-- 种子管理员用户（id=30001）持有系统管理员角色；依赖用户种子与角色种子均存在
+INSERT IGNORE INTO authz_user_role
+  (id, system_id, user_id, role_id, create_time, update_time)
+SELECT 70003, 70001, 30001, 70002,
+  UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+WHERE EXISTS (SELECT 1 FROM ud_user WHERE id = 30001)
+  AND EXISTS (SELECT 1 FROM authz_role WHERE id = 70002)
+  AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-platform-admin-v1');
+
+INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
+SELECT 90007, 'builtin-platform-admin-v1', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-platform-admin-v1');

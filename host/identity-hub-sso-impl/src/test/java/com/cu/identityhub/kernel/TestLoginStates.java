@@ -66,5 +66,13 @@ public final class TestLoginStates {
                 .param("instanceId", FIXTURE_APPLICATION_ID)
                 .param("attributes", FIXTURE_ATTRIBUTES)
                 .update();
+        // 准入失败关闭：夹具登录用户为种子管理员（E0001），须显式授权否则 fetch_result 被拒。
+        jdbcClient.sql("""
+                        INSERT IGNORE INTO application_access_grant
+                          (id, application_plugin_instance_id, subject, create_time, update_time)
+                        VALUES (10013, :instanceId, 'USER:E0001', 1700000000000, 1700000000000)
+                        """)
+                .param("instanceId", FIXTURE_APPLICATION_ID)
+                .update();
     }
 }

@@ -91,6 +91,12 @@ public final class PermissionSystemErrors {
     /** 主体引用的用户、部门或角色不可用。 */
     public static final ErrorDefinition SUBJECT_UNAVAILABLE =
             new ErrorDefinition("SUBJECT_UNAVAILABLE", "Permission subject is unavailable");
+    /** 内置系统管理员角色受保护（不可删除、不可禁用）。 */
+    public static final ErrorDefinition BUILTIN_ADMIN_ROLE_PROTECTED =
+            new ErrorDefinition("BUILTIN_ADMIN_ROLE_PROTECTED", "Built-in platform admin role is protected");
+    /** 至少保留一名系统管理员持有者（不可移除最后一个有效持有者）。 */
+    public static final ErrorDefinition LAST_PLATFORM_ADMIN_PROTECTED =
+            new ErrorDefinition("LAST_PLATFORM_ADMIN_PROTECTED", "At least one platform admin holder must remain");
     /** 应用实例绑定非法。 */
     public static final ErrorDefinition INVALID_PERMISSION_SYSTEM_BINDING =
             new ErrorDefinition("INVALID_PERMISSION_SYSTEM_BINDING", "Invalid permission system binding");

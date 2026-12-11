@@ -33,18 +33,22 @@ identity-hub 在单租户下支持多个权限系统。权限系统是顶层授�
 ## 主体表达式
 
 ```text
-<systemCode>:<TYPE>:<code>[:<code>]
+<TYPE>:<code>[:<code>]                (USER / DEPT / RELATIONDEPT 不带系统段)
+<TYPE>:<systemCode>:<roleCode>        (ROLE)
+<TYPE>:<deptCode>:<systemCode>:<roleCode>  (DEPT_ROLE)
 ```
+
+第一段恒为类型，解析按标识分派。用户与部门只带自身 code；系统 code 只出现在角色型表达式中并紧邻角色 code 前。
 
 | 类型 | 示例 | 说明 |
 | --- | --- | --- |
-| `USER` | `hr:USER:E0001` | 用户工号 |
-| `ROLE` | `hr:ROLE:admin` | 角色 code |
-| `DEPT` | `hr:DEPT:D001` | 直接部门成员 |
-| `RELATIONDEPT` | `hr:RELATIONDEPT:D001` | 部门严格子孙成员，不含本部门 |
-| `DEPT_ROLE` | `hr:DEPT_ROLE:D001:admin` | 直接部门 + 角色组合 |
+| `USER` | `USER:E0001` | 用户工号 |
+| `ROLE` | `ROLE:hr:admin` | 角色 code（隶属 hr 系统） |
+| `DEPT` | `DEPT:D001` | 直接部门成员 |
+| `RELATIONDEPT` | `RELATIONDEPT:D001` | 部门严格子孙成员，不含本部门 |
+| `DEPT_ROLE` | `DEPT_ROLE:D001:hr:admin` | 直接部门 + 角色组合 |
 
-第一段必须与授权行所在权限系统的 code 一致。`USER` 使用 `employee_no`，`DEPT`/`RELATIONDEPT` 使用 `dept_code`，角色 code 必须属于同一权限系统。根部门 `id=0` 会被祖先链跳过，因此 `RELATIONDEPT:ROOT` 不会匹配任何人。
+`USER` 使用 `employee_no`，`DEPT`/`RELATIONDEPT` 使用 `dept_code`，角色 code 必须属于同一权限系统。根部门 `id=0` 会被祖先链跳过，因此 `RELATIONDEPT:ROOT` 不会匹配任何人。
 
 ## 功能与授权
 
@@ -60,9 +64,9 @@ identity-hub 在单租户下支持多个权限系统。权限系统是顶层授�
 授权行以 `function_id + operation_code + subject` 为单位：
 
 ```text
-user + read  + hr:ROLE:admin
-user + *     + hr:ROLE:super-admin
-user + update + hr:DEPT_ROLE:D001:user-admin
+user + read  + ROLE:hr:admin
+user + *     + ROLE:hr:super-admin
+user + update + DEPT_ROLE:D001:hr:user-admin
 ```
 
 - `operation_code='*'` 表示该功能下所有操作。
@@ -131,7 +135,7 @@ POST /api/admin/v1/permission-systems/1/grants
 {
   "functionId": "30",
   "operationCode": "read",
-  "subject": "hr:ROLE:admin"
+  "subject": "ROLE:hr:admin"
 }
 ```
 

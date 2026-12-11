@@ -10,7 +10,7 @@
     />
     <el-empty
       v-if="!loading && !error && applications.length === 0"
-      description="暂无可用的应用，请联系管理员创建应用实例。"
+      description="暂无可访问的应用，请联系管理员授权。"
     />
     <div v-else class="application-grid">
       <el-card

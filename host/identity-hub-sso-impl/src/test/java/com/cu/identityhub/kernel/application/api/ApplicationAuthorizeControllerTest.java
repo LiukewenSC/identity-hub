@@ -10,6 +10,7 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanc
 import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
 import com.cu.identityhub.plugin.application.core.model.KeyValue;
+import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.kernel.application.service.ApplicationAuthorizationService;
 import com.cu.identityhub.kernel.application.service.ApplicationSessionViewFactory;
 import com.cu.identityhub.kernel.login.domain.LoginStage;
@@ -52,6 +53,7 @@ class ApplicationAuthorizeControllerTest {
     private LoginStateStore loginStateStore;
     private ApplicationSessionViewFactory sessionViewFactory;
     private LoginStateBindingService loginStateBindingService;
+    private ApplicationAccessDecisionService accessDecisionService;
     private ApplicationPlugin plugin;
     private ApplicationPluginInstanceView application;
     private MockMvc mockMvc;
@@ -64,13 +66,14 @@ class ApplicationAuthorizeControllerTest {
         loginStateStore = mock(LoginStateStore.class);
         sessionViewFactory = mock(ApplicationSessionViewFactory.class);
         loginStateBindingService = mock(LoginStateBindingService.class);
+        accessDecisionService = mock(ApplicationAccessDecisionService.class);
         plugin = mock(ApplicationPlugin.class);
         application = new ApplicationPluginInstanceView("app_oidc", "client_50d901b5844247df", "oidc",
                 "OIDC App", "{}");
 
         ApplicationAuthorizationService service = new ApplicationAuthorizationService(
                 pluginRegistry, applicationRegistry, loginService, loginStateStore,
-                sessionViewFactory, loginStateBindingService);
+                sessionViewFactory, loginStateBindingService, accessDecisionService);
         mockMvc = MockMvcBuilders.standaloneSetup(new ApplicationAuthorizeController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -136,6 +139,7 @@ class ApplicationAuthorizeControllerTest {
                 .thenReturn(new ApplicationSessionView(application, "LS_1", 1L, "E0001", "SS_1",
                         new ParsedAuthorizationRequest("/callback", "GET",
                                 List.of(new KeyValue("state", "s1")))));
+        when(accessDecisionService.canAccess("app_oidc", "E0001")).thenReturn(true);
         when(plugin.finishAuthorization(any(ApplicationSessionView.class))).thenReturn(csrd);
 
         mockMvc.perform(get("/application/oidc/authorize")
@@ -148,6 +152,37 @@ class ApplicationAuthorizeControllerTest {
         assertThat(state.getStage()).isEqualTo(LoginStage.FINISHED);
         verify(loginStateStore).replace(state, "rev");
         verify(loginStateBindingService).clear(eq(state), any());
+    }
+
+    @Test
+    void existingSessionWithoutAccessIsDeniedBeforeIssuance() throws Exception {
+        LoginState state = loginState(LoginStage.LOGIN_COMPLETE);
+
+        when(pluginRegistry.findByApplicationPluginId("oidc")).thenReturn(Optional.of(plugin));
+        when(plugin.resolveApplication(eq(applicationRegistry), any())).thenReturn(Optional.of(application));
+        when(plugin.parseAuthorizationRequest(eq(application), any()))
+                .thenReturn(new ParsedAuthorizationRequest("/callback", "GET",
+                        List.of(new KeyValue("state", "s1"))));
+        when(loginService.initLoginState(eq(application), any(ParsedAuthorizationRequest.class),
+                any(HttpServletRequest.class), any())).thenReturn(
+                new LoginInitResult("LS_1", LoginSteps.fromLoginState(state)));
+        when(loginStateStore.findById("LS_1")).thenReturn(Optional.of(new CacheEntry<>(state, "rev")));
+        when(applicationRegistry.findByApplicationPluginInstanceId("app_oidc")).thenReturn(Optional.of(application));
+        when(sessionViewFactory.from(state, application))
+                .thenReturn(new ApplicationSessionView(application, "LS_1", 1L, "E0001", "SS_1",
+                        new ParsedAuthorizationRequest("/callback", "GET",
+                                List.of(new KeyValue("state", "s1")))));
+        when(accessDecisionService.canAccess("app_oidc", "E0001")).thenReturn(false);
+
+        mockMvc.perform(get("/application/oidc/authorize")
+                        .param("client_id", "client_50d901b5844247df")
+                        .param("redirect_uri", "/callback")
+                        .param("response_type", "code"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("APP_ACCESS_DENIED"));
+
+        assertThat(state.getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
+        verify(plugin, org.mockito.Mockito.never()).finishAuthorization(any(ApplicationSessionView.class));
     }
 
     private LoginState loginState(LoginStage stage) {

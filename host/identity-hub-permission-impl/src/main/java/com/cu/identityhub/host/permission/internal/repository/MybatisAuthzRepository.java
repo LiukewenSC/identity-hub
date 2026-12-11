@@ -229,6 +229,35 @@ public final class MybatisAuthzRepository implements AuthzRepository {
     }
 
     @Override
+    public List<Long> listUserIdsByRole(long systemId, long roleId) {
+        return userRoleMapper.selectList(Wrappers.<AuthzUserRoleEntity>lambdaQuery()
+                        .eq(AuthzUserRoleEntity::getSystemId, systemId)
+                        .eq(AuthzUserRoleEntity::getRoleId, roleId))
+                .stream()
+                .map(AuthzUserRoleEntity::getUserId)
+                .toList();
+    }
+
+    @Override
+    public List<Long> listUserIdsByRoleForUpdate(long systemId, long roleId) {
+        // 当前读（FOR UPDATE）：看到已提交最新状态并锁住关系行，守卫计数与后续写入串行一致。
+        return userRoleMapper.selectList(Wrappers.<AuthzUserRoleEntity>lambdaQuery()
+                        .eq(AuthzUserRoleEntity::getSystemId, systemId)
+                        .eq(AuthzUserRoleEntity::getRoleId, roleId)
+                        .last("FOR UPDATE"))
+                .stream()
+                .map(AuthzUserRoleEntity::getUserId)
+                .toList();
+    }
+
+    @Override
+    public void lockRoleRow(long roleId) {
+        roleMapper.selectOne(Wrappers.<AuthzRoleEntity>lambdaQuery()
+                .eq(AuthzRoleEntity::getId, roleId)
+                .last("FOR UPDATE"));
+    }
+
+    @Override
     public void deleteUserRoles(long systemId, long userId) {
         userRoleMapper.delete(Wrappers.<AuthzUserRoleEntity>lambdaQuery()
                 .eq(AuthzUserRoleEntity::getSystemId, systemId)
@@ -353,7 +382,7 @@ public final class MybatisAuthzRepository implements AuthzRepository {
             if (roleCode == null) {
                 return List.of();
             }
-            query.eq(AuthzFunctionGrantEntity::getSubject, systemCode + ":ROLE:" + roleCode);
+            query.eq(AuthzFunctionGrantEntity::getSubject, "ROLE:" + systemCode + ":" + roleCode);
         }
         Map<Long, String> functionCodes = functionCodes(systemId);
         return grantMapper.selectList(query).stream()

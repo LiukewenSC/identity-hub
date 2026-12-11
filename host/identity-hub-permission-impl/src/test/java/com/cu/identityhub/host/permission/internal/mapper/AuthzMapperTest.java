@@ -68,7 +68,7 @@ class AuthzMapperTest {
         grant.setSystemId(81001L);
         grant.setFunctionId(81003L);
         grant.setOperationCode("read");
-        grant.setSubject("hr:ROLE:admin");
+        grant.setSubject("ROLE:hr:admin");
         grant.setCreateTime(1);
         grant.setUpdateTime(1);
         grantMapper.insert(grant);
@@ -97,7 +97,7 @@ class AuthzMapperTest {
         menu.setUpdateTime(1);
         menuMapper.insert(menu);
 
-        assertThat(grantMapper.selectById(81004L).getSubject()).isEqualTo("hr:ROLE:admin");
+        assertThat(grantMapper.selectById(81004L).getSubject()).isEqualTo("ROLE:hr:admin");
         assertThat(userRoleMapper.selectById(81005L).getRoleId()).isEqualTo(81002L);
         assertThat(menuMapper.selectById(81006L).getCode()).isEqualTo("hr.employees");
 

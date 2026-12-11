@@ -212,6 +212,35 @@ class LoginFinishTransactionTest {
     }
 
     @Test
+    void fetchResultDeniedWhenAccessRevokedAfterAuthentication() {
+        PreparedFlow flow = prepareAuthenticatedFlow();
+        String loginStateId = flow.context().state().getLoginStateId();
+        loginService.finishFirstAuth(flow.context(), flow.traceId(),
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+        assertThat(TestLoginStates.state(loginStateStore, loginStateId).getStage())
+                .isEqualTo(LoginStage.LOGIN_COMPLETE);
+
+        jdbcClient.sql("DELETE FROM application_access_grant WHERE application_plugin_instance_id = 'demo-app'")
+                .update();
+        try {
+            assertThatThrownBy(() -> loginService.fetchResult(
+                    TestLoginStates.context(loginStateStore, loginStateId),
+                    new MockHttpServletRequest(), new MockHttpServletResponse()))
+                    .isInstanceOf(BusinessException.class)
+                    .hasMessageContaining("ACCESS_DENIED");
+            // 拒绝不结束登录态：阶段保持 LOGIN_COMPLETE，不签发凭据。
+            assertThat(TestLoginStates.state(loginStateStore, loginStateId).getStage())
+                    .isEqualTo(LoginStage.LOGIN_COMPLETE);
+        } finally {
+            jdbcClient.sql("""
+                            INSERT IGNORE INTO application_access_grant
+                              (id, application_plugin_instance_id, subject, create_time, update_time)
+                            VALUES (10013, 'demo-app', 'USER:E0001', 1700000000000, 1700000000000)
+                            """).update();
+        }
+    }
+
+    @Test
     void flowStateTablesDoNotExistInDatabase() {
         List<String> tables = jdbcClient.sql("""
                         SELECT table_name FROM information_schema.tables

@@ -54,7 +54,7 @@ class AuthzSchemaSmokeTest {
             jdbc.sql("""
                             INSERT INTO authz_function_grant
                               (id, system_id, function_id, operation_code, subject, description, create_time, update_time)
-                            VALUES (80004, 80001, 80003, 'read', 'hr:ROLE:admin', NULL, 1, 1)
+                            VALUES (80004, 80001, 80003, 'read', 'ROLE:hr:admin', NULL, 1, 1)
                             """)
                     .update();
             jdbc.sql("""

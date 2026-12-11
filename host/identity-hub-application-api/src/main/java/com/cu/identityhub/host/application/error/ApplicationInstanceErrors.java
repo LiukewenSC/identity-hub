@@ -46,6 +46,22 @@ public final class ApplicationInstanceErrors {
     public static final ErrorDefinition SYSTEM_APPLICATION_PROTECTED =
             new ErrorDefinition("SYSTEM_APPLICATION_PROTECTED", "System application instance is protected");
 
+    /** Application access denied by access grants. */
+    public static final ErrorDefinition APP_ACCESS_DENIED =
+            new ErrorDefinition("APP_ACCESS_DENIED", "Application access denied");
+
+    /** Application access grant already exists. */
+    public static final ErrorDefinition APPLICATION_ACCESS_GRANT_ALREADY_EXISTS =
+            new ErrorDefinition("APPLICATION_ACCESS_GRANT_ALREADY_EXISTS", "Application access grant already exists");
+
+    /** Application access subject is unavailable (not found, archived, disabled, or not in bound system). */
+    public static final ErrorDefinition APPLICATION_ACCESS_SUBJECT_UNAVAILABLE =
+            new ErrorDefinition("APPLICATION_ACCESS_SUBJECT_UNAVAILABLE", "Application access subject is unavailable");
+
+    /** Application still has role-based access grants that block permission-system binding changes. */
+    public static final ErrorDefinition APPLICATION_ACCESS_BINDING_BLOCKED =
+            new ErrorDefinition("APPLICATION_ACCESS_BINDING_BLOCKED", "Application access grants block binding change");
+
     private ApplicationInstanceErrors() {
     }
 }

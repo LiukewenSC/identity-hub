@@ -48,6 +48,12 @@
         <div class="msg-info">This demo does not support password change yet.</div>
       </template>
 
+      <!-- 阶段：ACCESS_DENIED，准入拒绝终态（不重试、不回跳） -->
+      <template v-else-if="stage === 'ACCESS_DENIED'">
+        <h1 class="card-title">Access Denied</h1>
+        <p class="msg-error">您没有访问该应用的权限，请联系管理员授权。</p>
+      </template>
+
       <!-- 阶段：LOGIN_COMPLETE，获取结果并跳转 -->
       <template v-else-if="stage === 'LOGIN_COMPLETE'">
         <div class="loading-wrap">
@@ -237,6 +243,11 @@ async function doFetchResult() {
     }
   } catch (err) {
     console.error('[LoginPage] fetchResult error:', err)
+    // 准入拒绝是终态：停留在拒绝页，不重试、不回跳（重试只会重复拒绝）。
+    if (err.response?.data?.code === 'APP_ACCESS_DENIED') {
+      stage.value = 'ACCESS_DENIED'
+      return
+    }
     error.value = err.response?.data?.message || 'Failed to fetch login result'
     stage.value = '' // show error in a visible state
   }

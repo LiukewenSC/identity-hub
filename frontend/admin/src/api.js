@@ -129,6 +129,24 @@ export function deleteApplicationPluginInstance(instanceId) {
   return http.delete(`/application-plugin-instances/${encodeURIComponent(instanceId)}`)
 }
 
+export function setApplicationPermissionSystem(instanceId, systemId) {
+  return http.patch(`/application-plugin-instances/${encodeURIComponent(instanceId)}/system`, { systemId })
+}
+
+// ── 应用准入授权 ──────────────────────────────────────────────────
+
+export function listApplicationAccessGrants(instanceId) {
+  return http.get(`/application-plugin-instances/${encodeURIComponent(instanceId)}/access-grants`)
+}
+
+export function addApplicationAccessGrant(instanceId, payload) {
+  return http.post(`/application-plugin-instances/${encodeURIComponent(instanceId)}/access-grants`, payload)
+}
+
+export function deleteApplicationAccessGrant(instanceId, grantId) {
+  return http.delete(`/application-plugin-instances/${encodeURIComponent(instanceId)}/access-grants/${grantId}`)
+}
+
 // ── 通知插件、通知源与默认通知源 ─────────────────────────────────
 
 export function listNotificationPlugins() {
