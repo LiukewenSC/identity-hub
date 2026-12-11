@@ -25,13 +25,17 @@ public final class CommonErrors {
     public static final ErrorDefinition INVALID_CSRF_TOKEN =
             new ErrorDefinition("INVALID_CSRF_TOKEN", "Invalid CSRF token");
 
-    /** Admin API is disabled. */
-    public static final ErrorDefinition ADMIN_API_DISABLED =
-            new ErrorDefinition("ADMIN_API_DISABLED", "Admin API is disabled");
+    /** Admin session required. */
+    public static final ErrorDefinition ADMIN_SESSION_REQUIRED =
+            new ErrorDefinition("ADMIN_SESSION_REQUIRED", "Admin session required");
 
-    /** Invalid admin token. */
-    public static final ErrorDefinition INVALID_ADMIN_TOKEN =
-            new ErrorDefinition("INVALID_ADMIN_TOKEN", "Invalid admin token");
+    /** Portal session required. */
+    public static final ErrorDefinition PORTAL_SESSION_REQUIRED =
+            new ErrorDefinition("PORTAL_SESSION_REQUIRED", "Portal session required");
+
+    /** Internal application OIDC login failed. */
+    public static final ErrorDefinition OIDC_LOGIN_FAILED =
+            new ErrorDefinition("OIDC_LOGIN_FAILED", "OIDC login failed");
 
     /** Internal server error. */
     public static final ErrorDefinition INTERNAL_ERROR =

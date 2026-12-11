@@ -98,11 +98,6 @@ class OidcSensitiveDataTest {
                 return "oidc".equals(pluginId) && "client".equals(applicationKey)
                         ? Optional.of(application) : Optional.empty();
             }
-
-            @Override
-            public Optional<ApplicationPluginInstanceView> findDefault() {
-                return Optional.empty();
-            }
         };
     }
 }

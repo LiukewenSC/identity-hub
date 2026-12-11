@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "pluginId": "test_plugin",
+  "title": "Test",
+  "description": "Test schema",
+  "fields": [
+    {
+      "key": "endpoint",
+      "label": "Endpoint",
+      "type": "url",
+      "required": true
+    }
+  ]
+}

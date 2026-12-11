@@ -23,7 +23,9 @@ import java.util.Base64;
 import org.junit.jupiter.api.AfterEach;
 import com.cu.sso.test.support.MySqlTestSchema;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
 import org.opensaml.core.xml.io.Unmarshaller;
 import org.opensaml.saml.common.SAMLVersion;
@@ -78,6 +80,25 @@ class SamlApplicationIntegrationTest {
     @AfterAll
     static void dropSchema() {
         SCHEMA.close();
+    }
+
+    /** 演示 SAML 应用种子已删除，本测试自建夹具行完成全链路闭环。 */
+    @BeforeAll
+    static void insertApplicationFixture() {
+        JdbcClient jdbcClient = JdbcClient.create(SCHEMA.dataSource());
+        jdbcClient.sql("""
+                        INSERT IGNORE INTO application_plugin_instance
+                          (id, application_plugin_instance_id, application_plugin_id,
+                           application_plugin_instance_key, name, enabled,
+                           application_plugin_attributes, create_time, update_time)
+                        VALUES (10005, 'identity-hub-saml-demo', 'saml', :key, 'Identity Hub SAML Sample', 1,
+                                :attributes, 1700000000000, 1700000000000)
+                        """)
+                .param("key", SP_ENTITY_ID)
+                .param("attributes", "{\"acsUrl\":\"http://localhost:8080/login/saml2/sso/identity-hub-saml\","
+                        + "\"nameIdFormat\":\"urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified\","
+                        + "\"nameIdAttribute\":\"username\"}")
+                .update();
     }
 
     @Autowired

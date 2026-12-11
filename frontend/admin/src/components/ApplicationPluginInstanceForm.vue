@@ -59,13 +59,6 @@
         <span>创建后启用</span>
       </label>
 
-      <label v-if="mode === 'create'" class="admin-checkbox">
-        <input v-model="form.defaultApplication" type="checkbox" :disabled="!form.enabled" />
-        <span>设为默认应用</span>
-      </label>
-      <p v-if="mode === 'create'" class="admin-hint">
-        默认应用用于没有 SP 授权上下文时的直接登录；只能有一个默认应用。
-      </p>
     </section>
 
     <section class="admin-section">
@@ -123,7 +116,6 @@ const form = reactive({
   applicationPluginInstanceKey: '',
   name: '',
   enabled: true,
-  defaultApplication: false,
   configValues: {}
 })
 
@@ -154,13 +146,6 @@ const canSave = computed(() => {
   return true
 })
 
-// 停用后不允许保持默认标记，避免创建出“默认但停用”的实例。
-watch(() => form.enabled, (enabled) => {
-  if (!enabled) {
-    form.defaultApplication = false
-  }
-})
-
 watch(
   () => [props.mode, props.instance, props.plugins],
   () => initialize(),
@@ -176,7 +161,6 @@ function initialize() {
     form.applicationPluginInstanceKey = props.instance.applicationPluginInstanceKey
     form.name = props.instance.name
     form.enabled = props.instance.enabled
-    form.defaultApplication = props.instance.defaultApplication
     resetConfig(props.instance.configValues || {}, props.instance.applicationPluginId)
     return
   }
@@ -187,7 +171,6 @@ function initialize() {
   form.applicationPluginInstanceKey = ''
   form.name = ''
   form.enabled = true
-  form.defaultApplication = false
   resetConfig({}, form.applicationPluginId)
 }
 
@@ -265,7 +248,6 @@ function submit() {
     payload.applicationPluginId = form.applicationPluginId
     payload.applicationPluginInstanceKey = form.applicationPluginInstanceKey.trim()
     payload.enabled = form.enabled
-    payload.defaultApplication = form.defaultApplication
   }
   emit('submit', payload)
 }

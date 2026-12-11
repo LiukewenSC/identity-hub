@@ -50,8 +50,8 @@ public class CsrfFilter extends OncePerRequestFilter {
         if (path.startsWith("/api/bff/v2.0/public/authenticate/")) {
             return true;
         }
-        // 管理接口使用显式 X-Admin-Token，不依赖 cookie-based CSRF
-        if (path.equals("/api/admin") || path.startsWith("/api/admin/")) {
+        // 两端登录换码端点尚无登录会话，以授权码 + state 绑定抗 CSRF，与 token 端点同等待遇
+        if ("/api/admin/v1/auth/exchange".equals(path) || "/api/portal/v1/auth/exchange".equals(path)) {
             return true;
         }
         // 跳过 init_login_state（登录开始时尚未下发 CSRF cookie）

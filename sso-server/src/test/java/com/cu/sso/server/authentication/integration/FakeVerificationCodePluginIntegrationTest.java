@@ -57,6 +57,12 @@ class FakeVerificationCodePluginIntegrationTest {
 
     private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
 
+    @org.junit.jupiter.api.BeforeAll
+    static void insertFixtureApplication() {
+        TestLoginStates.insertFixtureApplication(
+                org.springframework.jdbc.core.simple.JdbcClient.create(SCHEMA.dataSource()));
+    }
+
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
@@ -93,7 +99,7 @@ class FakeVerificationCodePluginIntegrationTest {
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
-        LoginInitResult init = loginService.initLoginState(null, request, response);
+        LoginInitResult init = loginService.initLoginState(TestLoginStates.fixtureApplication(), TestLoginStates.fixtureAuthorizeRequest(), request, response);
         LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
 
         ListAuthResult sources = loginService.listFirstAuthns(context);

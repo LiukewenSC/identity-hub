@@ -64,11 +64,6 @@ class OidcEndpointTest {
                 return "oidc".equals(pluginId) && "client".equals(applicationKey)
                         ? Optional.of(application) : Optional.empty();
             }
-
-            @Override
-            public Optional<ApplicationPluginInstanceView> findDefault() {
-                return Optional.empty();
-            }
         };
         OAuth2TokenEndpointService sharedTokenService = new OAuth2TokenEndpointService(
                 protocolSupport, registry, new OAuth2ApplicationConfigParser(objectMapper));

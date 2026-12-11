@@ -1,56 +1,104 @@
 <template>
-  <AdminAuthGate
-    v-if="tokenRequired"
-    :error="authError"
-    :disabled-message="disabledMessage"
-    @submit="submitToken"
-    @forget="forgetToken"
+  <div v-if="checking" class="admin-boot">正在确认登录状态…</div>
+  <RouterView v-else-if="isCallback" />
+  <AdminShell
+    v-else-if="authenticated"
+    :operator-name="operatorName"
+    @logout="handleLogout"
   />
-  <AdminShell v-else @logout="forgetToken" />
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
-import AdminAuthGate from './components/layout/AdminAuthGate.vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import AdminShell from './components/layout/AdminShell.vue'
-import { clearToken, getToken, onAuthError, setToken } from './api.js'
+import { getMe, initCsrf, logoutAdmin, onAuthError } from './api.js'
+import { beginLogin } from './auth.js'
 
-const tokenRequired = ref(!getToken())
-const authError = ref('')
-const disabledMessage = ref('')
+const route = useRoute()
+const router = useRouter()
+const checking = ref(true)
+const authenticated = ref(false)
+const operatorName = ref('')
+let redirecting = false
 
-onMounted(() => {
+const isCallback = computed(() => route.path === '/oidc/callback')
+
+onMounted(async () => {
   onAuthError(handleAuthError)
-})
-
-// 令牌只存 sessionStorage：刷新保留，关闭标签页失效。
-function submitToken(token) {
-  setToken(token)
-  tokenRequired.value = false
-  authError.value = ''
-  disabledMessage.value = ''
-}
-
-function forgetToken() {
-  clearToken()
-  tokenRequired.value = true
-  authError.value = ''
-  disabledMessage.value = ''
-}
-
-// 401 清空令牌并回到门禁；503 提示管理接口未启用，同时不展示业务数据。
-function handleAuthError(requestError) {
-  clearToken()
-  tokenRequired.value = true
-  const status = requestError?.response?.status
-  if (status === 401) {
-    authError.value = '管理令牌无效或已过期，请重新输入。'
-    disabledMessage.value = ''
+  // 初始导航完成前 route.path 可能还是默认值，必须等路由就绪再判定回调页，
+  // 否则会误触发会话检查与重新登录跳转、与回调页形成循环。
+  await router.isReady()
+  if (isCallback.value) {
+    checking.value = false
     return
   }
-  if (status === 503) {
-    authError.value = ''
-    disabledMessage.value = '管理接口未启用：请设置 IDENTITY_HUB_ADMIN_TOKEN 后重启服务。'
+  checkSession()
+})
+
+// 回调页完成换码并跳回登录前页面后，重新确认会话并进入壳层。
+watch(
+  () => route.path,
+  (path, previousPath) => {
+    if (previousPath === '/oidc/callback' && path !== '/oidc/callback') {
+      checkSession()
+    }
+  }
+)
+
+async function checkSession() {
+  checking.value = true
+  try {
+    const response = await getMe()
+    const me = response.data?.data || {}
+    operatorName.value = me.name || me.sub || ''
+    authenticated.value = true
+    checking.value = false
+    // 登录后下发 CSRF Cookie，供后续写请求双提交校验。
+    initCsrf().catch(() => { /* 非致命：Cookie 可能已存在 */ })
+  } catch {
+    authenticated.value = false
+    checking.value = false
+    if (!isCallback.value) {
+      startLogin()
+    }
   }
 }
+
+function handleAuthError() {
+  if (isCallback.value) {
+    return
+  }
+  authenticated.value = false
+  startLogin()
+}
+
+function startLogin() {
+  if (redirecting) {
+    return
+  }
+  redirecting = true
+  beginLogin(route.fullPath || '/')
+}
+
+async function handleLogout() {
+  try {
+    await logoutAdmin()
+  } catch {
+    // 登出请求失败时仍离开已登录界面，避免停留在失效会话页面。
+  }
+  authenticated.value = false
+  operatorName.value = ''
+  // 不再自动重新登录：直接离开管理端回到根首页，再次进入管理端须经登录页重新认证。
+  window.location.href = '/'
+}
 </script>
+
+<style scoped>
+.admin-boot {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  color: var(--admin-text-secondary);
+}
+</style>

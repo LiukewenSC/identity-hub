@@ -6,7 +6,11 @@ import com.cu.sso.server.error.BusinessException;
 import com.cu.sso.server.login.domain.LoginState;
 import com.cu.sso.server.login.domain.LoginStateContext;
 import com.cu.sso.server.login.domain.LoginStage;
+import com.cu.sso.application.core.model.ApplicationPluginInstanceView;
+import com.cu.sso.application.core.model.ParsedAuthorizationRequest;
+import com.cu.sso.server.application.domain.SystemApplicationIds;
 import com.cu.sso.server.login.service.BeginAuthResult;
+import com.cu.sso.server.login.service.ListAuthResult;
 import com.cu.sso.server.login.service.LoginInitResult;
 import com.cu.sso.server.login.service.LoginService;
 import com.cu.sso.server.authentication.store.AuthTraceStore;
@@ -47,6 +51,12 @@ class LoginFinishTransactionTest {
 
     private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
 
+    @org.junit.jupiter.api.BeforeAll
+    static void insertFixtureApplication() {
+        TestLoginStates.insertFixtureApplication(
+                org.springframework.jdbc.core.simple.JdbcClient.create(SCHEMA.dataSource()));
+    }
+
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
@@ -85,10 +95,42 @@ class LoginFinishTransactionTest {
                 .update();
     }
 
+    // 无授权上下文（直接打开登录页）不得创建登录态或回退默认应用。
+    @Test
+    void rejectsInitWithoutApplicationContext() {
+        assertThatThrownBy(() -> loginService.initLoginState(null,
+                new MockHttpServletRequest(), new MockHttpServletResponse()))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("Application context required");
+    }
+
+    // 本期不做应用与认证源绑定：管理端与用户端登录态均列出全部已启用认证源。
+    @Test
+    void listsAllEnabledSourcesForBothInternalApplications() {
+        List<String> adminIds = listSourceIdsFor(SystemApplicationIds.ADMIN, "/frontend/admin/#/oidc/callback");
+        List<String> portalIds = listSourceIdsFor(SystemApplicationIds.PORTAL, "/frontend/portal/#/oidc/callback");
+
+        assertThat(adminIds).contains("password");
+        assertThat(portalIds).containsExactlyElementsOf(adminIds);
+    }
+
+    private List<String> listSourceIdsFor(String applicationId, String redirectUri) {
+        ApplicationPluginInstanceView application = new ApplicationPluginInstanceView(
+                applicationId, applicationId, "oidc", applicationId, "{}");
+        ParsedAuthorizationRequest request = new ParsedAuthorizationRequest(redirectUri, "GET", List.of());
+        LoginInitResult init = loginService.initLoginState(application, request,
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+        ListAuthResult result = loginService.listFirstAuthns(
+                TestLoginStates.context(loginStateStore, init.getLoginStateId()));
+        return result.getItems().stream()
+                .map(item -> item.authenticationPluginInstanceId())
+                .toList();
+    }
+
     // 管理面禁用认证源后，begin_first_auth 必须在创建轨迹前拒绝。
     @Test
     void disabledSourceIsRejectedByBeginFirstAuth() {
-        LoginInitResult init = loginService.initLoginState(null,
+        LoginInitResult init = loginService.initLoginState(TestLoginStates.fixtureApplication(), TestLoginStates.fixtureAuthorizeRequest(),
                 new MockHttpServletRequest(), new MockHttpServletResponse());
         LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
         jdbcClient.sql("UPDATE authentication_plugin_instance SET enabled=0 WHERE authentication_plugin_instance_id='password'")
@@ -190,7 +232,7 @@ class LoginFinishTransactionTest {
             List<Callable<Void>> tasks = new ArrayList<>();
             for (int i = 0; i < concurrency; i++) {
                 tasks.add(() -> {
-                    LoginInitResult init = loginService.initLoginState(null,
+                    LoginInitResult init = loginService.initLoginState(TestLoginStates.fixtureApplication(), TestLoginStates.fixtureAuthorizeRequest(),
                             new MockHttpServletRequest(), new MockHttpServletResponse());
                     LoginStateContext context = TestLoginStates.context(
                             loginStateStore, init.getLoginStateId());
@@ -223,7 +265,7 @@ class LoginFinishTransactionTest {
     private PreparedFlow prepareAuthenticatedFlow() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
-        LoginInitResult init = loginService.initLoginState(null, request, response);
+        LoginInitResult init = loginService.initLoginState(TestLoginStates.fixtureApplication(), TestLoginStates.fixtureAuthorizeRequest(), request, response);
         LoginStateContext context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
         loginService.listFirstAuthns(context);
         context = TestLoginStates.context(loginStateStore, init.getLoginStateId());

@@ -84,7 +84,7 @@ user + update + hr:DEPT_ROLE:D001:user-admin
 
 ## 管理接口
 
-所有接口位于 `/api/admin/v1/permission-systems/**`，由 `X-Admin-Token` 保护。
+所有接口位于 `/api/admin/v1/permission-systems/**`，由管理登录会话保护。
 
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
@@ -156,7 +156,7 @@ GET /api/admin/v1/permission-systems/1/preview?employeeNo=E0001
 - 授权主体通过角色、用户、机构、上级机构、机构 + 角色选择器构建，不要求管理员手工输入 code。
 - 预览调用 `GET /permission-systems/{systemId}/preview/users/{userId}`。
 
-当前页面只做权限配置，不改变管理端 `X-Admin-Token` 门禁，也不根据 `authz_menu` 动态渲染侧栏。
+当前页面只做权限配置，管理端登录门禁为 OIDC 登录会话，也不根据 `authz_menu` 动态渲染侧栏。
 
 ## 应用实例绑定
 

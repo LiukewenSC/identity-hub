@@ -26,9 +26,6 @@ public class ApplicationPluginInstanceBo {
     /** 是否启用；禁用的实例不参与公开授权解析。 */
     private boolean enabled;
 
-    /** 是否为默认应用；最多一个实例可为默认。 */
-    private boolean defaultApplication;
-
     /** 插件私有配置 JSON，由具体应用插件解释。 */
     private String applicationPluginAttributes;
 
@@ -84,14 +81,6 @@ public class ApplicationPluginInstanceBo {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
-    }
-
-    public boolean isDefault() {
-        return defaultApplication;
-    }
-
-    public void setDefault(boolean defaultApplication) {
-        this.defaultApplication = defaultApplication;
     }
 
     public String getApplicationPluginAttributes() {

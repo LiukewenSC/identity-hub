@@ -20,7 +20,7 @@ public class LoginState {
     /** 登录流程类型；initLoginState 固定写入 sso。 */
     private String loginFlow;
 
-    /** 目标应用插件实例 ID；来自 sp_code 载荷，未携带时使用默认应用。 */
+    /** 目标应用插件实例 ID；来自授权上下文，无上下文不创建登录态。 */
     private String applicationPluginInstanceId;
 
     /** 目标应用名称，用于登录页展示。 */

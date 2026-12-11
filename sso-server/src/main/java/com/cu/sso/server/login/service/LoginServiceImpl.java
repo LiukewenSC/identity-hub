@@ -149,7 +149,7 @@ public class LoginServiceImpl implements LoginService {
 
     /**
      * 创建登录态：携带 sp_code 时解密并解析目标应用、缓存回跳载荷；
-     * 未携带时使用默认应用。命中已有登录会话时绑定会话并直接推进状态机。
+     * 未携带授权上下文时明确失败，禁止无上下文直接打开登录页。命中已有登录会话时绑定会话并直接推进状态机。
      */
     @Override
     public LoginInitResult initLoginState(String spCode, HttpServletRequest request, HttpServletResponse response) {
@@ -163,9 +163,9 @@ public class LoginServiceImpl implements LoginService {
             return createLoginState(application, payload, request, response);
         }
 
-        ApplicationPluginInstanceView defaultApplication = applicationRegistry.findDefault()
-                .orElseThrow(() -> new BusinessException(ApplicationInstanceErrors.APP_NOT_FOUND, "Default application not found"));
-        return createLoginState(defaultApplication, null, request, response);
+        // 无授权上下文直接建态会绕开应用解析与回跳登记，必须失败而不是回退到任何应用。
+        throw new BusinessException(ApplicationInstanceErrors.APP_NOT_FOUND,
+                "Application context required: login must start from an application authorization request");
     }
 
     /**
@@ -280,13 +280,10 @@ public class LoginServiceImpl implements LoginService {
         List<String> uuids = new ArrayList<>();
 
         for (AuthenticationPluginInstanceBo auth : instances) {
-            // 停用的认证源即使有对应插件，也不能出现在登录页。
-            if (!auth.isEnabled()) {
-                continue;
-            }
             Optional<AuthenticationPlugin> pluginOpt = pluginRegistry.findByAuthenticationPluginId(auth.getAuthenticationPluginId());
-            // 插件未注册或不支持第一步认证时，同样不向前端展示。
-            if (pluginOpt.isEmpty() || !pluginOpt.get().supportFirstAuth()) {
+            // 停用、插件未注册或不支持第一步认证的源不展示；按应用过滤的收窄点见 isSelectableForApplication。
+            if (!isSelectableForApplication(loginState.getApplicationPluginInstanceId(), auth,
+                    pluginOpt.orElse(null))) {
                 continue;
             }
             AuthInfoResp dto = new AuthInfoResp(
@@ -314,6 +311,22 @@ public class LoginServiceImpl implements LoginService {
             }
         }
         return new ListAuthResult(5, items);
+    }
+
+    /**
+     * 判断认证源是否对当前登录所属应用可选。本期不做应用与认证源绑定：
+     * 全部已启用且支持第一步认证的认证源对任何应用可选；后续绑定落地时在此按应用收窄。
+     *
+     * @param applicationPluginInstanceId 登录态所属应用实例业务标识
+     * @param auth 认证源实例
+     * @param plugin 对应认证插件；未注册时为空
+     * @return 可选时返回 true
+     */
+    private boolean isSelectableForApplication(String applicationPluginInstanceId,
+                                               AuthenticationPluginInstanceBo auth,
+                                               AuthenticationPlugin plugin) {
+        // 停用源即使有插件也不能出现在登录页；插件未注册或不支持第一步认证同样不可选。
+        return auth.isEnabled() && plugin != null && plugin.supportFirstAuth();
     }
 
     /** 仅 WAIT_STEP1_AUTHN 阶段可用：校验认证源启用与白名单，创建 PENDING 轨迹并返回插件生成的认证入口 URL。 */

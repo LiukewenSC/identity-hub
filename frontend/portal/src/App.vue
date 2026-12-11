@@ -1,0 +1,149 @@
+<template>
+  <div v-if="checking" class="portal-boot">正在确认登录状态…</div>
+  <RouterView v-else-if="isCallback" />
+  <div v-else-if="authenticated" class="portal-shell">
+    <header class="portal-header">
+      <div class="portal-brand">Identity Hub 用户门户</div>
+      <nav class="portal-nav">
+        <RouterLink to="/">应用列表</RouterLink>
+        <RouterLink to="/profile">个人信息</RouterLink>
+      </nav>
+      <div class="portal-user">
+        <span v-if="operatorName">{{ operatorName }}</span>
+        <el-button text @click="handleLogout">退出</el-button>
+      </div>
+    </header>
+    <main class="portal-content">
+      <RouterView />
+    </main>
+  </div>
+</template>
+
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { getMe, initCsrf, logoutPortal, onAuthError } from './api.js'
+import { beginLogin } from './auth.js'
+
+const route = useRoute()
+const router = useRouter()
+const checking = ref(true)
+const authenticated = ref(false)
+const operatorName = ref('')
+let redirecting = false
+
+const isCallback = computed(() => route.path === '/oidc/callback')
+
+onMounted(async () => {
+  onAuthError(handleAuthError)
+  // 初始导航完成前 route.path 可能还是默认值，必须等路由就绪再判定回调页，
+  // 否则会误触发会话检查与重新登录跳转、与回调页形成循环。
+  await router.isReady()
+  if (isCallback.value) {
+    checking.value = false
+    return
+  }
+  checkSession()
+})
+
+watch(
+  () => route.path,
+  (path, previousPath) => {
+    if (previousPath === '/oidc/callback' && path !== '/oidc/callback') {
+      checkSession()
+    }
+  }
+)
+
+async function checkSession() {
+  checking.value = true
+  try {
+    const response = await getMe()
+    const me = response.data?.data || {}
+    operatorName.value = me.name || me.sub || ''
+    authenticated.value = true
+    checking.value = false
+    initCsrf().catch(() => { /* 非致命：Cookie 可能已存在 */ })
+  } catch {
+    authenticated.value = false
+    checking.value = false
+    if (!isCallback.value) {
+      startLogin()
+    }
+  }
+}
+
+function handleAuthError() {
+  if (isCallback.value) {
+    return
+  }
+  authenticated.value = false
+  startLogin()
+}
+
+function startLogin() {
+  if (redirecting) {
+    return
+  }
+  redirecting = true
+  beginLogin(route.fullPath || '/')
+}
+
+async function handleLogout() {
+  try {
+    await logoutPortal()
+  } catch {
+    // 登出请求失败时仍离开已登录界面，避免停留在失效会话页面。
+  }
+  authenticated.value = false
+  operatorName.value = ''
+  // 不再自动重新登录：直接离开门户回到根首页，再次进入门户须经登录页重新认证。
+  window.location.href = '/'
+}
+</script>
+
+<style scoped>
+.portal-boot {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  color: #606266;
+}
+.portal-shell {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+.portal-header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px 24px;
+  background: #fff;
+  border-bottom: 1px solid #e4e7ed;
+}
+.portal-brand {
+  font-weight: 600;
+}
+.portal-nav {
+  display: flex;
+  gap: 16px;
+}
+.portal-nav a {
+  color: #606266;
+  text-decoration: none;
+}
+.portal-nav a.router-link-active {
+  color: #409eff;
+}
+.portal-user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.portal-content {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
+</style>

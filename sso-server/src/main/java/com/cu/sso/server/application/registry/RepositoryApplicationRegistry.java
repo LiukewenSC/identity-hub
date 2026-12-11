@@ -46,12 +46,6 @@ public class RepositoryApplicationRegistry implements ApplicationRegistry {
                 .map(this::toView);
     }
 
-    /** 返回唯一默认应用；多个默认值时按名称和实例标识取最早的一条。 */
-    @Override
-    public Optional<ApplicationPluginInstanceView> findDefault() {
-        return instanceRepository.findDefault().map(this::toView);
-    }
-
     /** 把宿主实体映射为插件侧只读视图。 */
     private ApplicationPluginInstanceView toView(ApplicationPluginInstanceBo instance) {
         return new ApplicationPluginInstanceView(

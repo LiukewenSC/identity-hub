@@ -42,9 +42,6 @@ public class AppProperties {
     /** 本地演示 OIDC 客户端密钥文件。 */
     private String oidcClientSecretFile = "data/oidc-client-secret.txt";
 
-    /** 管理接口静态令牌；为空时管理接口整体禁用。 */
-    private String adminToken = "";
-
     public String getSpCodeSecret() {
         return spCodeSecret;
     }
@@ -117,11 +114,4 @@ public class AppProperties {
         this.oidcClientSecretFile = oidcClientSecretFile;
     }
 
-    public String getAdminToken() {
-        return adminToken;
-    }
-
-    public void setAdminToken(String adminToken) {
-        this.adminToken = adminToken;
-    }
 }

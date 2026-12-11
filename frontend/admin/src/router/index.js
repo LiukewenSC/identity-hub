@@ -7,6 +7,7 @@ import NotificationSourcesPage from '../views/NotificationSourcesPage.vue'
 import SigningKeysPage from '../views/settings/SigningKeysPage.vue'
 import PermissionSystemDetailPage from '../views/PermissionSystemDetailPage.vue'
 import PermissionSystemsPage from '../views/PermissionSystemsPage.vue'
+import OidcCallbackPage from '../views/OidcCallbackPage.vue'
 
 /**
  * 管理端路由：hash 模式避免静态部署时需要 SPA fallback；
@@ -16,6 +17,11 @@ const routes = [
   {
     path: '/',
     redirect: '/accounts/org-users'
+  },
+  {
+    path: '/oidc/callback',
+    name: 'oidc-callback',
+    component: OidcCallbackPage
   },
   {
     path: '/accounts/org-users',

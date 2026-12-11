@@ -23,7 +23,9 @@ import java.util.HashMap;
 import java.util.Map;
 import com.cu.sso.test.support.MySqlTestSchema;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -55,6 +57,34 @@ class ApplicationPluginIntegrationTest {
     @AfterAll
     static void dropSchema() {
         SCHEMA.close();
+    }
+
+    /** 演示应用种子已删除，本测试自建 OAuth2/OIDC 夹具行完成全链路闭环。 */
+    @BeforeAll
+    static void insertApplicationFixtures() {
+        JdbcClient jdbcClient = JdbcClient.create(SCHEMA.dataSource());
+        insertRow(jdbcClient, 10003, "demo-app", "oauth2", "demo_app",
+                "{\"clientSecret\":\"demo_secret\",\"redirectUris\":[\"/sp/callback\"],\"scopes\":[\"openid\"]}");
+        insertRow(jdbcClient, 10004, "identity-hub-oidc-demo", "oidc", "identity-hub-oidc-demo",
+                "{\"clientSecret\":\"identity-hub-oidc-secret\",\"redirectUris\":[\"http://localhost:8080/login/oauth2/code/identity-hub-oidc\"],\"scopes\":[\"openid\",\"profile\",\"email\"]}");
+    }
+
+    private static void insertRow(JdbcClient jdbcClient, long id, String instanceId, String pluginId,
+                                  String key, String attributes) {
+        jdbcClient.sql("""
+                        INSERT INTO application_plugin_instance
+                          (id, application_plugin_instance_id, application_plugin_id,
+                           application_plugin_instance_key, name, enabled,
+                           application_plugin_attributes, create_time, update_time)
+                        VALUES (:id, :instanceId, :pluginId, :key, :name, 1, :attributes, 1700000000000, 1700000000000)
+                        """)
+                .param("id", id)
+                .param("instanceId", instanceId)
+                .param("pluginId", pluginId)
+                .param("key", key)
+                .param("name", instanceId)
+                .param("attributes", attributes)
+                .update();
     }
 
     @Autowired

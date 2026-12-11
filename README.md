@@ -45,14 +45,14 @@ identity-hub (聚合父工程, packaging=pom)
 | `spring-boot-starter-mail` | `authentication-plugin-email-code`、`notification-plugin-email` | 标准 SMTP 邮件发送 |
 | `mybatis-plus-spring-boot4-starter` | `sso-server`、`notification` | 通知源实例与通知设置持久化 |
 | `spring-boot-autoconfigure` | `notification`、`authentication-notification-bridge`、`notification-plugin-sms` | 通知运行时与桥接装配 |
-| `spring-boot-maven-plugin` | 只在 `sso-server` | 只有主模块需要可执行 jar |
+| `spring-boot-maven-plugin` | 只在 `identity-hub-starter` | 只有主模块需要可执行 jar |
 
 ## 构建与运行
 
 ```bash
-mvn -q -DskipTests package     # 构建全部模块，产出 sso-server/target/sso-server-0.0.1-SNAPSHOT.jar
+mvn -q -DskipTests package     # 构建全部模块，产出 identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
 mvn test                       # 全部模块测试
-java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar
+java -jar identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
 ```
 
 在**仓库根目录**运行。数据库只支持 MySQL 8；首次启动前需创建数据库并配置连接：
@@ -64,7 +64,7 @@ export IDENTITY_HUB_DB_USERNAME=root
 export IDENTITY_HUB_DB_PASSWORD=your-password
 ```
 
-初始化脚本统一放在 `relation/sql/schema.sql` 与 `relation/sql/data.sql`，由 Maven 打包到 `classpath:relation/sql` 后交给 `spring.sql.init` 执行。运行时主键使用雪花 `BIGINT`，种子 ID 使用 `10000-99999` 保留区段，根部门 `id=0`。`sso-server/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl sso-server spring-boot:run` 同样有效。
+初始化脚本统一放在 `relation/sql/schema.sql` 与 `relation/sql/data.sql`，由 Maven 打包到 `classpath:relation/sql` 后交给 `spring.sql.init` 执行。运行时主键使用雪花 `BIGINT`，种子 ID 使用 `10000-99999` 保留区段，根部门 `id=0`。`identity-hub-starter/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl identity-hub-starter spring-boot:run` 同样有效。
 
 测试连接固定 MySQL 实例，每个测试类自动创建独立 schema：
 
@@ -77,9 +77,9 @@ mvn test
 
 启动后访问 `http://localhost:9001/` 即为无需认证的首页，可从首页进入：
 
-- 用户登录：`/frontend/login/`
+- 用户门户：`/frontend/portal/`
 - 管理后台：`/frontend/admin/`
-- SP 示例应用：`/sp/index.html`
+- 统一登录页：`/frontend/login/`（必须从应用授权进入，不可直接打开登录）
 
 OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRET` → `data/oidc-client-secret.txt`。两者都不存在时，`DataInitializer` 打印告警并跳过注入。
 
@@ -106,7 +106,7 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 - 选中部门、含下级、关键字、状态、分页和仅主部门写入 URL，刷新或分享可还原。
 - 部门树显示主部门人数；`userCount` 等口径见下。
 
-管理接口同样由 `X-Admin-Token` 保护：
+管理接口同样由管理登录会话保护（先登录管理端，未登录返回 401 并跳转登录）：
 
 - `GET/POST /api/admin/v1/users`
 - `GET/PUT /api/admin/v1/users/{id}`
@@ -128,13 +128,7 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 
 ## 认证源管理
 
-管理面入口：`/frontend/admin/#/authentication/sources`。管理接口统一挂在 `/api/admin/v1/**`，由 `X-Admin-Token` 保护。
-
-```bash
-# 管理令牌；未设置时管理接口整体禁用，公开登录不受影响
-export IDENTITY_HUB_ADMIN_TOKEN=dev-token
-# PowerShell: $env:IDENTITY_HUB_ADMIN_TOKEN="dev-token"
-```
+管理面入口：`/frontend/admin/#/authentication/sources`。管理接口统一挂在 `/api/admin/v1/**`，由管理登录会话保护：打开管理端未登录时自动跳转统一登录页，使用种子账号（例如 `admin/admin123`）经密码认证源登录后回到进入前页面。
 
 管理接口：
 
@@ -155,12 +149,11 @@ export IDENTITY_HUB_ADMIN_TOKEN=dev-token
 ### 在 9002 端口测试
 
 ```bash
-java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar \
+java -jar identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar \
   --server.port=9002 \
   --spring.datasource.url="jdbc:mysql://localhost:3306/identity_hub_9002?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false" \
   --spring.datasource.username=root \
   --spring.datasource.password=your-password \
-  --login-demo.admin-token=dev-token \
   --login-demo.frontend-base-url=http://localhost:9002/frontend/login/
 ```
 
@@ -169,7 +162,7 @@ java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar \
 ```bash
 cd frontend
 npm install
-npm run build        # 同时构建登录页与管理页
+npm run build        # 同时构建登录页、管理页与用户门户
 npm run dev:admin    # 管理页开发服务器，默认 5174
 ```
 
@@ -397,7 +390,7 @@ v1 只有 `provider=mock` 和 `phoneRegion=CN`。mock 通道把手机号、正�
 
 ### 通知源管理页
 
-1. 配置 `IDENTITY_HUB_ADMIN_TOKEN` 后启动服务，打开 `/frontend/admin/`，进入“通知源管理”。
+1. 启动服务，打开 `/frontend/admin/` 并登录（种子账号 `admin/admin123`），进入“通知源管理”。
 2. 在插件分组内点击“新建配置”。通知源创建后一律为禁用状态。
 3. 行内勾选“启用”切换当前配置；同一插件已有启用配置时，其他行的开关置灰，需要先停用当前配置。
 4. “测试”可以对禁用实例执行，不会改变启用状态或默认设置。插件只支持一种通知类别时自动推断；邮件同时支持两类，测试时需要选择“用户通知”或“系统通知”。推荐流程：新建（禁用）→ 测试 → 停用旧配置 → 启用新配置。

@@ -1,7 +1,6 @@
 package com.cu.sso.server.application.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 
@@ -34,10 +33,6 @@ public class ApplicationPluginInstanceEntity {
 
     /** 是否启用。 */
     private boolean enabled;
-
-    /** 是否为默认应用。 */
-    @TableField("is_default")
-    private boolean defaultApplication;
 
     /** 插件私有配置 JSON。 */
     private String applicationPluginAttributes;
@@ -97,14 +92,6 @@ public class ApplicationPluginInstanceEntity {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
-    }
-
-    public boolean isDefaultApplication() {
-        return defaultApplication;
-    }
-
-    public void setDefaultApplication(boolean defaultApplication) {
-        this.defaultApplication = defaultApplication;
     }
 
     public String getApplicationPluginAttributes() {

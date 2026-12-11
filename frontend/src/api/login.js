@@ -29,16 +29,7 @@ export function initPortal() {
   return http.get('/api/open/v2.0/public/portal/user/index')
 }
 
-export function getLoginData() {
-  return http.get('/api/public/bff/v1.2/frontend/login_data')
-}
-
 // ── Login State Machine ─────────────────────────────────────────
-
-export function initLoginState(spCode) {
-  const body = spCode ? { spCode } : {}
-  return http.post(withCsrf('/api/open/v2.0/public/login/init_login_state'), body)
-}
 
 export function querySteps(loginStateId) {
   return http.get('/api/open/v2.0/public/login/query_steps', {

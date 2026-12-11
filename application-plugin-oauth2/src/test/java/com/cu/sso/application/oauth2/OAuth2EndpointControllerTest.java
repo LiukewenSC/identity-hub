@@ -52,11 +52,6 @@ class OAuth2EndpointControllerTest {
                 return "oauth2".equals(pluginId) && "client".equals(applicationKey)
                         ? Optional.of(application) : Optional.empty();
             }
-
-            @Override
-            public Optional<ApplicationPluginInstanceView> findDefault() {
-                return Optional.empty();
-            }
         };
         tokenService = new OAuth2TokenEndpointService(
                 protocolSupport, registry, new OAuth2ApplicationConfigParser(new ObjectMapper()));

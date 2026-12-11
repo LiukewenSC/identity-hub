@@ -1,0 +1,75 @@
+import axios from 'axios'
+
+// 门户 API 客户端：会话 Cookie 凭据（withCredentials），写请求统一补 CSRF 双提交参数。
+const http = axios.create({
+  baseURL: '/api/portal/v1',
+  timeout: 15000,
+  withCredentials: true
+})
+
+// 从 document.cookie 读取 CSRF 令牌（与登录页同一机制下发）。
+function csrfToken() {
+  const match = document.cookie.match(/(?:^|;\s*)idaas_csrf_token=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+http.interceptors.request.use((config) => {
+  const method = (config.method || 'get').toLowerCase()
+  if (method !== 'get' && method !== 'head' && method !== 'options') {
+    const token = csrfToken()
+    if (token) {
+      config.params = { ...(config.params || {}), __csrf_token: token }
+    }
+  }
+  return config
+})
+
+let authErrorHandler = null
+
+/**
+ * 注册 401 全局处理器，由门户壳层统一触发重新登录。
+ *
+ * @param {(error: Error) => void} handler 处理器
+ */
+export function onAuthError(handler) {
+  authErrorHandler = handler
+}
+
+http.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error?.response?.status === 401 && authErrorHandler) {
+      authErrorHandler(error)
+    }
+    return Promise.reject(error)
+  }
+)
+
+/** 初始化 CSRF Cookie（门户入口端点下发）。 */
+export function initCsrf() {
+  return http.get('/api/bff/v2.0/public/portal/user/index', { baseURL: '' })
+}
+
+/** 查询当前登录人；无会话返回 401。 */
+export function getMe() {
+  return http.get('/auth/me')
+}
+
+/** 以授权码换取门户会话。 */
+export function exchangeCode(payload) {
+  return http.post('/auth/exchange', payload)
+}
+
+/** 登出门户会话。 */
+export function logoutPortal() {
+  return http.post('/auth/logout')
+}
+
+/** 门户应用列表（本期只展示，不跳转）。 */
+export function listApplications() {
+  return http.get('/applications')
+}
+
+export function errorMessage(error) {
+  return error?.response?.data?.message || error?.message || '请求失败'
+}

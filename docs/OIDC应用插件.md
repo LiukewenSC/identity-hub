@@ -37,7 +37,7 @@ application_plugin_attributes =
 1. 启动 identity-hub（示例端口 9001，先启动，sample 启动期会拉 discovery）：
 
    ```bash
-   java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar
+   java -jar identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
    ```
 
 2. 确认 discovery 可访问：

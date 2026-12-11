@@ -8,6 +8,7 @@
     <div class="admin-main">
       <AdminTopbar
         :collapsed="collapsed"
+        :operator-name="operatorName"
         @toggle-collapse="toggleCollapse"
         @toggle-mobile="toggleMobile"
         @logout="$emit('logout')"
@@ -26,6 +27,10 @@ import { onMounted, ref, watch } from 'vue'
 import { useRoute, RouterView } from 'vue-router'
 import AdminSidebar from './AdminSidebar.vue'
 import AdminTopbar from './AdminTopbar.vue'
+
+defineProps({
+  operatorName: { type: String, default: '' }
+})
 
 defineEmits(['logout'])
 

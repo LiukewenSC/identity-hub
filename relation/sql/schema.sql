@@ -9,9 +9,6 @@ CREATE TABLE IF NOT EXISTS application_plugin_instance (
   application_plugin_instance_key  VARCHAR(255) NOT NULL,
   name                             VARCHAR(128) NOT NULL,
   enabled                          TINYINT      NOT NULL DEFAULT 1,
-  is_default                       TINYINT      NOT NULL DEFAULT 0,
-  default_marker                   TINYINT GENERATED ALWAYS AS
-    (CASE WHEN is_default = 1 THEN 1 ELSE NULL END) STORED,
   application_plugin_attributes    TEXT         NOT NULL,
   system_id                        BIGINT       NULL,
   create_time                      BIGINT       NOT NULL,
@@ -20,7 +17,6 @@ CREATE TABLE IF NOT EXISTS application_plugin_instance (
   UNIQUE KEY uk_application_plugin_instance_id (application_plugin_instance_id),
   UNIQUE KEY uk_application_plugin_plugin_key
     (application_plugin_id, application_plugin_instance_key),
-  UNIQUE KEY uk_application_plugin_default (default_marker),
   KEY idx_application_plugin_instance_system (system_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 

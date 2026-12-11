@@ -89,11 +89,6 @@ final class SamlTestSupport {
                         && application.applicationPluginInstanceKey().equals(key)
                         ? Optional.of(application) : Optional.empty();
             }
-
-            @Override
-            public Optional<ApplicationPluginInstanceView> findDefault() {
-                return Optional.of(application);
-            }
         };
     }
 

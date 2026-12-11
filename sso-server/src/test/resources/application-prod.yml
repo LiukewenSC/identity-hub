@@ -1,0 +1,20 @@
+spring:
+  data:
+    redis:
+      host: ${IDENTITY_HUB_CACHE_REDIS_HOST:localhost}
+      port: ${IDENTITY_HUB_CACHE_REDIS_PORT:6379}
+      password: ${IDENTITY_HUB_CACHE_REDIS_PASSWORD:}
+      ssl:
+        enabled: ${IDENTITY_HUB_CACHE_REDIS_SSL:false}
+      database: 0
+
+identity-hub:
+  cache:
+    provider: redis
+    key-prefix: ih
+    key-hmac-secret: ${IDENTITY_HUB_CACHE_KEY_HMAC_SECRET:}
+
+management:
+  health:
+    redis:
+      enabled: true

@@ -354,7 +354,7 @@
         </span>
       </a>
 
-      <a class="entry" href="/sp/index.html">
+      <a class="entry" href="/frontend/portal/">
         <span class="entry-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                stroke-linecap="round" stroke-linejoin="round">
@@ -362,13 +362,13 @@
             <path d="M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07L13 19.07"/>
           </svg>
         </span>
-        <h2 class="entry-title">SP 登录</h2>
+        <h2 class="entry-title">用户登录</h2>
         <p class="entry-desc">
-          示例 Service Provider，通过 OAuth2 / OIDC 发起单点登录并展示授权结果。
+          用户门户，登录后查看已启用应用列表与个人信息入口。
         </p>
-        <code class="entry-path">/sp/index.html</code>
+        <code class="entry-path">/frontend/portal/</code>
         <span class="entry-cta">
-          进入 SP 应用
+          进入用户门户
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="5" y1="12" x2="19" y2="12"/>
@@ -379,14 +379,14 @@
     </section>
 
     <p class="note">
-      首页本身不校验登录状态或管理令牌。以下说明仅用于本地演示环境。
+      首页本身不校验登录状态。以下说明仅用于本地联调环境。
     </p>
 
     <section class="guide" aria-labelledby="guide-title">
       <div class="guide-head">
         <div>
           <h2 id="guide-title">测试说明</h2>
-          <p>演示账号、管理令牌与 SSO 操作步骤速查。</p>
+          <p>测试账号、两端登录入口与 SSO 操作步骤速查。</p>
         </div>
         <span class="guide-origin" id="current-origin">当前实例</span>
       </div>
@@ -417,7 +417,7 @@
           </table>
           <p>
             在登录页选择 <strong>Password Login</strong> 后使用。
-            管理员后台使用独立的 X-Admin-Token，不是这里的账号密码。
+            管理端与用户门户均使用同一账号密码经 OIDC 登录，登录后定位到当前用户。
           </p>
           <p class="guide-hint">
             OIDC 需要 <code>kw-idp-simple</code> 运行在 9010；邮箱验证码需要配置 SMTP；
@@ -426,49 +426,38 @@
         </article>
 
         <article class="guide-card">
-          <h3>X-Admin-Token 从哪来</h3>
+          <h3>管理端与用户端如何登录</h3>
           <p>
-            管理令牌是启动时配置的静态令牌，不来自登录用户。未配置时
-            <code>/api/admin/**</code> 直接返回 503，管理页无法加载数据。
+            打开 <code>/frontend/admin/</code> 或 <code>/frontend/portal/</code> 后，
+            未登录会自动跳转统一登录页完成 OIDC 登录，成功后回到进入前的页面；
+            管理接口由登录会话保护，不再使用静态令牌。
           </p>
-          <pre><code># 方式一：启动参数
-java -jar sso-server/target/sso-server-0.0.1-SNAPSHOT.jar --login-demo.admin-token=dev-token
-
-# 方式二：环境变量（PowerShell）
-$env:IDENTITY_HUB_ADMIN_TOKEN="dev-token"</code></pre>
-          <p>
-            打开 <code>/frontend/admin/</code> 后输入启动时配置的令牌，本地演示通常为
-            <code>dev-token</code>。令牌只保存在当前浏览器标签页的 sessionStorage 中。
-          </p>
+          <pre><code># 本地启动（唯一入口模块）
+mvn -pl identity-hub-starter -am spring-boot:run</code></pre>
         </article>
 
         <article class="guide-card wide">
           <h3>SSO 怎么用</h3>
           <ol class="steps">
             <li>
-              打开 <a href="/sp/index.html">SP 示例应用</a>，点击
-              <strong>Login with SSO (App A)</strong>。
+              打开 <a href="/frontend/admin/">管理端</a> 或 <a href="/frontend/portal/">用户门户</a>，
+              未登录会自动进入统一登录页。
             </li>
             <li>
-              浏览器先访问 <code>/oauth/authorize</code>，再进入统一登录页；
-              选择 <strong>Password Login</strong>。
+              在登录页选择 <strong>Password Login</strong>，输入
+              <code>admin / admin123</code>（或 <code>user1 / password1</code>）完成登录。
             </li>
             <li>
-              输入 <code>admin / admin123</code>（或 <code>user1 / password1</code>）完成登录。
-              回调到 SP 后会展示 <code>preferred_username</code>、<code>sub</code> 等用户信息。
+              登录成功后会回到进入前的页面，并能看到当前登录用户；
+              顶栏退出只结束当前端会话。
             </li>
             <li>
-              另开一个标签页访问 <code>/sp/index.html</code>（保留当前浏览器的登录会话），
-              点击 <strong>Login with SSO (App B)</strong>：会直接快速回跳，不再要求输入密码，
-              用来验证 SSO 复用。
-            </li>
-            <li>
-              点击 SP 页的 <strong>Logout</strong> 清除登录会话，再重复上述步骤可验证完整登录流程。
+              外部应用仍可通过 <code>/application/oidc/authorize</code> 等授权入口发起单点登录，
+              已有登录会话时会快速回跳，不再要求重复输入密码。
             </li>
           </ol>
           <p class="guide-hint">
-            App A / App B 分别对应种子应用 <code>demo_app</code> / <code>demo_app_b</code>。
-            也可以直接打开 <code>/frontend/login/</code> 单独测试登录页。
+            登录页必须从应用授权进入，直接打开 <code>/frontend/login/</code> 将提示从应用入口进入。
           </p>
         </article>
       </div>

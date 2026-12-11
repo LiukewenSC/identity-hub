@@ -6,16 +6,16 @@ import com.cu.sso.server.application.repository.mybatis.mapper.ApplicationPlugin
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 验证应用插件实例仓储的启用过滤、同插件实例键唯一、默认唯一与硬删除。
+ * 验证应用插件实例仓储的启用过滤、同插件实例键唯一与硬删除；演示种子已删除，夹具行由本测试自建。
  *
  * @author kewen
  * @since 2026-12-09
@@ -57,31 +57,14 @@ class MybatisApplicationPluginInstanceRepositoryTest {
     void enforcesUniqueKeyWithinPluginButAllowsAcrossPlugins() {
         MybatisApplicationPluginInstanceRepository repository = repository();
 
-        repository.insert(instance("app-new", "oauth2", "new_client", false));
+        repository.insert(instance("app-new", "oauth2", "new_client"));
         assertThat(repository.findByApplicationPluginIdAndKey("oauth2", "new_client")).isPresent();
 
-        assertThatThrownBy(() -> repository.insert(instance("app-new-2", "oauth2", "new_client", false)))
+        assertThatThrownBy(() -> repository.insert(instance("app-new-2", "oauth2", "new_client")))
                 .isInstanceOf(DataAccessException.class);
 
-        repository.insert(instance("app-new-oidc", "oidc", "new_client", false));
+        repository.insert(instance("app-new-oidc", "oidc", "new_client"));
         assertThat(repository.findByApplicationPluginIdAndKey("oidc", "new_client")).isPresent();
-    }
-
-    @Test
-    void enforcesAtMostOneDefault() {
-        MybatisApplicationPluginInstanceRepository repository = repository();
-
-        assertThatThrownBy(() -> repository.insert(instance("app-default-2", "oauth2", "default_2", true)))
-                .isInstanceOf(DataAccessException.class);
-
-        repository.clearDefault();
-        assertThat(repository.findDefault()).isEmpty();
-
-        repository.updateDefault("demo-app-b", true);
-        assertThat(repository.findDefault()).isPresent()
-                .get()
-                .extracting(ApplicationPluginInstanceBo::getApplicationPluginInstanceId)
-                .isEqualTo("demo-app-b");
     }
 
     @Test
@@ -114,6 +97,7 @@ class MybatisApplicationPluginInstanceRepositoryTest {
         try {
             Path database = Files.createTempFile(tempDir, "application-plugin-instance", ".db");
             MybatisTestSupport.Context context = MybatisTestSupport.mysql(ApplicationPluginInstanceMapper.class);
+            insertFixtures(context.jdbcClient());
             return new MybatisApplicationPluginInstanceRepository(
                     context.mapper(ApplicationPluginInstanceMapper.class));
         } catch (Exception e) {
@@ -121,14 +105,48 @@ class MybatisApplicationPluginInstanceRepositoryTest {
         }
     }
 
-    private ApplicationPluginInstanceBo instance(String instanceId, String pluginId, String key, boolean isDefault) {
+    /** 清空种子行并插入本测试自建夹具（与已删除的演示种子同形，便于复用原断言）。 */
+    private void insertFixtures(JdbcClient jdbcClient) {
+        jdbcClient.sql("DELETE FROM application_plugin_instance").update();
+        insertRow(jdbcClient, 10001, "demo-app", "oauth2", "demo_app", "Demo SP Application",
+                "{\"clientSecret\":\"demo_secret\",\"redirectUris\":[\"/sp/callback\"],\"scopes\":[\"openid\"]}");
+        insertRow(jdbcClient, 10002, "demo-app-b", "oauth2", "demo_app_b", "Demo SP Application B",
+                "{\"clientSecret\":\"demo_secret_b\",\"redirectUris\":[\"/sp-b/callback\"],\"scopes\":[\"openid\"]}");
+        insertRow(jdbcClient, 10003, "identity-hub-oidc-demo", "oidc", "identity-hub-oidc-demo",
+                "Identity Hub OIDC Sample",
+                "{\"clientSecret\":\"identity-hub-oidc-secret\",\"redirectUris\":[\"http://localhost:8080/login/oauth2/code/identity-hub-oidc\"],\"scopes\":[\"openid\",\"profile\",\"email\"]}");
+        insertRow(jdbcClient, 10004, "identity-hub-oauth2-demo", "oauth2", "identity-hub-oauth2-demo",
+                "Identity Hub OAuth2 Sample",
+                "{\"clientSecret\":\"identity-hub-oauth2-secret\",\"redirectUris\":[\"http://localhost:8080/login/oauth2/code/identity-hub-oauth2\"],\"scopes\":[\"read\"]}");
+        insertRow(jdbcClient, 10005, "identity-hub-saml-demo", "saml", "identity-hub-saml-sp",
+                "Identity Hub SAML Sample", "{}");
+    }
+
+    private void insertRow(JdbcClient jdbcClient, long id, String instanceId, String pluginId,
+                           String key, String name, String attributes) {
+        jdbcClient.sql("""
+                        INSERT INTO application_plugin_instance
+                          (id, application_plugin_instance_id, application_plugin_id,
+                           application_plugin_instance_key, name, enabled,
+                           application_plugin_attributes, create_time, update_time)
+                        VALUES (:id, :instanceId, :pluginId, :key, :name, 1, :attributes, 1700000000000, 1700000000000)
+                        """)
+                .param("id", id)
+                .param("instanceId", instanceId)
+                .param("pluginId", pluginId)
+                .param("key", key)
+                .param("name", name)
+                .param("attributes", attributes)
+                .update();
+    }
+
+    private ApplicationPluginInstanceBo instance(String instanceId, String pluginId, String key) {
         ApplicationPluginInstanceBo instance = new ApplicationPluginInstanceBo();
         instance.setApplicationPluginInstanceId(instanceId);
         instance.setApplicationPluginId(pluginId);
         instance.setApplicationPluginInstanceKey(key);
         instance.setName(instanceId);
         instance.setEnabled(true);
-        instance.setDefault(isDefault);
         instance.setApplicationPluginAttributes("{}");
         return instance;
     }

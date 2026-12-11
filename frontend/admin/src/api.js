@@ -1,18 +1,26 @@
 import axios from 'axios'
 
-const TOKEN_KEY = 'identity_hub_admin_token'
-
-// 管理 API 客户端：统一加 X-Admin-Token，令牌只存 sessionStorage。
+// 管理 API 客户端：会话 Cookie 凭据（withCredentials），写请求统一补 CSRF 双提交参数。
 const http = axios.create({
   baseURL: '/api/admin/v1',
-  timeout: 15000
+  timeout: 15000,
+  withCredentials: true
 })
 
-// 请求拦截器：每次请求都从 sessionStorage 读取最新令牌，避免手动传参。
+// 从 document.cookie 读取 CSRF 令牌（登录页同一机制下发）。
+function csrfToken() {
+  const match = document.cookie.match(/(?:^|;\s*)idaas_csrf_token=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+// 非安全方法补 __csrf_token 查询参数，与后端 CsrfFilter 的双提交校验对齐。
 http.interceptors.request.use((config) => {
-  const token = getToken()
-  if (token) {
-    config.headers['X-Admin-Token'] = token
+  const method = (config.method || 'get').toLowerCase()
+  if (method !== 'get' && method !== 'head' && method !== 'options') {
+    const token = csrfToken()
+    if (token) {
+      config.params = { ...(config.params || {}), __csrf_token: token }
+    }
   }
   return config
 })
@@ -20,7 +28,7 @@ http.interceptors.request.use((config) => {
 let authErrorHandler = null
 
 /**
- * 注册 401/503 的全局处理器，由管理端壳层统一回到令牌门禁或禁用提示。
+ * 注册 401 全局处理器，由管理端壳层统一触发重新登录。
  *
  * @param {(error: Error) => void} handler 处理器
  */
@@ -28,28 +36,37 @@ export function onAuthError(handler) {
   authErrorHandler = handler
 }
 
-// 响应拦截器：401/503 交给壳层统一处理，业务视图只关心各自的错误。
+// 响应拦截器：401 交给壳层统一重新登录，业务视图只关心各自的错误。
 http.interceptors.response.use(
   (response) => response,
   (error) => {
-    const status = error?.response?.status
-    if ((status === 401 || status === 503) && authErrorHandler) {
+    if (error?.response?.status === 401 && authErrorHandler) {
       authErrorHandler(error)
     }
     return Promise.reject(error)
   }
 )
 
-export function getToken() {
-  return sessionStorage.getItem(TOKEN_KEY) || ''
+// ── 登录会话 ─────────────────────────────────────────────────────
+
+/** 初始化 CSRF Cookie（门户入口端点下发），失败不阻断已登录会话的只读操作。 */
+export function initCsrf() {
+  return http.get('/api/bff/v2.0/public/portal/user/index', { baseURL: '' })
 }
 
-export function setToken(token) {
-  sessionStorage.setItem(TOKEN_KEY, token)
+/** 查询当前登录人；无会话返回 401。 */
+export function getMe() {
+  return http.get('/auth/me')
 }
 
-export function clearToken() {
-  sessionStorage.removeItem(TOKEN_KEY)
+/** 以授权码换取管理端会话。 */
+export function exchangeCode(payload) {
+  return http.post('/auth/exchange', payload)
+}
+
+/** 登出管理端会话。 */
+export function logoutAdmin() {
+  return http.post('/auth/logout')
 }
 
 // ── 插件目录与认证源 CRUD ─────────────────────────────────────────
@@ -106,10 +123,6 @@ export function updateApplicationPluginInstance(instanceId, payload) {
 
 export function setApplicationPluginInstanceEnabled(instanceId, enabled) {
   return http.patch(`/application-plugin-instances/${encodeURIComponent(instanceId)}/enabled`, { enabled })
-}
-
-export function setApplicationPluginInstanceDefault(instanceId, defaultApplication) {
-  return http.patch(`/application-plugin-instances/${encodeURIComponent(instanceId)}/default`, { defaultApplication })
 }
 
 export function deleteApplicationPluginInstance(instanceId) {

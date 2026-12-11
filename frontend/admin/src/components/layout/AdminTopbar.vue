@@ -27,7 +27,7 @@
     </div>
 
     <div class="admin-topbar-right">
-      <span class="admin-topbar-status">令牌有效</span>
+      <span v-if="operatorName" class="admin-topbar-status">{{ operatorName }}</span>
       <el-button text @click="$emit('logout')">
         <el-icon><SwitchButton /></el-icon>
         <span>退出</span>
@@ -42,7 +42,8 @@ import { useRoute } from 'vue-router'
 import { Expand, Fold, Menu, SwitchButton } from '@element-plus/icons-vue'
 
 defineProps({
-  collapsed: { type: Boolean, default: false }
+  collapsed: { type: Boolean, default: false },
+  operatorName: { type: String, default: '' }
 })
 
 defineEmits(['toggle-collapse', 'toggle-mobile', 'logout'])

@@ -51,7 +51,7 @@ curl "http://localhost:9010/saml/metadata?id=<applicationId>"
 
 日常修改优先使用管理端：
 
-1. 设置 `IDENTITY_HUB_ADMIN_TOKEN` 后启动 identity-hub。
+1. 启动 identity-hub 后通过管理端登录（种子账号 `admin/admin123`）。
 2. 打开 `/frontend/admin/`，选择 `saml` 实例点击“修改”。
 3. 按 SAML schema 修改 IdP EntityID、SSO URL、SP EntityID、ACS URL、签名证书、NameID 格式或展示名属性并保存。
 

@@ -24,9 +24,6 @@ public interface ApplicationPluginInstanceRepository {
     Optional<ApplicationPluginInstanceBo> findByApplicationPluginIdAndKey(String applicationPluginId,
                                                                         String applicationPluginInstanceKey);
 
-    /** 公开授权：返回启用中的默认应用。 */
-    Optional<ApplicationPluginInstanceBo> findDefault();
-
     /** 实例业务标识是否已存在。 */
     boolean existsByApplicationPluginInstanceId(String applicationPluginInstanceId);
 
@@ -47,12 +44,6 @@ public interface ApplicationPluginInstanceRepository {
 
     /** 更新或清除权限系统绑定。 */
     void updateSystemId(String applicationPluginInstanceId, Long systemId);
-
-    /** 清除当前默认标记。 */
-    void clearDefault();
-
-    /** 设置或清除指定实例的默认标记。 */
-    void updateDefault(String applicationPluginInstanceId, boolean defaultApplication);
 
     /** 硬删除实例。 */
     void deleteByInstanceId(String applicationPluginInstanceId);

@@ -78,7 +78,7 @@ import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AuthenticationPluginInstanceList from '../components/AuthenticationPluginInstanceList.vue'
 import {
-  initPortal, getLoginData, initLoginState, querySteps,
+  initPortal, querySteps,
   listFirstAuthns, beginFirstAuth, fetchResult
 } from '../api/login.js'
 import { saveLoginStateId, getLoginStateId, clearLoginStateId, saveAuthTraceId, clearAuthTraceId } from '../utils/storage.js'
@@ -110,16 +110,9 @@ async function bootstrap() {
     loadingText.value = 'Getting CSRF token…'
     await initPortal().catch(() => { /* 非致命：Cookie 可能已存在 */ })
 
-    // 2. 获取默认应用展示名称
-    loadingText.value = 'Loading configuration…'
-    const loginDataRes = await getLoginData().catch(() => null)
-    if (loginDataRes?.data?.data?.applicationName) {
-      appName.value = loginDataRes.data.data.applicationName
-    }
-
-    // 3. 解析 loginStateId：URL 参数 > sessionStorage > 新建登录态
+    // 2. 解析 loginStateId：只能来自应用授权跳转（URL 参数）或本标签页已保存的登录态；
+    // 无授权上下文直接打开登录页时拒绝，不创建登录态、不回退默认应用。
     const urlLoginStateId = route.query.loginStateId
-    const urlSpCode = route.query.sp_code
     const storedId = getLoginStateId()
 
     if (urlLoginStateId) {
@@ -128,18 +121,8 @@ async function bootstrap() {
     } else if (storedId) {
       loginStateId.value = storedId
     } else {
-      // 新建登录态
-      loadingText.value = 'Creating login session…'
-      const initRes = await initLoginState(urlSpCode || undefined)
-      const data = initRes.data?.data || initRes.data
-      loginStateId.value = data.loginStateId
-      saveLoginStateId(data.loginStateId)
-
-      // 使用初始化响应中的 stage
-      if (data.currentSteps) {
-        stage.value = data.currentSteps.stage
-        appName.value = data.currentSteps.applicationName || appName.value
-      }
+      fatalError.value = '请从应用入口进入登录：登录必须由应用发起授权后再进入本页。'
+      return
     }
 
     // 4. 尚未取得 stage 时查询当前步骤
@@ -261,9 +244,7 @@ async function doFetchResult() {
 
 // ── 重试 ────────────────────────────────────────────────────────
 function retryInit() {
-  clearLoginStateId()
-  fatalError.value = ''
-  stage.value = ''
-  bootstrap()
+  // 无授权上下文时刷新也只会重复提示；带 loginStateId 的会话失效时刷新重新走查询。
+  window.location.reload()
 }
 </script>

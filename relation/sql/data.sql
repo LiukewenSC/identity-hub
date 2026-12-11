@@ -1,59 +1,28 @@
 -- identity-hub 初始化种子：MySQL 8，固定 ID 使用 10000-99999 保留区段。
 -- 每组种子由 seed_state 守卫，删除种子实例后重启不会复活。
 
--- 应用插件实例种子
+-- 应用插件实例种子：仅管理端与用户端两个内部系统 OIDC 应用。演示应用种子已删除，编号 10001/10002 由系统应用占用。
 INSERT IGNORE INTO application_plugin_instance
   (id, application_plugin_instance_id, application_plugin_id, application_plugin_instance_key,
-   name, enabled, is_default, application_plugin_attributes, create_time, update_time)
-SELECT 10001, 'demo-app', 'oauth2', 'demo_app', 'Demo SP Application', 1, 1,
-  '{"clientSecret":"demo_secret","redirectUris":["/sp/callback"],"scopes":["openid"]}',
+   name, enabled, application_plugin_attributes, create_time, update_time)
+SELECT 10001, 'identity-hub-admin', 'oidc', 'identity-hub-admin',
+  '管理端', 1,
+  '{"clientSecret":"identity-hub-admin-secret","redirectUris":["/frontend/admin/#/oidc/callback","http://localhost:5174/frontend/admin/#/oidc/callback"],"scopes":["openid","profile","email"]}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
-WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-v1');
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'internal-applications-v1');
 
 INSERT IGNORE INTO application_plugin_instance
   (id, application_plugin_instance_id, application_plugin_id, application_plugin_instance_key,
-   name, enabled, is_default, application_plugin_attributes, create_time, update_time)
-SELECT 10002, 'demo-app-b', 'oauth2', 'demo_app_b', 'Demo SP Application B', 1, 0,
-  '{"clientSecret":"demo_secret_b","redirectUris":["/sp-b/callback"],"scopes":["openid"]}',
+   name, enabled, application_plugin_attributes, create_time, update_time)
+SELECT 10002, 'identity-hub-portal', 'oidc', 'identity-hub-portal',
+  '用户端', 1,
+  '{"clientSecret":"identity-hub-portal-secret","redirectUris":["/frontend/portal/#/oidc/callback","http://localhost:5175/frontend/portal/#/oidc/callback"],"scopes":["openid","profile","email"]}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
-WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-v1');
-
-INSERT IGNORE INTO application_plugin_instance
-  (id, application_plugin_instance_id, application_plugin_id, application_plugin_instance_key,
-   name, enabled, is_default, application_plugin_attributes, create_time, update_time)
-SELECT 10003, 'identity-hub-oidc-demo', 'oidc', 'identity-hub-oidc-demo',
-  'Identity Hub OIDC Sample', 1, 0,
-  '{"clientSecret":"identity-hub-oidc-secret","redirectUris":["http://localhost:8080/login/oauth2/code/identity-hub-oidc"],"scopes":["openid","profile","email"]}',
-  UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
-WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-v1');
-
-INSERT IGNORE INTO application_plugin_instance
-  (id, application_plugin_instance_id, application_plugin_id, application_plugin_instance_key,
-   name, enabled, is_default, application_plugin_attributes, create_time, update_time)
-SELECT 10004, 'identity-hub-oauth2-demo', 'oauth2', 'identity-hub-oauth2-demo',
-  'Identity Hub OAuth2 Sample', 1, 0,
-  '{"clientSecret":"identity-hub-oauth2-secret","redirectUris":["http://localhost:8080/login/oauth2/code/identity-hub-oauth2"],"scopes":["read"]}',
-  UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
-WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-v1');
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'internal-applications-v1');
 
 INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
-SELECT 90001, 'application-plugin-instances-v1', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
-WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-v1');
-
--- SAML 应用种子
-INSERT IGNORE INTO application_plugin_instance
-  (id, application_plugin_instance_id, application_plugin_id, application_plugin_instance_key,
-   name, enabled, is_default, application_plugin_attributes, create_time, update_time)
-SELECT 10005, 'identity-hub-saml-demo', 'saml', 'identity-hub-saml-sp',
-  'Identity Hub SAML Sample', 1, 0,
-  '{"acsUrl":"http://localhost:8080/login/saml2/sso/identity-hub-saml","nameIdFormat":"urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified","nameIdAttribute":"username"}',
-  UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
-WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-saml-v1');
-
-INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
-SELECT 90002, 'application-plugin-instances-saml-v1', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
-WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'application-plugin-instances-saml-v1');
-
+SELECT 90006, 'internal-applications-v1', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'internal-applications-v1');
 -- 认证源实例种子
 INSERT IGNORE INTO authentication_plugin_instance
   (id, authentication_plugin_instance_id, authentication_plugin_id, name, security_level,

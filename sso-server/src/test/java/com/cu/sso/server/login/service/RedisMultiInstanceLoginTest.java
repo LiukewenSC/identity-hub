@@ -45,6 +45,12 @@ class RedisMultiInstanceLoginTest {
 
     private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
 
+    @org.junit.jupiter.api.BeforeAll
+    static void insertFixtureApplication() {
+        TestLoginStates.insertFixtureApplication(
+                org.springframework.jdbc.core.simple.JdbcClient.create(SCHEMA.dataSource()));
+    }
+
     @AfterAll
     static void dropSchema() {
         SCHEMA.close();
@@ -71,7 +77,7 @@ class RedisMultiInstanceLoginTest {
             AuthTraceStore traceStoreA = first.getBean(AuthTraceStore.class);
 
             MockHttpServletResponse initResponse = new MockHttpServletResponse();
-            LoginInitResult init = loginA.initLoginState(null,
+            LoginInitResult init = loginA.initLoginState(TestLoginStates.fixtureApplication(), TestLoginStates.fixtureAuthorizeRequest(),
                     new MockHttpServletRequest(), initResponse);
             LoginStateContext context = TestLoginStates.context(stateStoreA, init.getLoginStateId());
             loginA.listFirstAuthns(context);

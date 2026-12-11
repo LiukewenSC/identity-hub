@@ -14,7 +14,7 @@ import java.util.Optional;
 
 /**
  * 应用插件实例仓储的 MyBatis-Plus 实现：实体与领域模型在本类转换，
- * 更新只写调用方指定的列，避免覆盖身份字段和默认标记。
+ * 更新只写调用方指定的列，避免覆盖身份字段。
  *
  * @author kewen
  * @since 2026-12-09
@@ -60,16 +60,6 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginId, applicationPluginId)
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceKey, applicationPluginInstanceKey)
                 .eq(ApplicationPluginInstanceEntity::isEnabled, true));
-    }
-
-    @Override
-    public Optional<ApplicationPluginInstanceBo> findDefault() {
-        return findOne(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
-                .eq(ApplicationPluginInstanceEntity::isDefaultApplication, true)
-                .eq(ApplicationPluginInstanceEntity::isEnabled, true)
-                .orderByAsc(ApplicationPluginInstanceEntity::getName)
-                .orderByAsc(ApplicationPluginInstanceEntity::getId)
-                .last("LIMIT 1"));
     }
 
     @Override
@@ -131,22 +121,6 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
     }
 
     @Override
-    public void clearDefault() {
-        mapper.update(null, Wrappers.<ApplicationPluginInstanceEntity>lambdaUpdate()
-                .eq(ApplicationPluginInstanceEntity::isDefaultApplication, true)
-                .set(ApplicationPluginInstanceEntity::isDefaultApplication, false)
-                .set(ApplicationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
-    }
-
-    @Override
-    public void updateDefault(String applicationPluginInstanceId, boolean defaultApplication) {
-        mapper.update(null, Wrappers.<ApplicationPluginInstanceEntity>lambdaUpdate()
-                .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
-                .set(ApplicationPluginInstanceEntity::isDefaultApplication, defaultApplication)
-                .set(ApplicationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
-    }
-
-    @Override
     public void deleteByInstanceId(String applicationPluginInstanceId) {
         mapper.delete(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId));
@@ -164,7 +138,6 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
         instance.setApplicationPluginInstanceKey(entity.getApplicationPluginInstanceKey());
         instance.setName(entity.getName());
         instance.setEnabled(entity.isEnabled());
-        instance.setDefault(entity.isDefaultApplication());
         instance.setApplicationPluginAttributes(entity.getApplicationPluginAttributes());
         instance.setSystemId(entity.getSystemId());
         return instance;
@@ -178,7 +151,6 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
         entity.setApplicationPluginInstanceKey(instance.getApplicationPluginInstanceKey());
         entity.setName(instance.getName());
         entity.setEnabled(instance.isEnabled());
-        entity.setDefaultApplication(instance.isDefault());
         entity.setApplicationPluginAttributes(instance.getApplicationPluginAttributes());
         entity.setSystemId(instance.getSystemId());
         return entity;

@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 import { resolve } from 'node:path'
 
-// 管理页独立入口：root 指向 frontend/admin，构建产物单独输出到 static/frontend/admin。
+// 管理页独立入口：root 指向 frontend/admin，构建产物输出到 admin-web 模块的 static/frontend/admin。
 // 这样登录页的 base、构建产物和回调地址都不受影响。
 const frontendRoot = fileURLToPath(new URL('.', import.meta.url))
 
@@ -18,7 +18,7 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: resolve(frontendRoot, '../sso-server/src/main/resources/static/frontend/admin'),
+    outDir: resolve(frontendRoot, '../admin-web/src/main/resources/static/frontend/admin'),
     emptyOutDir: true
   }
 })

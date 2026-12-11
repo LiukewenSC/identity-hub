@@ -2,7 +2,7 @@
   <div>
     <AdminPageHeader
       title="应用实例"
-      description="管理 OAuth2、OIDC 和 SAML 应用接入实例，以及默认应用配置。"
+      description="管理 OAuth2、OIDC 和 SAML 应用接入实例。"
     >
       <template #actions>
         <el-button :loading="loading" @click="loadAll">
@@ -33,7 +33,6 @@
               <span class="admin-primary-text">{{ row.name }}</span>
               <span class="admin-secondary-text">{{ row.applicationPluginInstanceId }}</span>
               <div class="admin-inline-tags">
-                <el-tag v-if="row.defaultApplication" type="primary" size="small" round>默认</el-tag>
                 <el-tag :type="row.enabled ? 'success' : 'info'" size="small" round>
                   {{ row.enabled ? '启用' : '禁用' }}
                 </el-tag>
@@ -64,14 +63,6 @@
               <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
               <el-button link size="small" @click="toggle(row)">
                 {{ row.enabled ? '禁用' : '启用' }}
-              </el-button>
-              <el-button
-                v-if="row.enabled && !row.defaultApplication"
-                link
-                size="small"
-                @click="setDefault(row)"
-              >
-                设为默认
               </el-button>
               <el-button link type="danger" size="small" @click="remove(row)">删除</el-button>
             </div>
@@ -123,7 +114,6 @@ import {
   getApplicationPluginInstance,
   listApplicationPluginInstances,
   listApplicationPlugins,
-  setApplicationPluginInstanceDefault,
   setApplicationPluginInstanceEnabled,
   updateApplicationPluginInstance
 } from '../api.js'
@@ -215,17 +205,6 @@ async function save(payload) {
 }
 
 async function toggle(instance) {
-  if (instance.enabled && instance.defaultApplication) {
-    try {
-      await ElMessageBox.confirm(
-        `“${instance.name}”是当前默认应用。禁用后直接打开登录页会失败，确定继续？`,
-        '禁用默认应用',
-        { type: 'warning', confirmButtonText: '继续禁用', cancelButtonText: '取消' }
-      )
-    } catch {
-      return
-    }
-  }
   try {
     await setApplicationPluginInstanceEnabled(instance.applicationPluginInstanceId, !instance.enabled)
     ElMessage.success(instance.enabled ? '应用已禁用' : '应用已启用')
@@ -237,34 +216,10 @@ async function toggle(instance) {
   }
 }
 
-async function setDefault(instance) {
-  try {
-    await ElMessageBox.confirm(
-      `将“${instance.name}”设为默认应用？原默认应用会被取消。`,
-      '设为默认应用',
-      { type: 'warning', confirmButtonText: '设为默认', cancelButtonText: '取消' }
-    )
-  } catch {
-    return
-  }
-  try {
-    await setApplicationPluginInstanceDefault(instance.applicationPluginInstanceId, true)
-    ElMessage.success('默认应用已更新')
-    await loadAll()
-  } catch (requestError) {
-    if (!isAuthError(requestError)) {
-      ElMessage.error(errorMessage(requestError))
-    }
-  }
-}
-
 async function remove(instance) {
-  const suffix = instance.defaultApplication
-    ? ' 它是当前默认应用，删除后直接打开登录页会失败。'
-    : ''
   try {
     await ElMessageBox.confirm(
-      `删除应用“${instance.name}”？该操作不可恢复。${suffix}`,
+      `删除应用“${instance.name}”？该操作不可恢复。`,
       '删除应用',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     )

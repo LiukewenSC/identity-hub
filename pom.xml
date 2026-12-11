@@ -46,6 +46,9 @@
         <module>authentication-plugin-sms-code</module>
         <module>authentication-notification-bridge</module>
         <module>sso-server</module>
+        <module>admin-web</module>
+        <module>portal-web</module>
+        <module>identity-hub-starter</module>
     </modules>
 
     <build>
