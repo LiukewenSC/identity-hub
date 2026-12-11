@@ -92,21 +92,6 @@
 - **THEN** 普通 API 响应 MUST NOT 回显该消息
 - **AND** 日志 MUST 只记录归一化错误码与定位信息
 
-### Requirement: 过滤器失败必须使用同一响应结构
-
-系统 SHALL 让管理令牌、CSRF 等过滤器失败使用与控制器一致的 `ApiResult` 结构。过滤器 MUST NOT 手写 JSON 字符串；其失败 MUST 经过与普通 API 相同的异常分类与响应生成路径。
-
-#### Scenario: 管理令牌缺失
-
-- **WHEN** 请求 `/api/admin/**` 缺少或携带错误的管理令牌
-- **THEN** 系统 MUST 返回 HTTP 401 与 `ApiResult{success:false,code:"INVALID_ADMIN_TOKEN",requestId}`
-- **AND** 响应 MUST NOT 包含令牌内容
-
-#### Scenario: CSRF 校验失败
-
-- **WHEN** 非安全方法请求未携带匹配的 CSRF 令牌
-- **THEN** 系统 MUST 返回 HTTP 403 与 `ApiResult{success:false,code:"INVALID_CSRF_TOKEN",requestId}`
-
 ### Requirement: 日志必须按失败分类记录
 
 系统 SHALL 按失败分类记录日志：认证、业务与校验失败记录警告且不打印堆栈；系统、数据库与缓存故障记录错误并保留堆栈。日志 MUST NOT 包含密码、令牌、验证码、密钥、收件人明文或协议材料。
@@ -138,3 +123,17 @@
 - **WHEN** 外部 IdP 回调认证失败
 - **THEN** 系统 MUST 保持既有前端回调重定向格式与错误码参数
 - **AND** MUST NOT 返回包含堆栈或协议材料的 JSON
+
+### Requirement: 管理会话与 CSRF 过滤器失败必须使用统一响应结构
+
+系统 SHALL 让管理登录会话、CSRF 等过滤器失败使用与控制器一致的 `ApiResult` 结构。过滤器 MUST NOT 手写 JSON 字符串；其失败 MUST 经过与普通 API 相同的异常分类与响应生成路径。
+
+#### Scenario: 管理会话缺失
+
+- **WHEN** 请求 `/api/admin/**` 缺少登录会话或会话已失效
+- **THEN** 系统 MUST 返回 HTTP 401 与 `ApiResult{success:false,code:"ADMIN_SESSION_REQUIRED",requestId}`
+
+#### Scenario: CSRF 校验失败
+
+- **WHEN** 非安全方法请求未携带匹配的 CSRF 令牌
+- **THEN** 系统 MUST 返回 HTTP 403 与 `ApiResult{success:false,code:"INVALID_CSRF_TOKEN",requestId}`

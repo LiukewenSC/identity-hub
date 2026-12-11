@@ -423,31 +423,6 @@
 - **WHEN** 菜单关联的功能被禁用
 - **THEN** 该菜单 MUST NOT 可见
 
-### Requirement: 权限系统管理接口必须受管理面保护
-
-所有 `/api/admin/v1/permission-systems/**` 请求 MUST 携带配置的 `X-Admin-Token`。缺失或错误令牌 MUST 返回 401；未配置令牌 MUST 返回 503；公开认证与应用授权接口 MUST NOT 受影响；响应 MUST NOT 返回敏感配置。
-
-#### Scenario: 缺失令牌
-
-- **WHEN** 请求权限系统管理接口未携带令牌
-- **THEN** 系统 MUST 返回 401
-- **AND** MUST NOT 返回授权数据
-
-#### Scenario: 错误令牌
-
-- **WHEN** 请求携带错误令牌
-- **THEN** 系统 MUST 返回 401
-
-#### Scenario: 未配置令牌
-
-- **WHEN** 服务端未配置管理令牌并收到权限系统管理请求
-- **THEN** 系统 MUST 返回 503
-
-#### Scenario: 公开接口不受影响
-
-- **WHEN** 管理令牌缺失或错误
-- **THEN** 公开认证与应用授权接口 MUST 保持可用
-
 ### Requirement: 权限系统删除和禁用必须检查引用
 
 删除权限系统前 MUST 检查应用绑定、角色、功能、授权和菜单；存在引用时 MUST 拒绝删除。内置系统 MUST NOT 删除或禁用；禁用权限系统 MUST 使其下应用业务权限失败关闭。
@@ -497,3 +472,23 @@
 - **WHEN** 管理员预览已归档用户
 - **THEN** 结果 MUST 为空
 - **AND** 菜单树 MUST 不包含需要授权的节点
+
+### Requirement: 权限系统管理接口必须受登录会话保护
+
+所有 `/api/admin/v1/permission-systems/**` 请求 MUST 携带有效的管理端登录会话。无会话或会话失效 MUST 返回 401 且 MUST NOT 返回任何授权数据；公开认证与应用授权接口 MUST NOT 受影响；响应 MUST NOT 返回敏感配置。本期只校验登录会话存在，不做功能级授权判定。
+
+#### Scenario: 已登录访问
+
+- **WHEN** 请求携带有效的管理端登录会话
+- **THEN** 系统 MUST 允许请求进入权限系统管理接口
+
+#### Scenario: 会话缺失或失效
+
+- **WHEN** 请求权限系统管理接口未携带会话或会话已失效
+- **THEN** 系统 MUST 返回 401
+- **AND** MUST NOT 返回授权数据
+
+#### Scenario: 公开接口不受影响
+
+- **WHEN** 请求未携带管理端会话
+- **THEN** 公开认证与应用授权接口 MUST 保持可用

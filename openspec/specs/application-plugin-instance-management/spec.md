@@ -6,24 +6,6 @@
 
 ## Requirements
 
-### Requirement: 管理接口必须受静态令牌保护
-
-系统 SHALL 要求所有 `/api/admin/**` 请求携带配置的 `X-Admin-Token`。令牌 MUST 从服务端配置或环境变量读取，MUST NOT 出现在前端构建产物、响应体或日志中。未配置令牌时，管理接口 MUST 整体禁用且不得影响公开授权接口。
-
-#### Scenario: 缺失或错误的管理令牌
-- **WHEN** 请求 `/api/admin/v1/application-plugin-instances` 未携带或携带错误的 `X-Admin-Token`
-- **THEN** 系统 MUST 返回 401
-- **AND** MUST NOT 返回任何应用实例或插件配置数据
-
-#### Scenario: 未配置管理令牌
-- **WHEN** 服务端未配置管理令牌并收到管理请求
-- **THEN** 系统 MUST 返回 503
-- **AND** 公开授权接口 MUST 保持可用
-
-#### Scenario: 公开接口不受影响
-- **WHEN** 管理令牌缺失或错误
-- **THEN** `/application/{applicationPluginId}/authorize` 等公开接口 MUST NOT 被禁用
-
 ### Requirement: 管理面必须暴露已加载应用插件的配置目录
 
 系统 SHALL 返回当前进程已加载的应用插件及其配置 schema。每个插件项 MUST 包含插件标识、展示名称、schema 状态和 schema 内容。schema 缺失或非法时，系统 MUST 保留该插件但标记其配置描述不可用，MUST NOT 让公开授权启动失败。
@@ -41,50 +23,18 @@
 
 ### Requirement: 应用实例列表必须包含禁用实例且不泄露配置
 
-系统 SHALL 在管理列表中返回全部应用实例，包括已禁用实例，并按名称和实例标识稳定排序。列表项 MUST 包含实例标识、插件标识、实例键、名称、插件展示名称、插件是否可用、启用状态和默认标记。列表 MUST NOT 返回插件私有配置值、密钥或原始 `application_plugin_attributes`。
+系统 SHALL 在管理列表中返回全部应用实例，包括已禁用实例，并按名称和实例标识稳定排序。列表项 MUST 包含实例标识、插件标识、实例键、名称、插件展示名称、插件是否可用和启用状态。列表 MUST NOT 返回插件私有配置值、密钥或原始 `application_plugin_attributes`。
 
 #### Scenario: 禁用实例出现在管理列表
+
 - **WHEN** 一个应用实例被禁用后管理员请求列表
 - **THEN** 该实例 MUST 仍然出现
 - **AND** 其启用状态 MUST 显示为禁用
 
 #### Scenario: 列表不返回配置值
+
 - **WHEN** 管理员请求应用实例列表
 - **THEN** 响应 MUST NOT 包含 `configValues`、`secretStates`、`application_plugin_attributes` 或任何密钥值
-
-### Requirement: 创建应用实例必须校验宿主字段和插件 schema
-
-系统 SHALL 在创建应用实例时校验实例标识、插件标识、实例键、名称、启用状态、默认标记和插件配置值。实例标识 MUST 全局唯一且符合 URL 安全格式；实例 UUID MUST 由服务端生成。插件标识 MUST 对应当前已加载插件。实例键 MUST 非空白、长度不超过 255，且在同一插件下唯一。插件配置值 MUST 按该插件的 schema 校验；未知字段、类型错误和缺少必填字段 MUST 被拒绝。创建为默认应用的实例 MUST 同时处于启用状态。
-
-#### Scenario: 创建合法 OAuth2 应用实例
-- **WHEN** 管理员提交唯一实例标识、实例键、名称和符合 schema 的插件配置
-- **THEN** 系统 MUST 创建实例并返回字段级详情
-- **AND** 实例键 MUST 作为宿主字段返回，而不是出现在插件配置值中
-
-#### Scenario: 实例标识重复
-- **WHEN** 创建请求使用已存在的实例标识
-- **THEN** 系统 MUST 拒绝创建
-- **AND** MUST NOT 改变已有实例
-
-#### Scenario: 同一插件内实例键重复
-- **WHEN** 创建请求使用同一插件下已存在的实例键
-- **THEN** 系统 MUST 拒绝创建
-- **AND** MUST NOT 写入新实例
-
-#### Scenario: 不同插件复用相同实例键
-- **WHEN** 两个不同插件分别使用相同的实例键
-- **THEN** 系统 MUST 允许创建
-- **AND** 两者 MUST 能按插件标识独立解析
-
-#### Scenario: 插件配置不符合 schema
-- **WHEN** 创建请求包含未知配置字段、类型错误或缺少必填字段
-- **THEN** 系统 MUST 拒绝创建
-- **AND** 错误消息 MUST 只包含字段键和错误类型，不包含提交值
-
-#### Scenario: 默认实例必须启用
-- **WHEN** 创建请求把停用实例标记为默认应用
-- **THEN** 系统 MUST 拒绝创建
-- **AND** MUST NOT 清除现有默认应用
 
 ### Requirement: 应用实例详情必须返回字段级配置视图
 
@@ -163,38 +113,27 @@
 - **WHEN** 应用实例被重新启用
 - **THEN** 客户端 MUST 能再次使用其实例键发起授权
 
-### Requirement: 默认应用必须通过独立操作设置且最多一个
-
-系统 SHALL 通过独立操作设置或清除默认应用。设置为默认时，系统 MUST 清除原默认标记并只保留一个默认实例；设置默认 MUST 要求实例已启用。清除默认、禁用默认实例或删除默认实例可以发生，但直接登录随后 MUST 明确失败。
-
-#### Scenario: 切换默认应用
-- **WHEN** 管理员把另一个已启用实例设为默认
-- **THEN** 系统 MUST 清除旧默认标记
-- **AND** 后续直接登录 MUST 使用新默认应用
-
-#### Scenario: 拒绝把停用实例设为默认
-- **WHEN** 管理员尝试把已停用实例设为默认
-- **THEN** 系统 MUST 拒绝该操作
-- **AND** 原默认应用 MUST 保持不变
-
-#### Scenario: 删除默认应用后直接登录失败
-- **WHEN** 管理员删除当前默认应用后用户直接打开登录页
-- **THEN** 系统 MUST 返回明确的默认应用不可用错误
-- **AND** MUST NOT 静默选择其他应用
-
 ### Requirement: 删除应用实例必须是永久删除
 
-系统 SHALL 在删除应用实例时永久移除实例记录。删除后，实例 MUST 不出现在管理列表或公开解析中，MUST NOT 再被用于发起授权或完成回调。删除种子实例后，后续启动 MUST NOT 因种子脚本重新插入该实例。
+系统 SHALL 在删除应用实例时永久移除实例记录。删除后，实例 MUST 不出现在管理列表或公开解析中，MUST NOT 再被用于发起授权或完成回调。删除种子实例后，后续启动 MUST NOT 因种子脚本重新插入该实例。内部系统应用实例（管理端、用户端）MUST NOT 被删除，删除请求 MUST 被拒绝。
 
 #### Scenario: 删除后不再可用
+
 - **WHEN** 管理员删除一个应用实例
 - **THEN** 管理列表和公开解析 MUST 不再返回该实例
 - **AND** 使用其实例键发起授权 MUST 失败
 
 #### Scenario: 删除种子实例后重启
+
 - **WHEN** 管理员删除一个由种子创建的应用实例并重启服务
 - **THEN** 该实例 MUST NOT 被种子脚本重新插入
 - **AND** 其他种子实例 MUST 保持原状
+
+#### Scenario: 删除内部系统应用被拒绝
+
+- **WHEN** 管理员试图删除用户端系统应用实例
+- **THEN** 系统 MUST 拒绝该操作
+- **AND** 该实例 MUST 保持存在且启用
 
 ### Requirement: 管理面必须按插件 schema 渲染配置表单
 
@@ -294,3 +233,57 @@
 
 - **WHEN** 管理员修改应用实例的 `systemId`
 - **THEN** 实例标识、插件标识和实例键 MUST 保持不变
+
+### Requirement: 管理接口必须受登录会话保护
+
+系统 SHALL 要求所有 `/api/admin/**` 请求携带有效的管理端登录会话。无会话或会话失效 MUST 返回 401 并拒绝请求，响应 MUST NOT 返回任何应用实例或插件配置数据。公开授权接口 MUST NOT 受管理会话要求影响。管理接口 MUST NOT 再接受静态令牌作为准入凭据。
+
+#### Scenario: 已登录访问
+
+- **WHEN** 请求携带有效的管理端登录会话
+- **THEN** 系统 MUST 允许请求进入管理接口
+
+#### Scenario: 会话缺失或失效
+
+- **WHEN** 请求 `/api/admin/v1/application-plugin-instances` 未携带或携带已失效的管理端会话
+- **THEN** 系统 MUST 返回 401
+- **AND** MUST NOT 返回任何应用实例或插件配置数据
+
+#### Scenario: 公开接口不受影响
+
+- **WHEN** 请求未携带管理端会话
+- **THEN** `/application/{applicationPluginId}/authorize` 等公开接口 MUST NOT 被禁用
+
+### Requirement: 创建应用实例的宿主字段与插件 schema 校验
+
+系统 SHALL 在创建应用实例时校验实例标识、插件标识、实例键、名称、启用状态和插件配置值。实例标识 MUST 全局唯一且符合 URL 安全格式；实例 UUID MUST 由服务端生成。插件标识 MUST 对应当前已加载插件。实例键 MUST 非空白、长度不超过 255，且在同一插件下唯一。插件配置值 MUST 按该插件的 schema 校验；未知字段、类型错误和缺少必填字段 MUST 被拒绝。
+
+#### Scenario: 创建合法 OAuth2 应用实例
+
+- **WHEN** 管理员提交唯一实例标识、实例键、名称和符合 schema 的插件配置
+- **THEN** 系统 MUST 创建实例并返回字段级详情
+- **AND** 实例键 MUST 作为宿主字段返回，而不是出现在插件配置值中
+
+#### Scenario: 实例标识重复
+
+- **WHEN** 创建请求使用已存在的实例标识
+- **THEN** 系统 MUST 拒绝创建
+- **AND** MUST NOT 改变已有实例
+
+#### Scenario: 同一插件内实例键重复
+
+- **WHEN** 创建请求使用同一插件下已存在的实例键
+- **THEN** 系统 MUST 拒绝创建
+- **AND** MUST NOT 写入新实例
+
+#### Scenario: 不同插件复用相同实例键
+
+- **WHEN** 两个不同插件分别使用相同的实例键
+- **THEN** 系统 MUST 允许创建
+- **AND** 两者 MUST 能按插件标识独立解析
+
+#### Scenario: 插件配置不符合 schema
+
+- **WHEN** 创建请求包含未知配置字段、类型错误或缺少必填字段
+- **THEN** 系统 MUST 拒绝创建
+- **AND** 错误消息 MUST 只包含字段键和错误类型，不包含提交值

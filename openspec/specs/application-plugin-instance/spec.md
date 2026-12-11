@@ -8,7 +8,7 @@
 
 ### Requirement: 应用必须是应用插件实例
 
-系统 SHALL 将每个应用注册为某个应用插件下的 `application_plugin_instance`。实例 MUST 包含稳定的 `applicationPluginInstanceId`、`applicationPluginInstanceKey`、`applicationPluginId`、名称、插件私有属性、启用状态与默认标记。`applicationPluginInstanceId` MUST 全局唯一；`applicationPluginInstanceKey` MUST 在同一 `applicationPluginId` 下唯一；两者创建后 MUST NOT 被修改。
+系统 SHALL 将每个应用注册为某个应用插件下的 `application_plugin_instance`。实例 MUST 包含稳定的 `applicationPluginInstanceId`、`applicationPluginInstanceKey`、`applicationPluginId`、名称、插件私有属性与启用状态。`applicationPluginInstanceId` MUST 全局唯一；`applicationPluginInstanceKey` MUST 在同一 `applicationPluginId` 下唯一；两者创建后 MUST NOT 被修改。
 
 #### Scenario: 同一插件配置多个应用
 - **WHEN** 系统为同一 OIDC 插件注册两个实例并分别配置不同的客户端密钥与回调地址
@@ -41,7 +41,7 @@
 
 ### Requirement: 应用必须可按插件标识与实例键解析
 
-系统 SHALL 提供按 `applicationPluginId` 与 `applicationPluginInstanceKey` 查询启用应用实例的能力，供插件在授权入口解析目标应用。`applicationPluginInstanceKey` 对宿主 MUST 保持不透明；插件负责把它映射为 `client_id`、`entityID` 或等价协议标识。查询 MUST 只返回已启用的实例；未命中时 MUST 返回空结果而不是创建实例或回退到默认应用。
+系统 SHALL 提供按 `applicationPluginId` 与 `applicationPluginInstanceKey` 查询启用应用实例的能力，供插件在授权入口解析目标应用。`applicationPluginInstanceKey` 对宿主 MUST 保持不透明；插件负责把它映射为 `client_id`、`entityID` 或等价协议标识。查询 MUST 只返回已启用的实例；未命中时 MUST 返回空结果而不是创建实例或回退到其他应用。
 
 #### Scenario: 按 client_id 解析 OIDC 应用
 - **WHEN** OIDC 插件以 `client_id` 作为应用实例键查询应用
@@ -51,7 +51,7 @@
 #### Scenario: 未知实例键
 - **WHEN** 授权请求携带未登记的 `client_id`
 - **THEN** 系统 MUST 拒绝该授权请求
-- **AND** MUST NOT 回退到默认应用或其他应用
+- **AND** MUST NOT 回退到其他应用
 
 #### Scenario: 停用实例不参与解析
 - **WHEN** 应用实例已被停用但实例键仍被请求
@@ -72,28 +72,9 @@
 - **THEN** 系统 MUST 拒绝生成跨站跳转指令
 - **AND** MUST NOT 建立新的登录会话或签发协议凭据
 
-### Requirement: 默认应用必须支持无 SP 的直接登录
-
-系统 SHALL 允许标记最多一个已启用的应用实例为默认应用。未携带 SP 授权上下文的直接登录 MUST 使用默认应用；默认应用不存在、已停用或所属插件未注册时 MUST 返回明确失败，而不是静默选择任意应用。设置默认应用 MUST 要求该实例已启用；禁用或删除默认应用可以发生，但直接登录随后 MUST 明确失败。
-
-#### Scenario: 直接打开登录页
-- **WHEN** 用户在没有 SP 授权上下文的情况下打开登录页
-- **THEN** 系统 MUST 使用默认应用创建登录态
-- **AND** 登录完成后 MUST 由默认应用所属插件生成回跳指令
-
-#### Scenario: 默认应用不可用
-- **WHEN** 默认应用不存在、已停用或所属插件未注册
-- **THEN** 系统 MUST 拒绝创建登录态
-- **AND** MUST NOT 回退到其他应用或插件
-
-#### Scenario: 新默认应用替换旧默认应用
-- **WHEN** 管理员把另一个已启用实例设为默认
-- **THEN** 系统 MUST 清除旧默认标记并只保留新默认
-- **AND** 后续直接登录 MUST 使用新默认应用
-
 ### Requirement: 应用实例注册来源必须唯一
 
-系统 SHALL 以 `application_plugin_instance` 作为唯一应用实例查询来源。主模块 MUST NOT 读取或依赖已删除的 `application` 与 `oauth_application` 表；演示应用 MUST 通过新应用实例种子重建。
+系统 SHALL 以 `application_plugin_instance` 作为唯一应用实例查询来源。主模块 MUST NOT 读取或依赖已删除的 `application` 与 `oauth_application` 表。管理端与用户端系统应用 MUST 通过应用实例种子初始化；演示应用种子已删除，外部联调所需应用实例由管理员创建。
 
 #### Scenario: 数据库只包含新注册表
 - **WHEN** 应用连接一个只包含 `application_plugin_instance` 的数据库并启动
@@ -102,5 +83,5 @@
 
 #### Scenario: 全新数据库启动
 - **WHEN** 应用连接一个全新的数据库并启动
-- **THEN** 演示应用 MUST 从应用实例种子初始化
-- **AND** 现有静态 SP 的 OAuth2 闭环 MUST 仍然可用
+- **THEN** 管理端与用户端系统应用 MUST 从应用实例种子初始化
+- **AND** 公开授权流程 MUST 正常工作

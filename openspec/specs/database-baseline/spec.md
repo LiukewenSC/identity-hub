@@ -102,34 +102,6 @@
 - **THEN** 写入 MUST 被拒绝
 - **AND** MUST NOT 留下部分写入
 
-### Requirement: 唯一键必须按业务语义建立
-
-系统 SHALL 为业务自然键建立唯一索引，并使用生成列 + 唯一索引表达部分唯一语义。MySQL 唯一索引中的多个 `NULL` 不视为冲突。
-
-#### Scenario: 全局唯一默认应用
-
-- **WHEN** 管理员把多个应用实例标记为默认
-- **THEN** 数据库 MUST 至多允许一个默认应用
-- **AND** 冲突写入 MUST 被拒绝
-
-#### Scenario: 同插件唯一启用通知源
-
-- **WHEN** 同一通知插件存在多个启用实例
-- **THEN** 数据库 MUST 至多允许一个启用实例
-- **AND** 冲突写入 MUST 被拒绝
-
-#### Scenario: 每用户唯一主部门
-
-- **WHEN** 同一用户被分配多个主部门
-- **THEN** 数据库 MUST 至多允许一个主部门关系
-- **AND** 冲突写入 MUST 被拒绝
-
-#### Scenario: 非空邮箱与手机号唯一
-
-- **WHEN** 两个用户填写相同的非空邮箱或手机号
-- **THEN** 数据库 MUST 拒绝第二条记录
-- **AND** 空邮箱或空手机号 MUST 允许存在多条
-
 ### Requirement: 数据库只支持 MySQL 8
 
 系统 SHALL 使用 MySQL 8 作为唯一支持的数据库。运行时、开发与测试 MUST NOT 依赖 SQLite；测试 MUST 使用固定 MySQL 实例并为每个测试类创建独立 schema。
@@ -230,3 +202,41 @@
 - **WHEN** 开发阶段的表结构发生变化
 - **THEN** 开发者 MUST 删除并重建开发数据库
 - **AND** MUST NOT 依赖自动迁移保留旧表
+
+### Requirement: 部分唯一语义必须由数据库表达
+
+系统 SHALL 为业务自然键建立唯一索引，并使用生成列 + 唯一索引表达部分唯一语义。MySQL 唯一索引中的多个 `NULL` 不视为冲突。
+
+#### Scenario: 同插件唯一启用通知源
+
+- **WHEN** 同一通知插件存在多个启用实例
+- **THEN** 数据库 MUST 至多允许一个启用实例
+- **AND** 冲突写入 MUST 被拒绝
+
+#### Scenario: 每用户唯一主部门
+
+- **WHEN** 同一用户被分配多个主部门
+- **THEN** 数据库 MUST 至多允许一个主部门关系
+- **AND** 冲突写入 MUST 被拒绝
+
+#### Scenario: 非空邮箱与手机号唯一
+
+- **WHEN** 两个用户填写相同的非空邮箱或手机号
+- **THEN** 数据库 MUST 拒绝第二条记录
+- **AND** 空邮箱或空手机号 MUST 允许存在多条
+
+### Requirement: 应用实例表不得包含默认标记
+
+`application_plugin_instance` 表 MUST NOT 包含默认应用标记列，`schema.sql` 与 `data.sql` MUST NOT 写入任何默认应用标记。内部系统应用（管理端、用户端）实例 MUST 作为普通种子行写入并使用保留主键区段与 `seed_state` 守卫。
+
+#### Scenario: 表结构检查无默认标记列
+
+- **WHEN** 检查中央 `schema.sql`
+- **THEN** `application_plugin_instance` 创建语句 MUST NOT 出现默认标记列
+- **AND** `data.sql` MUST NOT 为任何应用实例写入默认标记值
+
+#### Scenario: 系统应用种子幂等
+
+- **WHEN** 服务在全新数据库上启动两次
+- **THEN** 管理端与用户端系统应用实例 MUST 各只存在一行
+- **AND** 第二次启动 MUST NOT 产生重复种子

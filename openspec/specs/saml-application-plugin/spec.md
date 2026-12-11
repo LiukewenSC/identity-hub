@@ -20,7 +20,7 @@
 
 - **WHEN** AuthnRequest 的 Issuer 没有对应已启用应用实例
 - **THEN** 系统 MUST 拒绝授权
-- **AND** MUST NOT 回退到默认应用或其他应用
+- **AND** MUST NOT 回退到其他应用
 
 ### Requirement: 应用配置必须描述 ACS、NameID 与签名策略
 
@@ -172,7 +172,7 @@
 
 - **WHEN** `sp` 参数没有对应已启用应用实例
 - **THEN** 系统 MUST 拒绝请求
-- **AND** MUST NOT 使用默认应用代替
+- **AND** MUST NOT 回退到其他应用
 
 ### Requirement: 签名密钥必须持久化并可跨重启复用
 
@@ -292,11 +292,11 @@
 
 ### Requirement: SP 接入必须通过真实标准 SP 验证
 
-系统 SHALL 能与 `login-boot-sample` 的 Spring Security SAML SP 完成真实登录。SP 只通过配置接入，不修改其 Java 代码。SP 发起与 IdP 发起两种流程 MUST 都能完成，且 SP 的 `/api/me` MUST 返回登录用户。
+系统 SHALL 在管理员已创建与 `login-boot-sample` 的 Spring Security SAML SP 配置匹配（entityID 与 ACS）的应用实例时，能与该 SP 完成真实登录。SP 只通过配置接入，不修改其 Java 代码。SP 发起与 IdP 发起两种流程 MUST 都能完成，且 SP 的 `/api/me` MUST 返回登录用户。本系统不再以种子提供演示 SAML 应用实例，演示应用种子已删除。
 
 #### Scenario: SP 发起联调成功
 
-- **WHEN** identity-hub 与示例 SP 均已启动，浏览器从示例 SP 的 SAML 入口发起登录并完成 identity-hub 登录
+- **WHEN** identity-hub 与示例 SP 均已启动且已登记匹配的应用实例，浏览器从示例 SP 的 SAML 入口发起登录并完成 identity-hub 登录
 - **THEN** 示例 SP MUST 通过签名、Audience、Destination 与 `InResponseTo` 校验
 - **AND** `/api/me` MUST 返回 `admin`
 

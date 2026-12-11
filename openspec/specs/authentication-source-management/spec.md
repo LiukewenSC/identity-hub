@@ -6,27 +6,6 @@
 
 ## Requirements
 
-### Requirement: 管理接口必须受静态令牌保护
-
-系统 SHALL 要求所有 `/api/admin/**` 请求携带配置的 `X-Admin-Token`。令牌 MUST 从服务端配置或环境变量读取，MUST NOT 出现在前端构建产物、响应体或日志中。未配置令牌时，管理接口 MUST 整体禁用且不得影响公开登录接口。
-
-#### Scenario: 携带有效令牌
-
-- **WHEN** 请求携带与服务端配置一致的 `X-Admin-Token`
-- **THEN** 系统 MUST 允许请求进入管理接口
-
-#### Scenario: 令牌缺失或错误
-
-- **WHEN** 请求未携带令牌或令牌不匹配
-- **THEN** 系统 MUST 返回 401 并拒绝请求
-- **AND** 响应 MUST NOT 提示令牌的部分内容
-
-#### Scenario: 管理接口未配置令牌
-
-- **WHEN** 服务端未配置管理令牌
-- **THEN** 所有管理接口 MUST 返回 503
-- **AND** 公开登录接口 MUST 保持可用
-
 ### Requirement: 管理面必须暴露已加载插件的配置目录
 
 系统 SHALL 返回当前进程已加载的认证插件及其配置 schema。每个插件项 MUST 包含插件标识、展示名称、交互类型、是否支持第一步认证、schema 状态和 schema 内容。schema 缺失或非法时，系统 MUST 保留该插件但标记其配置描述不可用，MUST NOT 让公开登录启动失败。
@@ -364,3 +343,23 @@
 - **WHEN** 系统根据映射字段构造本地用户查询
 - **THEN** 字段 MUST 从受控枚举映射到固定查询条件
 - **AND** MUST NOT 把请求中的映射值作为 SQL 字段名或 SQL 片段执行
+
+### Requirement: 管理接口必须受登录会话保护
+
+系统 SHALL 要求所有 `/api/admin/**` 请求携带有效的管理端登录会话。无会话或会话失效 MUST 返回 401 并拒绝请求，响应 MUST NOT 返回任何管理数据。公开登录与应用授权接口 MUST NOT 受管理会话要求影响。管理接口 MUST NOT 再接受静态令牌作为准入凭据。
+
+#### Scenario: 已登录访问
+
+- **WHEN** 请求携带有效的管理端登录会话
+- **THEN** 系统 MUST 允许请求进入管理接口
+
+#### Scenario: 会话缺失或失效
+
+- **WHEN** 请求未携带管理端会话或会话已失效
+- **THEN** 系统 MUST 返回 401 并拒绝请求
+- **AND** 响应 MUST NOT 包含管理数据
+
+#### Scenario: 公开接口不受影响
+
+- **WHEN** 请求未携带管理端会话
+- **THEN** 公开登录接口与应用授权接口 MUST 保持可用
