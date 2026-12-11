@@ -144,15 +144,29 @@ class DefaultApplicationAccessDecisionServiceTest {
     }
 
     @Test
-    void adminAppRequiresBuiltinPlatformAdmin() {
+    void adminAppAdmitsByConfiguredRoleRows() {
         when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
                 .thenReturn(Optional.of(instance("identity-hub-admin", null)));
+        when(accessRepository.listByInstanceId("identity-hub-admin"))
+                .thenReturn(List.of(row("identity-hub-admin", "ROLE:identity-hub:platform-admin")));
         when(evaluationService.listSubjects(70001L, "E0001"))
                 .thenReturn(List.of("ROLE:identity-hub:platform-admin"));
 
         assertThat(service.canAccess("identity-hub-admin", "E0001")).isTrue();
 
+        // 集合外角色不放行：仅有其他内置角色主体时拒绝。
         when(evaluationService.listSubjects(70001L, "E0001")).thenReturn(List.of("USER:E0001"));
+        assertThat(service.canAccess("identity-hub-admin", "E0001")).isFalse();
+
+        // 自定义准入角色行：持有该角色即可进入（分级准入层）。
+        when(accessRepository.listByInstanceId("identity-hub-admin"))
+                .thenReturn(List.of(row("identity-hub-admin", "ROLE:identity-hub:auditor")));
+        when(evaluationService.listSubjects(70001L, "E0001"))
+                .thenReturn(List.of("ROLE:identity-hub:auditor"));
+        assertThat(service.canAccess("identity-hub-admin", "E0001")).isTrue();
+
+        // 无准入行失败关闭。
+        when(accessRepository.listByInstanceId("identity-hub-admin")).thenReturn(List.of());
         assertThat(service.canAccess("identity-hub-admin", "E0001")).isFalse();
     }
 
