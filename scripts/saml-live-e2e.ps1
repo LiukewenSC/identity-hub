@@ -112,7 +112,7 @@ try {
     $health = Invoke-RestMethod -Uri "$IdentityHubBaseUrl/api/open/v2.0/public/portal/user/index" -WebSession (New-WebSession)
     if ($health.code -ne 200) { throw "identity-hub is not healthy." }
 } catch {
-    throw "identity-hub is not reachable at $IdentityHubBaseUrl. Start sso-server first. $($_.Exception.Message)"
+    throw "identity-hub is not reachable at $IdentityHubBaseUrl. Start identity-hub-starter first. $($_.Exception.Message)"
 }
 
 $idpSession = New-WebSession

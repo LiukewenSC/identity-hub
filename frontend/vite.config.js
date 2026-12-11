@@ -14,7 +14,7 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: '../sso-server/src/main/resources/static/frontend/login',
+    outDir: '../host/identity-hub-sso-impl/src/main/resources/static/frontend/login',
     emptyOutDir: true
   }
 })

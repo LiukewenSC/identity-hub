@@ -132,7 +132,7 @@ ih:sso:user-revoked-before:0:v1:<userId>
 - 运行缓存契约测试：
 
 ```bash
-mvn -q -pl sso-server -am -Dtest=InMemoryCacheTest,LocalRedisCacheTest,RedisCacheTest test
+mvn -q -pl :identity-hub-cache -am -Dtest=InMemoryCacheTest,LocalRedisCacheTest,RedisCacheTest test
 ```
 
 - `LocalRedisCacheTest` 在 localhost:6379 可用时运行，使用随机前缀隔离数据；`RedisMultiInstanceLoginTest` 与 `ProductionCacheHealthTest` 也依赖本地 Redis，不可用时自动跳过。

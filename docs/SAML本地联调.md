@@ -83,7 +83,7 @@ npm install
 npm run build
 ```
 
-产物输出到 `sso-server/src/main/resources/static/frontend/login`。如果使用 Vite 开发服务器，直接访问开发地址即可。
+产物输出到 `host/identity-hub-sso-impl/src/main/resources/static/frontend/login`。如果使用 Vite 开发服务器，直接访问开发地址即可。
 
 ## 6. 执行完整联调
 
@@ -130,7 +130,7 @@ IdP 重新生成证书后：
 
 - **回调报 `INVALID_PROTOCOL_STATE`**：`saml_relay_state` Cookie 缺失、与 RelayState 不一致，或协议上下文已过期/已消费。确认前端已重新构建，且同一浏览器完成流程。
 - **回调报 `AUTHENTICATION_FAILED`**：可能是签名、Issuer、Audience、Recipient、Destination、InResponseTo 或断言时间窗口校验失败。检查 IdP 应用 ACS、SP EntityID 与实例配置是否一致。
-- **认证源列表没有 SAML**：确认 `authentication_plugin_instance` 中 `authentication_plugin_id=system_plugin_saml`、`enabled=1`，且 `sso-server` 已加载 SAML 插件依赖。
+- **认证源列表没有 SAML**：确认 `authentication_plugin_instance` 中 `authentication_plugin_id=system_plugin_saml`、`enabled=1`，且 starter 已装配 SAML 插件依赖。
 - **跨站部署 Cookie 不发送**：生产环境 SP 与 IdP 不同站时，前端会使用 `SameSite=None; Secure`；必须使用 HTTPS，并确保浏览器允许第三方 Cookie。
 - **IdP 返回登录页而不是 SAMLResponse**：脚本的 IdP 会话无效，重新登录 `admin/admin123`。
 

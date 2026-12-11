@@ -70,7 +70,7 @@ import java.util.Date;
 import java.util.UUID;
 
 /**
- * sso-server 集成测试夹具：生成自签 IdP 证书并构造真实签名的 SAMLResponse。
+ * identity-hub-sso-impl 集成测试夹具：生成自签 IdP 证书并构造真实签名的 SAMLResponse。
  */
 public final class SamlTestResponseFactory {
 

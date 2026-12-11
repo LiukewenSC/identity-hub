@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 验证 sso-server 的 MyBatis 测试上下文能在 MySQL 上执行查询。
+ * 验证 identity-hub-sso-impl 的 MyBatis 测试上下文能在 MySQL 上执行查询。
  *
  * @author kewen
  * @since 2026-12-09

@@ -7,7 +7,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 /**
- * 通知运行时核心必须保持中立：不得依赖 sso-server、认证插件或通知插件实现。
+ * 通知运行时核心必须保持中立：不得依赖 identity-hub-sso-impl、认证插件或通知插件实现。
  *
  * @author kewen
  * @since 2026-12-10

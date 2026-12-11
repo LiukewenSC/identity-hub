@@ -22,9 +22,9 @@ import java.util.Optional;
 /**
  * 认证验证码统一通知桥接：同时实现邮箱和短信认证插件的通知发送端口。
  *
- * <p>桥接按渠道插件标识从通知运行时解析当前启用实例，通过通知插件注册表找到
- * {@link UserNotificationPlugin} 并直接发送。它不依赖具体通知插件实现，也不依赖
- * {@code sso-server}；宿主 {@code NotificationService} 继续负责内部默认/系统通知编排。</p>
+ * <p>桥接按渠道插件标识从通知域 api 解析当前启用实例，通过通知插件注册表找到
+ * {@link UserNotificationPlugin} 并直接发送。它不依赖具体通知插件实现；
+ * 通知域 {@code NotificationService} 继续负责内部默认/系统通知编排，桥接不经过它。</p>
  *
  * <p>本桥接必须从非事务发送路径调用；当前认证验证码发送编排已保证发送阶段无事务。</p>
  *

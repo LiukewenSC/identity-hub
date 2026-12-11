@@ -8,7 +8,7 @@
 
 ### Requirement: 用户目录必须封装用户数据访问
 
-系统 SHALL 由 `user-directory` 统一拥有 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 及其数据访问实现。主模块、认证插件、应用插件和其他调用方 MUST 通过 `user-directory` 的公共接口查询或修改用户、凭据和组织数据，MUST NOT 直接查询或修改这些表。
+系统 SHALL 由 `identity-hub-user-directory` 统一拥有 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 及其数据访问实现。宿主模块与宿主适配器 MUST 通过 `identity-hub-user-directory` 的 api 公共接口查询或修改用户、凭据和组织数据，MUST NOT 直接查询或修改这些表；认证插件 MUST NOT 直接调用用户目录公共接口，只能通过认证契约模块定义的宿主回调获得本地账号（回调由宿主适配器以用户目录接口实现）。
 
 #### Scenario: 主模块查询用户
 
@@ -25,8 +25,8 @@
 #### Scenario: 外部模块绕过接口
 
 - **WHEN** 构建期检查 `user-directory` 之外的模块
-- **THEN** 这些模块 MUST NOT 引用用户目录的内部实现包
-- **AND** 用户、凭据和组织数据访问 MUST 只出现在 `user-directory` 内部
+- **THEN** 这些模块 MUST NOT 引用用户目录 impl 模块的任何类型
+- **AND** 用户、凭据和组织数据访问 MUST 只出现在 `user-directory` impl 内部
 
 ### Requirement: 用户查询必须返回身份与账号状态
 
@@ -56,25 +56,26 @@
 
 ### Requirement: 密码凭据必须通过独立接口读取
 
-系统 SHALL 通过独立的密码凭据接口向密码认证插件提供密码哈希和凭据启用状态。通用用户视图 MUST NOT 包含密码哈希；密码哈希 MUST NOT 出现在认证结果、认证轨迹、登录会话或管理响应中。
+系统 SHALL 通过独立的密码凭据接口只向宿主口令校验适配器提供密码哈希和凭据启用状态，适配器以布尔校验结果回复认证插件；认证插件 MUST NOT 获得密码哈希。通用用户视图 MUST NOT 包含密码哈希；密码哈希 MUST NOT 出现在认证结果、认证轨迹、登录会话或管理响应中。
 
 #### Scenario: 密码插件读取凭据
 
-- **WHEN** 密码插件需要校验某个用户的密码
-- **THEN** 密码插件 MUST 通过密码凭据接口按用户数字 ID 读取密码哈希
+- **WHEN** 宿主口令校验回调需要校验某个用户的密码
+- **THEN** 适配器 MUST 通过密码凭据接口按用户数字 ID 读取密码哈希
 - **AND** MUST 读取凭据启用状态
+- **AND** MUST 只向插件返回校验成败，MUST NOT 向插件交付密码哈希
 
 #### Scenario: 通用用户视图不含密码材料
 
-- **WHEN** 主模块或非密码插件查询用户
+- **WHEN** 主模块或非校验适配器查询用户
 - **THEN** 返回的用户视图 MUST NOT 包含密码哈希字段
 - **AND** 调用方 MUST NOT 通过用户查询接口获得密码材料
 
 #### Scenario: 凭据不存在
 
-- **WHEN** 密码插件按用户数字 ID 读取密码凭据但用户没有凭据记录
+- **WHEN** 适配器按用户数字 ID 读取密码凭据但用户没有凭据记录
 - **THEN** 凭据接口 MUST 返回空结果
-- **AND** 密码插件 MUST 按认证失败处理
+- **AND** 校验 MUST 按认证失败处理
 
 ### Requirement: 用户目录必须保持认证协议中立
 
@@ -82,8 +83,8 @@
 
 #### Scenario: OIDC 与密码共用用户目录
 
-- **WHEN** OIDC 插件和密码插件都需要定位本地用户
-- **THEN** 两者 MUST 复用同一个用户目录接口
+- **WHEN** OIDC 与密码认证都需要定位本地用户
+- **THEN** 宿主侧账号解析与口令校验适配器 MUST 复用同一个用户目录接口
 - **AND** 用户目录 MUST NOT 包含 OIDC 或密码协议分支
 
 #### Scenario: 协议主体映射
@@ -127,13 +128,13 @@
 
 #### Scenario: 多个账号未填写手机号
 
-- **WHEN** 多个账号的手机号均为空
+- **WHEN** 多个账号未填写手机号
 - **THEN** 用户目录 MUST 允许这些账号同时存在
 - **AND** 按手机号查询 MUST 返回空结果
 
 #### Scenario: 短信登录按手机号定位
 
-- **WHEN** 短信验证码插件按规范化手机号查询本地账号
+- **WHEN** 宿主回调按规范化手机号查询本地账号
 - **THEN** 用户目录 MUST 返回唯一的账号或空结果
 - **AND** MUST NOT 自动创建账号
 

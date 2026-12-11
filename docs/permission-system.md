@@ -1,6 +1,6 @@
 # 权限系统
 
-identity-hub 在单租户下支持多个权限系统。权限系统是顶层授权域，角色、功能资源、功能授权和菜单都按权限系统隔离；用户和部门继续复用 `user-directory` 的全局身份。identity-hub 管理端自身使用内置权限系统 `identity-hub`，外部应用通过 `application_plugin_instance.system_id` 绑定到自建权限系统。
+identity-hub 在单租户下支持多个权限系统。权限系统是顶层授权域，角色、功能资源、功能授权和菜单都按权限系统隔离；用户和部门继续复用 `identity-hub-user-directory-api` 的全局身份。identity-hub 管理端自身使用内置权限系统 `identity-hub`，外部应用通过 `application_plugin_instance.system_id` 绑定到自建权限系统。
 
 ## 数据模型
 
