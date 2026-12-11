@@ -150,6 +150,9 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
         session.setSub(sub);
         session.setName(name == null || name.isBlank() ? sub : name);
         session.setEmail(email);
+        // 暂存 id_token 仅供登出时拼 hint：它只证明身份、不能调接口，且只留在服务端会话缓存里，
+        // 不随 ExchangeResult 返回前端，也不得写日志；登出撤销会话时随记录一并消失。
+        session.setIdTokenHint(idToken);
         session.setCreatedAt(now);
         session.setExpiresAt(now + appProperties.getSessionTtlSeconds());
         sessionStore.save(session);
@@ -175,6 +178,53 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
      */
     public void revoke(InternalAppEnd end, String sessionId) {
         sessionStore.delete(end, sessionId);
+    }
+
+    /**
+     * 构造该端登出后浏览器整页跳转的 OP 登出地址（标准 RP 发起登出形态）。
+     * 必须在撤销端内会话之前调用：撤销后会话记录（含暂存 hint）即不存在。
+     *
+     * @param end       登录端
+     * @param sessionId 会话 ID（登出请求携带的端内会话 Cookie 值）
+     * @return OP 登出地址；会话不存在/已过期时返回空（调用方回退本地跳转即可）
+     */
+    public Optional<String> logoutRedirectUrl(InternalAppEnd end, String sessionId) {
+        // 1. 先取会话：没有它就没有 hint 可用，返回空让调用方走本地兜底。
+        Optional<InternalAppSession> found = sessionStore.find(end, sessionId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        InternalAppSession session = found.get();
+
+        // 2. 解析该系统应用客户端配置：client_id 与登出回跳登记都以实例配置为准，不硬编码。
+        ResolvedClient resolved = loadConfig(end);
+        StringBuilder url = new StringBuilder(properties.normalizedIssuerBaseUrl())
+                .append("/application/oidc/logout?");
+        boolean first = true;
+
+        // 3. hint 有才拼（存量会话为空时省略，OP 统一走确认路径）；client_id 恒定拼上，
+        //    使无 hint 时 OP 仍能凭它识别客户端并校验回跳登记。URL 只在服务端构造、不写日志。
+        if (session.getIdTokenHint() != null && !session.getIdTokenHint().isBlank()) {
+            url.append("id_token_hint=").append(encode(session.getIdTokenHint()));
+            first = false;
+        }
+        if (!first) {
+            url.append('&');
+        }
+        url.append("client_id=").append(encode(resolved.clientId()));
+
+        // 4. 登出回跳只取实例登记的第一项（种子登记根路径 "/"）；
+        //    未登记时省略该参数，OP 将停在已登出页而不是猜测跳转目标。
+        String postLogoutRedirectUri = resolved.config().getPostLogoutRedirectUris().stream()
+                .findFirst().orElse(null);
+        if (postLogoutRedirectUri != null && !postLogoutRedirectUri.isBlank()) {
+            url.append("&post_logout_redirect_uri=").append(encode(postLogoutRedirectUri));
+        }
+
+        // 5. 附随机 state 保持协议完整形态（当前根路径落地页不消费）；hint 可能已过期，
+        //    OP 按标准接受过期 hint 认会话归属，过期与否不影响这里的拼接。
+        url.append("&state=").append(UUID.randomUUID().toString().replace("-", ""));
+        return Optional.of(url.toString());
     }
 
     /** 已解析的系统应用客户端配置：client_id 为实例键，配置由 OIDC 插件解析 attributes 得到。 */

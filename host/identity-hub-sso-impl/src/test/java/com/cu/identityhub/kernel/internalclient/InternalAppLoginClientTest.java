@@ -183,7 +183,7 @@ class InternalAppLoginClientTest {
         ObjectMapper objectMapper = new ObjectMapper();
         client = new DefaultInternalAppLoginClient(
                 repository,
-                new OidcApplicationConfigParser(new OAuth2ApplicationConfigParser(objectMapper)),
+                new OidcApplicationConfigParser(new OAuth2ApplicationConfigParser(objectMapper), objectMapper),
                 properties,
                 sessionStore,
                 userDirectory,
@@ -206,6 +206,27 @@ class InternalAppLoginClientTest {
         assertThat(saved).isNotNull();
         assertThat(saved.getUserId()).isEqualTo(30001L);
         assertThat(client.validateSession(InternalAppEnd.ADMIN, result.sessionId())).isPresent();
+    }
+
+    @Test
+    void exchangeStashesIdTokenHintServerSideAndLogoutUrlUsesIt() {
+        ExchangeResult result = exchange("nonce-1", "state-1", "state-1");
+        InternalAppSession saved = sessions.get(result.sessionId());
+
+        // hint 只留在服务端会话记录里：ExchangeResult 的对外载荷不得携带它。
+        assertThat(saved.getIdTokenHint()).isNotBlank();
+        assertThat(result.toString()).doesNotContain(saved.getIdTokenHint());
+
+        Optional<String> logoutUrl = client.logoutRedirectUrl(InternalAppEnd.ADMIN, result.sessionId());
+        assertThat(logoutUrl).isPresent();
+        assertThat(logoutUrl.get()).startsWith(baseUrl + "/application/oidc/logout?id_token_hint=");
+        assertThat(logoutUrl.get()).contains("client_id=identity-hub-admin");
+        // 本夹具未登记 postLogoutRedirectUris：不得拼出该参数（OP 将停在已登出页，不猜跳转目标）。
+        assertThat(logoutUrl.get()).doesNotContain("post_logout_redirect_uri");
+        assertThat(logoutUrl.get()).contains("&state=");
+
+        // 未知会话没有可拼的地址。
+        assertThat(client.logoutRedirectUrl(InternalAppEnd.ADMIN, "IAS_missing")).isEmpty();
     }
 
     @Test

@@ -1,13 +1,13 @@
 package com.cu.identityhub.admin.security;
 
 import com.cu.identityhub.admin.security.dto.AdminExchangeReq;
+import com.cu.identityhub.admin.security.dto.AdminLogoutResp;
 import com.cu.identityhub.admin.security.dto.AdminMeResp;
 import com.cu.identityhub.kernel.internalclient.ExchangeResult;
 import com.cu.identityhub.kernel.internalclient.InternalAppEnd;
 import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import com.cu.identityhub.kernel.internalclient.InternalAppSessionCookies;
-import com.cu.identityhub.kernel.login.service.LoginService;
 import com.cu.identityhub.core.web.ApiResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,18 +31,13 @@ public class AdminAuthController {
     /** 内部应用登录客户端。 */
     private final InternalAppLoginClient loginClient;
 
-    /** 宿主登录服务（复用其 IdP 会话登出：删除登录会话并清除 IdP Cookie）。 */
-    private final LoginService loginService;
-
     /**
      * 构造鉴权控制器。
      *
      * @param loginClient 内部应用登录客户端
-     * @param loginService 宿主登录服务
      */
-    public AdminAuthController(InternalAppLoginClient loginClient, LoginService loginService) {
+    public AdminAuthController(InternalAppLoginClient loginClient) {
         this.loginClient = loginClient;
-        this.loginService = loginService;
     }
 
     /**
@@ -76,19 +71,24 @@ public class AdminAuthController {
     }
 
     /**
-     * 登出：撤销管理端会话并清除其 Cookie，同时终止 IdP 登录会话。
-     * 若只清管理端会话，前端再次进入管理端会被仍有效的 IdP 会话静默重新登录，退出看起来无效。
+     * 登出：先生成标准 RP 登出地址，再撤销管理端会话并清除其 Cookie。
+     * 若只清管理端会话，前端再次进入管理端会被仍有效的 IdP 会话静默重新登录，退出看起来无效；
+     * 因此浏览器随后整页跳 OP 登出端点终止 IdP 会话（见登录客户端的地址构造）。
      *
      * @param request HTTP 请求
      * @param response HTTP 响应（清除会话 Cookie）
-     * @return 空响应体
+     * @return 含 OP 登出地址的响应体（无可用地址时 redirectUri 为空，前端回退本地跳转）
      */
     @PostMapping("/logout")
-    public ApiResult<Void> logout(HttpServletRequest request, HttpServletResponse response) {
-        loginClient.revoke(InternalAppEnd.ADMIN,
-                InternalAppSessionCookies.read(request, InternalAppEnd.ADMIN));
+    public ApiResult<AdminLogoutResp> logout(HttpServletRequest request, HttpServletResponse response) {
+        // 1. 先取 OP 登出地址：它依赖端内会话里暂存的 hint，会话一旦撤销就取不到了，顺序不能反。
+        String sessionId = InternalAppSessionCookies.read(request, InternalAppEnd.ADMIN);
+        String redirectUri = loginClient.logoutRedirectUrl(InternalAppEnd.ADMIN, sessionId)
+                .orElse(null);
+
+        // 2. 再撤销本端会话并清 Cookie；另一端会话不受影响。
+        loginClient.revoke(InternalAppEnd.ADMIN, sessionId);
         InternalAppSessionCookies.clear(response, InternalAppEnd.ADMIN);
-        loginService.logout(request, response);
-        return ApiResult.ok();
+        return ApiResult.ok(new AdminLogoutResp(redirectUri));
     }
 }

@@ -62,7 +62,15 @@ public class SamlApplicationConfigParser {
 
             boolean signResponse = bool(root, "signResponse", false);
             String audience = text(root, "audience");
-            return new SamlApplicationConfig(acsUrl, nameIdFormat, nameIdAttribute, signResponse, audience);
+            // sloUrl 可选：缺失或空白按未登记处理（回送时回落 ACS），写了值必须同 ACS 一样是合法绝对 URL。
+            String sloUrl = text(root, "sloUrl");
+            if (sloUrl != null && !sloUrl.isBlank() && !isHttpUrl(sloUrl)) {
+                throw invalidConfig();
+            }
+            if (sloUrl != null && sloUrl.isBlank()) {
+                sloUrl = null;
+            }
+            return new SamlApplicationConfig(acsUrl, nameIdFormat, nameIdAttribute, signResponse, audience, sloUrl);
         } catch (JacksonException e) {
             throw invalidConfig();
         }

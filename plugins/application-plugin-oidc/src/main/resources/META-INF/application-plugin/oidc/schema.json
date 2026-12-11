@@ -19,6 +19,14 @@
       "itemPlaceholder": "http://localhost:8080/login/oauth2/code/demo-oidc"
     },
     {
+      "key": "postLogoutRedirectUris",
+      "label": "Post Logout Redirect URIs",
+      "type": "string-list",
+      "required": false,
+      "itemPlaceholder": "https://sp.example.com/bye",
+      "help": "RP 发起登出后允许回跳的地址，必须精确登记；未登记则登出不回跳"
+    },
+    {
       "key": "scopes",
       "label": "Scopes",
       "type": "string-list",

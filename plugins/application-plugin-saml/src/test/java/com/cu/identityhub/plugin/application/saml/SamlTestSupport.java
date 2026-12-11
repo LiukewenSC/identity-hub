@@ -17,11 +17,18 @@ import org.opensaml.saml.common.SAMLVersion;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.saml2.core.AuthnRequest;
 import org.opensaml.saml.saml2.core.Issuer;
+import org.opensaml.saml.saml2.core.LogoutRequest;
+import org.opensaml.saml.saml2.core.LogoutResponse;
+import org.opensaml.saml.saml2.core.NameID;
 import org.opensaml.saml.saml2.core.NameIDPolicy;
 import org.opensaml.saml.saml2.core.Response;
+import org.opensaml.saml.saml2.core.SessionIndex;
 import org.opensaml.saml.saml2.core.impl.AuthnRequestBuilder;
 import org.opensaml.saml.saml2.core.impl.IssuerBuilder;
+import org.opensaml.saml.saml2.core.impl.LogoutRequestBuilder;
+import org.opensaml.saml.saml2.core.impl.NameIDBuilder;
 import org.opensaml.saml.saml2.core.impl.NameIDPolicyBuilder;
+import org.opensaml.saml.saml2.core.impl.SessionIndexBuilder;
 import org.opensaml.saml.security.impl.SAMLSignatureProfileValidator;
 import org.opensaml.security.x509.BasicX509Credential;
 import org.opensaml.xmlsec.signature.Signature;
@@ -59,6 +66,7 @@ final class SamlTestSupport {
                 SamlApplicationConfig.FORMAT_UNSPECIFIED,
                 SamlApplicationConfig.ATTRIBUTE_USERNAME,
                 false,
+                null,
                 null);
     }
 
@@ -97,6 +105,8 @@ final class SamlTestSupport {
     }
 
     static String encodedAuthnRequest(RequestSpec spec) {
+        // Builder 与 Marshaller 都依赖 OpenSAML 全局配置：夹具助手自行初始化，避免测试顺序依赖。
+        SamlOpenSamlBootstrap.initialize();
         AuthnRequest request = new AuthnRequestBuilder().buildObject();
         request.setID(spec.id);
         request.setIssueInstant(spec.issueInstant);
@@ -120,7 +130,51 @@ final class SamlTestSupport {
         return SamlXmlSupport.deflateAndBase64Encode(SamlXmlSupport.marshallToString(request));
     }
 
+    static String encodedLogoutRequest(LogoutRequestSpec spec) {
+        SamlOpenSamlBootstrap.initialize();
+        LogoutRequest request = new LogoutRequestBuilder().buildObject();
+        request.setID(spec.id);
+        request.setIssueInstant(spec.issueInstant);
+        request.setVersion(SAMLVersion.VERSION_20);
+        request.setDestination(spec.destination);
+        request.setNotOnOrAfter(spec.notOnOrAfter);
+        Issuer requestIssuer = new IssuerBuilder().buildObject();
+        requestIssuer.setValue(spec.issuer);
+        request.setIssuer(requestIssuer);
+        if (spec.nameId != null) {
+            NameID nameId = new NameIDBuilder().buildObject();
+            nameId.setValue(spec.nameId);
+            nameId.setFormat(spec.nameIdFormat);
+            request.setNameID(nameId);
+        }
+        if (spec.sessionIndex != null) {
+            SessionIndex sessionIndex = new SessionIndexBuilder().buildObject();
+            sessionIndex.setValue(spec.sessionIndex);
+            request.getSessionIndexes().add(sessionIndex);
+        }
+        String xml = SamlXmlSupport.marshallToString(request);
+        return spec.redirectBinding
+                ? SamlXmlSupport.deflateAndBase64Encode(xml)
+                : Base64.getEncoder().encodeToString(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    static LogoutResponse parseLogoutResponse(String encoded, boolean redirectBinding) {
+        SamlOpenSamlBootstrap.initialize();
+        String xml = redirectBinding
+                ? SamlXmlSupport.inflateAndBase64Decode(encoded)
+                : SamlXmlSupport.base64Decode(encoded);
+        Element element = SamlXmlSupport.parseSafely(xml).getDocumentElement();
+        UnmarshallerFactory factory = XMLObjectProviderRegistrySupport.getUnmarshallerFactory();
+        Unmarshaller unmarshaller = factory.getUnmarshaller(element);
+        try {
+            return (LogoutResponse) unmarshaller.unmarshall(element);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     static Response parseResponse(String samlResponse) {
+        SamlOpenSamlBootstrap.initialize();
         String xml = SamlXmlSupport.base64Decode(samlResponse);
         Element element = SamlXmlSupport.parseSafely(xml).getDocumentElement();
         UnmarshallerFactory factory = XMLObjectProviderRegistrySupport.getUnmarshallerFactory();
@@ -176,5 +230,24 @@ final class SamlTestSupport {
         SAMLVersion version = SAMLVersion.VERSION_20;
         Boolean forceAuthn = Boolean.FALSE;
         Boolean isPassive = Boolean.FALSE;
+    }
+
+    /**
+     * LogoutRequest 构造参数。
+     *
+     * @author kewen
+     * @since 2026-12-12
+     */
+    static final class LogoutRequestSpec {
+
+        String id = "_logout-1";
+        String issuer = "sp-test";
+        String destination = "http://localhost:9001/application/saml/logout";
+        String nameId = "admin";
+        String nameIdFormat;
+        String sessionIndex = "SS_1";
+        Instant notOnOrAfter;
+        Instant issueInstant = Instant.now();
+        boolean redirectBinding = true;
     }
 }

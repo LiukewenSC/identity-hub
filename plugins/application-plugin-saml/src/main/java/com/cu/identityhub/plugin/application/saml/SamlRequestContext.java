@@ -3,7 +3,7 @@ package com.cu.identityhub.plugin.application.saml;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
- * 当前 HTTP 请求的 SAML 端点地址解析：metadata 与 SSO 地址都从请求 base URL 派生，
+ * 当前 HTTP 请求的 SAML 端点地址解析：metadata、SSO 与 SLO 地址都从请求 base URL 派生，
  * 保证与外部 SP 配置的 issuer/endpoint 精确匹配。
  *
  * @author kewen
@@ -16,6 +16,9 @@ public interface SamlRequestContext {
 
     /** SAML 授权入口路径。 */
     String AUTHORIZE_PATH = "/application/saml/authorize";
+
+    /** SAML 登出入口路径（宿主统一入口的 SAML 实例，与授权入口同族）。 */
+    String LOGOUT_PATH = "/application/saml/logout";
 
     /**
      * 返回当前请求的 base URL；没有 HTTP 请求上下文时返回 null。
@@ -48,5 +51,15 @@ public interface SamlRequestContext {
     static String currentSsoUrl() {
         String baseUrl = currentBaseUrl();
         return baseUrl == null ? null : baseUrl + AUTHORIZE_PATH;
+    }
+
+    /**
+     * 返回当前请求下的 SAML 单点登出地址；没有请求上下文时返回 null。
+     *
+     * @return SSO 登出地址，例如 {@code http://localhost:9001/application/saml/logout}，或 null
+     */
+    static String currentSloUrl() {
+        String baseUrl = currentBaseUrl();
+        return baseUrl == null ? null : baseUrl + LOGOUT_PATH;
     }
 }

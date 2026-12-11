@@ -41,4 +41,14 @@ public interface InternalAppLoginClient {
      * @param sessionId 端内会话 ID
      */
     void revoke(InternalAppEnd end, String sessionId);
+
+    /**
+     * 构造该端登出后浏览器整页跳转的 OP 登出地址（标准 RP 发起登出）。
+     * 必须在 {@link #revoke} 之前调用（撤销后暂存的登出凭据即不存在）。
+     *
+     * @param end       内部应用端
+     * @param sessionId 端内会话 ID
+     * @return OP 登出地址；会话不存在或已过期时返回空
+     */
+    Optional<String> logoutRedirectUrl(InternalAppEnd end, String sessionId);
 }

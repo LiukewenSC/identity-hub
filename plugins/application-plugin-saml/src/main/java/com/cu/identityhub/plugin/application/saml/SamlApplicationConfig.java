@@ -47,21 +47,36 @@ public final class SamlApplicationConfig {
     /** AudienceRestriction 覆盖值；为空时使用应用实例 key。 */
     private final String audience;
 
+    /** SP 的单点退出服务地址（LogoutResponse 回送目标）；为空时回落 ACS 地址。 */
+    private final String sloUrl;
+
     public SamlApplicationConfig(String acsUrl,
                                  String nameIdFormat,
                                  String nameIdAttribute,
                                  boolean signResponse,
-                                 String audience) {
+                                 String audience,
+                                 String sloUrl) {
         this.acsUrl = acsUrl;
         this.nameIdFormat = nameIdFormat;
         this.nameIdAttribute = nameIdAttribute;
         this.signResponse = signResponse;
         this.audience = audience;
+        this.sloUrl = sloUrl;
     }
 
     /** 返回 SP 的 ACS 地址。 */
     public String getAcsUrl() {
         return acsUrl;
+    }
+
+    /** 返回 SP 的 SLO 地址；未配置时返回空（回送时回落 ACS，见 {@link #effectiveSloUrl()}）。 */
+    public String getSloUrl() {
+        return sloUrl;
+    }
+
+    /** 返回实际回送 LogoutResponse 的地址：登记了 sloUrl 用之，未登记回落 ACS 以兼容存量实例。 */
+    public String effectiveSloUrl() {
+        return sloUrl == null || sloUrl.isBlank() ? acsUrl : sloUrl;
     }
 
     /** 返回默认 NameID 格式。 */

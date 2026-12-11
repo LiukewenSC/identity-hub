@@ -6,7 +6,7 @@ import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import com.cu.identityhub.kernel.internalclient.InternalAppSessionCookies;
 import com.cu.identityhub.portal.security.dto.PortalExchangeReq;
-import com.cu.identityhub.kernel.login.service.LoginService;
+import com.cu.identityhub.portal.security.dto.PortalLogoutResp;
 import com.cu.identityhub.portal.security.dto.PortalMeResp;
 import com.cu.identityhub.core.web.ApiResult;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,18 +31,13 @@ public class PortalAuthController {
     /** 内部应用登录客户端。 */
     private final InternalAppLoginClient loginClient;
 
-    /** 宿主登录服务（复用其 IdP 会话登出：删除登录会话并清除 IdP Cookie）。 */
-    private final LoginService loginService;
-
     /**
      * 构造鉴权控制器。
      *
      * @param loginClient 内部应用登录客户端
-     * @param loginService 宿主登录服务
      */
-    public PortalAuthController(InternalAppLoginClient loginClient, LoginService loginService) {
+    public PortalAuthController(InternalAppLoginClient loginClient) {
         this.loginClient = loginClient;
-        this.loginService = loginService;
     }
 
     /**
@@ -76,19 +71,24 @@ public class PortalAuthController {
     }
 
     /**
-     * 登出：撤销门户会话并清除其 Cookie，同时终止 IdP 登录会话。
-     * 若只清门户会话，前端再次进入门户会被仍有效的 IdP 会话静默重新登录，退出看起来无效。
+     * 登出：先生成标准 RP 登出地址，再撤销门户会话并清除其 Cookie。
+     * 若只清门户会话，前端再次进入门户会被仍有效的 IdP 会话静默重新登录，退出看起来无效；
+     * 因此浏览器随后整页跳 OP 登出端点终止 IdP 会话（见登录客户端的地址构造）。
      *
      * @param request HTTP 请求
      * @param response HTTP 响应（清除会话 Cookie）
-     * @return 空响应体
+     * @return 含 OP 登出地址的响应体（无可用地址时 redirectUri 为空，前端回退本地跳转）
      */
     @PostMapping("/logout")
-    public ApiResult<Void> logout(HttpServletRequest request, HttpServletResponse response) {
-        loginClient.revoke(InternalAppEnd.PORTAL,
-                InternalAppSessionCookies.read(request, InternalAppEnd.PORTAL));
+    public ApiResult<PortalLogoutResp> logout(HttpServletRequest request, HttpServletResponse response) {
+        // 1. 先取 OP 登出地址：它依赖端内会话里暂存的 hint，会话一旦撤销就取不到了，顺序不能反。
+        String sessionId = InternalAppSessionCookies.read(request, InternalAppEnd.PORTAL);
+        String redirectUri = loginClient.logoutRedirectUrl(InternalAppEnd.PORTAL, sessionId)
+                .orElse(null);
+
+        // 2. 再撤销本端会话并清 Cookie；另一端会话不受影响。
+        loginClient.revoke(InternalAppEnd.PORTAL, sessionId);
         InternalAppSessionCookies.clear(response, InternalAppEnd.PORTAL);
-        loginService.logout(request, response);
-        return ApiResult.ok();
+        return ApiResult.ok(new PortalLogoutResp(redirectUri));
     }
 }

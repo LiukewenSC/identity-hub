@@ -17,6 +17,7 @@ import com.nimbusds.jose.JOSEObjectType;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.crypto.RSASSASigner;
+import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
@@ -181,6 +182,52 @@ public class OidcSigningKeyManager implements ApplicationPluginSigningKeyManager
      */
     public RSAKey publicKey() {
         return parseKey(loadKeySet().requireActiveKey().material().privateMaterial()).toPublicJWK();
+    }
+
+    /**
+     * 验签已签发的 id_token 并返回声明集，供登出 hint 识别使用。
+     * 只验签名，<b>不校验过期时间</b>：登出标准允许过期 hint 在原会话仍在时接受，
+     * 过期与否由调用方结合会话归属自行决策。验签失败、密钥已停用销毁或格式非法时返回空。
+     *
+     * @param idToken 签名后的 id_token 原文（不得记录到日志）
+     * @return 验签通过时的声明集；验签失败时返回空
+     */
+    public Optional<JWTClaimsSet> verifyIdToken(String idToken) {
+        // 1. 解析 JWT 并限定 RS256 与 kid：算法或标识不可信的 token 不进入验签环节。
+        SignedJWT jwt;
+        try {
+            jwt = SignedJWT.parse(idToken);
+        } catch (ParseException e) {
+            // 解析失败只记录异常类型，不记录 token 原文。
+            log.warn("OIDC id_token parse failed for verification: exception={}", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+        String keyId = jwt.getHeader().getKeyID();
+        if (keyId == null || !JWSAlgorithm.RS256.equals(jwt.getHeader().getAlgorithm())) {
+            return Optional.empty();
+        }
+
+        // 2. 在已发布公钥集（ACTIVE/NEXT/RETIRED）中按 kid 找验签密钥：
+        //    DISABLED/DESTROYED 密钥已退出信任集，其签发的 token 不再被接受（含轮转后旧 hint）。
+        SigningKeySet keySet = loadKeySet();
+        Optional<SigningKeyEntry> entry = keySet.publishedKeys().stream()
+                .filter(key -> keyId.equals(key.keyId()))
+                .findFirst();
+        if (entry.isEmpty()) {
+            return Optional.empty();
+        }
+
+        // 3. 验签；声明的任何字段在验签通过前一律不可信。
+        try {
+            RSAKey publicKey = parseKey(entry.get().material().privateMaterial()).toPublicJWK();
+            if (!jwt.verify(new RSASSAVerifier(publicKey.toRSAPublicKey()))) {
+                return Optional.empty();
+            }
+            return Optional.of(jwt.getJWTClaimsSet());
+        } catch (JOSEException | ParseException e) {
+            log.warn("OIDC id_token verification failed: exception={}", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
     }
 
     /**

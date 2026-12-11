@@ -73,6 +73,14 @@
       "help": "开启后除 Assertion 外同时对 Response 签名"
     },
     {
+      "key": "sloUrl",
+      "label": "SLO URL",
+      "type": "url",
+      "required": false,
+      "placeholder": "http://localhost:8080/logout/saml2/slo",
+      "help": "SP 的单点退出服务地址，登出回执（LogoutResponse）送回此处；留空时回落 ACS URL"
+    },
+    {
       "key": "audience",
       "label": "Audience",
       "type": "text",

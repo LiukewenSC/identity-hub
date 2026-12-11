@@ -33,6 +33,9 @@ public class OidcDiscoveryController {
         document.put("token_endpoint", issuer + "/application/oidc/token");
         document.put("jwks_uri", issuer + "/application/oidc/jwks");
         document.put("userinfo_endpoint", issuer + "/application/oidc/userinfo");
+        // 登出端点由宿主统一入口承接（/application/{pluginId}/logout），此处只发布地址；
+        // 路径形态与 authorize/token 同族，便于 SP 按 discovery 直接跳转。
+        document.put("end_session_endpoint", issuer + "/application/oidc/logout");
         document.put("response_types_supported", List.of("code"));
         document.put("grant_types_supported", List.of("authorization_code"));
         document.put("subject_types_supported", List.of("public"));

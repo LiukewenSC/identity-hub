@@ -90,15 +90,18 @@ function startLogin() {
 }
 
 async function handleLogout() {
+  let redirectUri = null
   try {
-    await logoutPortal()
+    const response = await logoutPortal()
+    redirectUri = response.data?.data?.redirectUri || null
   } catch {
     // 登出请求失败时仍离开已登录界面，避免停留在失效会话页面。
   }
   authenticated.value = false
   operatorName.value = ''
-  // 不再自动重新登录：直接离开门户回到根首页，再次进入门户须经登录页重新认证。
-  window.location.href = '/'
+  // 标准登出：整页跳 OP 登出端点终止 IdP 会话，OP 再按登记地址回根路径，不再自动重新登录。
+  // 登出地址携带 id_token_hint，属于浏览器导航参数，不得写入日志或控制台。
+  window.location.href = redirectUri || '/'
 }
 </script>
 

@@ -186,6 +186,7 @@ class OidcEndpointTest {
                 .andExpect(jsonPath("$.token_endpoint").value("http://localhost:9001/application/oidc/token"))
                 .andExpect(jsonPath("$.jwks_uri").value("http://localhost:9001/application/oidc/jwks"))
                 .andExpect(jsonPath("$.userinfo_endpoint").value("http://localhost:9001/application/oidc/userinfo"))
+                .andExpect(jsonPath("$.end_session_endpoint").value("http://localhost:9001/application/oidc/logout"))
                 .andExpect(jsonPath("$.response_types_supported[0]").value("code"))
                 .andExpect(jsonPath("$.id_token_signing_alg_values_supported[0]").value("RS256"));
     }

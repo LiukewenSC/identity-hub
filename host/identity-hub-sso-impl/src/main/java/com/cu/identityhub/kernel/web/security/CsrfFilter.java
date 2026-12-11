@@ -46,6 +46,11 @@ public class CsrfFilter extends OncePerRequestFilter {
                 || (path.startsWith("/application/") && path.endsWith("/token"))) {
             return true;
         }
+        // 跳过统一登出端点（外部 RP/SP 以浏览器跳转或表单 POST 抵达，不携带本系统 CSRF 参数）：
+        // 其安全性由插件的 hint/LogoutRequest 校验与无有效凭据时的强制确认保障，不靠双提交校验。
+        if (path.startsWith("/application/") && path.endsWith("/logout")) {
+            return true;
+        }
         // 跳过插件认证端点
         if (path.startsWith("/api/bff/v2.0/public/authenticate/")) {
             return true;

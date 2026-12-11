@@ -2,7 +2,11 @@ package com.cu.identityhub.plugin.application.core;
 
 import com.cu.identityhub.plugin.application.core.host.ApplicationPluginBootstrap;
 import com.cu.identityhub.plugin.application.core.host.ApplicationRegistry;
+import com.cu.identityhub.plugin.application.core.model.ApplicationPluginErrorCode;
+import com.cu.identityhub.plugin.application.core.model.ApplicationPluginException;
+import com.cu.identityhub.plugin.application.core.model.LogoutSessionView;
 import com.cu.identityhub.plugin.application.core.model.ParsedAuthorizationRequest;
+import com.cu.identityhub.plugin.application.core.model.ParsedLogoutRequest;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
 import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
@@ -69,4 +73,26 @@ public interface ApplicationPlugin {
      * SAMLResponse 等协议凭据，并决定 GET/POST 回跳方式。
      */
     CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session);
+
+    /**
+     * 校验登出请求并返回处置结论：插件内部完成目标应用识别（如按 hint 的 aud 或
+     * LogoutRequest 的 Issuer 查注册表）、协议参数校验与会话归属判定；会话的实际终止、
+     * 确认页呈现与回跳写出由宿主执行，插件不得接触会话存储与 Cookie。
+     * 默认实现表示本插件不支持登出，覆盖实现不得因登出参数非法而泄漏协议材料。
+     *
+     * @param registry   宿主应用注册表（只返回已启用的实例）
+     * @param parameters 登出请求的 query/form 参数（同名取第一个）
+     * @param session    宿主会话事实视图（当前用户/会话、issuer、请求方法、是否已确认）
+     * @return 处置结论（立即终止或先确认，可附终止后回跳指令）
+     * @throws ApplicationPluginException 本插件不支持登出，或请求本身不合法且不可进入确认流程时抛出
+     */
+    default ParsedLogoutRequest parseLogoutRequest(ApplicationRegistry registry,
+                                                     Map<String, String> parameters,
+                                                     LogoutSessionView session) {
+        // 默认不支持：无登出语义的插件（如 OAuth2）无需实现本方法，统一入口据此归一化拒绝且不终止会话。
+        throw new ApplicationPluginException(
+                ApplicationPluginErrorCode.UNSUPPORTED_LOGOUT,
+                "unsupported_logout",
+                "Logout is not supported by this plugin");
+    }
 }

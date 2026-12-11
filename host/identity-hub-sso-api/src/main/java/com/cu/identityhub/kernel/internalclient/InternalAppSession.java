@@ -26,6 +26,12 @@ public class InternalAppSession {
     /** 登录人邮箱；令牌未携带时为空。 */
     private String email;
 
+    /**
+     * 换码得到的 id_token 原文，仅服务端暂存供登出时作 id_token_hint 使用。
+     * 它是短期身份令牌而非访问凭证：禁止进入任何响应 DTO、日志或异常消息，登出拼地址后随会话一并删除。
+     */
+    private String idTokenHint;
+
     /** 创建时间（epoch 秒）。 */
     private long createdAt;
 
@@ -174,5 +180,23 @@ public class InternalAppSession {
      */
     public void setExpiresAt(long expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    /**
+     * 返回登出用 id_token_hint 暂存（仅服务端使用）。
+     *
+     * @return id_token 原文；存量会话或未暂存时为空
+     */
+    public String getIdTokenHint() {
+        return idTokenHint;
+    }
+
+    /**
+     * 设置登出用 id_token_hint 暂存。
+     *
+     * @param idTokenHint id_token 原文（调用方保证不经响应与日志输出）
+     */
+    public void setIdTokenHint(String idTokenHint) {
+        this.idTokenHint = idTokenHint;
     }
 }

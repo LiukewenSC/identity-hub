@@ -41,13 +41,35 @@ public class SamlPluginAutoConfiguration {
         return new SamlResponseBuilder(keyManager);
     }
 
+    /** LogoutRequest 解析与校验。 */
+    @Bean
+    public SamlLogoutRequestParser samlLogoutRequestParser() {
+        return new SamlLogoutRequestParser();
+    }
+
+    /** LogoutResponse 构造与签名。 */
+    @Bean
+    public SamlLogoutResponseBuilder samlLogoutResponseBuilder(SamlSigningKeyManager keyManager) {
+        return new SamlLogoutResponseBuilder(keyManager);
+    }
+
+    /** SP 发起单点退出的校验与决策。 */
+    @Bean
+    public SamlLogoutService samlLogoutService(SamlLogoutRequestParser requestParser,
+                                               SamlLogoutResponseBuilder responseBuilder,
+                                               SamlApplicationConfigParser configParser,
+                                               ApplicationUserDirectory userDirectory) {
+        return new SamlLogoutService(requestParser, responseBuilder, configParser, userDirectory);
+    }
+
     /** SAML 应用插件 SPI 实现。 */
     @Bean
     public SamlApplicationPlugin samlApplicationPlugin(SamlApplicationConfigParser configParser,
                                                        SamlAuthnRequestParser authnRequestParser,
                                                        SamlResponseBuilder responseBuilder,
-                                                       ApplicationUserDirectory userDirectory) {
-        return new SamlApplicationPlugin(configParser, authnRequestParser, responseBuilder, userDirectory);
+                                                       ApplicationUserDirectory userDirectory,
+                                                       SamlLogoutService logoutService) {
+        return new SamlApplicationPlugin(configParser, authnRequestParser, responseBuilder, userDirectory, logoutService);
     }
 
     /** IdP metadata 端点。 */
