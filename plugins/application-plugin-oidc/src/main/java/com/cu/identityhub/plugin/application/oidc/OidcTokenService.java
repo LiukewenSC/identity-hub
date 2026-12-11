@@ -7,6 +7,8 @@ import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSuppor
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2TokenEndpointService;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -19,6 +21,9 @@ import tools.jackson.databind.ObjectMapper;
  * @since 2026-12-07
  */
 public class OidcTokenService {
+
+    /** 协议数据解析失败诊断日志；只记录异常类型，不记录 nonce 或授权码。 */
+    private static final Logger log = LoggerFactory.getLogger(OidcTokenService.class);
 
     /** OAuth2 token 共享服务。 */
     private final OAuth2TokenEndpointService tokenEndpointService;
@@ -95,6 +100,7 @@ public class OidcTokenService {
             }
             return nonce.asString();
         } catch (JacksonException e) {
+            log.warn("OIDC protocol data parse failed: exception={}", e.getClass().getSimpleName());
             throw new OAuth2EndpointException("invalid_grant", "Invalid OIDC protocol data", 400);
         }
     }

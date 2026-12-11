@@ -12,6 +12,8 @@ import com.cu.identityhub.plugin.authentication.core.model.SendVerificationCodeR
 import com.cu.identityhub.plugin.authentication.core.model.VerifyVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -28,6 +30,9 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
 
     /** 插件类型 ID。 */
     public static final String SYSTEM_PLUGIN_SMS_CODE = "system_plugin_sms_code";
+
+    /** 发送失败诊断日志；不记录手机号、验证码或消息正文。 */
+    private static final Logger log = LoggerFactory.getLogger(SmsCodePlugin.class);
 
     private static final int FALLBACK_TRACE_TTL_SECONDS = 3600;
     private static final long SECONDS_PER_DAY = 86400L;
@@ -164,6 +169,8 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
             if (e instanceof AuthenticationException authenticationException) {
                 throw authenticationException;
             }
+            log.warn("SMS verification code send failed: exception={}",
+                    e.getClass().getSimpleName());
             throw AuthenticationException.channelFailure(AuthenticationPluginErrors.SMS_SEND_FAILED);
         }
         challengeStore.recordSend(instanceId, phone, now);

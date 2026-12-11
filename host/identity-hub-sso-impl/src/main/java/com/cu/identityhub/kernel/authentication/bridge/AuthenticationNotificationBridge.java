@@ -88,12 +88,14 @@ public class AuthenticationNotificationBridge
             userPlugin.send(view, new UserNotificationMessage(recipient, title, content));
         } catch (NotificationPluginException e) {
             AuthenticationException mapped = map(e, invalidRecipientError, sendFailedError);
-            log.warn("Notification bridge failed: plugin={}, instance={}, code={}",
-                    pluginId, view.notificationPluginInstanceId(), e.getCode());
+            log.warn("Notification bridge failed: plugin={}, instance={}, code={}, exception={}",
+                    pluginId, view.notificationPluginInstanceId(), e.getCode(),
+                    e.getClass().getSimpleName());
             throw mapped;
         } catch (RuntimeException e) {
-            log.warn("Notification bridge failed: plugin={}, instance={}, code={}",
-                    pluginId, view.notificationPluginInstanceId(), sendFailedError.code());
+            log.warn("Notification bridge failed: plugin={}, instance={}, code={}, exception={}",
+                    pluginId, view.notificationPluginInstanceId(), sendFailedError.code(),
+                    e.getClass().getSimpleName());
             throw AuthenticationException.channelFailure(sendFailedError);
         }
     }

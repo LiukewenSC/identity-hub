@@ -16,6 +16,8 @@ import com.cu.identityhub.host.authentication.AuthenticationSourceQueryService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,6 +40,9 @@ import com.cu.identityhub.host.authentication.error.AuthenticationSourceErrors;
 @RestController
 @RequestMapping("/api/bff/v2.0/public/authenticate")
 public class RedirectCallbackController {
+
+    /** 回调失败诊断日志；只记录稳定错误码与异常类型，不记录协议材料。 */
+    private static final Logger log = LoggerFactory.getLogger(RedirectCallbackController.class);
 
     /** 认证源实例仓储。 */
     private final AuthenticationSourceQueryService instanceQueryService;
@@ -110,10 +115,16 @@ public class RedirectCallbackController {
                     redirectPlugin, auth, parameters, readCookies(request));
             redirect(response, redirectUrl(null, outcome.loginStateId(), outcome.traceId()), plugin);
         } catch (AuthenticationException e) {
+            log.warn("Authentication callback failed: code={}, exception={}",
+                    e.getCode(), e.getClass().getSimpleName());
             redirect(response, redirectUrl(e.getCode(), null, null), plugin);
         } catch (BusinessException e) {
+            log.warn("Authentication callback failed: code={}, exception={}",
+                    e.getCode(), e.getClass().getSimpleName());
             redirect(response, redirectUrl(e.getCode(), null, null), plugin);
         } catch (RuntimeException e) {
+            log.error("Authentication callback failed unexpectedly: exception={}",
+                    e.getClass().getSimpleName());
             redirect(response, redirectUrl(AuthenticationPluginErrors.AUTHENTICATION_FAILED.code(), null, null), plugin);
         }
     }

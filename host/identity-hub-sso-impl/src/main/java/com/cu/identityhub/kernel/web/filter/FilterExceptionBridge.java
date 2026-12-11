@@ -7,6 +7,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.core.annotation.Order;
@@ -30,6 +32,9 @@ import java.io.IOException;
 @Order(10)
 public class FilterExceptionBridge extends OncePerRequestFilter {
 
+    /** 未解析异常诊断日志；只记录异常类型，不记录请求内容。 */
+    private static final Logger log = LoggerFactory.getLogger(FilterExceptionBridge.class);
+
     /** Spring MVC 异常解析器，复用 @RestControllerAdvice。 */
     private final HandlerExceptionResolver handlerExceptionResolver;
 
@@ -50,8 +55,11 @@ public class FilterExceptionBridge extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
         } catch (Exception e) {
             ModelAndView resolved = handlerExceptionResolver.resolveException(request, response, null, e);
-            if (resolved == null && !response.isCommitted()) {
-                writeFallback(response);
+            if (resolved == null) {
+                log.error("Unhandled filter exception: exception={}", e.getClass().getSimpleName());
+                if (!response.isCommitted()) {
+                    writeFallback(response);
+                }
             }
         }
     }

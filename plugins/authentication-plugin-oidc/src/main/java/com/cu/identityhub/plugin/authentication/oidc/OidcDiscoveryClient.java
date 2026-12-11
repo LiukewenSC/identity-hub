@@ -2,6 +2,8 @@ package com.cu.identityhub.plugin.authentication.oidc;
 
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationPluginErrors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
@@ -20,6 +22,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public class OidcDiscoveryClient {
 
     /** 支持 OAuth2/OIDC 常见 snake_case 字段并忽略未使用声明。 */
+    /** Discovery 失败诊断日志；只记录异常类型，不记录 issuer 或响应内容。 */
+    private static final Logger log = LoggerFactory.getLogger(OidcDiscoveryClient.class);
+
     private static final JsonMapper OBJECT_MAPPER = JsonMapper.builder()
             .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
@@ -63,6 +68,7 @@ public class OidcDiscoveryClient {
         } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
+            log.warn("OIDC discovery failed: exception={}", e.getClass().getSimpleName());
             throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_DISCOVERY_FAILED);
         }
     }

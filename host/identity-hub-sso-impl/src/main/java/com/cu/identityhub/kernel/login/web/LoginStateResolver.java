@@ -11,6 +11,8 @@ import com.cu.identityhub.kernel.web.security.SessionCookieManager;
 import com.cu.identityhub.kernel.login.store.LoginSessionStore;
 import com.cu.identityhub.kernel.login.store.LoginStateStore;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -30,6 +32,9 @@ import com.cu.identityhub.kernel.login.error.LoginErrors;
  */
 @Component
 public class LoginStateResolver implements HandlerMethodArgumentResolver {
+
+    /** 请求体解析诊断日志；只记录异常类型，不记录请求体内容。 */
+    private static final Logger log = LoggerFactory.getLogger(LoginStateResolver.class);
 
     /** 登录态缓存 Store。 */
     private final LoginStateStore loginStateStore;
@@ -136,7 +141,9 @@ public class LoginStateResolver implements HandlerMethodArgumentResolver {
                 }
             }
         } catch (Exception e) {
-            // 解析失败返回 null
+            // 解析失败返回 null，由后续登录态校验统一拒绝。
+            log.debug("Failed to parse loginStateId from request body: exception={}",
+                    e.getClass().getSimpleName());
         }
         return null;
     }

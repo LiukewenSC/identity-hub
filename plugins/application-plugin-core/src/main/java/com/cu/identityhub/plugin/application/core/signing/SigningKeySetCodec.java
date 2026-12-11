@@ -1,5 +1,7 @@
 package com.cu.identityhub.plugin.application.core.signing;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -10,6 +12,9 @@ import tools.jackson.databind.ObjectMapper;
  * @since 2026-12-10
  */
 public final class SigningKeySetCodec {
+
+    /** 密钥集编解码诊断日志；只记录异常类型，不记录密钥材料。 */
+    private static final Logger log = LoggerFactory.getLogger(SigningKeySetCodec.class);
 
     /** JSON 处理器。 */
     private final ObjectMapper objectMapper;
@@ -34,6 +39,8 @@ public final class SigningKeySetCodec {
             JsonNode root = objectMapper.readTree(json);
             return root != null && root.isObject() && (root.has("version") || root.has("keys"));
         } catch (Exception e) {
+            log.debug("Signing key set envelope check failed: exception={}",
+                    e.getClass().getSimpleName());
             return true;
         }
     }
@@ -70,7 +77,8 @@ public final class SigningKeySetCodec {
         } catch (SigningKeyException e) {
             throw e;
         } catch (Exception e) {
-            // 3. 任何解析失败统一归一化，不把 JSON 或密钥材料带进异常。
+            // 3. 任何解析失败统一归一化，不把 JSON 或密钥材料带进异常或日志。
+            log.warn("Signing key set parse failed: exception={}", e.getClass().getSimpleName());
             throw invalid("invalid signing key set");
         }
     }
@@ -86,6 +94,8 @@ public final class SigningKeySetCodec {
         try {
             return objectMapper.writeValueAsString(keySet);
         } catch (Exception e) {
+            log.error("Signing key set serialization failed: exception={}",
+                    e.getClass().getSimpleName());
             throw new SigningKeyException(SigningKeyError.INVALID_STATE,
                     "unable to serialize signing key set");
         }

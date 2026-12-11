@@ -22,6 +22,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
@@ -36,6 +38,9 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @Service
 public class ApplicationPluginInstanceAdminService {
+
+    /** 实例配置读写诊断日志；只记录异常类型，不记录配置值。 */
+    private static final Logger log = LoggerFactory.getLogger(ApplicationPluginInstanceAdminService.class);
 
     /** 实例业务 ID 用于管理路径与登录态，限制为 URL 安全的小写字符。 */
     private static final Pattern INSTANCE_ID_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9_-]{1,63}$");
@@ -243,6 +248,8 @@ public class ApplicationPluginInstanceAdminService {
                 secretStates = configCodec.secretStates(
                         descriptor.schema(), instance.getApplicationPluginAttributes());
             } catch (IllegalArgumentException e) {
+                log.warn("Stored application instance config is invalid: exception={}",
+                        e.getClass().getSimpleName());
                 throw new BusinessException(ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
             }
         }
@@ -267,6 +274,8 @@ public class ApplicationPluginInstanceAdminService {
         } catch (IllegalArgumentException e) {
             throw new BusinessException(ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
         } catch (IllegalStateException e) {
+            log.error("Application instance config serialization failed: exception={}",
+                    e.getClass().getSimpleName());
             throw new BusinessException(CommonErrors.INTERNAL_ERROR, e.getMessage());
         }
     }
@@ -280,6 +289,8 @@ public class ApplicationPluginInstanceAdminService {
         } catch (IllegalArgumentException e) {
             throw new BusinessException(ApplicationInstanceErrors.INVALID_APPLICATION_PLUGIN_INSTANCE_CONFIG, e.getMessage());
         } catch (IllegalStateException e) {
+            log.error("Application instance config merge failed: exception={}",
+                    e.getClass().getSimpleName());
             throw new BusinessException(CommonErrors.INTERNAL_ERROR, e.getMessage());
         }
     }

@@ -1,9 +1,15 @@
 package com.cu.identityhub.plugin.authentication.emailcode;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import jakarta.mail.Address;
+import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
@@ -94,6 +100,40 @@ class SmtpEmailCodeSenderTest {
                         .isEqualTo("EMAIL_SEND_FAILED"));
     }
 
+    @Test
+    void logsExceptionTypeAndSmtpCodeWithoutRecipientOrBody() {
+        Logger logger = (Logger) LoggerFactory.getLogger(SmtpEmailCodeSender.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            EmailCodePluginConfig config = config("""
+                    {"smtpHost":"smtp.example.com","smtpPort":587,"smtpStarttls":true,
+                     "smtpUsername":"noreply@example.com","smtpPassword":"secret",
+                     "fromAddress":"noreply@example.com"}
+                    """);
+            SmtpEmailCodeSender sender = new SmtpEmailCodeSender(ignored ->
+                    new FailingMailSender(new MailAuthenticationException(
+                            new AuthenticationFailedException(
+                                    "535 5.7.8 authentication failed for user@example.com"))));
+
+            assertThatThrownBy(() -> sender.send(config,
+                    new EmailCodeMessage("user@example.com", "Login code", "123456")))
+                    .isInstanceOf(AuthenticationException.class);
+
+            assertThat(appender.list).anySatisfy(event -> {
+                String message = event.getFormattedMessage();
+                assertThat(message).contains("MailAuthenticationException");
+                assertThat(message).contains("535");
+                assertThat(message).doesNotContain("user@example.com");
+                assertThat(message).doesNotContain("secret");
+                assertThat(message).doesNotContain("123456");
+            });
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
     private EmailCodePluginConfig config(String json) {
         return EmailCodePluginConfig.fromJson(json);
     }
@@ -110,9 +150,19 @@ class SmtpEmailCodeSenderTest {
 
     private static final class FailingMailSender extends JavaMailSenderImpl {
 
+        private final RuntimeException failure;
+
+        private FailingMailSender() {
+            this(new MailSendException("simulated failure"));
+        }
+
+        private FailingMailSender(RuntimeException failure) {
+            this.failure = failure;
+        }
+
         @Override
         public void send(MimeMessage mimeMessage) {
-            throw new MailSendException("simulated failure");
+            throw failure;
         }
     }
 }

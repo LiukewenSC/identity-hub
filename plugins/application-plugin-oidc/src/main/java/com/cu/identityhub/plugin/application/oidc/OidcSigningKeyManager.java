@@ -24,6 +24,8 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.text.ParseException;
 import java.time.Instant;
 import java.util.Date;
@@ -44,6 +46,9 @@ import tools.jackson.databind.ObjectMapper;
  * @since 2026-12-07
  */
 public class OidcSigningKeyManager implements ApplicationPluginSigningKeyManager {
+
+    /** 密钥材料解析失败诊断日志；只记录异常类型，不记录 JWK 内容。 */
+    private static final Logger log = LoggerFactory.getLogger(OidcSigningKeyManager.class);
 
     /** 插件标识。 */
     private static final String PLUGIN_ID = OidcApplicationPlugin.PLUGIN_ID;
@@ -316,7 +321,9 @@ public class OidcSigningKeyManager implements ApplicationPluginSigningKeyManager
         try {
             return RSAKey.parse(material);
         } catch (ParseException e) {
-            // 解析失败只抛归一化异常，不把 JWK 内容带进消息或日志。
+            // 解析失败只记录异常类型，不把 JWK 内容带进消息或日志。
+            log.warn("OIDC signing key material is invalid: exception={}",
+                    e.getClass().getSimpleName());
             throw new SigningKeyException(SigningKeyError.INVALID_STATE,
                     "invalid OIDC signing key material");
         }

@@ -28,6 +28,8 @@ import java.util.Base64;
 import java.util.Date;
 import java.util.Optional;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -41,6 +43,9 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
+
+    /** 回环登录诊断日志；只记录异常类型，不记录授权码、令牌或客户端密钥。 */
+    private static final Logger log = LoggerFactory.getLogger(DefaultInternalAppLoginClient.class);
 
     /** 系统应用实例仓储（读客户端凭据与回调登记）。 */
     private final ApplicationInstanceQueryService instanceQueryService;
@@ -220,6 +225,8 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
         } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
+            log.warn("Internal app token exchange failed: exception={}",
+                    e.getClass().getSimpleName());
             throw new AuthenticationException(CommonErrors.OIDC_LOGIN_FAILED);
         }
     }
@@ -255,6 +262,8 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
         } catch (AuthenticationException e) {
             throw e;
         } catch (Exception e) {
+            log.warn("Internal app id_token verification failed: exception={}",
+                    e.getClass().getSimpleName());
             throw new AuthenticationException(CommonErrors.OIDC_LOGIN_FAILED);
         }
     }
@@ -296,6 +305,8 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
         try {
             return jwt.getJWTClaimsSet().getStringClaim(name);
         } catch (Exception e) {
+            log.debug("Internal app id_token claim is unavailable: claim={}, exception={}",
+                    name, e.getClass().getSimpleName());
             return null;
         }
     }

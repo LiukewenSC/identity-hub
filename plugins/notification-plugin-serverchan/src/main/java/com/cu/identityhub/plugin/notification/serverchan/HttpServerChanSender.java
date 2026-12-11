@@ -3,6 +3,8 @@ package com.cu.identityhub.plugin.notification.serverchan;
 import com.cu.identityhub.plugin.notification.core.model.NotificationPluginErrors;
 import com.cu.identityhub.plugin.notification.core.model.NotificationPluginException;
 import com.cu.identityhub.plugin.notification.core.model.SystemNotificationMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -29,6 +31,9 @@ import java.util.function.Function;
  * @since 2026-12-09
  */
 public class HttpServerChanSender implements ServerChanSender {
+
+    /** 发送失败诊断日志；只记录异常类型、HTTP 状态码与 Retry-After。 */
+    private static final Logger log = LoggerFactory.getLogger(HttpServerChanSender.class);
 
     /** 鉴权头名称；SendKey 只出现在该头中，避免进入 URL 或请求体。 */
     private static final String AUTHORIZATION_HEADER = "Authorization";
@@ -86,14 +91,20 @@ public class HttpServerChanSender implements ServerChanSender {
             response = clientFor(config.getTimeoutMillis())
                     .send(request, HttpResponse.BodyHandlers.discarding());
         } catch (HttpTimeoutException e) {
+            log.warn("ServerChan send failed: exception={}, reason=timeout",
+                    e.getClass().getSimpleName());
             throw NotificationPluginException.sendFailed(
                     NotificationPluginErrors.SEND_FAILED, "serverchan request timeout");
         } catch (IOException e) {
+            log.warn("ServerChan send failed: exception={}, reason=transport",
+                    e.getClass().getSimpleName());
             throw NotificationPluginException.sendFailed(
                     NotificationPluginErrors.SEND_FAILED, "serverchan transport failure");
         } catch (InterruptedException e) {
             // 恢复中断标记，交由上层线程策略处理。
             Thread.currentThread().interrupt();
+            log.warn("ServerChan send failed: exception={}, reason=interrupted",
+                    e.getClass().getSimpleName());
             throw NotificationPluginException.sendFailed(
                     NotificationPluginErrors.SEND_FAILED, "serverchan request interrupted");
         }
@@ -104,10 +115,12 @@ public class HttpServerChanSender implements ServerChanSender {
         }
         // 401/403 表示 Key 无效、停用或账号受限，属于配置问题，指引管理员检查实例配置。
         if (status == 401 || status == 403) {
+            log.warn("ServerChan rejected credentials: httpStatus={}", status);
             throw NotificationPluginException.invalidConfig(
                     NotificationPluginErrors.INVALID_CONFIG);
         }
         String retryAfter = response.headers().firstValue("Retry-After").orElse("-");
+        log.warn("ServerChan send failed: httpStatus={}, retryAfter={}", status, retryAfter);
         throw NotificationPluginException.sendFailed(NotificationPluginErrors.SEND_FAILED,
                 "serverchan http status " + status + ", retry-after " + retryAfter);
     }
@@ -124,6 +137,8 @@ public class HttpServerChanSender implements ServerChanSender {
         try {
             return objectMapper.writeValueAsString(payload);
         } catch (Exception e) {
+            log.warn("ServerChan send failed: exception={}, reason=serialization",
+                    e.getClass().getSimpleName());
             throw NotificationPluginException.sendFailed(
                     NotificationPluginErrors.SEND_FAILED, "serverchan payload serialization failed");
         }
