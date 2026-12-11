@@ -191,3 +191,15 @@ WHERE EXISTS (SELECT 1 FROM ud_user WHERE id = 30001)
 INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
 SELECT 90007, 'builtin-platform-admin-v1', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-platform-admin-v1');
+
+-- 管理端应用默认准入角色行：准入集合可经系统应用授权页维护，至少一行由域服务守卫
+INSERT IGNORE INTO application_access_grant
+  (id, application_plugin_instance_id, subject, create_time, update_time)
+SELECT 10015, 'identity-hub-admin', 'ROLE:identity-hub:platform-admin',
+  UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+WHERE EXISTS (SELECT 1 FROM application_plugin_instance WHERE application_plugin_instance_id = 'identity-hub-admin')
+  AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-admin-access-v1');
+
+INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
+SELECT 90008, 'builtin-admin-access-v1', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-admin-access-v1');

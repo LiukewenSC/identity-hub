@@ -2,10 +2,12 @@
   <el-form-item label="主体类型">
     <el-select :model-value="selection.subjectType" @update:model-value="(v) => patch({ subjectType: v })">
       <el-option label="角色" value="ROLE" :disabled="roleDisabled" />
-      <el-option label="用户" value="USER" />
-      <el-option label="机构" value="DEPT" />
-      <el-option label="上级机构" value="RELATIONDEPT" />
-      <el-option label="机构 + 角色" value="DEPT_ROLE" :disabled="roleDisabled" />
+      <template v-if="!onlyRole">
+        <el-option label="用户" value="USER" />
+        <el-option label="机构" value="DEPT" />
+        <el-option label="上级机构" value="RELATIONDEPT" />
+        <el-option label="机构 + 角色" value="DEPT_ROLE" :disabled="roleDisabled" />
+      </template>
     </el-select>
   </el-form-item>
   <el-form-item
@@ -78,6 +80,7 @@ const props = defineProps({
   departments: { type: Array, default: () => [] },
   systemCode: { type: String, default: '' },
   roleDisabled: { type: Boolean, default: false },
+  onlyRole: { type: Boolean, default: false },
   showPreview: { type: Boolean, default: true }
 })
 

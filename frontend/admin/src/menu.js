@@ -63,6 +63,12 @@ export const menuGroups = [
         title: '应用授权',
         path: '/authorization/apps',
         status: 'ready'
+      },
+      {
+        key: 'authorization-system-apps',
+        title: '系统应用授权',
+        path: '/authorization/system-apps',
+        status: 'ready'
       }
     ]
   },

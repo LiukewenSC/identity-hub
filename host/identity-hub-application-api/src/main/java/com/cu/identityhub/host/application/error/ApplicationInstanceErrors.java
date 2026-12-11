@@ -62,6 +62,10 @@ public final class ApplicationInstanceErrors {
     public static final ErrorDefinition APPLICATION_ACCESS_BINDING_BLOCKED =
             new ErrorDefinition("APPLICATION_ACCESS_BINDING_BLOCKED", "Application access grants block binding change");
 
+    /** The last role access grant of the admin application cannot be removed. */
+    public static final ErrorDefinition APPLICATION_ACCESS_LAST_ROLE_PROTECTED =
+            new ErrorDefinition("APPLICATION_ACCESS_LAST_ROLE_PROTECTED", "Last admin access role is protected");
+
     private ApplicationInstanceErrors() {
     }
 }

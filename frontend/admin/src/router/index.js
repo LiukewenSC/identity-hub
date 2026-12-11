@@ -7,6 +7,7 @@ import NotificationSourcesPage from '../views/NotificationSourcesPage.vue'
 import SigningKeysPage from '../views/settings/SigningKeysPage.vue'
 import PermissionSystemDetailPage from '../views/PermissionSystemDetailPage.vue'
 import ApplicationAuthorizationPage from '../views/ApplicationAuthorizationPage.vue'
+import SystemApplicationAuthorizationPage from '../views/SystemApplicationAuthorizationPage.vue'
 import PermissionSystemsPage from '../views/PermissionSystemsPage.vue'
 import OidcCallbackPage from '../views/OidcCallbackPage.vue'
 
@@ -84,6 +85,16 @@ const routes = [
       title: '应用授权',
       group: '授权管理',
       description: '按用户、机构与角色配置每个应用的准入主体'
+    }
+  },
+  {
+    path: '/authorization/system-apps',
+    name: 'authorization-system-apps',
+    component: SystemApplicationAuthorizationPage,
+    meta: {
+      title: '系统应用授权',
+      group: '授权管理',
+      description: '管理端准入角色集合与用户端固定准入规则'
     }
   },
   {

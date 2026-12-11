@@ -151,16 +151,81 @@ class DefaultApplicationAccessGrantServiceTest {
     }
 
     @Test
-    void addToSystemApplicationIsRejected() {
+    void addUserToAdminApplicationIsRejectedRoleOnly() {
         ApplicationPluginInstanceBo admin = boundInstance();
         admin.setApplicationPluginInstanceId("identity-hub-admin");
+        admin.setSystemId(null);
         when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
                 .thenReturn(Optional.of(admin));
 
         assertThatThrownBy(() -> service.add("identity-hub-admin", new AddApplicationAccessGrantCommand(
                 ApplicationAccessSubjectType.USER, 10L, null, null)))
                 .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("ADMIN_ROLE_ONLY");
+    }
+
+    @Test
+    void addRoleToAdminApplicationUsesBuiltinSystem() {
+        ApplicationPluginInstanceBo admin = boundInstance();
+        admin.setApplicationPluginInstanceId("identity-hub-admin");
+        admin.setSystemId(null);
+        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
+                .thenReturn(Optional.of(admin));
+        when(permissionSystemService.findBuiltin()).thenReturn(
+                new com.cu.identityhub.host.permission.PermissionSystemView(70001L, "identity-hub", "内置", null, true, true, 1, 1));
+        when(roleService.get(70001L, 70002L))
+                .thenReturn(new RoleView(70002L, 70001L, "platform-admin", "系统管理员", null, true, 1, 1));
+
+        service.add("identity-hub-admin", new AddApplicationAccessGrantCommand(
+                ApplicationAccessSubjectType.ROLE, null, null, 70002L));
+
+        ArgumentCaptor<com.cu.identityhub.host.application.domain.ApplicationAccessGrantBo> captor =
+                ArgumentCaptor.forClass(com.cu.identityhub.host.application.domain.ApplicationAccessGrantBo.class);
+        verify(accessRepository).insert(captor.capture());
+        assertThat(captor.getValue().getSubject()).isEqualTo("ROLE:identity-hub:platform-admin");
+    }
+
+    @Test
+    void addToPortalApplicationIsRejected() {
+        ApplicationPluginInstanceBo portal = boundInstance();
+        portal.setApplicationPluginInstanceId("identity-hub-portal");
+        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-portal"))
+                .thenReturn(Optional.of(portal));
+
+        assertThatThrownBy(() -> service.add("identity-hub-portal", new AddApplicationAccessGrantCommand(
+                ApplicationAccessSubjectType.USER, 10L, null, null)))
+                .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("SYSTEM_PROTECTED");
+    }
+
+    @Test
+    void deletePlatformAdminRowIsRejected() {
+        ApplicationPluginInstanceBo admin = boundInstance();
+        admin.setApplicationPluginInstanceId("identity-hub-admin");
+        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
+                .thenReturn(Optional.of(admin));
+        var row = new com.cu.identityhub.host.application.domain.ApplicationAccessGrantBo();
+        row.setId(98L);
+        row.setApplicationPluginInstanceId("identity-hub-admin");
+        row.setSubject("ROLE:identity-hub:platform-admin");
+        when(accessRepository.listByInstanceId("identity-hub-admin")).thenReturn(java.util.List.of(row));
+
+        assertThatThrownBy(() -> service.delete("identity-hub-admin", 98L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("PLATFORM_ADMIN_ROW_PROTECTED");
+    }
+
+    @Test
+    void deleteLastAdminRoleRowIsRejected() {
+        ApplicationPluginInstanceBo admin = boundInstance();
+        admin.setApplicationPluginInstanceId("identity-hub-admin");
+        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
+                .thenReturn(Optional.of(admin));
+        when(accessRepository.countRoleRowsByInstanceId("identity-hub-admin")).thenReturn(1L);
+
+        assertThatThrownBy(() -> service.delete("identity-hub-admin", 99L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("LAST_ROLE_ROW_PROTECTED");
     }
 
 }

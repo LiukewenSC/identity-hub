@@ -12,6 +12,7 @@ import com.cu.identityhub.host.application.internal.repository.ApplicationAccess
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
 import com.cu.identityhub.host.permission.AuthzCode;
 import com.cu.identityhub.host.permission.PermissionSystemService;
+import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.host.permission.RoleService;
 import com.cu.identityhub.host.permission.RoleView;
 import com.cu.identityhub.host.userdirectory.DepartmentIdentity;
@@ -71,15 +72,19 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
     @Transactional
     public ApplicationAccessGrantBo add(String applicationPluginInstanceId, AddApplicationAccessGrantCommand command) {
         ApplicationPluginInstanceBo instance = loadInstance(applicationPluginInstanceId);
-        // 系统应用准入按内部应用规则判定，不维护准入行（页面选择器之外接口层双保险）。
-        if (SystemApplicationIds.isSystem(instance.getApplicationPluginInstanceId())) {
+        // 用户端系统应用准入固定（任意已认证），不维护准入行；管理端应用仅放开 ROLE 型（见下）。
+        if (SystemApplicationIds.PORTAL.equals(instance.getApplicationPluginInstanceId())) {
             throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
                     "applicationPluginInstanceId: SYSTEM_PROTECTED");
         }
         if (command == null || command.subjectType() == null) {
             throw subjectUnavailable("subjectType", "REQUIRED");
         }
-        String subject = buildSubject(instance, command);
+        boolean adminApp = SystemApplicationIds.ADMIN.equals(instance.getApplicationPluginInstanceId());
+        if (adminApp && command.subjectType() != ApplicationAccessSubjectType.ROLE) {
+            throw subjectUnavailable("subjectType", "ADMIN_ROLE_ONLY");
+        }
+        String subject = buildSubject(instance, command, adminApp);
         if (accessRepository.existsByInstanceIdAndSubject(instance.getApplicationPluginInstanceId(), subject)) {
             throw new BusinessException(ApplicationInstanceErrors.APPLICATION_ACCESS_GRANT_ALREADY_EXISTS,
                     "subject: ALREADY_EXISTS");
@@ -96,27 +101,56 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
     @Transactional
     public void delete(String applicationPluginInstanceId, long grantId) {
         ApplicationPluginInstanceBo instance = loadInstance(applicationPluginInstanceId);
-        if (SystemApplicationIds.isSystem(instance.getApplicationPluginInstanceId())) {
+        if (SystemApplicationIds.PORTAL.equals(instance.getApplicationPluginInstanceId())) {
             throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
                     "applicationPluginInstanceId: SYSTEM_PROTECTED");
+        }
+        // 管理端防锁死：平台管理员准入行不可删（其角色本身亦受 PlatformAdminProtection 保护），
+        // 且至少保留一行准入角色行（删最后一行拒绝）。
+        if (SystemApplicationIds.ADMIN.equals(instance.getApplicationPluginInstanceId())) {
+            requireDeletableAdminRow(instance.getApplicationPluginInstanceId(), grantId);
+        }
+        if (SystemApplicationIds.ADMIN.equals(instance.getApplicationPluginInstanceId())
+                && accessRepository.countRoleRowsByInstanceId(instance.getApplicationPluginInstanceId()) <= 1) {
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_ACCESS_LAST_ROLE_PROTECTED,
+                    "subject: LAST_ROLE_ROW_PROTECTED");
         }
         accessRepository.deleteById(instance.getApplicationPluginInstanceId(), grantId);
     }
 
+    /**
+     * 管理端删除守卫：目标行是平台管理员默认准入行（ROLE:identity-hub:platform-admin）时拒绝。
+     * 角色 code 与 PlatformAdminProtection.PLATFORM_ADMIN_ROLE_CODE 同源（种子角色），此处按字符串常量比对。
+     */
+    private void requireDeletableAdminRow(String instanceId, long grantId) {
+        boolean platformRow = accessRepository.listByInstanceId(instanceId).stream()
+                .filter(row -> row.getId() != null && row.getId() == grantId)
+                .anyMatch(row -> row.getSubject() != null
+                        && row.getSubject().startsWith("ROLE:")
+                        && row.getSubject().endsWith(":platform-admin"));
+        if (platformRow) {
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_ACCESS_LAST_ROLE_PROTECTED,
+                    "subject: PLATFORM_ADMIN_ROW_PROTECTED");
+        }
+    }
+
     /** 按类型建构主体表达式：服务端解析稳定 code，客户端不提交裸字符串。 */
-    private String buildSubject(ApplicationPluginInstanceBo instance, AddApplicationAccessGrantCommand command) {
+    private String buildSubject(ApplicationPluginInstanceBo instance, AddApplicationAccessGrantCommand command,
+                                boolean adminApp) {
         return switch (command.subjectType()) {
             case USER -> "USER:" + requireUser(command.userId()).getEmployeeNo();
             case DEPT -> "DEPT:" + requireDepartment(command.deptId()).deptCode();
             case RELATIONDEPT -> "RELATIONDEPT:" + requireDepartment(command.deptId()).deptCode();
             case ROLE -> {
-                RoleView role = requireRole(instance, command.roleId());
-                yield "ROLE:" + boundSystemCode(instance) + ":" + role.code();
+                PermissionSystemView system = roleSystem(instance, adminApp);
+                RoleView role = requireRole(system, command.roleId());
+                yield "ROLE:" + system.code() + ":" + role.code();
             }
             case DEPT_ROLE -> {
                 DepartmentIdentity dept = requireDepartment(command.deptId());
-                RoleView role = requireRole(instance, command.roleId());
-                yield "DEPT_ROLE:" + dept.deptCode() + ":" + boundSystemCode(instance) + ":" + role.code();
+                PermissionSystemView system = roleSystem(instance, adminApp);
+                RoleView role = requireRole(system, command.roleId());
+                yield "DEPT_ROLE:" + dept.deptCode() + ":" + system.code() + ":" + role.code();
             }
         };
     }
@@ -149,27 +183,30 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
         return dept;
     }
 
-    /** 解析角色：应用须已绑定权限系统，角色须属于绑定系统且启用（roleService.get 校验系统归属）。 */
-    private RoleView requireRole(ApplicationPluginInstanceBo instance, Long roleId) {
+    /**
+     * 解析角色所属系统：管理端应用恒用内置系统（其实例行未绑定普通系统）；
+     * 普通应用须已绑定权限系统，未绑定时拒绝角色型准入。
+     */
+    private PermissionSystemView roleSystem(ApplicationPluginInstanceBo instance, boolean adminApp) {
+        if (adminApp) {
+            return permissionSystemService.findBuiltin();
+        }
         if (instance.getSystemId() == null) {
             throw subjectUnavailable("subject.role", "SYSTEM_NOT_BOUND");
         }
+        return permissionSystemService.get(instance.getSystemId());
+    }
+
+    /** 解析角色：须属于目标系统且启用（roleService.get 校验系统归属）。 */
+    private RoleView requireRole(PermissionSystemView system, Long roleId) {
         if (roleId == null) {
             throw subjectUnavailable("roleId", "REQUIRED");
         }
-        RoleView role = roleService.get(instance.getSystemId(), roleId);
+        RoleView role = roleService.get(system.id(), roleId);
         if (!role.enabled()) {
             throw subjectUnavailable("subject.role", "DISABLED");
         }
         return role;
-    }
-
-    /** 返回应用绑定系统的 code；未绑定时调用方已先行拒绝，此处仅作防御。 */
-    private String boundSystemCode(ApplicationPluginInstanceBo instance) {
-        if (instance.getSystemId() == null) {
-            throw subjectUnavailable("subject.role", "SYSTEM_NOT_BOUND");
-        }
-        return permissionSystemService.get(instance.getSystemId()).code();
     }
 
     /** 按业务标识加载实例（含禁用），不存在时统一 not found。 */

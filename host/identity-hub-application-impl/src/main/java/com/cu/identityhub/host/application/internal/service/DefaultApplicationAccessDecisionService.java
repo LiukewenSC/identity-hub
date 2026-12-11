@@ -9,6 +9,7 @@ import com.cu.identityhub.host.permission.PermissionException;
 import com.cu.identityhub.host.permission.PermissionEvaluationService;
 import com.cu.identityhub.host.permission.PermissionSubject;
 import com.cu.identityhub.host.permission.PermissionSubjectCodec;
+import com.cu.identityhub.host.permission.PermissionSubjectType;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.host.userdirectory.DepartmentIdentity;
@@ -24,7 +25,7 @@ import java.util.Set;
 /**
  * 应用准入判定实现：用户/部门型直比目录事实，角色型与权限域装载主体同格式直接比对。
  *
- * <p>系统应用特判：管理端应用要求持有内置系统管理员角色（platform-admin），
+ * <p>系统应用特判：管理端应用按其 ROLE 型准入行集合判定（种子默认 platform-admin），
  * 用户端应用任意已认证用户可进入；普通应用按准入行判定，管理员角色不豁免。
  * 失败关闭：用户无效、无行命中或数据损坏行均不放行。</p>
  *
@@ -33,7 +34,7 @@ import java.util.Set;
  */
 public class DefaultApplicationAccessDecisionService implements ApplicationAccessDecisionService {
 
-    /** 内置系统管理员角色 code。 */
+    /** 内置系统管理员角色 code（种子默认准入行引用的角色，仅作种子语义说明，判定以准入行集合为准）。 */
     static final String PLATFORM_ADMIN_ROLE_CODE = "platform-admin";
 
     /** 应用实例仓储。 */
@@ -139,13 +140,37 @@ public class DefaultApplicationAccessDecisionService implements ApplicationAcces
             return true;
         }
         if (SystemApplicationIds.ADMIN.equals(instanceId)) {
-            return builtinCode != null
-                    && builtinSubjects.contains("ROLE:" + builtinCode + ":" + PLATFORM_ADMIN_ROLE_CODE);
+            return adminAdmitted(employeeNo, builtinSubjects, builtinCode);
         }
         for (var grant : accessRepository.listByInstanceId(instanceId)) {
             if (matches(grant.getSubject(), instance, employeeNo, directDeptCodes, ancestorDeptCodes,
                     subjectsBySystem, systemCodeById)) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 管理端准入：命中任一 ROLE 型准入行（系统为内置）即放行。
+     * 种子默认行 ROLE:identity-hub:platform-admin 使缺省行为与写死 platform-admin 一致；
+     * 行数由授予侧守卫保证至少一行，此处无行仍失败关闭。
+     */
+    private boolean adminAdmitted(String employeeNo, Set<String> builtinSubjects, String builtinCode) {
+        if (builtinCode == null) {
+            return false;
+        }
+        for (var grant : accessRepository.listByInstanceId(SystemApplicationIds.ADMIN)) {
+            String subjectText = grant.getSubject();
+            try {
+                PermissionSubject subject = PermissionSubjectCodec.parse(subjectText);
+                if (subject.type() == PermissionSubjectType.ROLE
+                        && builtinCode.equals(subject.systemCode())
+                        && builtinSubjects.contains(subjectText)) {
+                    return true;
+                }
+            } catch (PermissionException e) {
+                // 损坏行不命中，继续下一行。
             }
         }
         return false;
