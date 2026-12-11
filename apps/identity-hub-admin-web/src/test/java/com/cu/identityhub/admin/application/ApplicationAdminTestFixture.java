@@ -201,6 +201,10 @@ final class ApplicationAdminTestFixture {
         public ApplicationPluginInstanceBo update(String applicationPluginInstanceId,
                                                   UpdateApplicationInstanceCommand command) {
             ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+            if (SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId())) {
+                throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
+                        "applicationPluginInstanceId: SYSTEM_PROTECTED");
+            }
             if (command.requestedApplicationPluginInstanceId() != null
                     && !command.requestedApplicationPluginInstanceId().equals(applicationPluginInstanceId)) {
                 throw immutable("applicationPluginInstanceId");
@@ -241,6 +245,10 @@ final class ApplicationAdminTestFixture {
         @Override
         public ApplicationPluginInstanceBo setSystemId(String applicationPluginInstanceId, Long systemId) {
             ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+            if (SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId())) {
+                throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
+                        "applicationPluginInstanceId: SYSTEM_PROTECTED");
+            }
             if (systemId != null) {
                 permissionSystems.requireBindable(systemId);
             }

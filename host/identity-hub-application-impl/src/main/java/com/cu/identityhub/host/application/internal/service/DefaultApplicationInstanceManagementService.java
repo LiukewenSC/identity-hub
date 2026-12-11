@@ -104,6 +104,11 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
     public ApplicationPluginInstanceBo update(String applicationPluginInstanceId,
                                               UpdateApplicationInstanceCommand command) {
         ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+        // 系统应用是两端登录入口，禁止经管理面修改其名称、配置与绑定，避免误改锁死入口。
+        if (SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId())) {
+            throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
+                    "applicationPluginInstanceId: SYSTEM_PROTECTED");
+        }
 
         if (command.requestedApplicationPluginInstanceId() != null
                 && !command.requestedApplicationPluginInstanceId().equals(applicationPluginInstanceId)) {
@@ -153,6 +158,11 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
     @Transactional
     public ApplicationPluginInstanceBo setSystemId(String applicationPluginInstanceId, Long systemId) {
         ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+        // 系统应用不参与普通应用的权限系统绑定变更，与编辑守卫保持一致。
+        if (SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId())) {
+            throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
+                    "applicationPluginInstanceId: SYSTEM_PROTECTED");
+        }
         requireNoRoleAccessRowsOnBindingChange(instance, systemId);
         if (systemId != null) {
             permissionSystemService.requireBindable(systemId);

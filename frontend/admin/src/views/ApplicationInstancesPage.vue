@@ -71,8 +71,8 @@
 
         <template #empty>
           <EmptyState
-            title="还没有应用实例"
-            description="创建第一个应用实例后，SP 才能通过对应协议发起登录。"
+            title="还没有可管理的应用实例"
+            description="创建第一个普通应用实例后，SP 才能通过对应协议发起登录。"
           >
             <el-button type="primary" @click="openCreate">新建应用</el-button>
           </EmptyState>

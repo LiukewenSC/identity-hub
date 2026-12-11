@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -81,6 +82,27 @@ class DefaultApplicationInstanceManagementServiceTest {
         assertThatThrownBy(() -> service.setEnabled("identity-hub-admin", false))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("SYSTEM_PROTECTED");
+    }
+
+    @Test
+    void updateRejectsSystemApplication() {
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-portal"))
+                .thenReturn(Optional.of(instance("identity-hub-portal", "oidc", "identity-hub-portal", true)));
+        assertThatThrownBy(() -> service.update("identity-hub-portal",
+                new UpdateApplicationInstanceCommand(null, null, null, "Renamed", null, "{}")))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("SYSTEM_PROTECTED");
+        verify(repository, never()).update(any());
+    }
+
+    @Test
+    void setSystemIdRejectsSystemApplication() {
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
+                .thenReturn(Optional.of(instance("identity-hub-admin", "oidc", "identity-hub-admin", true)));
+        assertThatThrownBy(() -> service.setSystemId("identity-hub-admin", 9L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("SYSTEM_PROTECTED");
+        verify(repository, never()).updateSystemId("identity-hub-admin", 9L);
     }
 
     @Test

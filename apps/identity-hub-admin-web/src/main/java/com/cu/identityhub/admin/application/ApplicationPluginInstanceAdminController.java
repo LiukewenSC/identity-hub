@@ -41,10 +41,16 @@ public class ApplicationPluginInstanceAdminController {
         return ApiResult.ok(adminService.listPlugins());
     }
 
-    /** 管理列表：包含禁用实例，不返回配置值。 */
+    /** 管理列表：包含普通禁用实例，排除系统应用，不返回配置值。 */
     @GetMapping("/application-plugin-instances")
     public ApiResult<List<ApplicationPluginInstanceSummaryResp>> listInstances() {
         return ApiResult.ok(adminService.listInstances());
+    }
+
+    /** 系统应用列表：只返回管理端与用户端系统应用，供系统应用授权页读取。 */
+    @GetMapping("/system-application-instances")
+    public ApiResult<List<ApplicationPluginInstanceSummaryResp>> listSystemInstances() {
+        return ApiResult.ok(adminService.listSystemInstances());
     }
 
     /** 创建应用实例：宿主字段 + schema 驱动的 configValues。 */

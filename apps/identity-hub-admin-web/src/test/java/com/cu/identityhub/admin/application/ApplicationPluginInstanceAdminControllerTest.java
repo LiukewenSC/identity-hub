@@ -236,6 +236,66 @@ class ApplicationPluginInstanceAdminControllerTest {
     }
 
     @Test
+    void protectsSystemApplicationFromEditAndBindingChange() throws Exception {
+        createInstance("identity-hub-admin", "oauth2", "identity-hub-admin");
+        createInstance("app-a", "oauth2", "client_a");
+        String originalName = repository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin")
+                .orElseThrow().getName();
+
+        mvc.perform(put("/api/admin/v1/application-plugin-instances/identity-hub-admin")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ApplicationAdminTestFixture.updateBody(
+                                "Renamed System", ApplicationAdminTestFixture.oauth2Config("secret-1"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SYSTEM_APPLICATION_PROTECTED"));
+
+        mvc.perform(patch("/api/admin/v1/application-plugin-instances/identity-hub-admin/system")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"systemId\":1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SYSTEM_APPLICATION_PROTECTED"));
+
+        ApplicationPluginInstanceBo systemInstance = repository
+                .findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin").orElseThrow();
+        assertThat(systemInstance.getName()).isEqualTo(originalName);
+        assertThat(systemInstance.getSystemId()).isNull();
+
+        // 普通应用的编辑与绑定不受保护影响。
+        mvc.perform(put("/api/admin/v1/application-plugin-instances/app-a")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ApplicationAdminTestFixture.updateBody(
+                                "Renamed A", ApplicationAdminTestFixture.oauth2Config(""))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Renamed A"));
+
+        mvc.perform(patch("/api/admin/v1/application-plugin-instances/app-a/system")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"systemId\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.systemId").value(1));
+    }
+
+    @Test
+    void excludesSystemApplicationsFromManagementList() throws Exception {
+        createInstance("identity-hub-admin", "oauth2", "identity-hub-admin");
+        createInstance("identity-hub-portal", "oauth2", "identity-hub-portal");
+        createInstance("app-a", "oauth2", "client_a", false);
+
+        mvc.perform(get("/api/admin/v1/application-plugin-instances"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].applicationPluginInstanceId").value("app-a"))
+                .andExpect(jsonPath("$.data[0].enabled").value(false));
+
+        // 系统应用授权页走专用列表接口，只返回系统应用。
+        mvc.perform(get("/api/admin/v1/system-application-instances"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].applicationPluginInstanceId").value("identity-hub-admin"))
+                .andExpect(jsonPath("$.data[1].applicationPluginInstanceId").value("identity-hub-portal"));
+    }
+
+    @Test
     void deletesInstancePermanently() throws Exception {
         createInstance("app-a", "oauth2", "client_a");
 

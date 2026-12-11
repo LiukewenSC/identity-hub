@@ -34,11 +34,12 @@ public interface ApplicationInstanceManagementService {
 
     /**
      * 修改实例的名称、插件配置与权限系统绑定；身份字段不可变由本服务校验。
+     * 系统应用拒绝修改，命中时抛出系统应用保护错误且不落库。
      *
      * @param applicationPluginInstanceId 实例业务标识
      * @param command                     修改命令，null 字段表示不变更
      * @return 修改后的实例
-     * @throws BusinessException 实例不存在、身份字段被变更或权限系统不可绑定时抛出
+     * @throws BusinessException 实例不存在、为受保护的系统应用、身份字段被变更或权限系统不可绑定时抛出
      */
     ApplicationPluginInstanceBo update(String applicationPluginInstanceId, UpdateApplicationInstanceCommand command);
 
@@ -54,11 +55,12 @@ public interface ApplicationInstanceManagementService {
 
     /**
      * 设置或清除权限系统绑定；systemId 为空表示清除。
+     * 系统应用拒绝绑定变更，命中时抛出系统应用保护错误且不落库。
      *
      * @param applicationPluginInstanceId 实例业务标识
      * @param systemId                    权限系统 ID，可空
      * @return 绑定后的实例
-     * @throws BusinessException 实例不存在或权限系统不可绑定时抛出
+     * @throws BusinessException 实例不存在、为受保护的系统应用或权限系统不可绑定时抛出
      */
     ApplicationPluginInstanceBo setSystemId(String applicationPluginInstanceId, Long systemId);
 

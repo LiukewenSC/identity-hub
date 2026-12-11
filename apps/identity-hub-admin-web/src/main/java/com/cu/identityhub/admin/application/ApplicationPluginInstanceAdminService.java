@@ -6,6 +6,7 @@ import com.cu.identityhub.host.application.ApplicationInstanceManagementService;
 import com.cu.identityhub.host.application.CreateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.UpdateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
+import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
 import com.cu.identityhub.plugin.application.core.ApplicationPluginRegistry;
@@ -86,9 +87,22 @@ public class ApplicationPluginInstanceAdminService {
                 .toList();
     }
 
-    /** 管理列表包含禁用实例；不返回任何插件配置值。 */
+    /** 管理列表包含普通禁用实例，排除系统内置应用；不返回任何插件配置值。 */
     public List<ApplicationPluginInstanceSummaryResp> listInstances() {
+        return listSummaries(false);
+    }
+
+    /** 系统应用列表只返回内部系统应用（管理端、用户端）；不返回任何插件配置值。 */
+    public List<ApplicationPluginInstanceSummaryResp> listSystemInstances() {
+        return listSummaries(true);
+    }
+
+    /** 两个列表接口共用过滤与映射逻辑，仅系统应用谓词相反。 */
+    private List<ApplicationPluginInstanceSummaryResp> listSummaries(boolean systemOnly) {
+        // 系统应用是两端登录入口，不作为普通应用出现在管理列表中；专用列表只承载系统应用供系统应用授权页读取。
         return managementService.listAllIncludingDisabled().stream()
+                .filter(instance -> SystemApplicationConstant.isSystem(
+                        instance.getApplicationPluginInstanceId()) == systemOnly)
                 .map(this::toSummary)
                 .toList();
     }

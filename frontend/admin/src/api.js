@@ -109,6 +109,10 @@ export function listApplicationPluginInstances() {
   return http.get('/application-plugin-instances')
 }
 
+export function listSystemApplicationInstances() {
+  return http.get('/system-application-instances')
+}
+
 export function getApplicationPluginInstance(instanceId) {
   return http.get(`/application-plugin-instances/${encodeURIComponent(instanceId)}`)
 }

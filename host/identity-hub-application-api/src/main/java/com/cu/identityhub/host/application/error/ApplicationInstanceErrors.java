@@ -42,7 +42,7 @@ public final class ApplicationInstanceErrors {
     public static final ErrorDefinition APPLICATION_PLUGIN_INSTANCE_DISABLED =
             new ErrorDefinition("APPLICATION_PLUGIN_INSTANCE_DISABLED", "Application plugin instance is disabled");
 
-    /** System application instance is protected from disable and delete. */
+    /** System application instance is protected from edit, binding change, disable and delete. */
     public static final ErrorDefinition SYSTEM_APPLICATION_PROTECTED =
             new ErrorDefinition("SYSTEM_APPLICATION_PROTECTED", "System application instance is protected");
 

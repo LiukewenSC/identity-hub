@@ -143,9 +143,9 @@ import {
   deleteApplicationAccessGrant,
   errorMessage,
   listApplicationAccessGrants,
-  listApplicationPluginInstances,
   listPermissionSystems,
-  listRoles
+  listRoles,
+  listSystemApplicationInstances
 } from '../api.js'
 
 const ADMIN_APP_ID = 'identity-hub-admin'
@@ -187,7 +187,7 @@ async function loadAll() {
   error.value = ''
   try {
     const [appResponse, systemResponse] = await Promise.all([
-      listApplicationPluginInstances(),
+      listSystemApplicationInstances(),
       listPermissionSystems()
     ])
     apps.value = appResponse.data?.data || []
