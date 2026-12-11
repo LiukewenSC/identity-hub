@@ -20,9 +20,6 @@ public interface SystemApplicationConstant {
     /** 内置权限系统 code（种子固定，承载 identity-hub 自身管理端授权）。 */
     String BUILTIN_PERMISSION_SYSTEM_CODE = "identity-hub";
 
-    private SystemApplicationConstant() {
-    }
-
     /**
      * 判断给定实例业务标识是否为受保护的系统应用。
      *

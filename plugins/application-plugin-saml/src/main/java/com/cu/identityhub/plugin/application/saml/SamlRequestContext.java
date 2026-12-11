@@ -17,9 +17,6 @@ public interface SamlRequestContext {
     /** SAML 授权入口路径。 */
     String AUTHORIZE_PATH = "/application/saml/authorize";
 
-    private SamlRequestContext() {
-    }
-
     /**
      * 返回当前请求的 base URL；没有 HTTP 请求上下文时返回 null。
      *
