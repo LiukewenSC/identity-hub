@@ -9,13 +9,13 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
  * @author kewen
  * @since 2026-12-07
  */
-public final class SamlRequestContext {
+public interface SamlRequestContext {
 
     /** IdP metadata 路径。 */
-    public static final String METADATA_PATH = "/application/saml/metadata";
+    String METADATA_PATH = "/application/saml/metadata";
 
     /** SAML 授权入口路径。 */
-    public static final String AUTHORIZE_PATH = "/application/saml/authorize";
+    String AUTHORIZE_PATH = "/application/saml/authorize";
 
     private SamlRequestContext() {
     }
@@ -25,7 +25,7 @@ public final class SamlRequestContext {
      *
      * @return 例如 {@code http://localhost:9001}，或 null
      */
-    public static String currentBaseUrl() {
+    static String currentBaseUrl() {
         try {
             return ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
         } catch (IllegalStateException e) {
@@ -38,7 +38,7 @@ public final class SamlRequestContext {
      *
      * @return metadata URL；没有请求上下文时返回 null
      */
-    public static String currentMetadataUrl() {
+    static String currentMetadataUrl() {
         String baseUrl = currentBaseUrl();
         return baseUrl == null ? null : baseUrl + METADATA_PATH;
     }
@@ -48,7 +48,7 @@ public final class SamlRequestContext {
      *
      * @return SSO URL；没有请求上下文时返回 null
      */
-    public static String currentSsoUrl() {
+    static String currentSsoUrl() {
         String baseUrl = currentBaseUrl();
         return baseUrl == null ? null : baseUrl + AUTHORIZE_PATH;
     }
