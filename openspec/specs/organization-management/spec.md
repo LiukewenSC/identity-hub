@@ -177,7 +177,7 @@
 
 ### Requirement: 部门管理必须保证引用完整性
 
-本次新增的 `ud_dept`、`ud_user`、`ud_user_credential`、`ud_user_dept` MUST NOT 使用数据库外键。`user-directory` MUST 在创建、修改、归档和分配操作中校验父部门、子部门和用户存在性，并在同一事务内完成相关写入。
+本次新增的 `ud_dept`、`ud_user`、`ud_user_credential`、`ud_user_dept` MUST NOT 使用数据库外键。`identity-hub-user-directory-impl` MUST 在创建、修改、归档和分配操作中校验父部门、子部门和用户存在性，并在同一事务内完成相关写入。
 
 #### Scenario: 父部门不存在
 
@@ -196,4 +196,3 @@
 - **WHEN** 部门更新或用户部门分配在写入过程中失败
 - **THEN** 该次操作的所有相关写入 MUST 一起回滚
 - **AND** MUST NOT 留下部分更新的层级或关联
-

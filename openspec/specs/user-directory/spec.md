@@ -8,7 +8,7 @@
 
 ### Requirement: 用户目录必须封装用户数据访问
 
-系统 SHALL 由 `identity-hub-user-directory` 统一拥有 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 及其数据访问实现。宿主模块与宿主适配器 MUST 通过 `identity-hub-user-directory` 的 api 公共接口查询或修改用户、凭据和组织数据，MUST NOT 直接查询或修改这些表；认证插件 MUST NOT 直接调用用户目录公共接口，只能通过认证契约模块定义的宿主回调获得本地账号（回调由宿主适配器以用户目录接口实现）。
+系统 SHALL 由 `identity-hub-user-directory-impl` 统一拥有 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 及其数据访问实现。宿主模块与宿主适配器 MUST 通过 `identity-hub-user-directory-api` 的公共接口查询或修改用户、凭据和组织数据，MUST NOT 直接查询或修改这些表；认证插件 MUST NOT 直接调用用户目录公共接口，只能通过认证契约模块定义的宿主回调获得本地账号（回调由宿主适配器以用户目录接口实现）。
 
 #### Scenario: 主模块查询用户
 
@@ -19,14 +19,14 @@
 #### Scenario: 管理端写入用户
 
 - **WHEN** 管理端创建、修改、归档用户或调整用户部门
-- **THEN** 管理端 MUST 调用 `user-directory` 的用户管理接口
+- **THEN** 管理端 MUST 调用 `identity-hub-user-directory-api` 的用户管理接口
 - **AND** MUST NOT 直接写入 `ud_user`、`ud_user_credential` 或 `ud_user_dept`
 
 #### Scenario: 外部模块绕过接口
 
-- **WHEN** 构建期检查 `user-directory` 之外的模块
+- **WHEN** 构建期检查 `identity-hub-user-directory-impl` 之外的模块
 - **THEN** 这些模块 MUST NOT 引用用户目录 impl 模块的任何类型
-- **AND** 用户、凭据和组织数据访问 MUST 只出现在 `user-directory` impl 内部
+- **AND** 用户、凭据和组织数据访问 MUST 只出现在 `identity-hub-user-directory-impl` 内部
 
 ### Requirement: 用户查询必须返回身份与账号状态
 
@@ -79,7 +79,7 @@
 
 ### Requirement: 用户目录必须保持认证协议中立
 
-`user-directory` MUST 只提供身份目录与密码凭据读取能力，MUST NOT 依赖具体认证协议、认证插件实现或认证轨迹类型。OIDC sub、SAML NameID 等协议主体到本地账号的映射 MUST 保留在宿主侧。
+`identity-hub-user-directory-impl` MUST 只提供身份目录与密码凭据读取能力，MUST NOT 依赖具体认证协议、认证插件实现或认证轨迹类型。OIDC sub、SAML NameID 等协议主体到本地账号的映射 MUST 保留在宿主侧。
 
 #### Scenario: OIDC 与密码共用用户目录
 
@@ -96,7 +96,7 @@
 
 ### Requirement: 用户表结构必须由中央数据库基线维护
 
-系统 SHALL 由中央 `relation/sql/schema.sql` 创建 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 及其索引和唯一键；`data.sql` SHALL 写入根部门与演示种子。`user-directory` MUST 保留用户、凭据和组织数据的数据访问、业务校验与事务职责。
+系统 SHALL 由中央 `relation/sql/schema.sql` 创建 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 及其索引和唯一键；`data.sql` SHALL 写入根部门与演示种子。`identity-hub-user-directory-impl` MUST 保留用户、凭据和组织数据的数据访问、业务校验与事务职责。
 
 #### Scenario: 全新数据库启动
 
@@ -106,7 +106,7 @@
 
 #### Scenario: user-directory 不再建表或播种
 
-- **WHEN** 检查 `user-directory` 模块源码
+- **WHEN** 检查 `identity-hub-user-directory-impl` 模块源码
 - **THEN** MUST NOT 包含建表、索引或演示种子 SQL
 - **AND** 该模块 MUST 只保留数据访问和业务校验实现
 
@@ -140,7 +140,7 @@
 
 ### Requirement: 新增用户与组织表不得使用数据库外键
 
-本次新增的 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` MUST NOT 声明数据库外键。`user-directory` MUST 在业务层校验用户、凭据和部门引用完整性，并在同一事务内完成多表写入。
+本次新增的 `ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` MUST NOT 声明数据库外键。`identity-hub-user-directory-impl` MUST 在业务层校验用户、凭据和部门引用完整性，并在同一事务内完成多表写入。
 
 #### Scenario: 建表检查
 
@@ -151,11 +151,11 @@
 #### Scenario: 创建用户时校验部门
 
 - **WHEN** 创建用户时提交不存在或已归档的主部门或兼职部门
-- **THEN** `user-directory` MUST 拒绝写入
+- **THEN** `identity-hub-user-directory-impl` MUST 拒绝写入
 - **AND** MUST NOT 留下部分写入的用户或部门关系
 
 #### Scenario: 归档部门时校验引用
 
 - **WHEN** 归档部门前检查子部门和用户关联
-- **THEN** `user-directory` MUST 使用业务查询完成检查
+- **THEN** `identity-hub-user-directory-impl` MUST 使用业务查询完成检查
 - **AND** MUST NOT 依赖数据库外键级联
