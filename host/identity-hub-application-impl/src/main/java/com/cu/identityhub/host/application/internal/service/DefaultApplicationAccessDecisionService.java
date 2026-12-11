@@ -34,9 +34,6 @@ import java.util.Set;
  */
 public class DefaultApplicationAccessDecisionService implements ApplicationAccessDecisionService {
 
-    /** 内置系统管理员角色 code（种子默认准入行引用的角色，仅作种子语义说明，判定以准入行集合为准）。 */
-    static final String PLATFORM_ADMIN_ROLE_CODE = "platform-admin";
-
     /** 应用实例仓储。 */
     private final ApplicationPluginInstanceRepository instanceRepository;
 

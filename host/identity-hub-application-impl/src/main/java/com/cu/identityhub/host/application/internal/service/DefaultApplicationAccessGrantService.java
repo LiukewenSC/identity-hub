@@ -11,6 +11,9 @@ import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
 import com.cu.identityhub.host.permission.AuthzCode;
+import com.cu.identityhub.host.permission.PermissionSubject;
+import com.cu.identityhub.host.permission.PermissionSubjectCodec;
+import com.cu.identityhub.host.permission.PermissionSubjectType;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.host.permission.RoleService;
@@ -119,40 +122,59 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
     }
 
     /**
-     * 管理端删除守卫：目标行是平台管理员默认准入行（ROLE:identity-hub:platform-admin）时拒绝。
-     * 角色 code 与 PlatformAdminProtection.PLATFORM_ADMIN_ROLE_CODE 同源（种子角色），此处按字符串常量比对。
+     * 管理端删除守卫：目标行是平台管理员默认准入行时拒绝。
+     * 按解析后的结构字段比对（类型 + 系统 code + 角色 code 常量），不做字符串前后缀匹配。
      */
     private void requireDeletableAdminRow(String instanceId, long grantId) {
         boolean platformRow = accessRepository.listByInstanceId(instanceId).stream()
                 .filter(row -> row.getId() != null && row.getId() == grantId)
-                .anyMatch(row -> row.getSubject() != null
-                        && row.getSubject().startsWith("ROLE:")
-                        && row.getSubject().endsWith(":platform-admin"));
+                .anyMatch(row -> isPlatformAdminRow(row.getSubject()));
         if (platformRow) {
             throw new BusinessException(ApplicationInstanceErrors.APPLICATION_ACCESS_LAST_ROLE_PROTECTED,
                     "subject: PLATFORM_ADMIN_ROW_PROTECTED");
         }
     }
 
-    /** 按类型建构主体表达式：服务端解析稳定 code，客户端不提交裸字符串。 */
+    /** 判断表达式是否为内置系统平台管理员默认准入行（解析失败视为非目标行）。 */
+    private boolean isPlatformAdminRow(String subjectText) {
+        if (subjectText == null) {
+            return false;
+        }
+        try {
+            PermissionSubject subject = PermissionSubjectCodec.parse(subjectText);
+            return subject.type() == PermissionSubjectType.ROLE
+                    && SystemApplicationIds.BUILTIN_PERMISSION_SYSTEM_CODE.equals(subject.systemCode())
+                    && SystemApplicationIds.PLATFORM_ADMIN_ROLE_CODE.equals(subject.codes().get(0));
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** 按类型建构主体表达式：服务端解析稳定 code 并经编解码器格式化，客户端不提交裸字符串。 */
     private String buildSubject(ApplicationPluginInstanceBo instance, AddApplicationAccessGrantCommand command,
                                 boolean adminApp) {
         return switch (command.subjectType()) {
-            case USER -> "USER:" + requireUser(command.userId()).getEmployeeNo();
-            case DEPT -> "DEPT:" + requireDepartment(command.deptId()).deptCode();
-            case RELATIONDEPT -> "RELATIONDEPT:" + requireDepartment(command.deptId()).deptCode();
+            case USER -> formatSubject(null, PermissionSubjectType.USER, requireUser(command.userId()).getEmployeeNo());
+            case DEPT -> formatSubject(null, PermissionSubjectType.DEPT, requireDepartment(command.deptId()).deptCode());
+            case RELATIONDEPT -> formatSubject(null, PermissionSubjectType.RELATIONDEPT,
+                    requireDepartment(command.deptId()).deptCode());
             case ROLE -> {
                 PermissionSystemView system = roleSystem(instance, adminApp);
                 RoleView role = requireRole(system, command.roleId());
-                yield "ROLE:" + system.code() + ":" + role.code();
+                yield formatSubject(system.code(), PermissionSubjectType.ROLE, role.code());
             }
             case DEPT_ROLE -> {
                 DepartmentIdentity dept = requireDepartment(command.deptId());
                 PermissionSystemView system = roleSystem(instance, adminApp);
                 RoleView role = requireRole(system, command.roleId());
-                yield "DEPT_ROLE:" + dept.deptCode() + ":" + system.code() + ":" + role.code();
+                yield formatSubject(system.code(), PermissionSubjectType.DEPT_ROLE, dept.deptCode(), role.code());
             }
         };
+    }
+
+    /** 经标准编解码器格式化主体（类型打头），禁止手工拼串。 */
+    private static String formatSubject(String systemCode, PermissionSubjectType type, String... codes) {
+        return PermissionSubjectCodec.format(new PermissionSubject(systemCode, type, List.of(codes)));
     }
 
     /** 解析用户：须存在且未归档（锁定/禁用用户写入行仍允许，判定阶段不命中）。 */

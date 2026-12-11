@@ -1,6 +1,15 @@
 // 主体表达式建构工具：类型打头语法，与后端 PermissionSubjectCodec 同一规则。
 // USER/DEPT/RELATIONDEPT 只带自身 code；ROLE 为 类型:系统:角色；DEPT_ROLE 为 类型:部门:系统:角色。
 
+/** 类型前缀常量（表达式第一段）：全前端唯一定义处，禁止 elsewhere 散写带冒号前缀。 */
+export const SUBJECT_PREFIXES = {
+  USER: 'USER:',
+  DEPT: 'DEPT:',
+  RELATIONDEPT: 'RELATIONDEPT:',
+  ROLE: 'ROLE:',
+  DEPT_ROLE: 'DEPT_ROLE:'
+}
+
 /**
  * 按选择建构主体表达式字符串；引用未选齐时返回空字符串。
  *
@@ -19,15 +28,17 @@ export function buildSubjectExpression(selection, options) {
   const dept = departments.find((item) => String(item.id) === String(selection.deptId || ''))
   switch (selection.subjectType) {
     case 'USER':
-      return user ? `USER:${user.employeeNo}` : ''
+      return user ? `${SUBJECT_PREFIXES.USER}${user.employeeNo}` : ''
     case 'DEPT':
-      return dept ? `DEPT:${dept.deptCode}` : ''
+      return dept ? `${SUBJECT_PREFIXES.DEPT}${dept.deptCode}` : ''
     case 'RELATIONDEPT':
-      return dept ? `RELATIONDEPT:${dept.deptCode}` : ''
+      return dept ? `${SUBJECT_PREFIXES.RELATIONDEPT}${dept.deptCode}` : ''
     case 'ROLE':
-      return role && systemCode ? `ROLE:${systemCode}:${role.code}` : ''
+      return role && systemCode ? `${SUBJECT_PREFIXES.ROLE}${systemCode}:${role.code}` : ''
     case 'DEPT_ROLE':
-      return dept && role && systemCode ? `DEPT_ROLE:${dept.deptCode}:${systemCode}:${role.code}` : ''
+      return dept && role && systemCode
+        ? `${SUBJECT_PREFIXES.DEPT_ROLE}${dept.deptCode}:${systemCode}:${role.code}`
+        : ''
     default:
       return ''
   }

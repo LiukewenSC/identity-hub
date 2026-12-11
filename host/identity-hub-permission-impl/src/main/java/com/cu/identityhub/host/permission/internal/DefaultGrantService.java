@@ -100,7 +100,8 @@ public class DefaultGrantService implements GrantService {
             throw new PermissionException(PermissionSystemErrors.SUBJECT_UNAVAILABLE,
                     "roleId", "roleId: DISABLED");
         }
-        String subject = "ROLE:" + system.code() + ":" + role.code();
+        String subject = PermissionSubjectCodec.format(new PermissionSubject(
+                system.code(), PermissionSubjectType.ROLE, List.of(role.code())));
         List<GrantItem> normalized = new ArrayList<>();
         Set<String> keys = new HashSet<>();
         if (grants != null) {

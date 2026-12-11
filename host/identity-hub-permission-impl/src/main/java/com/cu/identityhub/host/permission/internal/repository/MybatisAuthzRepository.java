@@ -10,6 +10,8 @@ import com.cu.identityhub.host.permission.GrantView;
 import com.cu.identityhub.host.permission.MenuView;
 import com.cu.identityhub.host.permission.OperationCatalogCodec;
 import com.cu.identityhub.host.permission.PermissionException;
+import com.cu.identityhub.host.permission.PermissionSubject;
+import com.cu.identityhub.host.permission.PermissionSubjectType;
 import com.cu.identityhub.host.permission.PermissionSystemErrors;
 import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.host.permission.RoleView;
@@ -382,7 +384,8 @@ public final class MybatisAuthzRepository implements AuthzRepository {
             if (roleCode == null) {
                 return List.of();
             }
-            query.eq(AuthzFunctionGrantEntity::getSubject, "ROLE:" + systemCode + ":" + roleCode);
+            query.eq(AuthzFunctionGrantEntity::getSubject, new PermissionSubject(
+                    systemCode, PermissionSubjectType.ROLE, List.of(roleCode)).value());
         }
         Map<Long, String> functionCodes = functionCodes(systemId);
         return grantMapper.selectList(query).stream()

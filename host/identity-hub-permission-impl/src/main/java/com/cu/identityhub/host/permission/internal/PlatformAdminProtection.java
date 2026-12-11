@@ -1,5 +1,6 @@
 package com.cu.identityhub.host.permission.internal;
 
+import com.cu.identityhub.host.application.domain.SystemApplicationIds;
 import com.cu.identityhub.host.permission.PermissionException;
 import com.cu.identityhub.host.permission.PermissionSystemErrors;
 import com.cu.identityhub.host.permission.PermissionSystemView;
@@ -20,9 +21,6 @@ import java.util.Optional;
  */
 public final class PlatformAdminProtection {
 
-    /** 内置系统管理员角色 code（种子角色，管理端默认准入）。 */
-    public static final String PLATFORM_ADMIN_ROLE_CODE = "platform-admin";
-
     /** 授权仓储。 */
     private final AuthzRepository repository;
 
@@ -42,7 +40,7 @@ public final class PlatformAdminProtection {
      * @return 内置系统的 platform-admin 返回 true
      */
     public boolean isProtectedRole(PermissionSystemView system, RoleView role) {
-        return system.builtin() && PLATFORM_ADMIN_ROLE_CODE.equals(role.code());
+        return system.builtin() && SystemApplicationIds.PLATFORM_ADMIN_ROLE_CODE.equals(role.code());
     }
 
     /**
@@ -88,7 +86,7 @@ public final class PlatformAdminProtection {
         if (!system.builtin()) {
             return;
         }
-        Optional<RoleView> adminRole = repository.findRoleByCode(system.id(), PLATFORM_ADMIN_ROLE_CODE);
+        Optional<RoleView> adminRole = repository.findRoleByCode(system.id(), SystemApplicationIds.PLATFORM_ADMIN_ROLE_CODE);
         if (adminRole.isEmpty()) {
             return;
         }
@@ -117,7 +115,7 @@ public final class PlatformAdminProtection {
         if (builtin.isEmpty()) {
             return false;
         }
-        Optional<RoleView> adminRole = repository.findRoleByCode(builtin.get().id(), PLATFORM_ADMIN_ROLE_CODE);
+        Optional<RoleView> adminRole = repository.findRoleByCode(builtin.get().id(), SystemApplicationIds.PLATFORM_ADMIN_ROLE_CODE);
         if (adminRole.isEmpty() || !adminRole.get().enabled()) {
             return false;
         }

@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.cu.identityhub.host.application.domain.ApplicationAccessGrantBo;
 import com.cu.identityhub.host.application.internal.entity.ApplicationAccessGrantEntity;
 import com.cu.identityhub.host.application.internal.repository.mybatis.mapper.ApplicationAccessGrantMapper;
+import com.cu.identityhub.host.permission.PermissionSubject;
+import com.cu.identityhub.host.permission.PermissionSubjectType;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.stereotype.Repository;
@@ -16,6 +18,12 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 public class MybatisApplicationAccessGrantRepository implements ApplicationAccessGrantRepository {
+
+    /** ROLE 型表达式前缀（类型打头，由枚举名派生，禁止散写字面量）。 */
+    private static final String ROLE_PREFIX = PermissionSubjectType.ROLE.name() + ":";
+
+    /** DEPT_ROLE 型表达式前缀（类型打头，由枚举名派生，禁止散写字面量）。 */
+    private static final String DEPT_ROLE_PREFIX = PermissionSubjectType.DEPT_ROLE.name() + ":";
 
     /** 准入行 Mapper。 */
     private final ApplicationAccessGrantMapper mapper;
@@ -45,19 +53,20 @@ public class MybatisApplicationAccessGrantRepository implements ApplicationAcces
     public long countRoleRowsByInstanceId(String applicationPluginInstanceId) {
         return mapper.selectCount(Wrappers.<ApplicationAccessGrantEntity>lambdaQuery()
                 .eq(ApplicationAccessGrantEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
-                .and(w -> w.likeRight(ApplicationAccessGrantEntity::getSubject, "ROLE:")
+                .and(w -> w.likeRight(ApplicationAccessGrantEntity::getSubject, ROLE_PREFIX)
                         .or()
-                        .likeRight(ApplicationAccessGrantEntity::getSubject, "DEPT_ROLE:")));
+                        .likeRight(ApplicationAccessGrantEntity::getSubject, DEPT_ROLE_PREFIX)));
     }
 
     @Override
     public boolean existsRoleReference(String systemCode, String roleCode) {
-        // 角色 code 不含冒号与通配符，后缀精确匹配 :<system_code>:<role_code> 且类型段限定，避免误配。
+        // ROLE 行精确相等（编解码格式化）；DEPT_ROLE 行以 :<system_code>:<role_code> 后缀（角色 code 不含冒号）且类型段限定，避免误配。
+        String roleSubject = new PermissionSubject(systemCode, PermissionSubjectType.ROLE, List.of(roleCode)).value();
         return mapper.exists(Wrappers.<ApplicationAccessGrantEntity>lambdaQuery()
-                .and(w -> w.eq(ApplicationAccessGrantEntity::getSubject, "ROLE:" + systemCode + ":" + roleCode)
+                .and(w -> w.eq(ApplicationAccessGrantEntity::getSubject, roleSubject)
                         .or()
                         .likeLeft(ApplicationAccessGrantEntity::getSubject, ":" + systemCode + ":" + roleCode)
-                        .likeRight(ApplicationAccessGrantEntity::getSubject, "DEPT_ROLE:")));
+                        .likeRight(ApplicationAccessGrantEntity::getSubject, DEPT_ROLE_PREFIX)));
     }
 
     @Override

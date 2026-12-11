@@ -14,6 +14,12 @@ public final class SystemApplicationIds {
     /** 用户端系统应用实例业务标识，同时也是其 OIDC `client_id`。 */
     public static final String PORTAL = "identity-hub-portal";
 
+    /** 内置系统管理员角色 code（种子默认准入行引用的角色，仅作种子语义说明，判定以准入行集合为准）。 */
+    public static final String PLATFORM_ADMIN_ROLE_CODE = "platform-admin";
+
+    /** 内置权限系统 code（种子固定，承载 identity-hub 自身管理端授权）。 */
+    public static final String BUILTIN_PERMISSION_SYSTEM_CODE = "identity-hub";
+
     private SystemApplicationIds() {
     }
 

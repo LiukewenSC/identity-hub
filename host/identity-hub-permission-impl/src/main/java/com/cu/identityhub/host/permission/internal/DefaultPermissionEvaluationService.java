@@ -10,6 +10,9 @@ import com.cu.identityhub.host.permission.OperationCatalogCodec;
 import com.cu.identityhub.host.permission.PermissionEvaluationService;
 import com.cu.identityhub.host.permission.PermissionException;
 import com.cu.identityhub.host.permission.PermissionPreview;
+import com.cu.identityhub.host.permission.PermissionSubject;
+import com.cu.identityhub.host.permission.PermissionSubjectCodec;
+import com.cu.identityhub.host.permission.PermissionSubjectType;
 import com.cu.identityhub.host.permission.PermissionSystemErrors;
 import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.host.permission.RoleView;
@@ -266,24 +269,29 @@ public final class DefaultPermissionEvaluationService implements PermissionEvalu
         }
         Set<String> subjects = new LinkedHashSet<>();
         String prefix = system.code();
-        subjects.add("USER:" + user.getEmployeeNo());
+        subjects.add(formatSubject(null, PermissionSubjectType.USER, user.getEmployeeNo()));
         List<RoleView> roles = repository.listUserRoles(system.id(), user.getId()).stream()
                 .filter(RoleView::enabled)
                 .toList();
         for (RoleView role : roles) {
-            subjects.add("ROLE:" + prefix + ":" + role.code());
+            subjects.add(formatSubject(prefix, PermissionSubjectType.ROLE, role.code()));
         }
         List<DepartmentIdentity> depts = organizationDirectory.listUserDepartments(user.getId());
         for (DepartmentIdentity dept : depts) {
-            subjects.add("DEPT:" + dept.deptCode());
+            subjects.add(formatSubject(null, PermissionSubjectType.DEPT, dept.deptCode()));
             for (DepartmentIdentity ancestor : organizationDirectory.listAncestors(dept.id())) {
-                subjects.add("RELATIONDEPT:" + ancestor.deptCode());
+                subjects.add(formatSubject(null, PermissionSubjectType.RELATIONDEPT, ancestor.deptCode()));
             }
             for (RoleView role : roles) {
-                subjects.add("DEPT_ROLE:" + dept.deptCode() + ":" + prefix + ":" + role.code());
+                subjects.add(formatSubject(prefix, PermissionSubjectType.DEPT_ROLE, dept.deptCode(), role.code()));
             }
         }
         return List.copyOf(subjects);
+    }
+
+    /** 按标准语法格式化主体（类型打头），禁止在装载处手工拼串。 */
+    private static String formatSubject(String systemCode, PermissionSubjectType type, String... codes) {
+        return PermissionSubjectCodec.format(new PermissionSubject(systemCode, type, List.of(codes)));
     }
 
     private PermissionSystemView requireSystem(long systemId) {
