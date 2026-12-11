@@ -49,6 +49,20 @@ class CsrfFilterExchangeExemptionTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void unifiedLogoutPostDoesNotRequireCsrfToken() throws Exception {
+        mvc.perform(post("/application/oidc/logout"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/application/saml/logout"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void nonLogoutApplicationPostStillRequiresCsrfToken() throws Exception {
+        mvc.perform(post("/application/oidc/other"))
+                .andExpect(status().isForbidden());
+    }
+
     @RestController
     static class TestController {
 
@@ -69,6 +83,16 @@ class CsrfFilterExchangeExemptionTest {
 
         @PostMapping("/api/public/test")
         ApiResult<Void> publicApi() {
+            return ApiResult.ok();
+        }
+
+        @PostMapping("/application/oidc/logout")
+        ApiResult<Void> oidcLogout() {
+            return ApiResult.ok();
+        }
+
+        @PostMapping("/application/saml/logout")
+        ApiResult<Void> samlLogout() {
             return ApiResult.ok();
         }
     }

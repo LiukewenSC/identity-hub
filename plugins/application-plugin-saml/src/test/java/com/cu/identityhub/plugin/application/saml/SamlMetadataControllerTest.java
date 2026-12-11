@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 验证 IdP metadata 的端点、entityID、签名证书与不发布 SLO。
+ * 验证 IdP metadata 的端点、entityID、签名证书与发布 SLO。
  *
  * @author kewen
  * @since 2026-12-07
@@ -69,7 +69,11 @@ class SamlMetadataControllerTest {
                 .andExpect(content().string(containsString(SamlApplicationConfig.FORMAT_EMAIL_ADDRESS)))
                 .andExpect(content().string(containsString(SamlApplicationConfig.FORMAT_PERSISTENT)))
                 .andExpect(content().string(containsString(SamlApplicationConfig.FORMAT_TRANSIENT)))
-                .andExpect(content().string(not(containsString("SingleLogoutService"))));
+                .andExpect(content().string(containsString("SingleLogoutService")))
+                .andExpect(content().string(containsString(
+                        "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST")))
+                .andExpect(content().string(containsString(
+                        "Location=\"http://localhost:9001/application/saml/logout\"")));
     }
 
     @Test

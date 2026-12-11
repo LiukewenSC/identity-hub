@@ -28,7 +28,10 @@ public enum ApplicationPluginErrorCode {
     ACCESS_DENIED("ACCESS_DENIED"),
 
     /** 客户端认证失败。 */
-    INVALID_CLIENT("INVALID_CLIENT");
+    INVALID_CLIENT("INVALID_CLIENT"),
+
+    /** 插件不支持登出（未实现登出解析契约时使用）。 */
+    UNSUPPORTED_LOGOUT("UNSUPPORTED_LOGOUT");
 
     /** 未显式指定对外错误码时的默认取值。 */
     private final String defaultCode;

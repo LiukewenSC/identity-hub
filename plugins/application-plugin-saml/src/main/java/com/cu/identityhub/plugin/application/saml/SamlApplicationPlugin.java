@@ -3,7 +3,9 @@ package com.cu.identityhub.plugin.application.saml;
 import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
 import com.cu.identityhub.plugin.application.core.host.ApplicationRegistry;
 import com.cu.identityhub.plugin.application.core.host.ApplicationUserDirectory;
+import com.cu.identityhub.plugin.application.core.model.LogoutSessionView;
 import com.cu.identityhub.plugin.application.core.model.ParsedAuthorizationRequest;
+import com.cu.identityhub.plugin.application.core.model.ParsedLogoutRequest;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginErrorCode;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginException;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
@@ -18,7 +20,8 @@ import java.util.Optional;
 
 /**
  * SAML 应用插件：identity-hub 作为 IdP，校验 SP 的 Redirect AuthnRequest，
- * 登录完成后以 POST 下发签名 SAMLResponse，并支持 IdP 直接发起。
+ * 登录完成后以 POST 下发签名 SAMLResponse，并支持 IdP 直接发起；
+ * 同时校验 SP 发起的 LogoutRequest 并生成 LogoutResponse 处置结论（会话终止归宿主）。
  *
  * @author kewen
  * @since 2026-12-07
@@ -40,14 +43,19 @@ public class SamlApplicationPlugin implements ApplicationPlugin {
     /** 用户声明目录。 */
     private final ApplicationUserDirectory userDirectory;
 
+    /** SP 发起单点退出的校验与决策服务。 */
+    private final SamlLogoutService logoutService;
+
     public SamlApplicationPlugin(SamlApplicationConfigParser configParser,
                                  SamlAuthnRequestParser authnRequestParser,
                                  SamlResponseBuilder responseBuilder,
-                                 ApplicationUserDirectory userDirectory) {
+                                 ApplicationUserDirectory userDirectory,
+                                 SamlLogoutService logoutService) {
         this.configParser = configParser;
         this.authnRequestParser = authnRequestParser;
         this.responseBuilder = responseBuilder;
         this.userDirectory = userDirectory;
+        this.logoutService = logoutService;
     }
 
     /** 返回插件标识 saml。 */
@@ -164,6 +172,14 @@ public class SamlApplicationPlugin implements ApplicationPlugin {
         CrossSiteRedirectDirective directive =
                 new CrossSiteRedirectDirective(acsUrl, "POST", List.of(), postParameters);
         return directive;
+    }
+
+    /** 委托登出服务校验 SP 发起的 LogoutRequest 并给出处置结论（终止会话与写出回执归宿主）。 */
+    @Override
+    public ParsedLogoutRequest parseLogoutRequest(ApplicationRegistry registry,
+                                                    Map<String, String> parameters,
+                                                    LogoutSessionView session) {
+        return logoutService.parse(registry, parameters, session);
     }
 
     /** 构造不泄露协议材料的会话状态错误。 */

@@ -47,6 +47,27 @@ class SamlApplicationConfigParserTest {
         assertThat(config.isSignResponse()).isFalse();
         assertThat(config.getAudience()).isNull();
         assertThat(config.effectiveAudience("sp-test")).isEqualTo("sp-test");
+        assertThat(config.getSloUrl()).isNull();
+        assertThat(config.effectiveSloUrl()).isEqualTo("https://sp.example.com/saml/acs");
+    }
+
+    @Test
+    void parsesSloUrlWhenConfigured() {
+        SamlApplicationConfig config = parser.parse(application("""
+                {"acsUrl":"http://localhost:8080/acs",
+                 "sloUrl":"http://localhost:8080/logout/saml2/slo"}
+                """));
+
+        assertThat(config.getSloUrl()).isEqualTo("http://localhost:8080/logout/saml2/slo");
+        assertThat(config.effectiveSloUrl()).isEqualTo("http://localhost:8080/logout/saml2/slo");
+    }
+
+    @Test
+    void rejectsRelativeSloUrl() {
+        assertInvalid("""
+                {"acsUrl":"http://localhost:8080/acs",
+                 "sloUrl":"/logout/saml2/slo"}
+                """);
     }
 
     @Test

@@ -8,7 +8,8 @@
 
 ### Requirement: OIDC Discovery 必须发布稳定 issuer 与端点
 
-系统 SHALL 提供 `GET /.well-known/openid-configuration`。文档 MUST 包含与 SP 配置完全一致的 `issuer`，以及 `authorization_endpoint`、`token_endpoint`、`jwks_uri`、`userinfo_endpoint`、`response_types_supported`、`subject_types_supported`、`id_token_signing_alg_values_supported`、`scopes_supported`、`grant_types_supported` 与 `token_endpoint_auth_methods_supported`。授权端点 MUST 指向主模块的通用应用授权入口。
+
+系统 SHALL 提供 `GET /.well-known/openid-configuration`。文档 MUST 包含与 SP 配置完全一致的 `issuer`，以及 `authorization_endpoint`、`token_endpoint`、`jwks_uri`、`userinfo_endpoint`、`end_session_endpoint`、`response_types_supported`、`subject_types_supported`、`id_token_signing_alg_values_supported`、`scopes_supported`、`grant_types_supported` 与 `token_endpoint_auth_methods_supported`。授权端点 MUST 指向主模块的通用应用授权入口，登出端点 MUST 指向主模块的通用登出入口（`/application/oidc/logout`）。
 
 #### Scenario: SP 启动时拉取 Discovery
 
@@ -23,7 +24,14 @@
 - **THEN** 该地址 MUST 指向 `/application/oidc/authorize`
 - **AND** SP 携带 OIDC 参数访问该地址时 MUST 进入通用应用授权流程
 
+#### Scenario: Discovery 声明登出端点
+
+- **WHEN** SP 读取 discovery 的 `end_session_endpoint`
+- **THEN** 该地址 MUST 指向 `/application/oidc/logout`
+- **AND** SP 退出时把浏览器送到该地址 MUST 能终止 IdP 登录会话
+
 ### Requirement: OIDC 授权请求必须校验 response_type、openid scope、nonce 与回调地址
+
 
 系统 SHALL 只接受 Authorization Code 模式。授权请求 MUST 包含 `response_type=code`、`client_id`、已登记的 `redirect_uri`、包含 `openid` 的 `scope` 与 `nonce`。任一条件不满足时 MUST 拒绝授权，且 MUST NOT 创建登录态或签发授权码。
 
@@ -53,6 +61,7 @@
 
 ### Requirement: OIDC 授权码必须绑定 nonce、scope、客户端与用户
 
+
 系统 SHALL 为每次 OIDC 登录完成签发一次性授权码，并设置短有效期。授权码 MUST 绑定客户端 ID、用户数字 ID、回跳地址、`state`、`scope` 与 `nonce`。授权码 MUST 在首次成功兑换后被消费，过期或重放 MUST 返回 `invalid_grant`。数字用户 ID MUST 只用于内部兑换关联，MUST NOT 进入对外声明。
 
 #### Scenario: 合法兑换 OIDC 授权码
@@ -74,6 +83,7 @@
 - **AND** MUST NOT 返回任何令牌
 
 ### Requirement: OIDC Token 端点必须签发 access_token 与 id_token
+
 
 系统 SHALL 提供 OIDC token 端点，支持 `grant_type=authorization_code` 与 `client_secret_basic` / `client_secret_post` 客户端认证。成功响应 MUST 包含 `access_token`、`token_type=Bearer`、`expires_in` 与 `id_token`。`id_token` MUST 使用 RS256 签名，并包含 `iss`、`sub`、`aud`、`exp`、`iat`、`nonce`、`employee_no`、`dept_code` 与 `dept_codes`；`aud` MUST 等于客户端 ID，`sub` MUST 等于登录用户的工号。
 
@@ -106,6 +116,7 @@
 - **AND** MUST NOT 返回任何令牌
 
 ### Requirement: JWKS 必须发布当前签名公钥
+
 
 系统 SHALL 提供 JWKS 端点，发布当前 `id_token` 签名密钥集中所有可验签公钥：`ACTIVE`、`NEXT` 与 `RETIRED`。每把公钥 MUST 包含 `kty=RSA`、`use=sig`、`kid` 与 `alg=RS256`，且 MUST NOT 包含私钥材料。`DISABLED` 与 `DESTROYED` 密钥 MUST NOT 出现在 JWKS 中。`id_token` MUST 使用 `ACTIVE` 密钥签名，其 `kid` MUST 对应 JWKS 中的 `ACTIVE` 公钥。
 
@@ -140,6 +151,7 @@
 - **AND** 旧 `ACTIVE` 公钥 MUST NOT 再出现
 
 ### Requirement: id_token 签名密钥必须持久化并可跨重启复用
+
 
 系统 SHALL 通过宿主 `ApplicationPluginStateService` 持久化 `id_token` 签名密钥集，状态键 MUST 为 `pluginId=oidc`、`scope=global`、`stateKey=oidc-id-token-signing`。密钥集 MUST 支持 `NEXT`、`ACTIVE`、`RETIRED`、`DISABLED` 与 `DESTROYED` 状态，同一时间 MUST 只有一把 `ACTIVE` 私钥用于签名。后续启动与所有实例 MUST 复用同一密钥集和相同 `kid`；插件 MUST NOT 直接访问数据库。
 
@@ -219,6 +231,7 @@
 
 ### Requirement: OIDC Userinfo 必须与 id_token 的 sub 一致
 
+
 系统 SHALL 提供 userinfo 端点，使用 Bearer access token 返回用户声明。响应 MUST 至少包含 `sub`、`employee_no`、`dept_code`、`dept_codes`、`preferred_username`、`name`、`email` 与 `phone_number`，且 `sub` MUST 与同一登录签发的 `id_token` 一致。缺失、无效或过期 token MUST 返回 401 与 `invalid_token`。
 
 #### Scenario: 合法 token 查询 userinfo
@@ -235,6 +248,7 @@
 - **AND** MUST NOT 返回用户声明
 
 ### Requirement: OIDC 应用必须能与真实 SP 完成登录
+
 
 系统 SHALL 在管理员已创建与 `login-boot-sample` 配置匹配（客户端标识、凭据与回调地址）的 OIDC 应用实例时，能作为 OIDC Provider 与该 sample 完成真实登录。identity-hub MUST 在 `http://localhost:9001` 提供 discovery 与 OIDC 端点；sample MUST 使用该 issuer 与登记的回调地址完成启动、授权、token、`id_token` 验证、userinfo 与本地用户映射。本系统不再以种子提供 sample 应用实例，演示应用种子已删除。
 
@@ -253,9 +267,82 @@
 
 ### Requirement: OIDC 敏感材料不得泄露
 
+
 系统 MUST NOT 在响应体、错误信息或应用日志中输出 `id_token`、access token、`client_secret`、授权码、`nonce` 或 `state`。错误描述 MUST 只包含归一化原因，不得回显请求中的协议材料。
 
 #### Scenario: OIDC 失败日志检查
 
 - **WHEN** OIDC 授权、token 兑换或 userinfo 查询因任意原因失败
 - **THEN** 应用日志 MUST NOT 包含本次 `id_token`、access token、`client_secret`、授权码、`nonce` 或 `state`
+
+#### Scenario: 登出处理日志检查
+
+- **WHEN** 登出请求因 hint 验签失败、回跳地址未登记或会话归属不一致进入确认或拒绝路径
+- **THEN** 应用日志与错误信息 MUST NOT 包含本次 `id_token_hint`、`state` 或 `post_logout_redirect_uri` 的值
+
+### Requirement: RP 发起的 OIDC 登出必须校验 hint 与已登记回跳地址
+
+
+系统 SHALL 支持 RP 把浏览器以 GET 或 POST 送到登出端点请求终止 IdP 会话。携带 `id_token_hint` 时 MUST 验签并校验 `iss` 与 `aud`（允许已过期），且 `client_id` 若同时出现 MUST 与 `aud` 一致；`post_logout_redirect_uri` 若出现 MUST 精确匹配该客户端已登记的登出回跳地址，匹配时回跳 MUST 回带 `state`。任一项校验失败 MUST NOT 使用该 hint 的声明，MUST NOT 向未登记地址跳转。
+
+#### Scenario: 合法 hint 静默终止并回跳
+
+- **WHEN** RP 携带验签通过且属于当前会话用户的 `id_token_hint` 与已登记的 `post_logout_redirect_uri`、可选 `state` 发起登出
+- **THEN** 系统 MUST 终止 IdP 登录会话并清理其 Cookie
+- **AND** MUST 跳回该登记地址并原样回带 `state`
+
+#### Scenario: 过期 hint 在会话仍有效时仍可登出
+
+- **WHEN** `id_token_hint` 的签名、`iss`、`aud` 均有效但 `exp` 已过期，且其用户仍是当前会话用户
+- **THEN** 系统 MUST 按合法 hint 终止会话
+- **AND** MUST NOT 因过期拒绝登出
+
+#### Scenario: 回跳地址未登记时绝不跳转
+
+- **WHEN** 请求携带的 `post_logout_redirect_uri` 不在该客户端的登记列表中
+- **THEN** 系统 MUST NOT 向该地址跳转
+- **AND** 该请求 MUST 按未确认路径处理（见确认要求）
+
+#### Scenario: client_id 与 aud 不一致按无效 hint 处理
+
+- **WHEN** 请求同时携带 `client_id` 与 `id_token_hint` 且二者指向不同客户端
+- **THEN** 系统 MUST 不使用该 hint 的声明作静默终止依据
+- **AND** MUST NOT 向任何地址回跳
+
+### Requirement: 无有效 hint 或归属不一致时必须先确认才终止会话
+
+
+没有有效 `id_token_hint`、hint 验签失败、或 hint 用户与当前浏览器会话用户不一致时，系统 MUST 先向用户确认是否登出 IdP，用户确认后才可终止会话；确认前 MUST NOT 终止会话。确认后的回跳仅当客户端可识别且跳转地址精确登记时进行，否则停在 OP 页面。浏览器已无 IdP 会话时登出 MUST 幂等成功（hint 有效且地址已登记则直接回跳），MUST NOT 报错。
+
+#### Scenario: 无 hint 时先确认后终止
+
+- **WHEN** 请求未携带 `id_token_hint` 但浏览器持有有效 IdP 会话
+- **THEN** 系统 MUST 先呈现确认页且 MUST NOT 立即终止会话
+- **AND** 用户确认后 MUST 终止 IdP 登录会话
+
+#### Scenario: hint 用户与当前会话用户不一致时先确认
+
+- **WHEN** `id_token_hint` 验签有效但其用户不是当前浏览器会话用户
+- **THEN** 系统 MUST 先呈现确认页
+- **AND** 用户确认后 MUST 按浏览器 Cookie 终止当前会话
+
+#### Scenario: 已登出时重复登出幂等
+
+- **WHEN** 浏览器已无 IdP 会话且 RP 再次以合法 hint 与已登记回跳地址发起登出
+- **THEN** 系统 MUST 直接回跳登记地址（或停在 OP 页面）
+- **AND** MUST NOT 返回错误
+
+### Requirement: OIDC 实例配置必须支持登记登出回跳地址
+
+
+每个 OIDC 应用实例 MAY 配置 `postLogoutRedirectUris` 登记列表。未登记（缺失或为空）的实例，任何 `post_logout_redirect_uri` MUST 视为未登记而拒绝回跳；登记值 MUST 在管理面以该字段展示与编辑。配置解析失败时 MUST 归一化拒绝，MUST NOT 回显配置原文。
+
+#### Scenario: 已登记登出地址可回跳
+
+- **WHEN** 实例登记了 `postLogoutRedirectUris` 且登出请求的回跳地址与登记值精确一致
+- **THEN** 系统 MUST 允许按该地址回跳
+
+#### Scenario: 未配置登记时不回跳
+
+- **WHEN** 实例未配置 `postLogoutRedirectUris` 且登出请求携带 `post_logout_redirect_uri`
+- **THEN** 系统 MUST NOT 向该地址跳转

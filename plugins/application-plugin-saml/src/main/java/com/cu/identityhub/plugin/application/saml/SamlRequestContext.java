@@ -17,6 +17,9 @@ public final class SamlRequestContext {
     /** SAML 授权入口路径。 */
     public static final String AUTHORIZE_PATH = "/application/saml/authorize";
 
+    /** SAML 登出入口路径（宿主统一入口的 SAML 实例，与授权入口同族）。 */
+    public static final String LOGOUT_PATH = "/application/saml/logout";
+
     private SamlRequestContext() {
     }
 
@@ -51,5 +54,15 @@ public final class SamlRequestContext {
     public static String currentSsoUrl() {
         String baseUrl = currentBaseUrl();
         return baseUrl == null ? null : baseUrl + AUTHORIZE_PATH;
+    }
+
+    /**
+     * 返回当前请求下的 SAML 单点登出地址；没有请求上下文时返回 null。
+     *
+     * @return SSO 登出地址，例如 {@code http://localhost:9001/application/saml/logout}，或 null
+     */
+    public static String currentSloUrl() {
+        String baseUrl = currentBaseUrl();
+        return baseUrl == null ? null : baseUrl + LOGOUT_PATH;
     }
 }

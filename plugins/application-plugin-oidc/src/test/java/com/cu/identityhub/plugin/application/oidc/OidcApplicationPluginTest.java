@@ -33,12 +33,16 @@ class OidcApplicationPluginTest {
         protocolSupport = new OAuth2ProtocolSupport(new MapCache(), 300, 3600);
         ObjectMapper objectMapper = new ObjectMapper();
         OAuth2ApplicationConfigParser oauth2Parser = new OAuth2ApplicationConfigParser(objectMapper);
-        OidcApplicationConfigParser configParser = new OidcApplicationConfigParser(oauth2Parser);
+        OidcApplicationConfigParser configParser = new OidcApplicationConfigParser(oauth2Parser, objectMapper);
         plugin = new OidcApplicationPlugin(
                 protocolSupport,
                 new OidcAuthorizationRequestParser(configParser),
                 configParser,
-                objectMapper);
+                objectMapper,
+                new OidcLogoutService(
+                        new OidcSigningKeyManager(new InMemoryApplicationPluginStateService(), objectMapper),
+                        configParser,
+                        userId -> java.util.Optional.empty()));
         application = new ApplicationPluginInstanceView("app_oidc", "client", "oidc", "OIDC App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"http://localhost:8080/callback\"],"
                         + "\"scopes\":[\"openid\",\"profile\",\"email\"]}");

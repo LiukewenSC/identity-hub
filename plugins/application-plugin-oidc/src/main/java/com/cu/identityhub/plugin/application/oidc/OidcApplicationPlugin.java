@@ -1,7 +1,10 @@
 package com.cu.identityhub.plugin.application.oidc;
 
 import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
+import com.cu.identityhub.plugin.application.core.host.ApplicationRegistry;
+import com.cu.identityhub.plugin.application.core.model.LogoutSessionView;
 import com.cu.identityhub.plugin.application.core.model.ParsedAuthorizationRequest;
+import com.cu.identityhub.plugin.application.core.model.ParsedLogoutRequest;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginErrorCode;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginException;
@@ -17,7 +20,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * OIDC 应用插件：校验 OIDC 授权请求，签发绑定 nonce/scope 的一次性授权码，
- * 并在登录完成时生成 GET 回跳指令。
+ * 并在登录完成时生成 GET 回跳指令；同时校验 RP 发起登出请求并给出处置结论。
  *
  * @author kewen
  * @since 2026-12-07
@@ -39,14 +42,19 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
     /** JSON 处理器，用于写入 nonce/scope 协议数据。 */
     private final ObjectMapper objectMapper;
 
+    /** RP 发起登出的协议校验与决策服务。 */
+    private final OidcLogoutService logoutService;
+
     public OidcApplicationPlugin(OAuth2ProtocolSupport protocolSupport,
                                  OidcAuthorizationRequestParser authorizationRequestParser,
                                  OidcApplicationConfigParser configParser,
-                                 ObjectMapper objectMapper) {
+                                 ObjectMapper objectMapper,
+                                 OidcLogoutService logoutService) {
         this.protocolSupport = protocolSupport;
         this.authorizationRequestParser = authorizationRequestParser;
         this.configParser = configParser;
         this.objectMapper = objectMapper;
+        this.logoutService = logoutService;
     }
 
     /** 返回插件标识 oidc。 */
@@ -117,6 +125,14 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
             parameters.add(new KeyValue("state", state));
         }
         return new CrossSiteRedirectDirective(redirectUri, "GET", parameters, List.of());
+    }
+
+    /** 委托登出服务校验 RP 发起的登出请求并给出处置结论（会话终止与写响应归宿主）。 */
+    @Override
+    public ParsedLogoutRequest parseLogoutRequest(ApplicationRegistry registry,
+                                                    Map<String, String> parameters,
+                                                    LogoutSessionView session) {
+        return logoutService.parse(registry, parameters, session);
     }
 
     /** 序列化 nonce/scope 插件私有协议数据。 */

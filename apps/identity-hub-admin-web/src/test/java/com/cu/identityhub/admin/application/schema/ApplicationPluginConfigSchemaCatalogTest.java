@@ -38,11 +38,11 @@ class ApplicationPluginConfigSchemaCatalogTest {
         assertThat(catalog.find("oidc").status()).isEqualTo(PluginConfigSchemaStatus.OK);
         assertThat(catalog.find("oidc").schema().fields())
                 .extracting(field -> field.key())
-                .contains("clientSecret", "redirectUris", "scopes");
+                .contains("clientSecret", "redirectUris", "postLogoutRedirectUris", "scopes");
         assertThat(catalog.find("saml").status()).isEqualTo(PluginConfigSchemaStatus.OK);
         assertThat(catalog.find("saml").schema().fields())
                 .extracting(field -> field.key())
-                .contains("acsUrl", "nameIdFormat", "nameIdAttribute", "signResponse", "audience");
+                .contains("acsUrl", "nameIdFormat", "nameIdAttribute", "signResponse", "sloUrl", "audience");
     }
 
     @Test

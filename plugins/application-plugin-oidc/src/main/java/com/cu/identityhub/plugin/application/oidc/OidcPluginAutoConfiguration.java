@@ -28,8 +28,9 @@ public class OidcPluginAutoConfiguration {
 
     /** OIDC 应用配置解析器。 */
     @Bean
-    public OidcApplicationConfigParser oidcApplicationConfigParser(OAuth2ApplicationConfigParser oauth2ConfigParser) {
-        return new OidcApplicationConfigParser(oauth2ConfigParser);
+    public OidcApplicationConfigParser oidcApplicationConfigParser(OAuth2ApplicationConfigParser oauth2ConfigParser,
+                                                                   ObjectMapper objectMapper) {
+        return new OidcApplicationConfigParser(oauth2ConfigParser, objectMapper);
     }
 
     /** OIDC 授权请求解析器。 */
@@ -62,15 +63,24 @@ public class OidcPluginAutoConfiguration {
                 intSetting(bootstrap, "id-token-ttl-seconds", 300));
     }
 
+    /** RP 发起登出的协议校验与决策服务。 */
+    @Bean
+    public OidcLogoutService oidcLogoutService(OidcSigningKeyManager keyManager,
+                                               OidcApplicationConfigParser configParser,
+                                               ApplicationUserDirectory applicationUserDirectory) {
+        return new OidcLogoutService(keyManager, configParser, applicationUserDirectory);
+    }
+
     /** OIDC 应用插件 SPI 实现。 */
     @Bean
     public OidcApplicationPlugin oidcApplicationPlugin(OAuth2ProtocolSupport protocolSupport,
                                                        OidcAuthorizationRequestParser authorizationRequestParser,
                                                        OidcApplicationConfigParser configParser,
                                                        ObjectMapper objectMapper,
+                                                       OidcLogoutService logoutService,
                                                        ApplicationPluginBootstrap bootstrap) {
         OidcApplicationPlugin plugin = new OidcApplicationPlugin(
-                protocolSupport, authorizationRequestParser, configParser, objectMapper);
+                protocolSupport, authorizationRequestParser, configParser, objectMapper, logoutService);
         plugin.initialize(bootstrap);
         return plugin;
     }

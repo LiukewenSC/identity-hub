@@ -52,7 +52,12 @@ class SamlApplicationPluginTest {
                 configParser,
                 new SamlAuthnRequestParser(),
                 new SamlResponseBuilder(keyManager),
-                SamlTestSupport.userDirectory());
+                SamlTestSupport.userDirectory(),
+                new SamlLogoutService(
+                        new SamlLogoutRequestParser(),
+                        new SamlLogoutResponseBuilder(keyManager),
+                        configParser,
+                        SamlTestSupport.userDirectory()));
         SamlTestSupport.setRequestContext(BASE_URL);
     }
 
@@ -166,11 +171,17 @@ class SamlApplicationPluginTest {
         ApplicationUserDirectory emptyDirectory = uuid -> Optional.empty();
         SamlSigningKeyManager keyManager = new SamlSigningKeyManager(
                 SamlTestSupport.stateService(), new ObjectMapper());
+        SamlApplicationConfigParser emptyConfigParser = new SamlApplicationConfigParser(new ObjectMapper());
         SamlApplicationPlugin emptyUserPlugin = new SamlApplicationPlugin(
-                new SamlApplicationConfigParser(new ObjectMapper()),
+                emptyConfigParser,
                 new SamlAuthnRequestParser(),
                 new SamlResponseBuilder(keyManager),
-                emptyDirectory);
+                emptyDirectory,
+                new SamlLogoutService(
+                        new SamlLogoutRequestParser(),
+                        new SamlLogoutResponseBuilder(keyManager),
+                        emptyConfigParser,
+                        emptyDirectory));
         ParsedAuthorizationRequest request = emptyUserPlugin.parseAuthorizationRequest(
                 application, requestParameters(null, null));
 

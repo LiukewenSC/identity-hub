@@ -62,6 +62,46 @@ class OidcSigningKeyManagerTest {
     }
 
     @Test
+    void verifyIdTokenAcceptsValidAndExpiredTokens() throws Exception {
+        OidcSigningKeyManager keyManager = new OidcSigningKeyManager(new InMemoryApplicationPluginStateService(), new ObjectMapper());
+
+        String valid = keyManager.signIdToken("http://localhost:9001", "E0001", "client", "n1", 300, Map.of());
+        String expired = keyManager.signIdToken("http://localhost:9001", "E0001", "client", "n1", -3600, Map.of());
+
+        // 过期 token 仍可验签：登出 hint 允许过期，过期与否不由验签方法判定。
+        assertThat(keyManager.verifyIdToken(valid)).isPresent();
+        assertThat(keyManager.verifyIdToken(expired).orElseThrow().getSubject()).isEqualTo("E0001");
+    }
+
+    @Test
+    void verifyIdTokenRejectsTamperedToken() {
+        OidcSigningKeyManager keyManager = new OidcSigningKeyManager(new InMemoryApplicationPluginStateService(), new ObjectMapper());
+        String token = keyManager.signIdToken("http://localhost:9001", "E0001", "client", "n1", 300, Map.of());
+
+        String[] parts = token.split("\\.");
+        char[] payload = parts[1].toCharArray();
+        payload[0] = payload[0] == 'A' ? 'B' : 'A';
+        String tampered = parts[0] + "." + new String(payload) + "." + parts[2];
+
+        assertThat(keyManager.verifyIdToken(tampered)).isEmpty();
+        assertThat(keyManager.verifyIdToken("not-a-jwt")).isEmpty();
+    }
+
+    @Test
+    void verifyIdTokenRejectsTokensFromDisabledKey() {
+        OidcSigningKeyManager keyManager = new OidcSigningKeyManager(new InMemoryApplicationPluginStateService(), new ObjectMapper());
+        String oldToken = keyManager.signIdToken("http://localhost:9001", "E0001", "client", "n1", 300, Map.of());
+        String oldKeyId = keyManager.getKeyId();
+
+        SigningKeyDescriptor next = keyManager.rotate();
+        keyManager.activate(next.keyId());
+        assertThat(keyManager.verifyIdToken(oldToken)).isPresent();
+
+        keyManager.disable(oldKeyId);
+        assertThat(keyManager.verifyIdToken(oldToken)).isEmpty();
+    }
+
+    @Test
     void reusesPersistedKeyAcrossInstances() {
         ApplicationPluginStateService store = new InMemoryApplicationPluginStateService();
 

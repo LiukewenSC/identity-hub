@@ -7,7 +7,7 @@ INSERT IGNORE INTO application_plugin_instance
    name, enabled, application_plugin_attributes, create_time, update_time)
 SELECT 10001, 'identity-hub-admin', 'oidc', 'identity-hub-admin',
   '管理端', 1,
-  '{"clientSecret":"identity-hub-admin-secret","redirectUris":["/frontend/admin/#/oidc/callback","http://localhost:5174/frontend/admin/#/oidc/callback"],"scopes":["openid","profile","email"]}',
+  '{"clientSecret":"identity-hub-admin-secret","redirectUris":["/frontend/admin/#/oidc/callback","http://localhost:5174/frontend/admin/#/oidc/callback"],"postLogoutRedirectUris":["/"],"scopes":["openid","profile","email"]}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'internal-applications-v1');
 
@@ -16,7 +16,7 @@ INSERT IGNORE INTO application_plugin_instance
    name, enabled, application_plugin_attributes, create_time, update_time)
 SELECT 10002, 'identity-hub-portal', 'oidc', 'identity-hub-portal',
   '用户端', 1,
-  '{"clientSecret":"identity-hub-portal-secret","redirectUris":["/frontend/portal/#/oidc/callback","http://localhost:5175/frontend/portal/#/oidc/callback"],"scopes":["openid","profile","email"]}',
+  '{"clientSecret":"identity-hub-portal-secret","redirectUris":["/frontend/portal/#/oidc/callback","http://localhost:5175/frontend/portal/#/oidc/callback"],"postLogoutRedirectUris":["/"],"scopes":["openid","profile","email"]}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'internal-applications-v1');
 
