@@ -15,6 +15,7 @@ public record CreateApplicationPluginInstanceReq(
         String applicationPluginInstanceKey,
         String name,
         Boolean enabled,
+        Boolean requireSecondAuth,
         @JsonLongString Long systemId,
         Map<String, Object> configValues) {
 }

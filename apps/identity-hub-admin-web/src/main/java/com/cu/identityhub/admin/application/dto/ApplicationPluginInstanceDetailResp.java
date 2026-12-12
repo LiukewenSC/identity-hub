@@ -17,6 +17,7 @@ public record ApplicationPluginInstanceDetailResp(
         String pluginDisplayName,
         boolean pluginAvailable,
         boolean enabled,
+        boolean requireSecondAuth,
         @JsonLongString Long systemId,
         Map<String, Object> configValues,
         Map<String, Boolean> secretStates) {

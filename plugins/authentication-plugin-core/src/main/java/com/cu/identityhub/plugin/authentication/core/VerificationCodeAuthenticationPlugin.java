@@ -36,7 +36,12 @@ public interface VerificationCodeAuthenticationPlugin extends CredentialAuthenti
     @Override
     default AuthResult authenticate(AuthCredentialRequest request, AuthTraceView trace) {
         CredentialAuthenticationPlugin.requireType(request, AuthCredential.TYPE_VERIFICATION_CODE);
-        String destination = CredentialAuthenticationPlugin.requiredValue(request, "destination");
+        // 第二步轨迹携带预期身份时，目标地址由插件按绑定账号现取，不再要求用户输入；
+        // 第一步没有预期身份，地址仍是定位账号的唯一依据，必须保持必填，
+        // 否则空白地址会绕过各插件既有的地址合法性校验。验证码在两步下都必须由用户提交。
+        String destination = trace.expectedUserId() != null
+                ? null
+                : CredentialAuthenticationPlugin.requiredValue(request, "destination");
         String code = CredentialAuthenticationPlugin.requiredValue(request, "code");
         return verifyCode(new VerifyVerificationCodeRequest(
                 request.authenticationPluginInstanceView(),

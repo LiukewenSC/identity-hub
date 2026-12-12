@@ -13,6 +13,7 @@ public record PluginCatalogItemResp(
         String displayName,
         String authType,
         boolean supportFirstAuth,
+        boolean supportSecondAuth,
         String schemaStatus,
         PluginConfigSchema configSchema,
         String schemaError) {

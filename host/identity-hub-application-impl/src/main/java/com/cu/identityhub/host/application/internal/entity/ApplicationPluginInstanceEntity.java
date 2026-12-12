@@ -34,6 +34,12 @@ public class ApplicationPluginInstanceEntity {
     /** 是否启用。 */
     private boolean enabled;
 
+    /**
+     * 是否要求第二步认证；登录策略是宿主字段而非插件私有配置，
+     * 因此单列存放，应用插件的 attributes 不得携带该语义。
+     */
+    private boolean requireSecondAuth;
+
     /** 插件私有配置 JSON。 */
     private String applicationPluginAttributes;
 
@@ -92,6 +98,14 @@ public class ApplicationPluginInstanceEntity {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isRequireSecondAuth() {
+        return requireSecondAuth;
+    }
+
+    public void setRequireSecondAuth(boolean requireSecondAuth) {
+        this.requireSecondAuth = requireSecondAuth;
     }
 
     public String getApplicationPluginAttributes() {

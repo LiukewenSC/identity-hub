@@ -34,11 +34,33 @@
         />
       </template>
 
-      <!-- 阶段：WAIT_STEP2_AUTHN，二次认证占位 -->
+      <!-- 阶段：WAIT_STEP2_AUTHN，二次认证：与第一步同构的认证源列表，只是候选与完成接口不同 -->
       <template v-else-if="stage === 'WAIT_STEP2_AUTHN'">
         <h1 class="card-title">Two-Factor Authentication</h1>
-        <p class="card-subtitle">2FA is required but not implemented in this demo.</p>
-        <div class="msg-info">This demo does not support Step 2 authentication yet.</div>
+        <p class="card-subtitle">
+          {{ appName || 'Choose a second verification method' }}
+        </p>
+
+        <div v-if="error" class="msg-error">{{ error }}</div>
+
+        <div v-if="instancesLoading" class="loading-wrap">
+          <div class="spinner"></div>
+          <span class="loading-text">Loading second-factor options…</span>
+        </div>
+
+        <template v-else>
+          <div v-if="instances.length === 0" class="msg-info">
+            当前没有可用的第二步认证方式，请返回上一步改用其他登录方式后重试。
+          </div>
+          <AuthenticationPluginInstanceList
+            v-else
+            :instances="instances"
+            @select="onSelectSecondInstance"
+          />
+          <div style="margin-top: 12px; text-align: center;">
+            <button type="button" class="btn btn-ghost" @click="undoStep1">← 返回上一步重新登录</button>
+          </div>
+        </template>
       </template>
 
       <!-- 阶段：WAIT_CHANGE_PASSWORD，修改密码占位 -->
@@ -85,7 +107,8 @@ import { useRoute, useRouter } from 'vue-router'
 import AuthenticationPluginInstanceList from '../components/AuthenticationPluginInstanceList.vue'
 import {
   initPortal, querySteps,
-  listFirstAuthns, beginFirstAuth, fetchResult
+  listFirstAuthns, beginFirstAuth, fetchResult,
+  listSecondAuthns, beginSecondAuth, undoStep1Authn
 } from '../api/login.js'
 import { saveLoginStateId, getLoginStateId, clearLoginStateId, saveAuthTraceId, clearAuthTraceId } from '../utils/storage.js'
 import { handleCsrdRedirect } from '../utils/csrd.js'
@@ -166,6 +189,8 @@ async function refreshStage() {
 async function handleStage() {
   if (stage.value === 'WAIT_STEP1_AUTHN') {
     await loadInstances()
+  } else if (stage.value === 'WAIT_STEP2_AUTHN') {
+    await loadSecondInstances()
   } else if (stage.value === 'LOGIN_COMPLETE') {
     await doFetchResult()
   }
@@ -185,11 +210,45 @@ async function loadInstances() {
   }
 }
 
+async function loadSecondInstances() {
+  instancesLoading.value = true
+  try {
+    const res = await listSecondAuthns(loginStateId.value)
+    const data = res.data?.data || res.data
+    instances.value = data.items || []
+  } catch (err) {
+    error.value = err.response?.data?.message || 'Failed to load second-factor options'
+  } finally {
+    instancesLoading.value = false
+  }
+}
+
+// 回退第一步：第二步无可用方式（或账号未绑定验证地址）时让用户改选第一步方式，而不是卡死在第二步。
+async function undoStep1() {
+  error.value = ''
+  try {
+    await undoStep1Authn(loginStateId.value)
+    clearAuthTraceId()
+    await refreshStage()
+    await handleStage()
+  } catch (err) {
+    error.value = err.response?.data?.message || 'Failed to go back to the previous step'
+  }
+}
+
 async function onSelectInstance(src) {
+  await beginAuth(src, beginFirstAuth)
+}
+
+async function onSelectSecondInstance(src) {
+  await beginAuth(src, beginSecondAuth)
+}
+
+async function beginAuth(src, beginFn) {
   error.value = ''
   clearAuthTraceId()
   try {
-    const res = await beginFirstAuth(loginStateId.value, src.authenticationPluginInstanceId)
+    const res = await beginFn(loginStateId.value, src.authenticationPluginInstanceId)
     const data = res.data?.data || res.data
     // 记录当前标签页发起的 trace，回调页与内联表单页据此拒绝串流程。
     saveAuthTraceId(data.traceId)

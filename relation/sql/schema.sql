@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS application_plugin_instance (
   application_plugin_instance_key  VARCHAR(255) NOT NULL,
   name                             VARCHAR(128) NOT NULL,
   enabled                          TINYINT      NOT NULL DEFAULT 1,
+  require_second_auth              TINYINT      NOT NULL DEFAULT 0,
   application_plugin_attributes    TEXT         NOT NULL,
   system_id                        BIGINT       NULL,
   create_time                      BIGINT       NOT NULL,

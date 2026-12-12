@@ -89,6 +89,9 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
         instance.setApplicationPluginInstanceKey(instanceKey);
         instance.setName(name);
         instance.setEnabled(command.enabled());
+        // 登录策略是宿主字段：随创建命令显式落库，未声明时命令即为 false，
+        // 与数据库列默认值一致，不会把存量应用误设为要求第二步。
+        instance.setRequireSecondAuth(command.requireSecondAuth());
         instance.setApplicationPluginAttributes(command.applicationPluginAttributes());
         if (command.systemId() != null) {
             permissionSystemService.requireBindable(command.systemId());
@@ -134,6 +137,11 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
         }
         if (command.applicationPluginAttributes() != null) {
             instance.setApplicationPluginAttributes(command.applicationPluginAttributes());
+        }
+        if (command.requireSecondAuth() != null) {
+            // null 表示本次修改不携带该字段（保持现值），与其它可空更新字段的语义一致，
+            // 避免调用方漏传时把已开启的应用静默重置为不要求第二步。
+            instance.setRequireSecondAuth(command.requireSecondAuth());
         }
 
         instanceRepository.update(instance);

@@ -113,9 +113,27 @@ public class LoginFlowEngine {
         return sessionIdToWrite;
     }
 
-    /** Demo 恒返回 false（跳过 2FA）；真实实现可覆盖该方法。 */
+    /**
+     * 是否需要在第二步停留：应用要求第二步（创建登录态时的快照），
+     * 且当前绑定会话尚未完成过第二步时才需要。
+     * 把判定放在引擎内而不是两个调用点各算一遍，是因为 SSO 复用与全新登录
+     * 共用同一推进逻辑，判定漂移会导致一处补第二步、另一处放行。
+     * 已绑定的旧会话若已证明持有因子（第二步来源非空），本次登录无需重复补做；
+     * 发布前建立的存量会话该字段为空，默认按未完成处理，方向偏严但安全。
+     *
+     * @return 需要停留在第二步阶段时返回 true
+     */
     protected boolean needStep2Authn() {
-        return false;
+        if (!loginState.isRequireSecondAuth()) {
+            return false;
+        }
+        if (loginState.getBindSessionId() != null) {
+            Optional<LoginSession> bound = loginSessionStore.findById(loginState.getBindSessionId());
+            if (bound.isPresent() && bound.get().getSecondAuthnSourceId() != null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Demo 恒返回 false（跳过改密）；真实实现可覆盖该方法。 */
@@ -139,7 +157,19 @@ public class LoginFlowEngine {
                 if (loginState.getStep1AuthnSourceId() != null) {
                     authIds.add(loginState.getStep1AuthnSourceId());
                 }
+                if (loginState.getStep2AuthnSourceId() != null) {
+                    authIds.add(loginState.getStep2AuthnSourceId());
+                }
                 session.setFinishAuthIds(authIds);
+                // 会话的两步来源是 SSO 复用判定的依据，必须随登录完成同步回写：
+                // 第一步来源只在缺失时补齐（存量会话无此记录），避免覆盖真正的第一步来源；
+                // 第二步来源在本次补完后写入，之后访问其他要求应用不再重复补做。
+                if (session.getFirstAuthnSourceId() == null) {
+                    session.setFirstAuthnSourceId(loginState.getStep1AuthnSourceId());
+                }
+                if (loginState.getStep2AuthnSourceId() != null) {
+                    session.setSecondAuthnSourceId(loginState.getStep2AuthnSourceId());
+                }
                 session.setLastLoginTime(Instant.now().getEpochSecond());
                 session.setLastLoginIp(getClientIp());
                 session.setTouchTime(Instant.now().getEpochSecond());
@@ -164,10 +194,14 @@ public class LoginFlowEngine {
             }
         }
 
-        // 记录本次登录实际使用的第一步认证源，供会话审计或后续安全判断使用。
+        // 记录本次登录实际使用的第一步与第二步认证源，供会话审计与后续安全判断使用；
+        // 两步合并进同一个列表是审计口径，具体步骤归属另由下面的命名来源字段承担。
         List<String> authIds = new ArrayList<>();
         if (loginState.getStep1AuthnSourceId() != null) {
             authIds.add(loginState.getStep1AuthnSourceId());
+        }
+        if (loginState.getStep2AuthnSourceId() != null) {
+            authIds.add(loginState.getStep2AuthnSourceId());
         }
 
         LoginSession session = new LoginSession();
@@ -175,6 +209,10 @@ public class LoginFlowEngine {
         session.setUserId(loginState.getUserId());
         session.setUsername(username);
         session.setFinishAuthIds(authIds);
+        // 来源字段必须在会话落库时一并写入：SSO 复用判定只看已存会话，
+        // 若等到下一次登录再追溯，登录态早已消费而无从查证完成过哪一步。
+        session.setFirstAuthnSourceId(loginState.getStep1AuthnSourceId());
+        session.setSecondAuthnSourceId(loginState.getStep2AuthnSourceId());
         session.setSecurityLevel(5);
         session.setFirstLoginIp(getClientIp());
         session.setLastLoginIp(getClientIp());

@@ -28,6 +28,7 @@
           <option value="">请选择插件</option>
           <option v-for="plugin in plugins" :key="plugin.authenticationPluginId" :value="plugin.authenticationPluginId">
             {{ plugin.displayName }} ({{ plugin.authenticationPluginId }})
+            <template v-if="plugin.supportSecondAuth"> · 支持第二步认证</template>
             <template v-if="plugin.schemaStatus !== 'OK'"> · 配置描述不可用</template>
           </option>
         </select>

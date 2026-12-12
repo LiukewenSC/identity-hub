@@ -233,6 +233,13 @@ class EmailCodeNotificationIntegrationTest {
                     .filter(user -> phone != null && phone.equals(user.phone()))
                     .findFirst();
         }
+
+        @Override
+        public Optional<LocalAccountView> findById(long userId) {
+            return users.values().stream()
+                    .filter(user -> user.userId() == userId)
+                    .findFirst();
+        }
     }
 
     private static final class InMemoryChallengeStore implements EmailCodeChallengeStore {

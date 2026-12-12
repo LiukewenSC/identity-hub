@@ -101,6 +101,9 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
                 .set(ApplicationPluginInstanceEntity::getApplicationPluginAttributes,
                         instance.getApplicationPluginAttributes())
                 .set(ApplicationPluginInstanceEntity::getSystemId, instance.getSystemId())
+                // 第二步开关必须随普通修改一并持久化，否则管理员在管理面关闭它会静默失效；
+                // 本更新只写指定列，启停等专用更新路径仍不触碰该列，互不覆盖。
+                .set(ApplicationPluginInstanceEntity::isRequireSecondAuth, instance.isRequireSecondAuth())
                 .set(ApplicationPluginInstanceEntity::getUpdateTime, now));
     }
 
@@ -138,6 +141,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
         instance.setApplicationPluginInstanceKey(entity.getApplicationPluginInstanceKey());
         instance.setName(entity.getName());
         instance.setEnabled(entity.isEnabled());
+        instance.setRequireSecondAuth(entity.isRequireSecondAuth());
         instance.setApplicationPluginAttributes(entity.getApplicationPluginAttributes());
         instance.setSystemId(entity.getSystemId());
         return instance;
@@ -151,6 +155,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
         entity.setApplicationPluginInstanceKey(instance.getApplicationPluginInstanceKey());
         entity.setName(instance.getName());
         entity.setEnabled(instance.isEnabled());
+        entity.setRequireSecondAuth(instance.isRequireSecondAuth());
         entity.setApplicationPluginAttributes(instance.getApplicationPluginAttributes());
         entity.setSystemId(instance.getSystemId());
         return entity;

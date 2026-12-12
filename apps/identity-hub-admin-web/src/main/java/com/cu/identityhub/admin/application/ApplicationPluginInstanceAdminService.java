@@ -132,8 +132,10 @@ public class ApplicationPluginInstanceAdminService {
         Map<String, Object> configValues = request.configValues() == null ? Map.of() : request.configValues();
         ObjectNode attributes = buildForCreate(schema, configValues);
 
+        // 未提交该字段按不要求处理：存量调用方漏传时不能把应用误设为要求第二步而锁死登录。
+        boolean requireSecondAuth = Boolean.TRUE.equals(request.requireSecondAuth());
         ApplicationPluginInstanceBo created = managementService.create(new CreateApplicationInstanceCommand(
-                instanceId, pluginId, instanceKey, name, enabled,
+                instanceId, pluginId, instanceKey, name, enabled, requireSecondAuth,
                 configCodec.serialize(attributes), request.systemId()));
         return toDetail(created);
     }
@@ -186,7 +188,8 @@ public class ApplicationPluginInstanceAdminService {
                         request.applicationPluginInstanceKey(),
                         request.name(),
                         request.systemId(),
-                        attributes));
+                        attributes,
+                        request.requireSecondAuth()));
         return toDetail(updated);
     }
 
@@ -244,6 +247,7 @@ public class ApplicationPluginInstanceAdminService {
                 plugin == null ? null : plugin.displayName(),
                 plugin != null,
                 instance.isEnabled(),
+                instance.isRequireSecondAuth(),
                 instance.getSystemId());
     }
 
@@ -276,6 +280,7 @@ public class ApplicationPluginInstanceAdminService {
                 plugin == null ? null : plugin.displayName(),
                 plugin != null,
                 instance.isEnabled(),
+                instance.isRequireSecondAuth(),
                 instance.getSystemId(),
                 configValues,
                 secretStates);

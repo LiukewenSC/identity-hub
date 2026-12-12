@@ -340,6 +340,93 @@ class SmsCodePluginTest {
                 "VERIFICATION_CODE_INVALID");
     }
 
+    @Test
+    void declaresFirstAndSecondStepSupport() {
+        assertThat(plugin.supportFirstAuth()).isTrue();
+        assertThat(plugin.supportSecondAuth()).isTrue();
+    }
+
+    @Test
+    void secondStepSendDeliversToBoundPhoneWithoutDestinationInput() {
+        users.add(user("13900000003", "kewen", true, false, false));
+
+        int resendAfterSeconds = plugin.sendCode(
+                sendRequest(null), secondTraceView("trace-1", 1L));
+
+        assertThat(resendAfterSeconds).isEqualTo(60);
+        assertThat(sender.messages).hasSize(1);
+        assertThat(sender.messages.get(0).phone()).isEqualTo("13900000003");
+        assertThat(challenges.findByTraceId("trace-1").orElseThrow().getPhone())
+                .isEqualTo("13900000003");
+    }
+
+    @Test
+    void secondStepSendIgnoresClientSuppliedDestination() {
+        users.add(userWithId(1L, "13900000003", "kewen", true, false, false));
+        users.add(userWithId(2L, "13900000004", "other", true, false, false));
+
+        plugin.sendCode(sendRequest("13900000004"), secondTraceView("trace-1", 1L));
+
+        // 客户端传入的是他人号码：第二步仍只能发到预期账号的绑定号码，防验证码被重定向。
+        assertThat(sender.messages).hasSize(1);
+        assertThat(sender.messages.get(0).phone()).isEqualTo("13900000003");
+    }
+
+    @Test
+    void secondStepSendWithoutBoundPhoneFailsExplicitly() {
+        users.add(userWithId(1L, null, "kewen", true, false, false));
+
+        assertAuthFailure(() -> plugin.sendCode(
+                sendRequest(null), secondTraceView("trace-1", 1L)),
+                "DESTINATION_NOT_BOUND");
+        assertThat(sender.messages).isEmpty();
+        assertThat(challenges.findByTraceId("trace-1")).isEmpty();
+
+        // 预期账号不存在同样显式失败，不能沿用第一步的静默成功让用户空等。
+        assertAuthFailure(() -> plugin.sendCode(
+                sendRequest(null), secondTraceView("trace-2", 999L)),
+                "DESTINATION_NOT_BOUND");
+    }
+
+    @Test
+    void secondStepSendToLockedBoundAccountRejected() {
+        users.add(user("13900000003", "kewen", true, true, false));
+
+        assertAuthFailure(() -> plugin.sendCode(
+                sendRequest(null), secondTraceView("trace-1", 1L)),
+                "USER_IS_LOCKED");
+        assertThat(sender.messages).isEmpty();
+    }
+
+    @Test
+    void secondStepVerifySucceedsWithCodeOnly() {
+        users.add(user("13900000003", "kewen", true, false, false));
+        plugin.sendCode(sendRequest(null), secondTraceView("trace-1", 1L));
+        String code = sender.messages.get(0).code();
+
+        AuthResult result = plugin.verifyCode(
+                verifyRequest(null, code), secondTraceView("trace-1", 1L));
+
+        assertThat(result.principal().username()).isEqualTo("kewen");
+        assertThat(result.principal().userId()).isEqualTo(1L);
+        assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt())
+                .isEqualTo(1000);
+    }
+
+    @Test
+    void secondStepVerifyRejectsWhenBoundPhoneResolvesToAnotherUser() {
+        users.add(userWithId(1L, "13900000003", "kewen", true, false, false));
+        plugin.sendCode(sendRequest(null), secondTraceView("trace-1", 1L));
+        String code = sender.messages.get(0).code();
+        // 发码后绑定号码被转给另一账号，解出身份与预期不符时不能把第二步记到错误用户头上。
+        users.add(userWithId(2L, "13900000003", "other", true, false, false));
+
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest(null, code), secondTraceView("trace-1", 1L)),
+                "VERIFICATION_CODE_INVALID");
+        assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
+    }
+
     private void assertAuthFailure(ThrowingCallable executable, String expectedCode) {
         assertThatThrownBy(executable)
                 .isInstanceOf(AuthenticationException.class)
@@ -371,6 +458,18 @@ class SmsCodePluginTest {
     private AuthTraceView traceView(String traceId, long expiresAt) {
         return new AuthTraceView(traceId, "login-1", "sms-code",
                 null, 1000, expiresAt);
+    }
+
+    private AuthTraceView secondTraceView(String traceId, Long expectedUserId) {
+        return new AuthTraceView(traceId, "login-1", "sms-code",
+                null, 1000, 4600, expectedUserId);
+    }
+
+    private LocalAccountView userWithId(long userId, String phone, String username,
+                                        boolean enabled, boolean locked, boolean archived) {
+        return new LocalAccountView(userId, "E_" + username, username,
+                username.substring(0, 1).toUpperCase() + username.substring(1),
+                username + "@example.com", phone, enabled, locked, archived);
     }
 
     private LocalAccountView user(String phone, String username,
@@ -432,6 +531,13 @@ class SmsCodePluginTest {
         public Optional<LocalAccountView> findByPhone(String phone) {
             return users.values().stream()
                     .filter(user -> phone != null && phone.equals(user.phone()))
+                    .findFirst();
+        }
+
+        @Override
+        public Optional<LocalAccountView> findById(long userId) {
+            return users.values().stream()
+                    .filter(user -> user.userId() == userId)
                     .findFirst();
         }
     }

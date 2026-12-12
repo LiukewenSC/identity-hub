@@ -13,5 +13,6 @@ public record UpdateApplicationInstanceCommand(
         String requestedApplicationPluginInstanceKey,
         String name,
         Long systemId,
-        String applicationPluginAttributes) {
+        String applicationPluginAttributes,
+        Boolean requireSecondAuth) {
 }

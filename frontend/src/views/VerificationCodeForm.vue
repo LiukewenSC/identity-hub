@@ -2,17 +2,14 @@
   <div class="page-center">
     <div class="card">
       <h1 class="card-title">{{ config.title }}</h1>
-      <p class="card-subtitle">
-        {{ step === 'destination'
-          ? config.sendHint
-          : config.verifyHint(destination) }}
-      </p>
+      <p class="card-subtitle">{{ subtitleText }}</p>
 
       <div v-if="error" class="msg-error">{{ error }}</div>
       <div v-if="accessDenied" class="msg-error">您没有访问该应用的权限，请联系管理员授权。</div>
 
       <form v-if="step === 'destination' && !accessDenied" @submit.prevent="onSend">
-        <div class="form-group">
+        <!-- 第二步地址由插件按绑定账号直发，页面不再让用户输入，避免把验证码引向其它地址 -->
+        <div v-if="!secondStep" class="form-group">
           <label class="form-label" for="destination">{{ config.destinationLabel }}</label>
           <input
             id="destination"
@@ -28,7 +25,7 @@
         <button
           type="submit"
           class="btn btn-primary"
-          :disabled="sending || !destination"
+          :disabled="sending || !stageChecked || (!secondStep && !destination)"
         >
           <span v-if="sending" class="spinner" style="width:18px;height:18px;border-width:2px;"></span>
           {{ sending ? 'Sending…' : 'Send Code' }}
@@ -70,7 +67,7 @@
           >
             {{ resendAfter > 0 ? `Resend code in ${resendAfter}s` : 'Resend code' }}
           </button>
-          <button type="button" class="btn btn-ghost" @click="changeDestination">
+          <button v-if="!secondStep" type="button" class="btn btn-ghost" @click="changeDestination">
             {{ config.changeLabel }}
           </button>
         </div>
@@ -84,10 +81,11 @@
 </template>
 
 <script setup>
-import { onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  authenticate, sendVerificationCode, finishFirstAuth, fetchResult
+  authenticate, sendVerificationCode, finishFirstAuth, fetchResult,
+  finishSecondAuth, querySteps
 } from '../api/login.js'
 import {
   getLoginStateId, getAuthTraceId, clearAuthTraceId, clearLoginStateId
@@ -109,7 +107,9 @@ const CHANNELS = {
     destinationPlaceholder: 'Enter your email',
     destinationAutocomplete: 'email',
     sendHint: 'Enter your email to receive a one-time code',
+    boundSendHint: 'A verification code will be sent to the email bound to your account',
     verifyHint: (value) => `If ${value} is registered, a verification code has been sent.`,
+    boundVerifyHint: 'Enter the code sent to your bound email',
     codePlaceholder: 'Enter the code from your email',
     changeLabel: 'Use a different email',
     mismatchError: 'This email form does not match the authentication trace started in this tab.'
@@ -121,7 +121,9 @@ const CHANNELS = {
     destinationPlaceholder: 'Enter your phone number',
     destinationAutocomplete: 'tel',
     sendHint: 'Enter your phone number to receive a one-time code',
+    boundSendHint: 'A verification code will be sent to the phone number bound to your account',
     verifyHint: (value) => `If ${value} is registered, a verification code has been sent.`,
+    boundVerifyHint: 'Enter the code sent to your bound phone number',
     codePlaceholder: 'Enter the code from your SMS',
     changeLabel: 'Use a different phone number',
     mismatchError: 'This SMS form does not match the authentication trace started in this tab.'
@@ -137,7 +139,16 @@ const authenticationPluginInstanceId = route.query.authenticationPluginInstanceI
 
 const destination = ref('')
 const code = ref('')
+// 是否处于第二步认证：挂载时查询服务端登录态阶段得到，表单本身不推断步骤。
+const secondStep = ref(false)
+const stageChecked = ref(false)
 const step = ref('destination')
+const subtitleText = computed(() => {
+  if (step.value === 'destination') {
+    return secondStep.value ? config.boundSendHint : config.sendHint
+  }
+  return secondStep.value ? config.boundVerifyHint : config.verifyHint(destination.value)
+})
 const error = ref('')
 const accessDenied = ref(false)
 const sending = ref(false)
@@ -151,6 +162,27 @@ if (!traceId || !authenticationPluginInstanceId) {
   error.value = config.mismatchError
 }
 
+// 第二步不把地址送到服务端：发码对象只能是插件按预期账号绑定的地址，
+// 前端传任何值都会被插件忽略，故此处显式传 null 而不是本地状态里的残留输入。
+function targetDestination() {
+  return secondStep.value ? null : destination.value.trim()
+}
+
+onMounted(async () => {
+  try {
+    const loginStateId = getLoginStateId()
+    if (loginStateId) {
+      const res = await querySteps(loginStateId)
+      const data = res.data?.data || res.data
+      secondStep.value = data.currentSteps?.stage === 'WAIT_STEP2_AUTHN'
+    }
+  } catch {
+    // 查询失败按第一步形态放行渲染，最终判定仍由服务端完成接口给出，不在此吞掉登录态错误。
+  } finally {
+    stageChecked.value = true
+  }
+})
+
 async function onSend() {
   if (!validateFlow()) return
   sending.value = true
@@ -158,7 +190,7 @@ async function onSend() {
   try {
     const res = await sendVerificationCode({
       traceId,
-      destination: destination.value.trim(),
+      destination: targetDestination(),
       authenticationPluginInstanceId
     })
     const payload = res.data?.data || res.data
@@ -179,7 +211,7 @@ async function onResend() {
   try {
     const res = await sendVerificationCode({
       traceId,
-      destination: destination.value.trim(),
+      destination: targetDestination(),
       authenticationPluginInstanceId
     })
     const payload = res.data?.data || res.data
@@ -197,14 +229,14 @@ async function onVerify() {
   verifying.value = true
   error.value = ''
   try {
+    const values = secondStep.value
+      ? { code: code.value.trim() }
+      : { destination: destination.value.trim(), code: code.value.trim() }
     const res = await authenticate({
       traceId,
       credential: {
         type: 'verification_code',
-        values: {
-          destination: destination.value.trim(),
-          code: code.value.trim()
-        }
+        values
       },
       authenticationPluginInstanceId
     })
@@ -216,7 +248,11 @@ async function onVerify() {
       return
     }
 
-    const finishRes = await finishFirstAuth(loginStateId, traceId)
+    // 完成接口按步骤分发：第二步轨迹只能由 finish_second_auth 消费，
+    // 否则服务端阶段守卫会拒绝且第一步接口会把第二步轨迹误判为不匹配。
+    const finishRes = secondStep.value
+      ? await finishSecondAuth(loginStateId, traceId)
+      : await finishFirstAuth(loginStateId, traceId)
     const finishData = finishRes.data?.data || finishRes.data
     const nextStage = finishData?.currentSteps?.stage
     clearAuthTraceId()

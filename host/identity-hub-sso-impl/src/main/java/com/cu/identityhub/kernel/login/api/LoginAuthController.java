@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 登录认证端点：列出、发起与完成第一步认证，
+ * 登录认证端点：列出、发起与完成第一步与第二步认证，
  * 路径前缀 /api/open/v2.0/public/login。
  *
  * @author kewen
@@ -72,6 +72,36 @@ public class LoginAuthController {
         String traceId = extractTraceIdFromBody(request);
         // 登录态 CAS 成功后可能写会话 cookie，因此必须透传当前响应。
         FinishAuthResult result = loginService.finishFirstAuth(context, traceId, request, response);
+        return ApiResult.ok(new FinishAuthResp(
+                result.getCurrentSteps(), result.isNeedBind(), result.isNeedComplement(), result.getRedirectUri()));
+    }
+
+    /** 列出当前登录态可用的第二步认证源（仅 WAIT_STEP2_AUTHN 阶段）。 */
+    @GetMapping("/list_second_authns")
+    public ApiResult<ListAuthResp> listSecondAuthns(@LoginStateParam LoginStateContext context) {
+        // 与第一步共用列表响应形状，前端按阶段切换数据源即可，不需要第二套渲染结构。
+        ListAuthResult result = loginService.listSecondAuthns(context);
+        return ApiResult.ok(new ListAuthResp(result.getAppSecurityLevel(), result.getItems()));
+    }
+
+    /** 发起第二步认证：校验认证源后创建携带预期身份的轨迹，返回认证入口 URL 与 traceId。 */
+    @GetMapping("/begin_second_auth")
+    public ApiResult<BeginAuthResp> beginSecondAuth(
+            @LoginStateParam LoginStateContext context,
+            @RequestParam String authenticationPluginInstanceId,
+            @RequestParam(required = false) String redirectUri) {
+        BeginAuthResult result = loginService.beginSecondAuth(context, authenticationPluginInstanceId, redirectUri);
+        return ApiResult.ok(new BeginAuthResp(result.getLocationURL(), result.getTraceId()));
+    }
+
+    /** 完成第二步认证：traceId 从缓存请求体提取，校验身份一致性并推进状态机。 */
+    @PostMapping("/finish_second_auth")
+    public ApiResult<FinishAuthResp> finishSecondAuth(
+            @LoginStateParam LoginStateContext context,
+            HttpServletRequest request, HttpServletResponse response) {
+        // 与第一步完成共用请求体提取方式，避免过滤器已缓存的请求体被提前消耗。
+        String traceId = extractTraceIdFromBody(request);
+        FinishAuthResult result = loginService.finishSecondAuth(context, traceId, request, response);
         return ApiResult.ok(new FinishAuthResp(
                 result.getCurrentSteps(), result.isNeedBind(), result.isNeedComplement(), result.getRedirectUri()));
     }

@@ -121,6 +121,41 @@ class CredentialAuthenticationPluginTest {
         assertNull(plugin.received);
     }
 
+    @Test
+    void firstStepTraceViewHasNoExpectedUserId() {
+        assertNull(TRACE_VIEW.expectedUserId());
+    }
+
+    @Test
+    void verificationCodePluginSecondStepAllowsMissingDestination() {
+        FakeCodePlugin plugin = new FakeCodePlugin();
+        AuthTraceView step2Trace = new AuthTraceView("trace-2", "login-1", "sms-code",
+                null, 1L, 4102444800L, 42L);
+        AuthCredential credential = new AuthCredential(
+                AuthCredential.TYPE_VERIFICATION_CODE, Map.of("code", "123456"));
+
+        AuthResult result = plugin.authenticate(request(credential), step2Trace);
+
+        assertNotNull(result);
+        assertNull(plugin.received.destination());
+        assertEquals("123456", plugin.received.code());
+        assertEquals(42L, plugin.trace.expectedUserId());
+    }
+
+    @Test
+    void verificationCodePluginFirstStepRejectsMissingDestination() {
+        FakeCodePlugin plugin = new FakeCodePlugin();
+        AuthCredential credential = new AuthCredential(
+                AuthCredential.TYPE_VERIFICATION_CODE, Map.of("code", "123456"));
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request(credential), TRACE_VIEW));
+
+        assertEquals("INVALID_CREDENTIAL", error.getCode());
+        assertEquals(ErrorCategory.USAGE, error.getCategory());
+        assertNull(plugin.received);
+    }
+
     private AuthCredentialRequest request(AuthCredential credential) {
         return new AuthCredentialRequest("trace-1", INSTANCE_VIEW, credential);
     }

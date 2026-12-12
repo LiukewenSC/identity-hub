@@ -26,6 +26,12 @@ public class ApplicationPluginInstanceBo {
     /** 是否启用；禁用的实例不参与公开授权解析。 */
     private boolean enabled;
 
+    /**
+     * 是否要求第二步认证；登录策略属于宿主而非应用插件私有配置，故置于宿主字段区，
+     * 插件的 attributes 不得携带该语义。默认关闭，存量实例不要求第二步。
+     */
+    private boolean requireSecondAuth;
+
     /** 插件私有配置 JSON，由具体应用插件解释。 */
     private String applicationPluginAttributes;
 
@@ -81,6 +87,14 @@ public class ApplicationPluginInstanceBo {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isRequireSecondAuth() {
+        return requireSecondAuth;
+    }
+
+    public void setRequireSecondAuth(boolean requireSecondAuth) {
+        this.requireSecondAuth = requireSecondAuth;
     }
 
     public String getApplicationPluginAttributes() {

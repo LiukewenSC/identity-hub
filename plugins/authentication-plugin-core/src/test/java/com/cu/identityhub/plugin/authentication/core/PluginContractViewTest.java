@@ -26,9 +26,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PluginContractViewTest {
 
     @Test
-    void traceViewExposesNoStatusOrIdentityFields() {
+    void traceViewExposesOnlyExpectedIdentityBeyondTraceFields() {
+        // expectedUserId 是宿主为第二步声明的待校验身份，不是认证结果：
+        // 允许它进入视图是为了让发码能按预期账号绑地址；
+        // 结果类字段（userId/username/displayName/openId/authSuccess/status）仍必须缺席，
+        // 有任何一个混入都会给插件绕过宿主回填校验的通道。
         assertEquals(Set.of("traceId", "loginStateId", "authenticationPluginInstanceId",
-                "redirectUri", "createdAt", "expiresAt"), accessorNames(AuthTraceView.class));
+                "redirectUri", "createdAt", "expiresAt", "expectedUserId"), accessorNames(AuthTraceView.class));
         assertReadonly(AuthTraceView.class);
     }
 

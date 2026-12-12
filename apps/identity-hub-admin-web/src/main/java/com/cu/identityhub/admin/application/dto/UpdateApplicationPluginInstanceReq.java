@@ -15,5 +15,6 @@ public record UpdateApplicationPluginInstanceReq(
         String applicationPluginInstanceKey,
         String name,
         @JsonLongString Long systemId,
-        Map<String, Object> configValues) {
+        Map<String, Object> configValues,
+        Boolean requireSecondAuth) {
 }

@@ -41,8 +41,15 @@ public class LoginState {
     /** 第一步认证所选认证源的业务标识。 */
     private String step1AuthnSourceId;
 
-    /** 是否需要第二步认证（2FA）；仅状态机内部置位，Demo 恒为 false，且不经 LoginSteps 暴露给前端。 */
+    /** 是否需要第二步认证（2FA）；仅状态机内部置位，且不经 LoginSteps 暴露给前端。 */
     private boolean require2Fa;
+
+    /**
+     * 本次登录所属应用是否要求第二步认证的快照（登录态创建时从应用实例宿主记录读入）。
+     * 用快照而非推进时实时查询，是因为应用开关在登录进行中被修改时只应影响新建登录，
+     * 否则同一登录流程前半段与后半段可能适用不同策略而无法追溯。
+     */
+    private boolean requireSecondAuth;
 
     /** 本登录态允许的第二步认证源业务标识列表。 */
     private List<String> requireStep2Authns;
@@ -157,6 +164,14 @@ public class LoginState {
 
     public void setRequire2Fa(boolean require2Fa) {
         this.require2Fa = require2Fa;
+    }
+
+    public boolean isRequireSecondAuth() {
+        return requireSecondAuth;
+    }
+
+    public void setRequireSecondAuth(boolean requireSecondAuth) {
+        this.requireSecondAuth = requireSecondAuth;
     }
 
     public List<String> getRequireStep2Authns() {

@@ -98,26 +98,50 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
 
     @Override
     public boolean supportSecondAuth() {
-        return false;
+        // 邮箱持有因子与密码知识因子不同，天然适合作为第二步；
+        // 第二步发码只认预期账号的绑定邮箱，声明支持不改变第一步的按输入地址定位逻辑。
+        return true;
     }
 
     @Override
     public int sendCode(SendVerificationCodeRequest request, AuthTraceView trace) {
         EmailCodePluginConfig config = EmailCodePluginConfig.fromJson(
                 request.authenticationPluginInstanceView().attributes());
-        String email = normalizeEmail(request.destination());
-        if (!EmailAddressValidator.isValid(email)) {
-            throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_EMAIL_ADDRESS);
-        }
 
-        Optional<LocalAccountView> user = accountLookup.findByEmail(email);
-        if (user.isEmpty()) {
-            // 未知邮箱统一按成功处理，避免通过发送接口枚举本地账号。
-            return config.getResendIntervalSeconds();
-        }
-        LocalAccountView account = user.get();
-        if (!isAccountUsable(account)) {
-            throw AuthenticationException.failed(accountStatusError(account));
+        LocalAccountView account;
+        String email;
+        if (trace.expectedUserId() != null) {
+            // 第二步身份已由第一步确认，发码对象只能取该账号的绑定邮箱：
+            // 按预期数字 ID 现查而不是信任请求传入地址，是为了防止持第一步凭据的人
+            // 把验证码重定向到自己控制的邮箱；查不到绑定邮箱必须显式失败，
+            // 不能沿用第一步未知地址的静默成功，否则用户会等待一封永不到达的邮件。
+            Optional<LocalAccountView> expected = accountLookup.findById(trace.expectedUserId());
+            if (expected.isEmpty() || expected.get().email() == null || expected.get().email().isBlank()) {
+                throw AuthenticationException.failed(AuthenticationPluginErrors.DESTINATION_NOT_BOUND);
+            }
+            account = expected.get();
+            if (!isAccountUsable(account)) {
+                throw AuthenticationException.failed(accountStatusError(account));
+            }
+            email = normalizeEmail(account.email());
+            if (!EmailAddressValidator.isValid(email)) {
+                throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_EMAIL_ADDRESS);
+            }
+        } else {
+            email = normalizeEmail(request.destination());
+            if (!EmailAddressValidator.isValid(email)) {
+                throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_EMAIL_ADDRESS);
+            }
+
+            Optional<LocalAccountView> user = accountLookup.findByEmail(email);
+            if (user.isEmpty()) {
+                // 未知邮箱统一按成功处理，避免通过发送接口枚举本地账号。
+                return config.getResendIntervalSeconds();
+            }
+            account = user.get();
+            if (!isAccountUsable(account)) {
+                throw AuthenticationException.failed(accountStatusError(account));
+            }
         }
 
         long now = Instant.now(clock).getEpochSecond();
@@ -161,8 +185,11 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
     public AuthResult verifyCode(VerifyVerificationCodeRequest request, AuthTraceView trace) {
         EmailCodePluginConfig config = EmailCodePluginConfig.fromJson(
                 request.authenticationPluginInstanceView().attributes());
-        String email = normalizeEmail(request.destination());
-        if (!EmailAddressValidator.isValid(email)) {
+        // 第二步没有用户输入的地址：邮箱在发码时已固化进挑战，校验阶段直接取快照，
+        // 不再要求用户重复提交，也不能拿客户端可能篡改的地址去比对，
+        // 否则持第一步凭据的人可以把第二步校验引向自己控制的邮箱。null 在此表示"下方取快照"。
+        String email = trace.expectedUserId() != null ? null : normalizeEmail(request.destination());
+        if (email != null && !EmailAddressValidator.isValid(email)) {
             throw AuthenticationException.invalidRequest(AuthenticationPluginErrors.INVALID_EMAIL_ADDRESS);
         }
         String code = request.code().trim();
@@ -186,6 +213,12 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
             throw invalidCode();
         }
 
+        if (email == null) {
+            // 第二步以发码时固化的邮箱为校验基准：它才是验证码真正发往的地址，
+            // 校验前的任何账号资料变化都不应改变本次挑战的校验对象。
+            email = challenge.getEmail();
+        }
+
         if (!email.equals(challenge.getEmail())) {
             challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
             throw attemptsOrInvalid(trace.traceId(), config);
@@ -202,6 +235,13 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         LocalAccountView account = user.get();
         if (!isAccountUsable(account)) {
             throw AuthenticationException.failed(accountStatusError(account));
+        }
+
+        if (trace.expectedUserId() != null && account.userId() != trace.expectedUserId()) {
+            // 绑定邮箱解出的账号已不是预期身份（例如邮箱在两步之间被转绑时）：
+            // 第二步不能算到错误用户头上。拒绝且不消费验证码，
+            // 与账号状态变化时的既有处理一致，避免一次校验烧掉用户尚可纠正的挑战。
+            throw invalidCode();
         }
 
         if (challengeStore.consume(trace.traceId(), now) != 1) {
