@@ -36,6 +36,9 @@
                 <el-tag :type="row.enabled ? 'success' : 'info'" size="small" round>
                   {{ row.enabled ? '启用' : '禁用' }}
                 </el-tag>
+                <el-tag v-if="row.requireSecondAuth" type="warning" size="small" round>
+                  要求第二步
+                </el-tag>
               </div>
             </div>
           </template>

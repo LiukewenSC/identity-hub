@@ -25,8 +25,10 @@ public final class PluginParamsConverter {
 
     /** 把认证轨迹实体映射为插件可见的只读视图。 */
     public static AuthTraceView toTraceView(AuthTrace trace) {
+        // 预期身份只在第二步轨迹上存在并原样投影：第一步轨迹该值为 null，
+        // 插件因此无法把第一步视图误当第二步使用；结果类字段仍不投影，保持既有隔离。
         return new AuthTraceView(trace.getTraceId(), trace.getLoginStateId(),
                 trace.getAuthenticationPluginInstanceId(), trace.getRedirectUri(),
-                trace.getCreatedAt(), trace.getExpiresAt());
+                trace.getCreatedAt(), trace.getExpiresAt(), trace.getExpectedUserId());
     }
 }

@@ -78,7 +78,8 @@ class ApplicationLogoutIntegrationTest {
                 mock(LoginStateBindingService.class),
                 new ObjectMapper(),
                 mock(AppProperties.class),
-                mock(ApplicationAccessDecisionService.class));
+                mock(ApplicationAccessDecisionService.class),
+                mock(com.cu.identityhub.host.application.ApplicationInstanceQueryService.class));
 
         ApplicationPluginRegistry pluginRegistry = mock(ApplicationPluginRegistry.class);
         ApplicationPlugin plugin = mock(ApplicationPlugin.class);

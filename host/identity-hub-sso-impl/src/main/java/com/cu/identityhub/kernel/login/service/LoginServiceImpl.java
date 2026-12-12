@@ -55,6 +55,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
+import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
+import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.host.authentication.error.AuthenticationSourceErrors;
 import com.cu.identityhub.kernel.authentication.error.AuthTraceErrors;
@@ -121,6 +123,12 @@ public class LoginServiceImpl implements LoginService {
     /** 应用准入判定服务（规则在应用域，登录编排只在签发前调用）。 */
     private final ApplicationAccessDecisionService accessDecisionService;
 
+    /**
+     * 应用实例公开查询服务；登录态创建时经它读取宿主字段（含是否要求第二步），
+     * 因为插件侧的应用视图不携带宿主策略字段，快照只能取自宿主记录。
+     */
+    private final ApplicationInstanceQueryService applicationInstanceQueryService;
+
     public LoginServiceImpl(LoginStateStore loginStateStore,
                             AuthTraceStore authTraceStore,
                             LoginSessionStore loginSessionStore,
@@ -135,7 +143,8 @@ public class LoginServiceImpl implements LoginService {
                             LoginStateBindingService loginStateBindingService,
                             ObjectMapper objectMapper,
                             AppProperties appProperties,
-                            ApplicationAccessDecisionService accessDecisionService) {
+                            ApplicationAccessDecisionService accessDecisionService,
+                            ApplicationInstanceQueryService applicationInstanceQueryService) {
         this.loginStateStore = loginStateStore;
         this.authTraceStore = authTraceStore;
         this.loginSessionStore = loginSessionStore;
@@ -151,6 +160,7 @@ public class LoginServiceImpl implements LoginService {
         this.objectMapper = objectMapper;
         this.appProperties = appProperties;
         this.accessDecisionService = accessDecisionService;
+        this.applicationInstanceQueryService = applicationInstanceQueryService;
     }
 
     /**
@@ -209,6 +219,9 @@ public class LoginServiceImpl implements LoginService {
         loginState.setApplicationName(application.name());
         loginState.setSpCodePayload(spCodePayloadJson);
         loginState.setCheckApplicationPermission(true);
+        // 第二步要求在建态时一次快照：流程内不再实时查询应用记录，
+        // 避免管理员中途改开关导致同一登录前后半段适用不同策略而无从追溯。
+        loginState.setRequireSecondAuth(resolveRequireSecondAuth(application.applicationPluginInstanceId()));
         loginState.setAuthEpoch(0);
         loginState.setCreatedAt(now);
         loginState.setExpiresAt(now + appProperties.getLoginStateTtlSeconds());
@@ -264,6 +277,10 @@ public class LoginServiceImpl implements LoginService {
         loginState.setRequireSetPassword(false);
         loginState.setRequireSetPasswordReason(null);
         loginState.setUserId(null);
+        // 清除与既有登录会话的绑定：step-up 场景下身份来自旧会话，
+        // 若保留绑定，用户回退后以另一账号完成第一步时，完成阶段会把新身份
+        // 追加到旧会话上造成串会话，必须在回退时切断这条复用关系。
+        loginState.setBindSessionId(null);
         // 递增认证轮次，使 undo 前创建的旧轨迹失效。
         loginState.setAuthEpoch(loginState.getAuthEpoch() + 1);
         // 白名单也清空，下一次 list_first_authns 会按最新认证源配置重新生成。
@@ -415,6 +432,13 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(AuthTraceErrors.LOGIN_TRACE_ID_EXPIRED);
         }
 
+        // 携带预期身份的是第二步轨迹，混入第一步完成说明步骤被走错；
+        // 阶段与白名单校验之外再显式拒绝，是因为白名单为空时第一步的范围校验会被跳过，
+        // 不能让放行与否取决于外围条件是否齐备。
+        if (trace.getExpectedUserId() != null) {
+            throw new BusinessException(AuthTraceErrors.TRACE_NOT_MATCH_LOGIN_STATE);
+        }
+
         // 认证源还必须属于当前登录态允许的第一步认证源范围。
         if (loginState.getRequireStep1Authns() != null
                 && !loginState.getRequireStep1Authns().isEmpty()
@@ -443,7 +467,7 @@ public class LoginServiceImpl implements LoginService {
         loginState.setStep1AuthnSourceId(trace.getAuthenticationPluginInstanceId());
         loginState.setUserId(account.getId());
 
-        // 从第一步认证继续推进：Demo 会跳过 2FA 与改密，直接建立会话并进入 LOGIN_COMPLETE。
+        // 从第一步认证继续推进：状态机按应用快照与绑定会话状态决定停留在第二步、补改密或建立会话。
         LoginFlowEngine engine = new LoginFlowEngine(loginState, loginSessionStore,
                 userDirectory, request, appProperties.getSessionTtlSeconds());
         LoginStage newStage = engine.next(LoginStage.WAIT_STEP1_AUTHN);
@@ -468,6 +492,240 @@ public class LoginServiceImpl implements LoginService {
         }
 
         // needBind、needComplement、redirectUri 当前未启用，固定返回 false、false、null。
+        return new FinishAuthResult(LoginSteps.fromLoginState(loginState), false, false, null);
+    }
+
+    /**
+     * 读取应用是否要求第二步认证的快照值。
+     * 调用方传入的应用视图必然已解析为启用实例，宿主记录查不到只可能来自并发改动；
+     * 此时按未要求处理而不是伪造要求，是为了避免用户被卡在无可用第二步的死路上，
+     * 应用在建态瞬间被停用也会在后续授权解析处自然失败，不依赖这一快照兜底。
+     *
+     * @param applicationPluginInstanceId 目标应用实例业务标识
+     * @return 应用要求第二步认证时返回 true
+     */
+    private boolean resolveRequireSecondAuth(String applicationPluginInstanceId) {
+        return applicationInstanceQueryService.findEnabledByInstanceId(applicationPluginInstanceId)
+                .map(ApplicationPluginInstanceBo::isRequireSecondAuth)
+                .orElse(false);
+    }
+
+    /**
+     * 解析第二步必须排除的第一步认证源。
+     * 全新登录的第一步来源就在登录态上；SSO step-up 时第一步发生在创建原会话的那次登录，
+     * 本登录态并无该字段，只能取自绑定会话记录的来源，否则同一实例会被选作第二步而失去双因子意义。
+     *
+     * @param loginState 当前登录态
+     * @return 需排除的第一步认证源业务标识，无从得知时返回 null
+     */
+    private String resolveExcludedFirstSourceId(LoginState loginState) {
+        if (loginState.getStep1AuthnSourceId() != null) {
+            return loginState.getStep1AuthnSourceId();
+        }
+        if (loginState.getBindSessionId() != null) {
+            return loginSessionStore.findById(loginState.getBindSessionId())
+                    .map(LoginSession::getFirstAuthnSourceId)
+                    .orElse(null);
+        }
+        return null;
+    }
+
+    /**
+     * 判断认证源是否对第二步可选：已启用、插件已注册且声明支持第二步，并非第一步已用实例。
+     * 排除同实例是双因子的最低要求——同一认证源重复一次不构成第二种因素；
+     * 是否还需排除同插件的其他实例不在本期语义内，避免过度拒绝可用验证方式。
+     *
+     * @param excludedFirstSourceId 第一步已用认证源业务标识，可为 null
+     * @param auth                  认证源实例
+     * @param plugin                对应认证插件；未注册时为空
+     * @return 可选时返回 true
+     */
+    private boolean isSelectableSecondAuthn(String excludedFirstSourceId,
+                                            AuthenticationPluginInstanceBo auth,
+                                            AuthenticationPlugin plugin) {
+        return auth.isEnabled() && plugin != null && plugin.supportSecondAuth()
+                && !auth.getAuthenticationPluginInstanceId().equals(excludedFirstSourceId);
+    }
+
+    /** 仅 WAIT_STEP2_AUTHN 阶段可用：返回可用于第二步的认证源，并把业务标识列表写入第二步白名单。 */
+    @Override
+    public ListAuthResult listSecondAuthns(LoginStateContext context) {
+        LoginState loginState = context.state();
+        if (loginState.getStage() != LoginStage.WAIT_STEP2_AUTHN) {
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "list_second_authns requires WAIT_STEP2_AUTHN");
+        }
+        String excludedFirstSourceId = resolveExcludedFirstSourceId(loginState);
+        List<AuthenticationPluginInstanceBo> instances = instanceQueryService.listEnabled();
+        List<AuthInfoResp> items = new ArrayList<>();
+        List<String> uuids = new ArrayList<>();
+
+        for (AuthenticationPluginInstanceBo auth : instances) {
+            Optional<AuthenticationPlugin> pluginOpt = pluginRegistry.findByAuthenticationPluginId(auth.getAuthenticationPluginId());
+            if (!isSelectableSecondAuthn(excludedFirstSourceId, auth, pluginOpt.orElse(null))) {
+                continue;
+            }
+            AuthInfoResp dto = new AuthInfoResp(
+                    auth.getName(),
+                    auth.getAuthenticationPluginInstanceId(),
+                    auth.getAuthenticationPluginId(),
+                    pluginOpt.get().authType().name(),
+                    auth.getSecurityLevel(),
+                    auth.isEnabled(),
+                    false);
+            items.add(dto);
+            // 与第一步一致：白名单随登录态持久化，发起与完成时再次校验，防止跳过列表任意替换认证源。
+            uuids.add(auth.getAuthenticationPluginInstanceId());
+        }
+
+        loginState.setRequireStep2Authns(uuids);
+        if (!loginStateStore.replace(loginState, context.revision())) {
+            // 非关键更新冲突时重读一次并重试，避免前端重复点击造成无意义失败（与第一步一致）。
+            CacheEntry<LoginState> fresh = loginStateStore.findById(loginState.getLoginStateId())
+                    .orElseThrow(() -> new BusinessException(LoginErrors.INVALID_LOGIN_STATE));
+            fresh.value().setRequireStep2Authns(uuids);
+            if (!loginStateStore.replace(fresh.value(), fresh.revision())) {
+                throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
+            }
+        }
+        return new ListAuthResult(5, items);
+    }
+
+    /** 仅 WAIT_STEP2_AUTHN 阶段可用：校验认证源与白名单，创建携带预期身份的 PENDING 轨迹并返回入口 URL。 */
+    @Override
+    public BeginAuthResult beginSecondAuth(LoginStateContext context, String authenticationPluginInstanceId,
+                                           String redirectUri) {
+        LoginState loginState = context.state();
+        if (loginState.getStage() != LoginStage.WAIT_STEP2_AUTHN) {
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "begin_second_auth requires WAIT_STEP2_AUTHN");
+        }
+
+        AuthenticationPluginInstanceBo instance = instanceQueryService.findByIdIncludingDisabled(authenticationPluginInstanceId)
+                .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
+                        "Authentication plugin instance not found: " + authenticationPluginInstanceId));
+        if (!instance.isEnabled()) {
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
+        }
+
+        // 非空白名单才做限制，与第一步保持一致；真正放行与否由完成时的身份一致性校验兜底。
+        if (loginState.getRequireStep2Authns() != null
+                && !loginState.getRequireStep2Authns().isEmpty()
+                && !loginState.getRequireStep2Authns().contains(instance.getAuthenticationPluginInstanceId())) {
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
+        }
+
+        AuthenticationPlugin plugin = pluginRegistry.findByAuthenticationPluginId(instance.getAuthenticationPluginId())
+                .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.PLUGIN_NOT_FOUND,
+                        "Plugin not found: " + instance.getAuthenticationPluginId()));
+        // 不支持第二步的实例对本阶段等同未被允许，复用白名单错误语义，
+        // 避免为一条不可达分支新增错误码而让调用方区分"未授权"与"不支持"两种本质相同的失败。
+        if (!plugin.supportSecondAuth()) {
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
+        }
+
+        String traceId = UUID.randomUUID().toString().replace("-", "");
+        long now = Instant.now().getEpochSecond();
+
+        AuthTrace trace = new AuthTrace();
+        trace.setTraceId(traceId);
+        trace.setAuthenticationPluginId(instance.getAuthenticationPluginId());
+        trace.setAuthenticationPluginInstanceId(instance.getAuthenticationPluginInstanceId());
+        trace.setLoginStateId(loginState.getLoginStateId());
+        trace.setRedirectUri(redirectUri);
+        trace.setStatus(TraceStatus.PENDING);
+        trace.setAuthSuccess(false);
+        trace.setAuthEpoch(loginState.getAuthEpoch());
+        // 预期身份取登录态已认证用户（第一步完成或会话复用时写入），不在轨迹里放地址：
+        // 地址是渠道语义，只应在插件发码那一刻由插件按此身份现取，宿主不解释渠道。
+        trace.setExpectedUserId(loginState.getUserId());
+        trace.setCreatedAt(now);
+        trace.setExpiresAt(now + appProperties.getTraceTtlSeconds());
+        authTraceStore.save(trace);
+
+        String locationURL = plugin.buildAuthUrl(
+                PluginParamsConverter.toAuthenticationPluginInstanceView(instance), traceId, redirectUri);
+        return new BeginAuthResult(locationURL, traceId);
+    }
+
+    /** 仅 WAIT_STEP2_AUTHN 阶段可用：三方身份等式校验通过后以登录态 CAS 推进状态机。 */
+    @Override
+    public FinishAuthResult finishSecondAuth(LoginStateContext context, String traceId,
+                                             HttpServletRequest request, HttpServletResponse response) {
+        LoginState loginState = context.state();
+        if (loginState.getStage() != LoginStage.WAIT_STEP2_AUTHN) {
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "finish_second_auth requires WAIT_STEP2_AUTHN");
+        }
+
+        AuthTrace trace = authTraceStore.findById(traceId)
+                .map(CacheEntry::value)
+                .orElseThrow(() -> new BusinessException(AuthTraceErrors.LOGIN_TRACE_ID_EXPIRED));
+
+        if (!trace.isAuthSuccess()) {
+            throw new BusinessException(AuthenticationPluginErrors.AUTHENTICATION_FAILED);
+        }
+
+        if (!loginState.getLoginStateId().equals(trace.getLoginStateId())) {
+            throw new BusinessException(AuthTraceErrors.TRACE_NOT_MATCH_LOGIN_STATE);
+        }
+
+        if (trace.getAuthEpoch() != loginState.getAuthEpoch()) {
+            throw new BusinessException(AuthTraceErrors.LOGIN_TRACE_ID_EXPIRED);
+        }
+
+        // 三方等式：登录态用户 == 轨迹预期身份 == 本次结果身份。
+        // 这一组校验不依赖白名单是否为空——白名单存在被跳过的已知路径，
+        // 若没有这层硬校验，第二步可能被任意已认证轨迹冒充完成；
+        // 预期身份缺失说明轨迹并非为第二步创建，同样必须拒绝。
+        if (trace.getExpectedUserId() == null
+                || !trace.getExpectedUserId().equals(loginState.getUserId())) {
+            throw new BusinessException(AuthTraceErrors.TRACE_NOT_MATCH_LOGIN_STATE);
+        }
+        if (!trace.getExpectedUserId().equals(trace.getUserId())) {
+            throw new BusinessException(AuthenticationPluginErrors.AUTHENTICATION_FAILED);
+        }
+
+        if (loginState.getRequireStep2Authns() != null
+                && !loginState.getRequireStep2Authns().isEmpty()
+                && !loginState.getRequireStep2Authns().contains(trace.getAuthenticationPluginInstanceId())) {
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
+        }
+
+        // 与第一步一致：提交前重查账号状态，防止两步之间账号被禁用后仍被放行完成登录。
+        UserView account = userDirectory.findById(loginState.getUserId())
+                .orElseThrow(() -> new BusinessException(UserErrors.USER_NOT_FOUND));
+        if (!account.isEnabled()) {
+            throw new BusinessException(UserErrors.USER_IS_NOT_ENABLED);
+        }
+        if (account.isLocked()) {
+            throw new BusinessException(UserErrors.USER_IS_LOCKED);
+        }
+        if (account.isArchived()) {
+            throw new BusinessException(UserErrors.USER_IS_ARCHIVED);
+        }
+
+        loginState.setStep2AuthnSourceId(trace.getAuthenticationPluginInstanceId());
+
+        // 从第二步继续推进：引擎会依次判定改密阶段与会话建立，未达完成阶段时不写会话 Cookie。
+        LoginFlowEngine engine = new LoginFlowEngine(loginState, loginSessionStore,
+                userDirectory, request, appProperties.getSessionTtlSeconds());
+        LoginStage newStage = engine.next(LoginStage.WAIT_STEP2_AUTHN);
+        loginState.setStage(newStage);
+
+        if (!loginStateStore.replace(loginState, context.revision())) {
+            throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
+        }
+
+        try {
+            authTraceStore.deleteById(traceId);
+        } catch (RuntimeException e) {
+            log.warn("Failed to delete consumed auth trace from cache: exception={}",
+                    e.getClass().getSimpleName());
+        }
+
+        String sessionId = engine.getSessionIdToWrite();
+        if (sessionId != null) {
+            sessionCookieManager.writeSessionCookie(response, sessionId);
+        }
+
         return new FinishAuthResult(LoginSteps.fromLoginState(loginState), false, false, null);
     }
 

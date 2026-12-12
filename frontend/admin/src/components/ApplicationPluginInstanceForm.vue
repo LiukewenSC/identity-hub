@@ -59,6 +59,15 @@
         <span>创建后启用</span>
       </label>
 
+      <!-- 第二步开关是宿主登录策略而非插件配置，放在基础信息区并随 payload 顶层字段提交 -->
+      <label class="admin-checkbox">
+        <input v-model="form.requireSecondAuth" type="checkbox" />
+        <span>要求第二步认证（敏感应用建议开启）</span>
+      </label>
+      <p class="admin-hint">
+        开启后用户完成第一步认证还须通过第二步验证方式；已登录会话访问该应用时会要求补完第二步。
+      </p>
+
     </section>
 
     <section class="admin-section">
@@ -116,6 +125,7 @@ const form = reactive({
   applicationPluginInstanceKey: '',
   name: '',
   enabled: true,
+  requireSecondAuth: false,
   configValues: {}
 })
 
@@ -161,6 +171,7 @@ function initialize() {
     form.applicationPluginInstanceKey = props.instance.applicationPluginInstanceKey
     form.name = props.instance.name
     form.enabled = props.instance.enabled
+    form.requireSecondAuth = !!props.instance.requireSecondAuth
     resetConfig(props.instance.configValues || {}, props.instance.applicationPluginId)
     return
   }
@@ -171,6 +182,7 @@ function initialize() {
   form.applicationPluginInstanceKey = ''
   form.name = ''
   form.enabled = true
+  form.requireSecondAuth = false
   resetConfig({}, form.applicationPluginId)
 }
 
@@ -241,7 +253,9 @@ function submit() {
 
   const payload = {
     name: form.name.trim(),
-    configValues
+    configValues,
+    // 顶层宿主字段：不能塞进 configValues，后者只承载 schema 声明的插件私有配置。
+    requireSecondAuth: form.requireSecondAuth
   }
   if (props.mode === 'create') {
     payload.applicationPluginInstanceId = form.applicationPluginInstanceId.trim()

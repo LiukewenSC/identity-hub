@@ -41,6 +41,13 @@ public class LocalAccountLookupAdapter implements LocalAccountLookup {
         return userDirectory.findByPhone(phone).map(LocalAccountLookupAdapter::toView);
     }
 
+    @Override
+    public Optional<LocalAccountView> findById(long userId) {
+        // 第二步插件按预期身份取绑定地址：这里复用同一视图映射，
+        // 保证按 ID 与按地址拿到的账号材料口径一致且都不含口令散列。
+        return userDirectory.findById(userId).map(LocalAccountLookupAdapter::toView);
+    }
+
     /** 把用户目录视图映射为插件回调视图。 */
     private static LocalAccountView toView(UserView user) {
         return new LocalAccountView(user.getId(), user.getEmployeeNo(), user.getUsername(), user.getDisplayName(),

@@ -39,6 +39,14 @@ public class AuthTrace {
     /** 认证匹配到的用户数字 ID。 */
     private Long userId;
 
+    /**
+     * 第二步轨迹的预期用户数字 ID（第一步轨迹恒为空）。
+     * 独立于结果槽 userId 存在：它是宿主在发起第二步时声明的待校验对象，
+     * 不是已证明身份；若复用 userId 预填，PENDING 轨迹会携带未证明身份，
+     * 后续任何只看该字段的逻辑都会产生误判，故必须分开存放。
+     */
+    private Long expectedUserId;
+
     /** 创建轨迹时的登录态认证轮次，用于 undo 后拒绝旧轨迹。 */
     private int authEpoch;
 
@@ -132,6 +140,14 @@ public class AuthTrace {
 
     public void setUserId(Long userId) {
         this.userId = userId;
+    }
+
+    public Long getExpectedUserId() {
+        return expectedUserId;
+    }
+
+    public void setExpectedUserId(Long expectedUserId) {
+        this.expectedUserId = expectedUserId;
     }
 
     public int getAuthEpoch() {

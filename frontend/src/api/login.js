@@ -70,6 +70,32 @@ export function finishFirstAuth(loginStateId, traceId) {
   )
 }
 
+export function listSecondAuthns(loginStateId) {
+  return http.get('/api/open/v2.0/public/login/list_second_authns', {
+    params: { loginStateId }
+  })
+}
+
+export function beginSecondAuth(loginStateId, authenticationPluginInstanceId) {
+  return http.get('/api/open/v2.0/public/login/begin_second_auth', {
+    params: { loginStateId, authenticationPluginInstanceId }
+  })
+}
+
+export function finishSecondAuth(loginStateId, traceId) {
+  return http.post(
+    withCsrf('/api/open/v2.0/public/login/finish_second_auth'),
+    { loginStateId, traceId }
+  )
+}
+
+export function undoStep1Authn(loginStateId) {
+  return http.post(
+    withCsrf('/api/open/v2.0/public/login/undo_step1_authn'),
+    { loginStateId }
+  )
+}
+
 export function fetchResult(loginStateId) {
   return http.post(
     withCsrf('/api/open/v2.0/public/login/fetch_result'),

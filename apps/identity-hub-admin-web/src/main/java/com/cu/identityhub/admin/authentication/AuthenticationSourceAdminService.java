@@ -74,7 +74,7 @@ public class AuthenticationSourceAdminService {
 
     /**
      * 返回当前进程已加载的插件目录，并附带各自的 schema 加载状态。
-     * 这里只做展示层排序；插件是否支持第一步认证由插件自身声明。
+     * 这里只做展示层排序；插件对第一步/第二步的支持由插件自身声明，管理面不解释。
      */
     public List<PluginCatalogItemResp> listPlugins() {
         return pluginRegistry.getAllPlugins().stream()
@@ -86,6 +86,7 @@ public class AuthenticationSourceAdminService {
                             plugin.displayName(),
                             plugin.authType().name(),
                             plugin.supportFirstAuth(),
+                            plugin.supportSecondAuth(),
                             descriptor.status().name(),
                             descriptor.schema(),
                             descriptor.error());

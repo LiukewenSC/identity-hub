@@ -15,5 +15,6 @@ public record ApplicationPluginInstanceSummaryResp(
         String pluginDisplayName,
         boolean pluginAvailable,
         boolean enabled,
+        boolean requireSecondAuth,
         @JsonLongString Long systemId) {
 }

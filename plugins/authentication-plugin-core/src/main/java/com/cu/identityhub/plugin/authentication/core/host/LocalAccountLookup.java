@@ -35,4 +35,15 @@ public interface LocalAccountLookup {
      * @return 账号视图；未命中返回空
      */
     Optional<LocalAccountView> findByPhone(String phone);
+
+    /**
+     * 按用户数字 ID 查找本地账号。
+     * 第二步认证时插件需要依据轨迹携带的预期身份取得绑定联系方式，
+     * 因此按已知的数字 ID 反查，而不是再要求用户输入地址；
+     * 与按地址查询一样，该视图不含口令散列。
+     *
+     * @param userId 用户数字 ID
+     * @return 账号视图；未命中返回空
+     */
+    Optional<LocalAccountView> findById(long userId);
 }

@@ -63,8 +63,11 @@ class AuthenticationSourceServicesTest {
     @Test
     void lookupAdapterMapsUserViewWithoutPasswordMaterial() {
         UserDirectory userDirectory = mock(UserDirectory.class);
-        when(userDirectory.findByEmail("u@example.com")).thenReturn(Optional.of(
-                new UserView(10L, "E0001", "user1", "User One", "u@example.com", "13800000000", true, false, false)));
+        UserView user = new UserView(10L, "E0001", "user1", "User One",
+                "u@example.com", "13800000000", true, false, false);
+        when(userDirectory.findByEmail("u@example.com")).thenReturn(Optional.of(user));
+        when(userDirectory.findById(10L)).thenReturn(Optional.of(user));
+        when(userDirectory.findById(999L)).thenReturn(Optional.empty());
         LocalAccountLookupAdapter adapter = new LocalAccountLookupAdapter(userDirectory);
         assertThat(adapter.findByEmail("u@example.com"))
                 .get()
@@ -73,6 +76,15 @@ class AuthenticationSourceServicesTest {
                     assertThat(view.employeeNo()).isEqualTo("E0001");
                     assertThat(view.enabled()).isTrue();
                 });
+        // 第二步按预期身份取绑定地址依赖这个映射：按 ID 命中必须带回手机号与邮箱且不含口令材料。
+        assertThat(adapter.findById(10L))
+                .get()
+                .satisfies(view -> {
+                    assertThat(view.userId()).isEqualTo(10L);
+                    assertThat(view.phone()).isEqualTo("13800000000");
+                    assertThat(view.email()).isEqualTo("u@example.com");
+                });
+        assertThat(adapter.findById(999L)).isEmpty();
         assertThat(adapter.findByUsername("missing")).isEmpty();
     }
 

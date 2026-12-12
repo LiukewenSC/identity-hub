@@ -9,6 +9,7 @@ import com.cu.identityhub.host.application.internal.repository.ApplicationPlugin
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -59,9 +60,37 @@ class DefaultApplicationInstanceManagementServiceTest {
         when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
                 .thenReturn(Optional.of(instance("corp-app", "oauth2", "client_a", true)));
         service.create(new CreateApplicationInstanceCommand(
-                "corp-app", "oauth2", "client_a", "Corp", true, "{}", 7L));
+                "corp-app", "oauth2", "client_a", "Corp", true, false, "{}", 7L));
         verify(permissionSystemService).requireBindable(7L);
         verify(repository).insert(any());
+    }
+
+    @Test
+    void createPersistsRequireSecondAuthFlag() {
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
+                .thenReturn(Optional.of(instance("corp-app", "oauth2", "client_a", true)));
+        service.create(new CreateApplicationInstanceCommand(
+                "corp-app", "oauth2", "client_a", "Corp", true, true, "{}", null));
+        ArgumentCaptor<ApplicationPluginInstanceBo> captor = ArgumentCaptor.forClass(ApplicationPluginInstanceBo.class);
+        verify(repository).insert(captor.capture());
+        assertThat(captor.getValue().isRequireSecondAuth()).isTrue();
+    }
+
+    @Test
+    void updateRequireSecondAuthOnlyWhenPresent() {
+        ApplicationPluginInstanceBo existing = instance("corp-app", "oauth2", "client_a", true);
+        existing.setRequireSecondAuth(true);
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
+                .thenReturn(Optional.of(existing));
+
+        // 不携带该字段表示不变更：漏传不能静默关掉已开启应用的第二步要求。
+        ApplicationPluginInstanceBo unchanged = service.update("corp-app",
+                new UpdateApplicationInstanceCommand(null, null, null, null, null, null, null));
+        assertThat(unchanged.isRequireSecondAuth()).isTrue();
+
+        ApplicationPluginInstanceBo disabled = service.update("corp-app",
+                new UpdateApplicationInstanceCommand(null, null, null, null, null, null, Boolean.FALSE));
+        assertThat(disabled.isRequireSecondAuth()).isFalse();
     }
 
     @Test
@@ -69,7 +98,7 @@ class DefaultApplicationInstanceManagementServiceTest {
         when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
                 .thenReturn(Optional.of(instance("corp-app", "oauth2", "client_a", true)));
         assertThatThrownBy(() -> service.update("corp-app",
-                new UpdateApplicationInstanceCommand(null, "oidc", null, null, null, null)))
+                new UpdateApplicationInstanceCommand(null, "oidc", null, null, null, null, null)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("IMMUTABLE");
     }
@@ -129,7 +158,7 @@ class DefaultApplicationInstanceManagementServiceTest {
     }
 
     private CreateApplicationInstanceCommand command(String instanceId, String pluginId, String key) {
-        return new CreateApplicationInstanceCommand(instanceId, pluginId, key, "Corp", true, "{}", null);
+        return new CreateApplicationInstanceCommand(instanceId, pluginId, key, "Corp", true, false, "{}", null);
     }
 
     private ApplicationPluginInstanceBo instance(String instanceId, String pluginId, String key, boolean enabled) {

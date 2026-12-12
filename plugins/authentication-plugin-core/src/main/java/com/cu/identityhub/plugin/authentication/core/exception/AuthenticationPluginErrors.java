@@ -73,6 +73,14 @@ public final class AuthenticationPluginErrors {
     /** 短信发送限额耗尽。 */
     public static final ErrorDefinition SMS_SEND_LIMIT_EXCEEDED =
             new ErrorDefinition("SMS_SEND_LIMIT_EXCEEDED", "SMS send limit exceeded");
+    /**
+     * 第二步预期账号未绑定可用的验证地址。
+     * 与第一步未知地址的静默成功不同：第二步身份已由宿主确认，
+     * 不显式失败只会让用户守着一封永不到达的验证码等待，故需稳定错误码让前端明确提示并提供回退。
+     */
+    public static final ErrorDefinition DESTINATION_NOT_BOUND =
+            new ErrorDefinition("DESTINATION_NOT_BOUND",
+                    "No bound verification destination for this account");
     /** OIDC Discovery 失败。 */
     public static final ErrorDefinition OIDC_DISCOVERY_FAILED =
             new ErrorDefinition("OIDC_DISCOVERY_FAILED", "OIDC discovery failed");

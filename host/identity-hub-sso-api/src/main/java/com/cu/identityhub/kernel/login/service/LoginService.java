@@ -45,6 +45,17 @@ public interface LoginService {
     FinishAuthResult finishFirstAuth(LoginStateContext context, String traceId,
                                      HttpServletRequest request, HttpServletResponse response);
 
+    /** 列出可用的第二步认证源：仅 WAIT_STEP2_AUTHN 阶段可用，排除第一步已用实例并写入第二步白名单。 */
+    ListAuthResult listSecondAuthns(LoginStateContext context);
+
+    /** 发起第二步认证：仅 WAIT_STEP2_AUTHN 阶段可用；创建携带预期身份的 PENDING 轨迹并返回入口 URL。 */
+    BeginAuthResult beginSecondAuth(LoginStateContext context, String authenticationPluginInstanceId,
+                                    String redirectUri);
+
+    /** 完成第二步认证：仅 WAIT_STEP2_AUTHN 阶段可用；三方身份等式校验通过后推进状态机并以登录态 CAS 提交。 */
+    FinishAuthResult finishSecondAuth(LoginStateContext context, String traceId,
+                                      HttpServletRequest request, HttpServletResponse response);
+
     /** 获取登录结果：仅 LOGIN_COMPLETE 阶段可用；生成 CSRD 并把登录态 CAS 置为 FINISHED。 */
     FetchResultResp fetchResult(LoginStateContext context,
                                     HttpServletRequest request, HttpServletResponse response);

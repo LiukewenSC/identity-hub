@@ -231,6 +231,78 @@ class EmailCodePluginTest {
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isZero();
     }
 
+    @Test
+    void declaresFirstAndSecondStepSupport() {
+        assertThat(plugin.supportFirstAuth()).isTrue();
+        assertThat(plugin.supportSecondAuth()).isTrue();
+    }
+
+    @Test
+    void secondStepSendDeliversToBoundEmailWithoutDestinationInput() {
+        users.add(user("user@example.com", "admin", "Administrator", true, false, false));
+
+        int resendAfterSeconds = plugin.sendCode(sendRequest(null), secondTraceView(1L));
+
+        assertThat(resendAfterSeconds).isEqualTo(60);
+        assertThat(sender.messages).hasSize(1);
+        assertThat(sender.messages.get(0).to()).isEqualTo("user@example.com");
+        assertThat(challenges.findByTraceId("trace-1").orElseThrow().getEmail())
+                .isEqualTo("user@example.com");
+    }
+
+    @Test
+    void secondStepSendIgnoresClientSuppliedDestination() {
+        users.add(userWithId(1L, "user@example.com", "admin", "Administrator", true, false, false));
+        users.add(userWithId(2L, "other@example.com", "other", "Other", true, false, false));
+
+        plugin.sendCode(sendRequest("other@example.com"), secondTraceView(1L));
+
+        // 客户端传入的是他人邮箱：第二步仍只能发到预期账号的绑定邮箱，防验证码被重定向。
+        assertThat(sender.messages).hasSize(1);
+        assertThat(sender.messages.get(0).to()).isEqualTo("user@example.com");
+    }
+
+    @Test
+    void secondStepSendWithoutBoundEmailFailsExplicitly() {
+        users.add(userWithId(1L, null, "admin", "Administrator", true, false, false));
+
+        assertAuthFailure(() -> plugin.sendCode(sendRequest(null), secondTraceView(1L)),
+                "DESTINATION_NOT_BOUND");
+        assertThat(sender.messages).isEmpty();
+        assertThat(challenges.findByTraceId("trace-1")).isEmpty();
+
+        // 预期账号不存在同样显式失败，不能沿用第一步的静默成功让用户空等。
+        assertAuthFailure(() -> plugin.sendCode(sendRequest(null), secondTraceView(999L)),
+                "DESTINATION_NOT_BOUND");
+    }
+
+    @Test
+    void secondStepVerifySucceedsWithCodeOnly() {
+        users.add(user("user@example.com", "admin", "Administrator", true, false, false));
+        plugin.sendCode(sendRequest(null), secondTraceView(1L));
+        String code = extractCode(sender.messages.get(0).body());
+
+        AuthResult result = plugin.verifyCode(verifyRequest(null, code), secondTraceView(1L));
+
+        assertThat(result.principal().username()).isEqualTo("admin");
+        assertThat(result.principal().userId()).isEqualTo(1L);
+        assertThat(result.externalSubject()).isEqualTo("user@example.com");
+        assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isEqualTo(1000);
+    }
+
+    @Test
+    void secondStepVerifyRejectsWhenBoundEmailResolvesToAnotherUser() {
+        users.add(userWithId(1L, "user@example.com", "admin", "Administrator", true, false, false));
+        plugin.sendCode(sendRequest(null), secondTraceView(1L));
+        String code = extractCode(sender.messages.get(0).body());
+        // 发码后绑定邮箱被转给另一账号，解出身份与预期不符时不能把第二步记到错误用户头上。
+        users.add(userWithId(2L, "user@example.com", "other", "Other", true, false, false));
+
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest(null, code), secondTraceView(1L)),
+                "VERIFICATION_CODE_INVALID");
+        assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
+    }
+
     private void assertAuthFailure(ThrowingCallable executable, String expectedCode) {
         assertThatThrownBy(executable)
                 .isInstanceOf(AuthenticationException.class)
@@ -259,6 +331,17 @@ class EmailCodePluginTest {
     private LocalAccountView user(String email, String username, String displayName,
                                  boolean enabled, boolean locked, boolean archived) {
         return new LocalAccountView(1L, "E_" + username, username, displayName, email, null,
+                enabled, locked, archived);
+    }
+
+    private AuthTraceView secondTraceView(Long expectedUserId) {
+        return new AuthTraceView("trace-1", "login-1", "email-code",
+                null, 1000, 4600, expectedUserId);
+    }
+
+    private LocalAccountView userWithId(long userId, String email, String username, String displayName,
+                                        boolean enabled, boolean locked, boolean archived) {
+        return new LocalAccountView(userId, "E_" + username, username, displayName, email, null,
                 enabled, locked, archived);
     }
 
@@ -320,6 +403,13 @@ class EmailCodePluginTest {
         public Optional<LocalAccountView> findByPhone(String phone) {
             return users.values().stream()
                     .filter(user -> phone != null && phone.equals(user.phone()))
+                    .findFirst();
+        }
+
+        @Override
+        public Optional<LocalAccountView> findById(long userId) {
+            return users.values().stream()
+                    .filter(user -> user.userId() == userId)
                     .findFirst();
         }
     }

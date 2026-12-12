@@ -23,6 +23,20 @@ public class LoginSession {
     /** 本次会话已完成的认证源 UUID 列表。 */
     private List<String> finishAuthIds;
 
+    /**
+     * 创建该会话的登录所完成的第一步认证源业务标识。
+     * 与扁平的 finishAuthIds 列表分开记录，是因为 SSO 复用判定需要回答
+     * "第一步用了哪个源"（第二步须排除同源），列表无法可靠区分步骤归属。
+     */
+    private String firstAuthnSourceId;
+
+    /**
+     * 创建该会话的登录所完成的第二步认证源业务标识，未完成第二步时为空。
+     * 它是 SSO 复用时"是否还要补第二步"的唯一依据：为空表示会话只有第一步保证，
+     * 访问要求第二步的应用必须 step-up；非空表示本会话已证明持有因子，可直接放行。
+     */
+    private String secondAuthnSourceId;
+
     /** 会话安全等级；当前 Demo 固定写入 5，未参与任何判定。 */
     private int securityLevel;
 
@@ -80,6 +94,22 @@ public class LoginSession {
 
     public void setFinishAuthIds(List<String> finishAuthIds) {
         this.finishAuthIds = finishAuthIds;
+    }
+
+    public String getFirstAuthnSourceId() {
+        return firstAuthnSourceId;
+    }
+
+    public void setFirstAuthnSourceId(String firstAuthnSourceId) {
+        this.firstAuthnSourceId = firstAuthnSourceId;
+    }
+
+    public String getSecondAuthnSourceId() {
+        return secondAuthnSourceId;
+    }
+
+    public void setSecondAuthnSourceId(String secondAuthnSourceId) {
+        this.secondAuthnSourceId = secondAuthnSourceId;
     }
 
     public int getSecurityLevel() {
