@@ -87,6 +87,9 @@ class LoginFinishTransactionTest {
     void resetAccount() {
         jdbcClient.sql("UPDATE ud_user SET enabled=1, locked=0, archived=0 WHERE employee_no='E0001'")
                 .update();
+        jdbcClient.sql("UPDATE ud_user_credential SET account_locked_deadline=NULL "
+                        + "WHERE user_id=(SELECT id FROM ud_user WHERE employee_no='E0001')")
+                .update();
     }
 
     @org.junit.jupiter.api.AfterEach
@@ -156,6 +159,27 @@ class LoginFinishTransactionTest {
                 .isEqualTo("AUTHENTICATED");
         assertThat(TestLoginStates.state(loginStateStore, flow.context().state().getLoginStateId()).getStage())
                 .isEqualTo(LoginStage.WAIT_STEP1_AUTHN);
+        assertThat(response.getHeader("Set-Cookie")).isNull();
+    }
+
+    @Test
+    void temporarilyLockedAccountIsRejectedByFinishBackstop() {
+        PreparedFlow flow = prepareAuthenticatedFlow();
+        long deadline = System.currentTimeMillis() / 1000 + 600;
+        jdbcClient.sql("UPDATE ud_user_credential SET account_locked_deadline=:deadline "
+                        + "WHERE user_id=(SELECT id FROM ud_user WHERE employee_no='E0001')")
+                .param("deadline", deadline)
+                .update();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertThatThrownBy(() -> loginService.finishFirstAuth(
+                flow.context(), flow.traceId(), new MockHttpServletRequest(), response))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("USER_IS_LOCKED"));
+
+        assertThat(authTraceStore.findById(flow.traceId()).orElseThrow().value().getStatus().name())
+                .isEqualTo("AUTHENTICATED");
         assertThat(response.getHeader("Set-Cookie")).isNull();
     }
 

@@ -42,6 +42,9 @@ public final class AuthenticationPluginErrors {
     /** 密码凭据已停用。 */
     public static final ErrorDefinition USER_CREDENTIAL_DISABLED =
             new ErrorDefinition("USER_CREDENTIAL_DISABLED", "Password login is disabled");
+    /** 密码已过期。 */
+    public static final ErrorDefinition PASSWORD_EXPIRED =
+            new ErrorDefinition("PASSWORD_EXPIRED", "Password has expired");
     /** 验证码错误。 */
     public static final ErrorDefinition VERIFICATION_CODE_INVALID =
             new ErrorDefinition("VERIFICATION_CODE_INVALID", "Verification code is invalid");

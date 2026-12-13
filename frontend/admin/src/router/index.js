@@ -9,6 +9,7 @@ import PermissionSystemDetailPage from '../views/PermissionSystemDetailPage.vue'
 import ApplicationAuthorizationPage from '../views/ApplicationAuthorizationPage.vue'
 import SystemApplicationAuthorizationPage from '../views/SystemApplicationAuthorizationPage.vue'
 import PermissionSystemsPage from '../views/PermissionSystemsPage.vue'
+import AccountPolicyView from '../views/AccountPolicyView.vue'
 import OidcCallbackPage from '../views/OidcCallbackPage.vue'
 
 /**
@@ -38,8 +39,12 @@ const routes = [
   {
     path: '/accounts/policy',
     name: 'accounts-policy',
-    component: AdminPlaceholder,
-    meta: { title: '账号策略', group: '账号管理' }
+    component: AccountPolicyView,
+    meta: {
+      title: '账号策略',
+      group: '账号管理',
+      description: '全局密码强度、有效期与登录失败锁定策略'
+    }
   },
   {
     path: '/authentication/sources',

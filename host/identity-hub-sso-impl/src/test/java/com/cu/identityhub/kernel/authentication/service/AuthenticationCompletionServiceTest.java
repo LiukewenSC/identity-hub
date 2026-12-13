@@ -48,8 +48,10 @@ class AuthenticationCompletionServiceTest {
     private static final long FUTURE = 4102444800L;
 
     private final AuthTraceStore traceStore = mock(AuthTraceStore.class);
+    private final com.cu.identityhub.host.userdirectory.LoginFailureService loginFailureService =
+            mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class);
     private final AuthenticationCompletionService service =
-            new AuthenticationCompletionService(traceStore);
+            new AuthenticationCompletionService(traceStore, loginFailureService);
     private final RedirectAuthenticationPlugin redirectPlugin = mock(RedirectAuthenticationPlugin.class);
     private final CredentialAuthenticationPlugin credentialPlugin =
             mock(CredentialAuthenticationPlugin.class);
@@ -178,6 +180,23 @@ class AuthenticationCompletionServiceTest {
                         && "Administrator".equals(trace.getDisplayName())
                         && trace.getOpenId() == null
                         && trace.isAuthSuccess()), anyString());
+        verify(loginFailureService).clearFailures(1L);
+    }
+
+    @Test
+    void completeCredentialSucceedsEvenWhenClearingFailuresFails() {
+        org.mockito.Mockito.doThrow(new IllegalStateException("cache down"))
+                .when(loginFailureService).clearFailures(1L);
+        when(credentialPlugin.authenticationPluginId()).thenReturn("system_plugin_password");
+        when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(passwordTrace())));
+        when(credentialPlugin.authenticate(any(AuthCredentialRequest.class), any()))
+                .thenReturn(AuthResult.success("admin", 1L, "E0001", "Administrator"));
+        when(traceStore.replace(any(), anyString())).thenReturn(true);
+
+        AuthenticationOutcome result = service.completeCredential(credentialPlugin, passwordAuth(),
+                "trace-1", AuthCredential.password("admin", "admin123"));
+
+        assertThat(result.loginStateId()).isEqualTo("login-1");
     }
 
     @Test

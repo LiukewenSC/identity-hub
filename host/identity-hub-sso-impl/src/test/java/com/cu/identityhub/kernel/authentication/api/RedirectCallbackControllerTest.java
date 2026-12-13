@@ -70,7 +70,7 @@ class RedirectCallbackControllerTest {
         when(authTraceStore.findById("trace-1")).thenReturn(Optional.of(new CacheEntry<>(authTrace(), "rev")));
         // 用真实编排服务包裹被 mock 的插件与仓储，保留两阶段的失败语义。
         when(authTraceStore.replace(any(), anyString())).thenReturn(true);
-        completionService = new AuthenticationCompletionService(authTraceStore);
+        completionService = new AuthenticationCompletionService(authTraceStore, mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class));
         mockMvc = MockMvcBuilders.standaloneSetup(new RedirectCallbackController(
                 instanceRepository, pluginRegistry, properties, completionService)).build();
     }

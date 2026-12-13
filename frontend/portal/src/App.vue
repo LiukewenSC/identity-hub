@@ -7,6 +7,7 @@
       <nav class="portal-nav">
         <RouterLink to="/">应用列表</RouterLink>
         <RouterLink to="/profile">个人信息</RouterLink>
+        <RouterLink to="/password">设置密码</RouterLink>
       </nav>
       <div class="portal-user">
         <span v-if="operatorName">{{ operatorName }}</span>

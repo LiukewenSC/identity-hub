@@ -16,11 +16,13 @@ import com.cu.identityhub.host.userdirectory.UserManagement;
 import com.cu.identityhub.host.userdirectory.UserPage;
 import com.cu.identityhub.host.userdirectory.UserQuery;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdDeptMapper;
+import com.cu.identityhub.host.userdirectory.internal.mapper.UdSettingMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserCredentialMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserDeptMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserMapper;
 import com.cu.identityhub.host.userdirectory.internal.repository.MybatisOrganizationRepository;
 import com.cu.identityhub.host.userdirectory.internal.repository.MybatisPasswordCredentialRepository;
+import com.cu.identityhub.host.userdirectory.internal.repository.MybatisUdSettingRepository;
 import com.cu.identityhub.host.userdirectory.internal.repository.MybatisUdUserRepository;
 import com.cu.identityhub.host.userdirectory.internal.repository.MybatisUserManagementRepository;
 import org.junit.jupiter.api.Test;
@@ -317,7 +319,7 @@ class DefaultUserManagementTest {
         Path database = Files.createTempFile(tempDir, "ud-user-management", ".db");
         MybatisTestSupport.Context context = MybatisTestSupport.mysql(
                 UdUserMapper.class, UdUserCredentialMapper.class,
-                UdDeptMapper.class, UdUserDeptMapper.class);
+                UdDeptMapper.class, UdUserDeptMapper.class, UdSettingMapper.class);
         JdbcClient jdbcClient = context.jdbcClient();
         DataSourceTransactionManager transactionManager = new DataSourceTransactionManager(context.dataSource());
         PasswordEncoder encoder = encoder();
@@ -333,7 +335,10 @@ class DefaultUserManagementTest {
         MybatisOrganizationRepository organizationRepository =
                 new MybatisOrganizationRepository(deptMapper, userDeptMapper);
         PasswordCredentialManager credentialManager = new DefaultPasswordCredentialManager(
-                credentialRepository, encoder);
+                credentialRepository, encoder,
+                new DefaultUserPolicyService(
+                        new MybatisUdSettingRepository(context.mapper(UdSettingMapper.class)),
+                        transactionManager));
         UserManagement userManagement = new DefaultUserManagement(
                 userManagementRepository, organizationRepository, credentialManager, transactionManager);
         OrganizationManagement organizationManagement = new DefaultOrganizationManagement(

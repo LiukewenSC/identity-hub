@@ -10,6 +10,7 @@ import com.cu.identityhub.plugin.authentication.core.model.AuthenticationPluginI
 import com.cu.identityhub.plugin.authentication.core.model.AuthTraceView;
 import com.cu.identityhub.plugin.authentication.core.model.SendVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.VerifyVerificationCodeRequest;
+import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
 import org.slf4j.Logger;
@@ -38,6 +39,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     private static final long SECONDS_PER_DAY = 86400L;
 
     private final LocalAccountLookup accountLookup;
+    private final AuthenticationFailureRecorder failureRecorder;
     private final SmsCodeChallengeStore challengeStore;
     private final SmsCodeGenerator codeGenerator;
     private final SmsCodeHasher codeHasher;
@@ -48,16 +50,18 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     private int traceTtlSeconds = FALLBACK_TRACE_TTL_SECONDS;
 
     public SmsCodePlugin(LocalAccountLookup accountLookup,
+                         AuthenticationFailureRecorder failureRecorder,
                          SmsCodeChallengeStore challengeStore,
                          SmsCodeGenerator codeGenerator,
                          SmsCodeHasher codeHasher,
                          SmsCodeSender smsCodeSender,
                          PhoneNumberNormalizer phoneNumberNormalizer) {
-        this(accountLookup, challengeStore, codeGenerator, codeHasher, smsCodeSender,
+        this(accountLookup, failureRecorder, challengeStore, codeGenerator, codeHasher, smsCodeSender,
                 phoneNumberNormalizer, Clock.systemUTC());
     }
 
     public SmsCodePlugin(LocalAccountLookup accountLookup,
+                         AuthenticationFailureRecorder failureRecorder,
                          SmsCodeChallengeStore challengeStore,
                          SmsCodeGenerator codeGenerator,
                          SmsCodeHasher codeHasher,
@@ -65,6 +69,7 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
                          PhoneNumberNormalizer phoneNumberNormalizer,
                          Clock clock) {
         this.accountLookup = accountLookup;
+        this.failureRecorder = failureRecorder;
         this.challengeStore = challengeStore;
         this.codeGenerator = codeGenerator;
         this.codeHasher = codeHasher;
@@ -238,10 +243,12 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
 
         if (!phone.equals(challenge.getPhone())) {
             challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
+            reportFailureByPhone(phone);
             throw attemptsOrInvalid(trace.traceId(), config);
         }
         if (!codeHasher.matches(challenge.getCodeSalt(), code, challenge.getCodeHash())) {
             challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
+            reportFailureByPhone(phone);
             throw attemptsOrInvalid(trace.traceId(), config);
         }
 
@@ -283,12 +290,17 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
         return AuthenticationException.failed(AuthenticationPluginErrors.VERIFICATION_CODE_ATTEMPTS_EXCEEDED);
     }
 
+    /** 验证码不匹配时按手机号补查用户并上报失败；查不到人则本次不计数。 */
+    private void reportFailureByPhone(String phone) {
+        accountLookup.findByPhone(phone).ifPresent(user -> failureRecorder.recordFailure(user.userId()));
+    }
+
     private boolean isAccountUsable(LocalAccountView account) {
-        return account.enabled() && !account.locked() && !account.archived();
+        return account.enabled() && !account.locked() && !account.temporarilyLocked() && !account.archived();
     }
 
     private ErrorDefinition accountStatusError(LocalAccountView account) {
-        if (account.locked()) {
+        if (account.locked() || account.temporarilyLocked()) {
             return AuthenticationPluginErrors.USER_IS_LOCKED;
         }
         if (!account.enabled()) {

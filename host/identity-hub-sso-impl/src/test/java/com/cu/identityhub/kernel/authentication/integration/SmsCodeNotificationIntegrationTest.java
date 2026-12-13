@@ -147,7 +147,7 @@ class SmsCodeNotificationIntegrationTest {
         AuthenticationNotificationBridge bridge = new AuthenticationNotificationBridge(resolver, registry);
         DelegateSmsCodeSender sender = new DelegateSmsCodeSender(
                 new AssertingOwnSender(), bridge);
-        return new SmsCodePlugin(users, challenges, new SmsCodeGenerator(),
+        return new SmsCodePlugin(users, userId -> { }, challenges, new SmsCodeGenerator(),
                 new SmsCodeHasher(), sender, new PhoneNumberNormalizer(), CLOCK);
     }
 
@@ -184,7 +184,7 @@ class SmsCodeNotificationIntegrationTest {
 
     private LocalAccountView user(String phone) {
         return new LocalAccountView(1L, "E1", "admin", "Admin", "admin@example.com", phone,
-                true, false, false);
+                true, false, false, false);
     }
 
     /** 通知插件替身：捕获最后一次用户通知，并可注入发送失败。 */

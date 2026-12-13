@@ -15,5 +15,8 @@ public enum PasswordVerificationOutcome {
     MISMATCHED,
 
     /** 凭据不存在或未启用。 */
-    CREDENTIAL_UNAVAILABLE
+    CREDENTIAL_UNAVAILABLE,
+
+    /** 口令匹配但密码已过期。 */
+    PASSWORD_EXPIRED
 }

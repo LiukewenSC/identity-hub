@@ -1,5 +1,6 @@
 package com.cu.identityhub.plugin.authentication.password;
 
+import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import com.cu.identityhub.plugin.authentication.core.host.PasswordVerifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -18,7 +19,8 @@ public class PasswordPluginAutoConfiguration {
     /** 装配密码插件。 */
     @Bean
     public PasswordPlugin passwordPlugin(LocalAccountLookup accountLookup,
-                                         PasswordVerifier passwordVerifier) {
-        return new PasswordPlugin(accountLookup, passwordVerifier);
+                                         PasswordVerifier passwordVerifier,
+                                         AuthenticationFailureRecorder failureRecorder) {
+        return new PasswordPlugin(accountLookup, passwordVerifier, failureRecorder);
     }
 }

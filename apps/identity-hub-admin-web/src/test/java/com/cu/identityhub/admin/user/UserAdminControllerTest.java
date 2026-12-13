@@ -47,11 +47,14 @@ class UserAdminControllerTest {
     private final com.cu.identityhub.host.permission.RoleService roleService =
             mock(com.cu.identityhub.host.permission.RoleService.class);
 
+    private final com.cu.identityhub.host.userdirectory.LoginFailureService loginFailureService =
+            mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class);
+
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        UserAdminService service = new UserAdminService(userManagement, loginSessionStore, roleService);
+        UserAdminService service = new UserAdminService(userManagement, loginSessionStore, roleService, loginFailureService);
         mvc = MockMvcBuilders.standaloneSetup(new UserAdminController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -165,6 +168,18 @@ class UserAdminControllerTest {
                 .andExpect(jsonPath("$.code").value("LAST_PLATFORM_ADMIN_PROTECTED"));
 
         verify(userManagement, org.mockito.Mockito.never()).setArchived(30001L, true);
+    }
+
+    @Test
+    void unlockAutoLockDelegatesToFailureServiceAndReturnsDetail() throws Exception {
+        when(userManagement.getUser(1L)).thenReturn(detail());
+
+        mvc.perform(patch("/api/admin/v1/users/1/auto-lock/unlock"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.employeeNo").value("E0001"));
+
+        verify(loginFailureService).unlock(1L);
+        verify(loginSessionStore, never()).revokeAllForUser(1L);
     }
 
     private UserSummary summary() {

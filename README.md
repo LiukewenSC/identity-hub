@@ -95,7 +95,8 @@ OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRE
 - 认证管理 → 认证源：`#/authentication/sources`
 - 应用管理 → 应用实例：`#/applications/instances`
 - 设置 → 通知源：`#/settings/notifications`
-- 授权管理、审计管理、账号策略、登录策略、系统设置为“规划中”占位页。
+- 账号管理 → 账号策略：`#/accounts/policy`（密码强度/有效期与登录失败锁定；会话段后续提供）
+- 授权管理、审计管理、登录策略、系统设置为“规划中”占位页。
 
 组织与人员工作台：
 

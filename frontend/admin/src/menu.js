@@ -20,9 +20,7 @@ export const menuGroups = [
         key: 'accounts-policy',
         title: '账号策略',
         path: '/accounts/policy',
-        status: 'planned',
-        description: '密码策略、锁定策略和会话策略将在后续版本提供。',
-        plannedFeatures: ['密码强度与过期策略', '登录失败锁定策略', '会话有效期与并发控制']
+        status: 'ready'
       }
     ]
   },

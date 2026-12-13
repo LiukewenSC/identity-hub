@@ -1,6 +1,7 @@
 package com.cu.identityhub.host.userdirectory.internal.repository;
 
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdDeptMapper;
+import com.cu.identityhub.host.userdirectory.internal.mapper.UdSettingMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserCredentialMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserDeptMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserMapper;
@@ -57,6 +58,17 @@ public class UserDirectoryPersistenceConfiguration {
             UdUserCredentialMapper credentialMapper,
             UdUserDeptMapper userDeptMapper) {
         return new MybatisUserManagementRepository(userMapper, credentialMapper, userDeptMapper);
+    }
+
+    /**
+     * 创建通用配置仓储。
+     *
+     * @param settingMapper 设置 Mapper
+     * @return 通用配置仓储
+     */
+    @Bean
+    public UdSettingRepository udSettingRepository(UdSettingMapper settingMapper) {
+        return new MybatisUdSettingRepository(settingMapper);
     }
 
     /**

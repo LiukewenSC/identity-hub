@@ -38,7 +38,9 @@ public final class MybatisPasswordCredentialRepository implements PasswordCreden
                 .map(entity -> new PasswordCredential(
                         entity.getUserId(),
                         entity.getPassword(),
-                        entity.isEnabled()));
+                        entity.isEnabled(),
+                        entity.getPasswordExpiredTime(),
+                        entity.getAccountLockedDeadline()));
     }
 
     @Override
@@ -47,14 +49,20 @@ public final class MybatisPasswordCredentialRepository implements PasswordCreden
     }
 
     @Override
-    public void upsertPassword(long userId, String passwordHash) {
+    public void upsertPassword(long userId, String passwordHash, Long passwordExpiredTime) {
         long now = Instant.now().toEpochMilli();
-        credentialMapper.upsertPassword(IdWorker.getId(), userId, passwordHash, now, now);
+        credentialMapper.upsertPassword(IdWorker.getId(), userId, passwordHash, passwordExpiredTime, now, now);
     }
 
     @Override
     public void upsertEnabled(long userId, boolean enabled) {
         long now = Instant.now().toEpochMilli();
         credentialMapper.upsertEnabled(IdWorker.getId(), userId, enabled, now, now);
+    }
+
+    @Override
+    public void updateAccountLockedDeadline(long userId, Long accountLockedDeadline) {
+        credentialMapper.updateAccountLockedDeadline(userId, accountLockedDeadline,
+                Instant.now().toEpochMilli());
     }
 }

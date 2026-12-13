@@ -66,6 +66,7 @@
                     {{ row.locked ? '解锁账号' : '锁定账号' }}
                   </el-dropdown-item>
                   <el-dropdown-item command="reset-password">重置密码</el-dropdown-item>
+                  <el-dropdown-item command="unlock-auto-lock">解除自动锁定</el-dropdown-item>
                   <el-dropdown-item command="toggle-credential">切换密码凭据</el-dropdown-item>
                   <el-dropdown-item command="toggle-archived" divided>
                     {{ row.archived ? '恢复用户' : '归档用户' }}
@@ -125,6 +126,7 @@ const emit = defineEmits([
   'toggle-locked',
   'toggle-archived',
   'reset-password',
+  'unlock-auto-lock',
   'toggle-credential',
   'page-change',
   'size-change',
@@ -144,6 +146,7 @@ function handleCommand(command, row) {
   else if (command === 'toggle-locked') emit('toggle-locked', row)
   else if (command === 'toggle-archived') emit('toggle-archived', row)
   else if (command === 'reset-password') emit('reset-password', row)
+  else if (command === 'unlock-auto-lock') emit('unlock-auto-lock', row)
   else if (command === 'toggle-credential') emit('toggle-credential', row)
 }
 </script>

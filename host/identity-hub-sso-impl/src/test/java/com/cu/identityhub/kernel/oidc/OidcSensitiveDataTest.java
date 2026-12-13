@@ -61,7 +61,7 @@ class OidcSensitiveDataTest {
         properties.setFrontendBaseUrl("http://localhost:9001/frontend/login/");
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new RedirectCallbackController(
                 instanceRepository, pluginRegistry, properties,
-                new AuthenticationCompletionService(traceStore))).build();
+                new AuthenticationCompletionService(traceStore, mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class)))).build();
 
         String location = mockMvc.perform(get("/api/bff/v2.0/public/authenticate/oidc/callback")
                         .cookie(new Cookie("oidc_state", "sensitive-state"))

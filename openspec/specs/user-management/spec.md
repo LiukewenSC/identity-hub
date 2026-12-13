@@ -137,22 +137,6 @@
 - **THEN** 密码认证 MUST 被拒绝
 - **AND** 邮箱、短信和外部认证 MUST 不受该开关影响
 
-### Requirement: 密码过期和失败锁定字段本期只建模
-
-系统 SHALL 保存 `password_expired_time` 和 `account_locked_deadline`，但本期 MUST NOT 因这两个字段拒绝密码认证，也 MUST NOT 自动累计登录失败次数。管理端 MUST 只读展示这两个字段。
-
-#### Scenario: 密码已过期但未拦截
-
-- **WHEN** 密码正确且 `password_expired_time` 早于当前时间
-- **THEN** 本期密码认证 MUST 仍然成功
-- **AND** 系统 MUST NOT 进入强制改密流程
-
-#### Scenario: 锁定截止时间未拦截
-
-- **WHEN** 密码正确且 `account_locked_deadline` 晚于当前时间
-- **THEN** 本期密码认证 MUST 仍然成功
-- **AND** 管理端 MUST NOT 允许通过普通用户修改接口修改该字段
-
 ### Requirement: 用户列表必须支持搜索、过滤和分页
 
 系统 SHALL 提供用户管理列表，支持按工号、用户名、姓名、昵称、邮箱和手机号搜索，按部门、启用状态、锁定状态和归档状态过滤，并返回分页结果。按部门过滤 MUST 支持是否包含子部门；默认 MUST 匹配主部门和兼职部门，`primaryOnly=true` 时 MUST 只匹配主部门。默认 MUST 排除已归档用户。
@@ -225,3 +209,28 @@
 - **THEN** 错误 MUST 只标识冲突字段
 - **AND** MUST NOT 回显用户提交的密码或其他敏感值
 
+### Requirement: 密码过期与锁定截止时间必须由策略驱动执法
+
+系统 SHALL 在成功设置或重置密码时按当前用户策略计算 `password_expired_time`（策略关闭过期时置空）；密码认证在口令正确但已过期时 MUST 被拒绝（见密码认证插件规格）。`account_locked_deadline` MUST 由失败锁定策略写入、到期自动失效，管理员 MUST 能通过解锁动作清除。普通用户资料修改接口 MUST NOT 直接写入这两个字段，管理端 MUST 只读展示并提供解锁动作。
+
+#### Scenario: 设密计算过期时间
+
+- **WHEN** 管理员为用户设置或重置密码且过期策略启用（90 天）
+- **THEN** 系统 MUST 写入约等于当前时刻加 90 天的 `password_expired_time`
+- **AND** 响应 MUST NOT 包含明文密码或密码哈希
+
+#### Scenario: 关闭过期策略时置空
+
+- **WHEN** 过期策略关闭且管理员为用户重置密码
+- **THEN** 系统 MUST 将该用户 `password_expired_time` 置空
+
+#### Scenario: 解锁清除截止时间
+
+- **WHEN** 管理员对存在未来锁定截止时间的用户执行解锁
+- **THEN** 系统 MUST 清空 `account_locked_deadline`
+- **AND** MUST NOT 修改该用户的启用、管理员锁定、归档或凭据状态
+
+#### Scenario: 普通修改不写执法字段
+
+- **WHEN** 管理员通过普通用户修改接口提交用户资料
+- **THEN** 系统 MUST NOT 因该请求修改 `password_expired_time` 或 `account_locked_deadline`

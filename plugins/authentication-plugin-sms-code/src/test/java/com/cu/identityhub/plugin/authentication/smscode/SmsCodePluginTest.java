@@ -8,6 +8,7 @@ import com.cu.identityhub.plugin.authentication.core.model.AuthTraceView;
 import com.cu.identityhub.plugin.authentication.core.model.SendVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.VerifyVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
+import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import org.junit.jupiter.api.Test;
 
@@ -74,8 +75,9 @@ class SmsCodePluginTest {
     private final InMemoryChallengeStore challenges = new InMemoryChallengeStore();
     private final CapturingSmsCodeSender sender = new CapturingSmsCodeSender();
     private final SmsCodeHasher hasher = new SmsCodeHasher();
+    private final RecordingFailureRecorder failureRecorder = new RecordingFailureRecorder();
     private final SmsCodePlugin plugin = new SmsCodePlugin(
-            users, challenges, new SmsCodeGenerator(), hasher, sender,
+            users, failureRecorder, challenges, new SmsCodeGenerator(), hasher, sender,
             new PhoneNumberNormalizer(), clock);
 
     @Test
@@ -253,6 +255,7 @@ class SmsCodePluginTest {
                 verifyRequest("13900000003", wrong), traceView("trace-1")),
                 "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isEqualTo(1);
+        assertThat(failureRecorder.userIds).containsExactly(1L);
     }
 
     @Test
@@ -266,6 +269,21 @@ class SmsCodePluginTest {
                 verifyRequest("13900000003", code), traceView("trace-1")),
                 "VERIFICATION_CODE_EXPIRED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
+        assertThat(failureRecorder.userIds).isEmpty();
+    }
+
+    @Test
+    void verifyTemporarilyLockedAccountFailsWithoutConsuming() {
+        users.add(user("13900000003", "kewen", true, false, false));
+        plugin.sendCode(sendRequest("13900000003"), traceView("trace-1"));
+        String code = sender.messages.get(0).code();
+        users.add(user("13900000003", "kewen", true, false, false, true));
+
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", code), traceView("trace-1")),
+                "USER_IS_LOCKED");
+        assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
+        assertThat(failureRecorder.userIds).isEmpty();
     }
 
     @Test
@@ -469,14 +487,31 @@ class SmsCodePluginTest {
                                         boolean enabled, boolean locked, boolean archived) {
         return new LocalAccountView(userId, "E_" + username, username,
                 username.substring(0, 1).toUpperCase() + username.substring(1),
-                username + "@example.com", phone, enabled, locked, archived);
+                username + "@example.com", phone, enabled, locked, archived, false);
     }
 
     private LocalAccountView user(String phone, String username,
                                  boolean enabled, boolean locked, boolean archived) {
+        return user(phone, username, enabled, locked, archived, false);
+    }
+
+    private LocalAccountView user(String phone, String username,
+                                 boolean enabled, boolean locked, boolean archived, boolean temporarilyLocked) {
         return new LocalAccountView(1L, "E_" + username, username,
                 username.substring(0, 1).toUpperCase() + username.substring(1),
-                username + "@example.com", phone, enabled, locked, archived);
+                username + "@example.com", phone, enabled, locked, archived, temporarilyLocked);
+    }
+
+    /** 记录失败上报的用户 ID 列表替身。 */
+    private static final class RecordingFailureRecorder implements AuthenticationFailureRecorder {
+
+        /** 已上报失败的用户数字 ID。 */
+        private final List<Long> userIds = new ArrayList<>();
+
+        @Override
+        public void recordFailure(long userId) {
+            userIds.add(userId);
+        }
     }
 
     private static final class MutableClock extends Clock {

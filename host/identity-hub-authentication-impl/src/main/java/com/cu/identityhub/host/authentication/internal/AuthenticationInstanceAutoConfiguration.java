@@ -8,11 +8,14 @@ import com.cu.identityhub.host.authentication.internal.repository.MybatisAuthent
 import com.cu.identityhub.host.authentication.internal.repository.mybatis.mapper.AuthenticationPluginInstanceMapper;
 import com.cu.identityhub.host.authentication.internal.service.DefaultAuthenticationSourceManagementService;
 import com.cu.identityhub.host.authentication.internal.service.DefaultAuthenticationSourceQueryService;
+import com.cu.identityhub.host.authentication.internal.service.AuthenticationFailureRecorderAdapter;
 import com.cu.identityhub.host.authentication.internal.service.LocalAccountLookupAdapter;
 import com.cu.identityhub.host.authentication.internal.service.LocalUserResolver;
 import com.cu.identityhub.host.authentication.internal.service.PasswordVerifierAdapter;
+import com.cu.identityhub.host.userdirectory.LoginFailureService;
 import com.cu.identityhub.host.userdirectory.PasswordCredentialManager;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
+import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.ExternalIdentityResolver;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import com.cu.identityhub.plugin.authentication.core.host.PasswordVerifier;
@@ -87,13 +90,27 @@ public class AuthenticationInstanceAutoConfiguration {
     /**
      * 创建本地账号查找回调适配器（插件 SPI 回调）。
      *
-     * @param userDirectory 用户身份目录
+     * @param userDirectory       用户身份目录
+     * @param loginFailureService 登录失败服务（临时锁定标记）
      * @return 查找适配器
      */
     @Bean
     @ConditionalOnMissingBean(LocalAccountLookup.class)
-    public LocalAccountLookup localAccountLookup(UserDirectory userDirectory) {
-        return new LocalAccountLookupAdapter(userDirectory);
+    public LocalAccountLookup localAccountLookup(UserDirectory userDirectory,
+                                                  LoginFailureService loginFailureService) {
+        return new LocalAccountLookupAdapter(userDirectory, loginFailureService);
+    }
+
+    /**
+     * 创建登录失败上报回调适配器（插件 SPI 回调）。
+     *
+     * @param loginFailureService 登录失败服务
+     * @return 失败上报适配器
+     */
+    @Bean
+    @ConditionalOnMissingBean(AuthenticationFailureRecorder.class)
+    public AuthenticationFailureRecorder authenticationFailureRecorder(LoginFailureService loginFailureService) {
+        return new AuthenticationFailureRecorderAdapter(loginFailureService);
     }
 
     /**

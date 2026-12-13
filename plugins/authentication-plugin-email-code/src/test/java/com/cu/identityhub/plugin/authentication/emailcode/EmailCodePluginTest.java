@@ -8,6 +8,7 @@ import com.cu.identityhub.plugin.authentication.core.model.AuthTraceView;
 import com.cu.identityhub.plugin.authentication.core.model.SendVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.VerifyVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
+import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import org.junit.jupiter.api.Test;
 
@@ -56,8 +57,9 @@ class EmailCodePluginTest {
     private final InMemoryChallengeStore challenges = new InMemoryChallengeStore();
     private final CapturingEmailCodeSender sender = new CapturingEmailCodeSender();
     private final EmailCodeHasher hasher = new EmailCodeHasher();
+    private final RecordingFailureRecorder failureRecorder = new RecordingFailureRecorder();
     private final EmailCodePlugin plugin = new EmailCodePlugin(
-            users, challenges, new EmailCodeGenerator(), hasher, sender, clock);
+            users, failureRecorder, challenges, new EmailCodeGenerator(), hasher, sender, clock);
 
     @Test
     void sendStoresHashedCodeAndSendsEmail() {
@@ -164,6 +166,7 @@ class EmailCodePluginTest {
         assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView()),
                 "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isEqualTo(1);
+        assertThat(failureRecorder.userIds).containsExactly(1L);
     }
 
     @Test
@@ -176,6 +179,20 @@ class EmailCodePluginTest {
         assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", code), traceView()),
                 "VERIFICATION_CODE_EXPIRED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
+        assertThat(failureRecorder.userIds).isEmpty();
+    }
+
+    @Test
+    void verifyTemporarilyLockedAccountFailsWithoutConsuming() {
+        users.add(user("user@example.com", "admin", "Administrator", true, false, false));
+        plugin.sendCode(sendRequest("user@example.com"), traceView());
+        String code = extractCode(sender.messages.get(0).body());
+        users.add(user("user@example.com", "admin", "Administrator", true, false, false, true));
+
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", code), traceView()),
+                "USER_IS_LOCKED");
+        assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
+        assertThat(failureRecorder.userIds).isEmpty();
     }
 
     @Test
@@ -330,8 +347,13 @@ class EmailCodePluginTest {
 
     private LocalAccountView user(String email, String username, String displayName,
                                  boolean enabled, boolean locked, boolean archived) {
+        return user(email, username, displayName, enabled, locked, archived, false);
+    }
+
+    private LocalAccountView user(String email, String username, String displayName,
+                                 boolean enabled, boolean locked, boolean archived, boolean temporarilyLocked) {
         return new LocalAccountView(1L, "E_" + username, username, displayName, email, null,
-                enabled, locked, archived);
+                enabled, locked, archived, temporarilyLocked);
     }
 
     private AuthTraceView secondTraceView(Long expectedUserId) {
@@ -342,13 +364,25 @@ class EmailCodePluginTest {
     private LocalAccountView userWithId(long userId, String email, String username, String displayName,
                                         boolean enabled, boolean locked, boolean archived) {
         return new LocalAccountView(userId, "E_" + username, username, displayName, email, null,
-                enabled, locked, archived);
+                enabled, locked, archived, false);
     }
 
     private String extractCode(String body) {
         Matcher matcher = CODE_PATTERN.matcher(body);
         assertThat(matcher.find()).isTrue();
         return matcher.group(1);
+    }
+
+    /** 记录失败上报的用户 ID 列表替身。 */
+    private static final class RecordingFailureRecorder implements AuthenticationFailureRecorder {
+
+        /** 已上报失败的用户数字 ID。 */
+        private final List<Long> userIds = new ArrayList<>();
+
+        @Override
+        public void recordFailure(long userId) {
+            userIds.add(userId);
+        }
     }
 
     private static final class MutableClock extends Clock {

@@ -23,7 +23,7 @@ class LocalAccountCallbackContractTest {
     @Test
     void accountViewCarriesIdentityAndStatusWithoutPasswordMaterial() {
         LocalAccountView view = new LocalAccountView(10L, "E0001", "user1", "User One",
-                "u@example.com", "13800000000", true, false, false);
+                "u@example.com", "13800000000", true, false, false, false);
         assertEquals(10L, view.userId());
         assertEquals("E0001", view.employeeNo());
         assertTrue(view.enabled());
@@ -39,6 +39,7 @@ class LocalAccountCallbackContractTest {
     void callbackTypesAreHostInterfaces() {
         assertTrue(LocalAccountLookup.class.isInterface());
         assertTrue(PasswordVerifier.class.isInterface());
-        assertEquals(3, PasswordVerificationOutcome.values().length);
+        assertTrue(com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder.class.isInterface());
+        assertEquals(4, PasswordVerificationOutcome.values().length);
     }
 }

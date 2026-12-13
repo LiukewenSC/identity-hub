@@ -91,7 +91,8 @@ class LoginSecondAuthServiceTest {
                 new ObjectMapper(),
                 mock(AppProperties.class),
                 mock(ApplicationAccessDecisionService.class),
-                applicationInstanceQueryService);
+                applicationInstanceQueryService,
+                mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class));
     }
 
     @Test
