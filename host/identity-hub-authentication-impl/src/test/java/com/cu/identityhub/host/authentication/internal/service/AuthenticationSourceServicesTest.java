@@ -65,15 +65,33 @@ class AuthenticationSourceServicesTest {
         UserDirectory userDirectory = mock(UserDirectory.class);
         when(userDirectory.findByEmail("u@example.com")).thenReturn(Optional.of(
                 new UserView(10L, "E0001", "user1", "User One", "u@example.com", "13800000000", true, false, false)));
-        LocalAccountLookupAdapter adapter = new LocalAccountLookupAdapter(userDirectory);
+        com.cu.identityhub.host.userdirectory.LoginFailureService failureService =
+                mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class);
+        when(failureService.isTemporarilyLocked(10L)).thenReturn(true);
+        LocalAccountLookupAdapter adapter = new LocalAccountLookupAdapter(userDirectory, failureService);
         assertThat(adapter.findByEmail("u@example.com"))
                 .get()
                 .satisfies(view -> {
                     assertThat(view.userId()).isEqualTo(10L);
                     assertThat(view.employeeNo()).isEqualTo("E0001");
                     assertThat(view.enabled()).isTrue();
+                    assertThat(view.temporarilyLocked()).isTrue();
                 });
         assertThat(adapter.findByUsername("missing")).isEmpty();
+    }
+
+    @Test
+    void failureRecorderAdapterForwardsAndSwallowsExceptions() {
+        com.cu.identityhub.host.userdirectory.LoginFailureService failureService =
+                mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class);
+        AuthenticationFailureRecorderAdapter adapter = new AuthenticationFailureRecorderAdapter(failureService);
+
+        adapter.recordFailure(42L);
+        org.mockito.Mockito.verify(failureService).recordFailure(42L);
+
+        org.mockito.Mockito.doThrow(new IllegalStateException("cache down"))
+                .when(failureService).recordFailure(43L);
+        adapter.recordFailure(43L);
     }
 
     @Test
@@ -82,10 +100,12 @@ class AuthenticationSourceServicesTest {
         when(manager.verifyPassword(1L, "ok")).thenReturn(PasswordVerificationResult.MATCHED);
         when(manager.verifyPassword(1L, "bad")).thenReturn(PasswordVerificationResult.MISMATCHED);
         when(manager.verifyPassword(2L, "ok")).thenReturn(PasswordVerificationResult.CREDENTIAL_UNAVAILABLE);
+        when(manager.verifyPassword(3L, "ok")).thenReturn(PasswordVerificationResult.PASSWORD_EXPIRED);
         PasswordVerifierAdapter adapter = new PasswordVerifierAdapter(manager);
         assertThat(adapter.verify(1L, "ok")).isEqualTo(PasswordVerificationOutcome.MATCHED);
         assertThat(adapter.verify(1L, "bad")).isEqualTo(PasswordVerificationOutcome.MISMATCHED);
         assertThat(adapter.verify(2L, "ok")).isEqualTo(PasswordVerificationOutcome.CREDENTIAL_UNAVAILABLE);
+        assertThat(adapter.verify(3L, "ok")).isEqualTo(PasswordVerificationOutcome.PASSWORD_EXPIRED);
     }
 
     private AuthenticationPluginInstanceBo instance(String instanceId, String pluginId) {

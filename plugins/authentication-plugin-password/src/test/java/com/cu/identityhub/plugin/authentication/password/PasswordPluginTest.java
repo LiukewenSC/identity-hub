@@ -2,6 +2,7 @@ package com.cu.identityhub.plugin.authentication.password;
 
 import com.cu.identityhub.core.exception.ErrorCategory;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
+import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import com.cu.identityhub.plugin.authentication.core.host.PasswordVerifier;
 import com.cu.identityhub.plugin.authentication.core.model.AuthRequest;
@@ -38,7 +39,9 @@ class PasswordPluginTest {
 
     private final PasswordVerifier passwordVerifier = mock(PasswordVerifier.class);
 
-    private final PasswordPlugin plugin = new PasswordPlugin(accountLookup, passwordVerifier);
+    private final AuthenticationFailureRecorder failureRecorder = mock(AuthenticationFailureRecorder.class);
+
+    private final PasswordPlugin plugin = new PasswordPlugin(accountLookup, passwordVerifier, failureRecorder);
 
     @Test
     void authenticatesWhenUserIsActiveAndPasswordMatches() {
@@ -63,6 +66,33 @@ class PasswordPluginTest {
 
         assertThat(error.getCode()).isEqualTo("USER_ERROR_PASSWORD");
         assertThat(error.getCategory()).isEqualTo(ErrorCategory.AUTHENTICATION);
+        verify(failureRecorder).recordFailure(USER_ID);
+    }
+
+    @Test
+    void rejectsTemporarilyLockedAccountWithoutVerifying() {
+        when(accountLookup.findByUsername("admin"))
+                .thenReturn(Optional.of(account(true, false, false, true)));
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("USER_IS_LOCKED");
+        verifyNoInteractions(passwordVerifier);
+        verifyNoInteractions(failureRecorder);
+    }
+
+    @Test
+    void rejectsExpiredPasswordWithExpiredCodeWithoutRecording() {
+        when(accountLookup.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
+        when(passwordVerifier.verify(USER_ID, "admin123"))
+                .thenReturn(PasswordVerificationOutcome.PASSWORD_EXPIRED);
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(request("admin", "admin123"), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("PASSWORD_EXPIRED");
+        verifyNoInteractions(failureRecorder);
     }
 
     @Test
@@ -117,6 +147,7 @@ class PasswordPluginTest {
                 () -> plugin.authenticate(request("admin", "admin123"), traceView()));
 
         assertThat(error.getCode()).isEqualTo("USER_CREDENTIAL_DISABLED");
+        verifyNoInteractions(failureRecorder);
     }
 
     @Test
@@ -142,8 +173,12 @@ class PasswordPluginTest {
     }
 
     private LocalAccountView account(boolean enabled, boolean locked, boolean archived) {
+        return account(enabled, locked, archived, false);
+    }
+
+    private LocalAccountView account(boolean enabled, boolean locked, boolean archived, boolean temporarilyLocked) {
         return new LocalAccountView(USER_ID, EMPLOYEE_NO, "admin", "Administrator",
-                "admin@example.com", "13800000001", enabled, locked, archived);
+                "admin@example.com", "13800000001", enabled, locked, archived, temporarilyLocked);
     }
 
     private AuthenticationPluginInstanceView instanceView() {

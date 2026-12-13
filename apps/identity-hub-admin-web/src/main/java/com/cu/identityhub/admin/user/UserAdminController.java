@@ -96,6 +96,12 @@ public class UserAdminController {
         return ApiResult.ok();
     }
 
+    /** 解除自动锁定（失败锁定）；不影响管理员锁定开关。 */
+    @PatchMapping("/users/{id}/auto-lock/unlock")
+    public ApiResult<UserDetailResp> unlockAutoLock(@PathVariable long id) {
+        return ApiResult.ok(adminService.unlockAutoLock(id));
+    }
+
     /** 启用或停用密码凭据；不影响邮箱、短信和外部认证。 */
     @PatchMapping("/users/{id}/credential-enabled")
     public ApiResult<Void> setCredentialEnabled(@PathVariable long id,

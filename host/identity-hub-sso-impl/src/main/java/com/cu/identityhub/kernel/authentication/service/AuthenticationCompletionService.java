@@ -17,7 +17,10 @@ import com.cu.identityhub.kernel.authentication.domain.AuthTrace;
 import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.identityhub.kernel.authentication.domain.TraceStatus;
 import com.cu.identityhub.kernel.authentication.support.PluginParamsConverter;
+import com.cu.identityhub.host.userdirectory.LoginFailureService;
 import com.cu.identityhub.kernel.authentication.store.AuthTraceStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -33,11 +36,19 @@ import java.util.Map;
 @Service
 public class AuthenticationCompletionService {
 
+    /** 诊断日志；只记异常类名。 */
+    private static final Logger log = LoggerFactory.getLogger(AuthenticationCompletionService.class);
+
     /** 认证轨迹缓存 Store。 */
     private final AuthTraceStore authTraceStore;
 
-    public AuthenticationCompletionService(AuthTraceStore authTraceStore) {
+    /** 登录失败服务，认证成功后清空该用户窗口计数。 */
+    private final LoginFailureService loginFailureService;
+
+    public AuthenticationCompletionService(AuthTraceStore authTraceStore,
+                                           LoginFailureService loginFailureService) {
         this.authTraceStore = authTraceStore;
+        this.loginFailureService = loginFailureService;
     }
 
     /**
@@ -56,6 +67,7 @@ public class AuthenticationCompletionService {
 
         AuthResult result = plugin.evaluateCallback(request, PluginParamsConverter.toTraceView(trace));
         recordAuthenticated(trace, entry.revision(), result);
+        clearFailuresAfterSuccess(result);
         return new AuthenticationOutcome(result, trace.getTraceId(), trace.getLoginStateId());
     }
 
@@ -91,6 +103,7 @@ public class AuthenticationCompletionService {
                 traceId, PluginParamsConverter.toAuthenticationPluginInstanceView(auth), credential);
         AuthResult result = plugin.authenticate(request, PluginParamsConverter.toTraceView(trace));
         recordAuthenticated(trace, entry.revision(), result);
+        clearFailuresAfterSuccess(result);
         return new AuthenticationOutcome(result, trace.getTraceId(), trace.getLoginStateId());
     }
 
@@ -121,6 +134,16 @@ public class AuthenticationCompletionService {
             throw new BusinessException(AuthTraceErrors.LOGIN_TRACE_ID_EXPIRED);
         }
         return entry;
+    }
+
+    /** 认证成功后清空该用户失败窗口计数；清零故障只记日志，不回滚已成功的认证与轨迹。 */
+    private void clearFailuresAfterSuccess(AuthResult result) {
+        try {
+            loginFailureService.clearFailures(result.principal().userId());
+        } catch (RuntimeException e) {
+            log.warn("Failed to clear login failures after success: exception={}",
+                    e.getClass().getSimpleName());
+        }
     }
 
     /**

@@ -1,12 +1,22 @@
 package com.cu.identityhub.kernel.login.api;
 
 import com.cu.identityhub.kernel.login.api.dto.LogoutResp;
+import com.cu.identityhub.kernel.login.api.dto.SetPasswordReq;
+import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.core.web.ApiResult;
+import com.cu.identityhub.kernel.internalclient.InternalAppEnd;
+import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
+import com.cu.identityhub.kernel.internalclient.InternalAppSession;
+import com.cu.identityhub.kernel.internalclient.InternalAppSessionCookies;
+import com.cu.identityhub.kernel.login.error.LoginErrors;
 import com.cu.identityhub.kernel.login.service.LoginService;
+import com.cu.identityhub.kernel.login.service.PortalPasswordService;
 import com.cu.identityhub.kernel.web.security.SessionCookieManager;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,9 +38,18 @@ public class PortalController {
     /** 登录流程服务。 */
     private final LoginService loginService;
 
-    public PortalController(SessionCookieManager sessionCookieManager, LoginService loginService) {
+    /** 内部应用登录客户端，用于自助设密时校验门户端内会话。 */
+    private final InternalAppLoginClient loginClient;
+
+    /** 门户自助设密服务。 */
+    private final PortalPasswordService portalPasswordService;
+
+    public PortalController(SessionCookieManager sessionCookieManager, LoginService loginService,
+                            InternalAppLoginClient loginClient, PortalPasswordService portalPasswordService) {
         this.sessionCookieManager = sessionCookieManager;
         this.loginService = loginService;
+        this.loginClient = loginClient;
+        this.portalPasswordService = portalPasswordService;
     }
 
     /** 生成 CSRF 令牌并写入 cookie，供后续非安全方法请求携带。 */
@@ -47,5 +66,24 @@ public class PortalController {
     public ApiResult<LogoutResp> logout(HttpServletRequest request, HttpServletResponse response) {
         // 服务层根据 cookie 找会话并删除，然后返回 SP 首页地址。
         return ApiResult.ok(loginService.logout(request, response));
+    }
+
+    /**
+     * 自助设密/改密：仅已建立门户端内会话的用户可调用，凭端内会话确定归属用户。
+     * 门户登录的权威会话是内部应用会话而非 SSO 会话 Cookie，两者 TTL 独立，故按端内会话校验。
+     *
+     * @throws BusinessException 门户端内会话缺失或无效时抛出会话不存在
+     */
+    @PostMapping("/user/password")
+    public ApiResult<Void> setPassword(@RequestBody SetPasswordReq request, HttpServletRequest httpRequest) {
+        String sessionId = InternalAppSessionCookies.read(httpRequest, InternalAppEnd.PORTAL);
+        if (sessionId == null) {
+            throw new BusinessException(LoginErrors.SESSION_NOT_FOUND);
+        }
+        InternalAppSession session = loginClient.validateSession(InternalAppEnd.PORTAL, sessionId)
+                .filter(candidate -> candidate.getUserId() != null)
+                .orElseThrow(() -> new BusinessException(LoginErrors.SESSION_NOT_FOUND));
+        portalPasswordService.setOrChangePassword(session.getUserId(), request.oldPassword(), request.newPassword());
+        return ApiResult.ok(null);
     }
 }

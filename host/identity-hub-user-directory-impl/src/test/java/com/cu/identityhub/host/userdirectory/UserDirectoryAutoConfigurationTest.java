@@ -48,6 +48,7 @@ class UserDirectoryAutoConfigurationTest {
                         assertThat(context).hasSingleBean(PasswordCredentialManager.class);
                         assertThat(context).hasSingleBean(UserManagement.class);
                         assertThat(context).hasSingleBean(OrganizationManagement.class);
+                        assertThat(context).hasSingleBean(UserPolicyService.class);
                         assertThat(context).hasSingleBean(UdUserMapper.class);
                         assertThat(context).hasSingleBean(UdUserCredentialMapper.class);
 

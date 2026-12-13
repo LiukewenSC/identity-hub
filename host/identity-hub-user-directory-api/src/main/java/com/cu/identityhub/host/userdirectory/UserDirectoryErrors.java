@@ -14,6 +14,10 @@ public final class UserDirectoryErrors {
     public static final ErrorDefinition INVALID_FIELD =
             new ErrorDefinition("INVALID_FIELD", "Invalid field");
 
+    /** 密码不满足当前强度策略。 */
+    public static final ErrorDefinition PASSWORD_POLICY_VIOLATION =
+            new ErrorDefinition("PASSWORD_POLICY_VIOLATION", "Password does not satisfy the password policy");
+
     private UserDirectoryErrors() {
     }
 }

@@ -147,6 +147,17 @@ CREATE TABLE IF NOT EXISTS ud_user_dept (
   KEY idx_ud_user_dept_dept_id (dept_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
+-- 9b. 用户域通用配置：键值存储用户策略等用户域配置，新增配置键不改表结构
+CREATE TABLE IF NOT EXISTS ud_setting (
+  id            BIGINT       NOT NULL,
+  setting_key   VARCHAR(128) NOT NULL,
+  setting_value TEXT         NULL,
+  create_time   BIGINT       NOT NULL,
+  update_time   BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_ud_setting_key (setting_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
 -- 10. 插件持久状态：由宿主 schema 拥有，插件通过 ApplicationPluginStateService 读写
 CREATE TABLE IF NOT EXISTS plugin_state (
   id          BIGINT       NOT NULL,

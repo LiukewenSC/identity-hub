@@ -140,6 +140,7 @@
             @toggle-locked="handleToggleLocked"
             @toggle-archived="handleToggleArchived"
             @reset-password="openResetPassword"
+            @unlock-auto-lock="handleUnlockAutoLock"
             @toggle-credential="handleToggleCredential"
             @page-change="handlePageChange"
             @size-change="handleSizeChange"
@@ -222,6 +223,7 @@ import {
   resetUserPassword,
   setUserArchived,
   setUserCredentialEnabled,
+  unlockUserAutoLock,
   setUserEnabled,
   setUserLocked,
   updateDepartment,
@@ -699,6 +701,32 @@ async function handleToggleCredential(user) {
     const next = !response.data.data.credentialEnabled
     await setUserCredentialEnabled(user.id, next)
     ElMessage.success(next ? '密码凭据已启用' : '密码凭据已停用')
+    await loadUsers()
+  } catch (requestError) {
+    if (!isAuthError(requestError)) {
+      ElMessage.error(errorMessage(requestError))
+    }
+  }
+}
+
+async function handleUnlockAutoLock(user) {
+  try {
+    // 列表摘要不含锁定截止时间，先取详情确认确在自动锁定期内再解除。
+    const response = await getUser(user.id)
+    const detail = response.data.data || {}
+    const deadline = detail.accountLockedDeadline == null ? null : Number(detail.accountLockedDeadline)
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    if (deadline == null || deadline <= nowSeconds) {
+      ElMessage.info('该用户没有处于自动锁定期')
+      return
+    }
+    const confirmed = await confirmAction(
+      `解除用户“${user.displayName || user.username}”的自动锁定？解除后其失败计数将清零，管理员锁定不受影响。`,
+      '解除自动锁定'
+    )
+    if (!confirmed) return
+    await unlockUserAutoLock(user.id)
+    ElMessage.success('自动锁定已解除')
     await loadUsers()
   } catch (requestError) {
     if (!isAuthError(requestError)) {

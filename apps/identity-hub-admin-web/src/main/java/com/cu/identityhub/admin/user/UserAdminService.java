@@ -13,6 +13,7 @@ import com.cu.identityhub.host.permission.PermissionSystemErrors;
 import com.cu.identityhub.host.permission.RoleService;
 import com.cu.identityhub.kernel.login.store.LoginSessionStore;
 import com.cu.identityhub.host.userdirectory.CreateUserCommand;
+import com.cu.identityhub.host.userdirectory.LoginFailureService;
 import com.cu.identityhub.host.userdirectory.DepartmentAssignment;
 import com.cu.identityhub.host.userdirectory.UpdateUserCommand;
 import com.cu.identityhub.host.userdirectory.UserDetail;
@@ -43,10 +44,15 @@ public class UserAdminService {
     /** 角色服务：最后一个内置系统管理员持有者守卫（归档/锁定/禁用前校验）。 */
     private final RoleService roleService;
 
-    public UserAdminService(UserManagement userManagement, LoginSessionStore loginSessionStore, RoleService roleService) {
+    /** 登录失败服务：自动锁定解除入口（清截止时间与计数）。 */
+    private final LoginFailureService loginFailureService;
+
+    public UserAdminService(UserManagement userManagement, LoginSessionStore loginSessionStore, RoleService roleService,
+                            LoginFailureService loginFailureService) {
         this.userManagement = userManagement;
         this.loginSessionStore = loginSessionStore;
         this.roleService = roleService;
+        this.loginFailureService = loginFailureService;
     }
 
     /** 分页查询用户。 */
@@ -145,6 +151,12 @@ public class UserAdminService {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "password: REQUIRED");
         }
         userManagement.resetPassword(id, password);
+    }
+
+    /** 解除自动锁定（失败锁定策略的锁定截止时间）；不影响管理员锁定与启停状态。 */
+    public UserDetailResp unlockAutoLock(long id) {
+        loginFailureService.unlock(id);
+        return toDetailResp(userManagement.getUser(id));
     }
 
     /** 切换密码凭据启用状态。 */

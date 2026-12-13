@@ -39,6 +39,7 @@ import com.cu.identityhub.kernel.login.service.LoginService;
 import com.cu.identityhub.kernel.authentication.store.AuthTraceStore;
 import com.cu.identityhub.kernel.login.store.LoginSessionStore;
 import com.cu.identityhub.kernel.login.store.LoginStateStore;
+import com.cu.identityhub.host.userdirectory.LoginFailureService;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserView;
 import jakarta.servlet.http.HttpServletRequest;
@@ -121,6 +122,9 @@ public class LoginServiceImpl implements LoginService {
     /** 应用准入判定服务（规则在应用域，登录编排只在签发前调用）。 */
     private final ApplicationAccessDecisionService accessDecisionService;
 
+    /** 登录失败服务，提供临时锁定兜底判定。 */
+    private final LoginFailureService loginFailureService;
+
     public LoginServiceImpl(LoginStateStore loginStateStore,
                             AuthTraceStore authTraceStore,
                             LoginSessionStore loginSessionStore,
@@ -135,7 +139,8 @@ public class LoginServiceImpl implements LoginService {
                             LoginStateBindingService loginStateBindingService,
                             ObjectMapper objectMapper,
                             AppProperties appProperties,
-                            ApplicationAccessDecisionService accessDecisionService) {
+                            ApplicationAccessDecisionService accessDecisionService,
+                            LoginFailureService loginFailureService) {
         this.loginStateStore = loginStateStore;
         this.authTraceStore = authTraceStore;
         this.loginSessionStore = loginSessionStore;
@@ -151,6 +156,7 @@ public class LoginServiceImpl implements LoginService {
         this.objectMapper = objectMapper;
         this.appProperties = appProperties;
         this.accessDecisionService = accessDecisionService;
+        this.loginFailureService = loginFailureService;
     }
 
     /**
@@ -433,6 +439,10 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(UserErrors.USER_IS_NOT_ENABLED);
         }
         if (account.isLocked()) {
+            throw new BusinessException(UserErrors.USER_IS_LOCKED);
+        }
+        // 临时锁定兜底：跳转型来源不在插件内查锁定视图，须在完成登录前按同一口径拦截已锁定账号。
+        if (loginFailureService.isTemporarilyLocked(account.getId())) {
             throw new BusinessException(UserErrors.USER_IS_LOCKED);
         }
         if (account.isArchived()) {

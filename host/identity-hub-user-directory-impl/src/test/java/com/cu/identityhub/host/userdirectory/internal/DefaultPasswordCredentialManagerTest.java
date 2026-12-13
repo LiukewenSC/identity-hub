@@ -1,9 +1,14 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.cu.identityhub.host.userdirectory.PasswordVerificationResult;
+import com.cu.identityhub.host.userdirectory.UpdateUserPolicyCommand;
+import com.cu.identityhub.host.userdirectory.UserDirectoryException;
+import com.cu.identityhub.host.userdirectory.internal.mapper.UdSettingMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserCredentialMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserMapper;
 import com.cu.identityhub.host.userdirectory.internal.repository.MybatisPasswordCredentialRepository;
+import com.cu.identityhub.host.userdirectory.internal.repository.MybatisUdSettingRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -84,9 +89,74 @@ class DefaultPasswordCredentialManagerTest {
                 .hasMessageContaining("password must not be blank");
     }
 
+    @Test
+    void weakPasswordRejectedAndExistingPasswordUnchanged() {
+        MybatisTestSupport.Context context = context();
+        JdbcClient jdbcClient = context.jdbcClient();
+        long userId = insertUser(jdbcClient, "E0010", "weak-reject");
+        DefaultPasswordCredentialManager manager = manager(
+                context, PasswordEncoderFactories.createDelegatingPasswordEncoder());
+        manager.setPassword(userId, "goodpass1");
+
+        policyService(context).updatePolicy(
+                new UpdateUserPolicyCommand("^(?=.*[A-Za-z])(?=.*\\d).{8,}$", 0, 0, 0, 0));
+
+        assertThatThrownBy(() -> manager.setPassword(userId, "weakweak"))
+                .isInstanceOf(UserDirectoryException.class)
+                .hasMessageContaining("PASSWORD_POLICY_VIOLATION");
+        assertThat(manager.verifyPassword(userId, "goodpass1"))
+                .isEqualTo(PasswordVerificationResult.MATCHED);
+    }
+
+    @Test
+    void setPasswordComputesExpiryOnlyWhenValidityEnabled() {
+        MybatisTestSupport.Context context = context();
+        JdbcClient jdbcClient = context.jdbcClient();
+        long userId = insertUser(jdbcClient, "E0011", "expiry-compute");
+        DefaultPasswordCredentialManager manager = manager(
+                context, PasswordEncoderFactories.createDelegatingPasswordEncoder());
+        MybatisPasswordCredentialRepository store = store(context);
+
+        policyService(context).updatePolicy(new UpdateUserPolicyCommand(".{6,}", 90, 0, 0, 0));
+        long before = System.currentTimeMillis() / 1000;
+        manager.setPassword(userId, "goodpass1");
+        long after = System.currentTimeMillis() / 1000;
+        Long expiredTime = store.findByUserId(userId).orElseThrow().getPasswordExpiredTime();
+        assertThat(expiredTime).isBetween(before + 90L * 86400 - 5, after + 90L * 86400 + 5);
+
+        policyService(context).updatePolicy(new UpdateUserPolicyCommand(".{6,}", 0, 0, 0, 0));
+        manager.setPassword(userId, "newpass12");
+        assertThat(store.findByUserId(userId).orElseThrow().getPasswordExpiredTime()).isNull();
+    }
+
+    @Test
+    void expiredPasswordReturnsExpiredOnlyWhenPasswordMatches() {
+        MybatisTestSupport.Context context = context();
+        JdbcClient jdbcClient = context.jdbcClient();
+        long userId = insertUser(jdbcClient, "E0012", "expired-check");
+        DefaultPasswordCredentialManager manager = manager(
+                context, PasswordEncoderFactories.createDelegatingPasswordEncoder());
+        manager.setPassword(userId, "goodpass1");
+        jdbcClient.sql("UPDATE ud_user_credential SET password_expired_time = :past WHERE user_id = :userId")
+                .param("past", System.currentTimeMillis() / 1000 - 10)
+                .param("userId", userId)
+                .update();
+
+        assertThat(manager.verifyPassword(userId, "goodpass1"))
+                .isEqualTo(PasswordVerificationResult.PASSWORD_EXPIRED);
+        assertThat(manager.verifyPassword(userId, "wrongpass"))
+                .isEqualTo(PasswordVerificationResult.MISMATCHED);
+    }
+
     private DefaultPasswordCredentialManager manager(MybatisTestSupport.Context context,
                                                      PasswordEncoder encoder) {
-        return new DefaultPasswordCredentialManager(store(context), encoder);
+        return new DefaultPasswordCredentialManager(store(context), encoder, policyService(context));
+    }
+
+    private DefaultUserPolicyService policyService(MybatisTestSupport.Context context) {
+        return new DefaultUserPolicyService(
+                new MybatisUdSettingRepository(context.mapper(UdSettingMapper.class)),
+                context.transactionManager());
     }
 
     private MybatisPasswordCredentialRepository store(MybatisTestSupport.Context context) {
@@ -113,7 +183,7 @@ class DefaultPasswordCredentialManagerTest {
     private MybatisTestSupport.Context context() {
         try {
             Path database = Files.createTempFile(tempDir, "ud-credential", ".db");
-            return MybatisTestSupport.mysql(UdUserMapper.class, UdUserCredentialMapper.class);
+            return MybatisTestSupport.mysql(UdUserMapper.class, UdUserCredentialMapper.class, UdSettingMapper.class);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

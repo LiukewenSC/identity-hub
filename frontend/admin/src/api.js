@@ -257,6 +257,20 @@ export function setUserCredentialEnabled(id, enabled) {
   return http.patch(`/users/${id}/credential-enabled`, { enabled })
 }
 
+export function unlockUserAutoLock(id) {
+  return http.patch(`/users/${id}/auto-lock/unlock`)
+}
+
+// ── 用户策略 ──────────────────────────────────────────────────────
+
+export function getUserPolicy() {
+  return http.get('/user-policy')
+}
+
+export function updateUserPolicy(payload) {
+  return http.put('/user-policy', payload)
+}
+
 // ── 组织机构 ──────────────────────────────────────────────────────
 
 export function listDepartmentTree(includeArchived = false) {

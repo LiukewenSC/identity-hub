@@ -2,6 +2,7 @@ package com.cu.identityhub.plugin.authentication.smscode;
 
 import com.cu.identityhub.core.cache.MapCacheFactory;
 import com.cu.identityhub.plugin.authentication.core.host.PluginBootstrap;
+import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -27,6 +28,7 @@ class SmsCodePluginAutoConfigurationTest {
         ApplicationContextRunner contextRunner = new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SmsCodePluginAutoConfiguration.class))
                 .withBean(LocalAccountLookup.class, () -> mock(LocalAccountLookup.class))
+                .withBean(AuthenticationFailureRecorder.class, () -> mock(AuthenticationFailureRecorder.class))
                 .withBean(PluginBootstrap.class, () -> bootstrap);
 
         contextRunner.run(context -> {

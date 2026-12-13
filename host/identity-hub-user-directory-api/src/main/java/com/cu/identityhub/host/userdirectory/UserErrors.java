@@ -19,6 +19,9 @@ public final class UserErrors {
     /** 用户未启用。 */
     public static final ErrorDefinition USER_IS_NOT_ENABLED =
             new ErrorDefinition("USER_IS_NOT_ENABLED", "Account is disabled");
+    /** 提交的旧密码不正确。 */
+    public static final ErrorDefinition USER_ERROR_PASSWORD =
+            new ErrorDefinition("USER_ERROR_PASSWORD", "Current password is incorrect");
     /** 用户已归档。 */
     public static final ErrorDefinition USER_IS_ARCHIVED =
             new ErrorDefinition("USER_IS_ARCHIVED", "Account is archived");

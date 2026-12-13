@@ -65,6 +65,11 @@ export function logoutPortal() {
   return http.post('/auth/logout')
 }
 
+/** 自助设密/改密：走内核门户端点，凭门户端内会话 Cookie 确定归属用户。 */
+export function setPortalPassword(payload) {
+  return http.post('/api/bff/v2.0/public/portal/user/password', payload, { baseURL: '' })
+}
+
 /** 门户应用列表（本期只展示，不跳转）。 */
 export function listApplications() {
   return http.get('/applications')

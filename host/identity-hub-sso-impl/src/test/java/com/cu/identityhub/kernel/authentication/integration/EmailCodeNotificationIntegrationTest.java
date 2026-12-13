@@ -141,7 +141,7 @@ class EmailCodeNotificationIntegrationTest {
         AuthenticationNotificationBridge bridge = new AuthenticationNotificationBridge(resolver, registry);
         DelegateEmailCodeSender sender = new DelegateEmailCodeSender(
                 new AssertingOwnSender(), bridge);
-        return new EmailCodePlugin(users, challenges, new EmailCodeGenerator(),
+        return new EmailCodePlugin(users, userId -> { }, challenges, new EmailCodeGenerator(),
                 new EmailCodeHasher(), sender, CLOCK);
     }
 
@@ -177,7 +177,7 @@ class EmailCodeNotificationIntegrationTest {
     }
 
     private LocalAccountView user(String email) {
-        return new LocalAccountView(1L, "E1", "admin", "Admin", email, null, true, false, false);
+        return new LocalAccountView(1L, "E1", "admin", "Admin", email, null, true, false, false, false);
     }
 
     /** 通知插件替身：捕获最后一次用户通知，并可注入发送失败。 */

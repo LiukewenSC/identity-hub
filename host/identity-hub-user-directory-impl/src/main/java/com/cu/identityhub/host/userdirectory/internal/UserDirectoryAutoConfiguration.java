@@ -6,6 +6,11 @@ import com.cu.identityhub.host.userdirectory.OrganizationManagement;
 import com.cu.identityhub.host.userdirectory.PasswordCredentialManager;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserManagement;
+import com.cu.identityhub.cache.CacheKeyFactory;
+import com.cu.identityhub.core.cache.Cache;
+import com.cu.identityhub.host.permission.RoleService;
+import com.cu.identityhub.host.userdirectory.LoginFailureService;
+import com.cu.identityhub.host.userdirectory.UserPolicyService;
 import com.cu.identityhub.host.userdirectory.internal.DefaultOrganizationDirectory;
 import com.cu.identityhub.host.userdirectory.internal.DefaultOrganizationManagement;
 import com.cu.identityhub.host.userdirectory.internal.DefaultPasswordCredentialManager;
@@ -13,6 +18,7 @@ import com.cu.identityhub.host.userdirectory.internal.DefaultUserDirectory;
 import com.cu.identityhub.host.userdirectory.internal.DefaultUserManagement;
 import com.cu.identityhub.host.userdirectory.internal.repository.OrganizationRepository;
 import com.cu.identityhub.host.userdirectory.internal.repository.PasswordCredentialRepository;
+import com.cu.identityhub.host.userdirectory.internal.repository.UdSettingRepository;
 import com.cu.identityhub.host.userdirectory.internal.repository.UdUserRepository;
 import com.cu.identityhub.host.userdirectory.internal.repository.UserDirectoryPersistenceConfiguration;
 import com.cu.identityhub.host.userdirectory.internal.repository.UserManagementRepository;
@@ -71,12 +77,14 @@ public class UserDirectoryAutoConfiguration {
      *
      * @param credentialRepository 密码凭据仓储
      * @param passwordEncoder      密码编码器
+     * @param userPolicyService    用户策略服务
      * @return 密码凭据管理器
      */
     @Bean
     public PasswordCredentialManager passwordCredentialManager(PasswordCredentialRepository credentialRepository,
-                                                               PasswordEncoder passwordEncoder) {
-        return new DefaultPasswordCredentialManager(credentialRepository, passwordEncoder);
+                                                               PasswordEncoder passwordEncoder,
+                                                               UserPolicyService userPolicyService) {
+        return new DefaultPasswordCredentialManager(credentialRepository, passwordEncoder, userPolicyService);
     }
 
     /**
@@ -108,6 +116,47 @@ public class UserDirectoryAutoConfiguration {
     public OrganizationManagement organizationManagement(OrganizationRepository organizationRepository,
                                                          PlatformTransactionManager transactionManager) {
         return new DefaultOrganizationManagement(organizationRepository, transactionManager);
+    }
+
+    /**
+     * 创建全局用户策略服务。
+     *
+     * @param settingRepository    通用配置仓储
+     * @param transactionManager   事务管理器
+     * @return 用户策略服务
+     */
+    @Bean
+    public UserPolicyService userPolicyService(UdSettingRepository settingRepository,
+                                               PlatformTransactionManager transactionManager) {
+        return new DefaultUserPolicyService(settingRepository, transactionManager);
+    }
+
+    /**
+     * 创建登录失败计数与自动锁定服务。
+     *
+     * <p>计数缓存与守卫角色服务经 ObjectProvider 可选注入：裁剪装配缺组件时对应能力停用，
+     * 服务本身恒注册，避免条件装配的注册顺序让认证回调整体缺席。完整装配（starter）下三者齐备。</p>
+     *
+     * @param credentialRepository 密码凭据仓储
+     * @param userPolicyService    用户策略服务
+     * @param roleServiceProvider  角色服务提供者（守卫查询，可缺失）
+     * @param cacheProvider        统一缓存提供者（可缺失）
+     * @param keyFactoryProvider   缓存 key 工厂提供者（可缺失）
+     * @return 登录失败服务
+     */
+    @Bean
+    public LoginFailureService loginFailureService(PasswordCredentialRepository credentialRepository,
+                                                   UserPolicyService userPolicyService,
+                                                   org.springframework.beans.factory.ObjectProvider<RoleService> roleServiceProvider,
+                                                   org.springframework.beans.factory.ObjectProvider<Cache> cacheProvider,
+                                                   org.springframework.beans.factory.ObjectProvider<CacheKeyFactory> keyFactoryProvider) {
+        Cache cache = cacheProvider.getIfAvailable();
+        CacheKeyFactory keyFactory = keyFactoryProvider.getIfAvailable();
+        com.cu.identityhub.cache.PrefixedCache failureCache = cache != null && keyFactory != null
+                ? keyFactory.scoped(cache, "user-directory", "login-failure", "0", "v1")
+                : null;
+        return new DefaultLoginFailureService(credentialRepository, userPolicyService,
+                roleServiceProvider.getIfAvailable(), failureCache);
     }
 
     /**

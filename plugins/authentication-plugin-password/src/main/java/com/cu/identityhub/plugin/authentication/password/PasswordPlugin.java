@@ -3,6 +3,7 @@ package com.cu.identityhub.plugin.authentication.password;
 import com.cu.identityhub.plugin.authentication.core.InlineAuthenticationPlugin;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationPluginErrors;
+import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import com.cu.identityhub.plugin.authentication.core.host.PasswordVerifier;
 import com.cu.identityhub.plugin.authentication.core.model.AuthRequest;
@@ -30,9 +31,14 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
     /** 口令校验回调。 */
     private final PasswordVerifier passwordVerifier;
 
-    public PasswordPlugin(LocalAccountLookup accountLookup, PasswordVerifier passwordVerifier) {
+    /** 登录失败上报回调：口令不匹配且已定位用户时报告一次。 */
+    private final AuthenticationFailureRecorder failureRecorder;
+
+    public PasswordPlugin(LocalAccountLookup accountLookup, PasswordVerifier passwordVerifier,
+                          AuthenticationFailureRecorder failureRecorder) {
         this.accountLookup = accountLookup;
         this.passwordVerifier = passwordVerifier;
+        this.failureRecorder = failureRecorder;
     }
 
     @Override
@@ -60,7 +66,7 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
         if (user == null) {
             throw AuthenticationException.failed(AuthenticationPluginErrors.USER_NOT_FOUND);
         }
-        if (user.locked()) {
+        if (user.locked() || user.temporarilyLocked()) {
             throw AuthenticationException.failed(AuthenticationPluginErrors.USER_IS_LOCKED);
         }
         if (!user.enabled()) {
@@ -74,7 +80,12 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
         if (outcome == PasswordVerificationOutcome.CREDENTIAL_UNAVAILABLE) {
             throw AuthenticationException.failed(AuthenticationPluginErrors.USER_CREDENTIAL_DISABLED);
         }
+        if (outcome == PasswordVerificationOutcome.PASSWORD_EXPIRED) {
+            throw AuthenticationException.failed(AuthenticationPluginErrors.PASSWORD_EXPIRED);
+        }
         if (outcome != PasswordVerificationOutcome.MATCHED) {
+            // 只有已定位用户且口令不匹配才计入锁定计数；凭据缺失/过期不计。
+            failureRecorder.recordFailure(user.userId());
             throw AuthenticationException.failed(AuthenticationPluginErrors.USER_ERROR_PASSWORD);
         }
         return AuthResult.success(user.username(), user.userId(), user.employeeNo(), user.displayName());

@@ -32,6 +32,7 @@ public class PasswordVerifierAdapter implements PasswordVerifier {
             case MATCHED -> PasswordVerificationOutcome.MATCHED;
             case MISMATCHED -> PasswordVerificationOutcome.MISMATCHED;
             case CREDENTIAL_UNAVAILABLE -> PasswordVerificationOutcome.CREDENTIAL_UNAVAILABLE;
+            case PASSWORD_EXPIRED -> PasswordVerificationOutcome.PASSWORD_EXPIRED;
         };
     }
 }

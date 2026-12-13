@@ -124,16 +124,23 @@
       </section>
 
       <section v-if="mode === 'create'" class="admin-section">
-        <h3>初始密码</h3>
-        <el-form-item label="密码">
-          <el-input
-            v-model="form.password"
-            type="password"
-            show-password
-            autocomplete="new-password"
-            placeholder="留空表示只使用外部认证、邮箱或短信登录"
-          />
-          <p class="admin-hint">只在创建时提交一次，保存后不会回显。</p>
+        <h3>登录方式</h3>
+        <el-alert
+          title="新用户创建后不设初始密码：请提示其先使用短信、邮箱或外部认证登录，再在用户门户自行设置密码。忘记密码且无其它认证方式时，可由管理员重置。"
+          type="info"
+          :closable="false"
+          show-icon
+        />
+      </section>
+
+      <section v-if="mode === 'edit' && user" class="admin-section">
+        <h3>凭据状态（只读）</h3>
+        <el-form-item label="密码过期时间">
+          <span>{{ formatEpochSeconds(user.passwordExpiredTime) }}</span>
+        </el-form-item>
+        <el-form-item label="锁定截止时间">
+          <span>{{ formatEpochSeconds(user.accountLockedDeadline) }}</span>
+          <p class="admin-hint">自动锁定由登录失败策略触发，可在列表操作中解除；管理员锁定请使用账号锁定开关。</p>
         </el-form-item>
       </section>
     </el-form>
@@ -175,7 +182,6 @@ const form = reactive({
   phone: '',
   gender: null,
   enabled: true,
-  password: '',
   primaryDeptId: '',
   partTimeDeptIds: []
 })
@@ -222,7 +228,6 @@ watch(
       form.phone = props.user.phone || ''
       form.gender = props.user.gender ?? null
       form.enabled = props.user.enabled
-      form.password = ''
       form.primaryDeptId = primary ? String(primary.deptId) : ''
       form.partTimeDeptIds = departments
         .filter((dept) => !dept.primary)
@@ -237,7 +242,6 @@ watch(
     form.phone = ''
     form.gender = null
     form.enabled = true
-    form.password = ''
     form.primaryDeptId = props.presetDeptId || ''
     form.partTimeDeptIds = []
   },
@@ -250,6 +254,15 @@ watch(
     form.partTimeDeptIds = form.partTimeDeptIds.filter((id) => String(id) !== String(value))
   }
 )
+
+function formatEpochSeconds(value) {
+  if (value == null) {
+    return '未设置'
+  }
+  const date = new Date(Number(value) * 1000)
+  const pad = (part) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
 
 async function submit() {
   const valid = await formRef.value?.validate().catch(() => false)
@@ -267,7 +280,8 @@ async function submit() {
   if (props.mode === 'create') {
     payload.employeeNo = form.employeeNo.trim()
     payload.enabled = form.enabled
-    payload.password = form.password.trim() || null
+    // 建号不设初始密码：后端固定以空密码建凭据行，用户经其它认证源登入后自助设密。
+    payload.password = null
   }
   emit('submit', payload)
 }

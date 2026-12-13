@@ -1,5 +1,6 @@
 package com.cu.identityhub.host.authentication.internal.service;
 
+import com.cu.identityhub.host.userdirectory.LoginFailureService;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserView;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
@@ -17,33 +18,39 @@ public class LocalAccountLookupAdapter implements LocalAccountLookup {
     /** 用户身份目录。 */
     private final UserDirectory userDirectory;
 
+    /** 登录失败服务，提供临时锁定布尔标记。 */
+    private final LoginFailureService loginFailureService;
+
     /**
      * 构造适配器。
      *
-     * @param userDirectory 用户身份目录
+     * @param userDirectory       用户身份目录
+     * @param loginFailureService 登录失败服务
      */
-    public LocalAccountLookupAdapter(UserDirectory userDirectory) {
+    public LocalAccountLookupAdapter(UserDirectory userDirectory, LoginFailureService loginFailureService) {
         this.userDirectory = userDirectory;
+        this.loginFailureService = loginFailureService;
     }
 
     @Override
     public Optional<LocalAccountView> findByUsername(String username) {
-        return userDirectory.findByUsername(username).map(LocalAccountLookupAdapter::toView);
+        return userDirectory.findByUsername(username).map(this::toView);
     }
 
     @Override
     public Optional<LocalAccountView> findByEmail(String email) {
-        return userDirectory.findByEmail(email).map(LocalAccountLookupAdapter::toView);
+        return userDirectory.findByEmail(email).map(this::toView);
     }
 
     @Override
     public Optional<LocalAccountView> findByPhone(String phone) {
-        return userDirectory.findByPhone(phone).map(LocalAccountLookupAdapter::toView);
+        return userDirectory.findByPhone(phone).map(this::toView);
     }
 
-    /** 把用户目录视图映射为插件回调视图。 */
-    private static LocalAccountView toView(UserView user) {
+    /** 把用户目录视图映射为插件回调视图；临时锁定只交付布尔标记，不交付截止时间。 */
+    private LocalAccountView toView(UserView user) {
         return new LocalAccountView(user.getId(), user.getEmployeeNo(), user.getUsername(), user.getDisplayName(),
-                user.getEmail(), user.getPhone(), user.isEnabled(), user.isLocked(), user.isArchived());
+                user.getEmail(), user.getPhone(), user.isEnabled(), user.isLocked(), user.isArchived(),
+                loginFailureService.isTemporarilyLocked(user.getId()));
     }
 }
