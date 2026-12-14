@@ -10,7 +10,7 @@
 
 - **BREAKING** 应用启动不再执行任何 SQL/DDL/DML：移除 `spring.sql.init` 配置与 `DataInitializer` 的 OIDC 密钥注入；数据库只由外部初始化脚本写入。
 - **BREAKING** 重建种子主键：每张表的种子行从 `10001` 开始顺序分配，根部门 `id=0` 例外；现有数据库不做兼容，使用 `--reset` 删库重建。
-- 拆分 SQL：`relation/sql/data.sql` 只保留必需种子；新增 `relation/sql/sample-data.sql` 承载演示用户、部门、认证源、应用实例与准入。
+- 拆分 SQL：`relation/sql/data.sql` 只保留必需种子；新增 `sample/sample-data.sql` 承载演示用户、部门、认证源、应用实例与准入。
 - 新增初始化/运行脚本：`scripts/db-init.sh`、`scripts/sample-run.sh`、`scripts/sample-stop.sh` 为主，`.cmd` 薄包装为次；支持 `--include-sample`、`--reset`、`--yes`、`--init-only`。
 - 新增 sample 环境：`sample/idpdemo/`（IdP jar、`application.yml`、MySQL `init.sql`）与 `sample/spdemo/`（SP jar、`application.yml`）；启动顺序固定 IdP → Hub → SP。
 - 提交 sample jar 与校验和；sample 数据只通过 `--include-sample` 写入，不进入生产启动路径。
@@ -35,7 +35,7 @@
 
 - `apps/identity-hub-starter/src/main/resources/application.yml`、测试 `application.yml`：移除 `spring.sql.init`。
 - `host/identity-hub-sso-impl`：删除 `DataInitializer` 的数据库写入与 OIDC 密钥读取；清理 `AppProperties` 相关字段与测试。
-- `relation/sql/`：重写 `data.sql`，新增 `sample-data.sql`；`schema.sql` 结构不变。
+- `relation/sql/`：重写 `data.sql`；`schema.sql` 结构不变。`sample/sample-data.sql` 承载演示种子。
 - 种子测试、集成测试、`MySqlTestSchema`：支持 sample 数据加载并适配新 ID。
 - `scripts/`、`sample/`、`.gitignore`、`README.md`、`AGENTS.md`、`docs/SAML本地联调.md`。
 - 数据库现有数据不兼容；必须 `--reset` 重建。应用不再“启动即建库”，部署流程先执行 `db-init`。

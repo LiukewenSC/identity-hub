@@ -129,7 +129,7 @@ IdP 重新生成证书后：
 
 1. 重新访问 `/saml/metadata?id=<applicationId>` 获取新证书。
 2. 优先在 identity-hub 管理端修改 `saml` 实例的 `idpCertificate` 并保存；也可以运行 `scripts/saml-live-e2e.ps1` 自动同步。
-3. 如果希望全新数据库仍带最新证书，同时更新 `relation/sql/sample-data.sql` 与 `sample/idpdemo/init.sql` 中的证书。
+3. 如果希望全新数据库仍带最新证书，同时更新 `sample/sample-data.sql` 与 `sample/idpdemo/init.sql` 中的证书。
 4. 重新发起认证。旧证书签名的断言会被拒绝。
 
 ## 8. 常见问题

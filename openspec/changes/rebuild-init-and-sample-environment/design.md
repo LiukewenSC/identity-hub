@@ -41,7 +41,7 @@
 ```
 relation/sql/schema.sql          表结构
 relation/sql/data.sql            基础种子
-relation/sql/sample-data.sql     Hub sample 种子
+sample/sample-data.sql           Hub sample 种子
 sample/idpdemo/init.sql          IdP schema + sample 数据
 ```
 

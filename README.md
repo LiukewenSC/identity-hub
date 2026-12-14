@@ -66,7 +66,7 @@ export IDENTITY_HUB_DB_PASSWORD=root
 java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
 ```
 
-`relation/sql/schema.sql` 与 `relation/sql/data.sql` 是基础结构与基础种子，`relation/sql/sample-data.sql` 只在 `--include-sample` 时执行。初始化脚本的数据库、MySQL 客户端、端口、jar 路径、邮箱与通知配置统一在 `sample/config.properties` 修改；真实 SMTP/ServerChan 密钥放 `sample/config-dev.properties`（已 gitignore），命令行参数只作临时覆盖。每张表的种子主键各自从 `10001` 开始，根部门 `id=0` 例外；运行时主键使用雪花 `BIGINT`，不得使用 `10000-99999` 保留区段。旧库（例如 `admin id=30001`）不做原地迁移，使用 `--reset` 重建。`apps/identity-hub-starter/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl :identity-hub-starter spring-boot:run` 同样有效。
+`relation/sql/schema.sql` 与 `relation/sql/data.sql` 是基础结构与基础种子，`sample/sample-data.sql` 只在 `--include-sample` 时执行。初始化脚本的数据库、MySQL 客户端、端口、jar 路径、邮箱与通知配置统一在 `sample/config.properties` 修改；真实 SMTP/ServerChan 密钥放 `sample/config-dev.properties`（已 gitignore），命令行参数只作临时覆盖。每张表的种子主键各自从 `10001` 开始，根部门 `id=0` 例外；运行时主键使用雪花 `BIGINT`，不得使用 `10000-99999` 保留区段。旧库（例如 `admin id=30001`）不做原地迁移，使用 `--reset` 重建。`apps/identity-hub-starter/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl :identity-hub-starter spring-boot:run` 同样有效。
 
 完整 sample 环境（IdP + Hub + SP）见 `sample/README.md`：
 

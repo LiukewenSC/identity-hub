@@ -101,7 +101,7 @@ class DatabaseSchemaConventionTest {
     @Test
     void seedIdsStartAt10001PerTableAndAppendSampleRows() throws IOException {
         Map<String, List<Long>> base = seedIds("relation/sql/data.sql");
-        Map<String, List<Long>> sample = seedIds("relation/sql/sample-data.sql");
+        Map<String, List<Long>> sample = seedIds("sample/sample-data.sql");
 
         assertThat(base).containsKeys("application_plugin_instance", "authentication_plugin_instance",
                 "ud_user", "ud_user_credential", "ud_user_dept", "authz_permission_system",

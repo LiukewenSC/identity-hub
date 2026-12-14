@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 固定 MySQL 实例上的测试 schema：每次创建独立数据库，执行中央
- * `relation/sql/schema.sql`、`data.sql` 与可选的 `sample-data.sql`，
+ * `relation/sql/schema.sql`、`data.sql` 与可选的 `sample/sample-data.sql`，
  * 测试结束后删除数据库。
  *
  * <p>连接信息来自环境变量：
@@ -166,7 +166,7 @@ public final class MySqlTestSchema implements AutoCloseable {
             populator = new ResourceDatabasePopulator(
                     new ClassPathResource("relation/sql/schema.sql"),
                     new ClassPathResource("relation/sql/data.sql"),
-                    new ClassPathResource("relation/sql/sample-data.sql"));
+                    new ClassPathResource("sample/sample-data.sql"));
         } else if (seedData) {
             populator = new ResourceDatabasePopulator(
                     new ClassPathResource("relation/sql/schema.sql"),

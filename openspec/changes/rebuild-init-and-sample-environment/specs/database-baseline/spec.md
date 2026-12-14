@@ -27,7 +27,7 @@
 
 ### Requirement: 初始化必须由统一脚本和单一启动钩子完成
 
-系统 SHALL 使用 `relation/sql/schema.sql`、`relation/sql/data.sql` 与可选的 `relation/sql/sample-data.sql` 作为唯一初始化脚本，并由外部初始化脚本执行。应用启动 MUST NOT 执行任何 SQL、DDL 或 DML。基础脚本 MUST 幂等；种子删除后再次执行 MUST NOT 复活。sample 脚本 MUST 仅在显式启用 sample 环境时执行。
+系统 SHALL 使用 `relation/sql/schema.sql`、`relation/sql/data.sql` 与可选的 `sample/sample-data.sql` 作为唯一初始化脚本，并由外部初始化脚本执行。应用启动 MUST NOT 执行任何 SQL、DDL 或 DML。基础脚本 MUST 幂等；种子删除后再次执行 MUST NOT 复活。sample 脚本 MUST 仅在显式启用 sample 环境时执行。
 
 #### Scenario: 全新数据库启动
 

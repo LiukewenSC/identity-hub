@@ -36,7 +36,7 @@
 - **对象分层与命名**：后缀即层级：PO=`*Entity`（域 impl `internal.entity` 包，与表对齐）、DAO=`*Mapper`；HTTP 用宿主 `*Req`/`*Resp` record 家族，库读模型、`*Command`、内部 `*Result` 不得直接作 HTTP 签名；业务传递用 `*Command`（写）/`*Query`（读条件，超 2 个查询参数必须封装，禁止 `Map` 传查询条件）/`*Result`（内部步骤）/`*Bo`（仓储聚合）；插件 SPI 用 Request/View/Message/Config/Result 语义词汇、禁止宿主术语（Req/Resp/Entity 等）。Repository 只返回业务对象/读模型，Entity/Mapper 不得泄漏到 Service/Controller/插件。完整规则见 `conventions/持久化对象规范.md`，由 ArchUnit 强制（豁免须集中列常量）。
 - **数据库基线**：主键雪花 `BIGINT`，种子 ID 每表从 `10001` 起顺序分配（根部门 `id=0` 例外），运行时不得使用 `10000-99999` 保留段；含毫秒 `create_time`/`update_time`，禁止数据库外键。详见 `openspec/specs/database-baseline/spec.md`。
 - **注释**：中文注释。所有类型须有类级 Javadoc（职责与边界），带 `@author kewen`、`@since yyyy-MM-dd`（首次入仓日期，不随修改更新）；字段须说明业务含义；public/protected 方法须有 Javadoc 说明 `@param`/`@return`/`@throws`（简单 getter/setter、`@Override` 可免，但 `@Bean`、接口与跨层公共 API 不免）。核心链路（登录编排、轨迹、令牌/验证码、协议回调、加解密、权限判定、schema 密钥合并）必须在关键判断处注释解释「为什么」。Checkstyle 只强制 `src/main/java`，失败先补注释、禁止关规则绕过；测试类须有类级 Javadoc、测试方法靠方法名自解释。完整规则见 `conventions/代码注释规范.md`。
-- **安全**：授权码、令牌、密钥、验证码、SMTP 密码等不得出现在响应、异常消息、日志或缓存键中。`relation/sql/sample-data.sql` 与 `sample/idpdemo/init.sql` 允许本地联调凭据，生产前必须轮换，且不得复制到其他代码、文档或配置。本地 mock 短信验证码只写 gitignore 的 `data/sms-outbox/`、`data/notification-sms-outbox/`，不得打日志或回响应。
+- **安全**：授权码、令牌、密钥、验证码、SMTP 密码等不得出现在响应、异常消息、日志或缓存键中。`sample/sample-data.sql` 与 `sample/idpdemo/init.sql` 允许本地联调凭据，生产前必须轮换，且不得复制到其他代码、文档或配置。本地 mock 短信验证码只写 gitignore 的 `data/sms-outbox/`、`data/notification-sms-outbox/`，不得打日志或回响应。
 
 ## 变更与文档指针
 

@@ -3,7 +3,7 @@
 ## 1. 重建 SQL 与种子 ID
 
 - [x] 1.1 重写 `relation/sql/data.sql`：只保留根部门、admin（id=10001）、凭据、内置权限系统、platform-admin、系统应用、管理端准入、password 认证源与基础 `seed_state`；验证：`DatabaseSchemaConventionTest` 通过，基础初始化后 `ud_user` 只有 admin、`application_plugin_instance` 只有两个系统应用
-- [x] 1.2 新增 `relation/sql/sample-data.sql`：写入 user1/kewen、演示部门、凭据与关系、email/sms/oidc/saml 认证源、三个演示应用、演示准入与 sample `seed_state`，全部按表从 10001 起追加；验证：重复执行两次无重复行，sample 行 ID 与基础行不冲突
+- [x] 1.2 新增 `sample/sample-data.sql`：写入 user1/kewen、演示部门、凭据与关系、email/sms/oidc/saml 认证源、三个演示应用、演示准入与 sample `seed_state`，全部按表从 10001 起追加；验证：重复执行两次无重复行，sample 行 ID 与基础行不冲突
 - [x] 1.3 更新 `DatabaseSchemaConventionTest`：校验基础与 sample 每表首个种子 ID 为 10001、根部门为 0、运行时区段不重叠，并校验 sample 文件存在；验证：`mvn -pl :identity-hub-sso-impl -am test -Dtest=DatabaseSchemaConventionTest -Dsurefire.failIfNoSpecifiedTests=false` 通过
 - [x] 1.4 扩展 `MySqlTestSchema` 的 `createWithSampleData()` 并拆分种子测试：基础测试只断言 password 源与两个系统应用，sample 测试断言四个认证源与三个应用；验证：基础与 sample 种子测试分别通过
 

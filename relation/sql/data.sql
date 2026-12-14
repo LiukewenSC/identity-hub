@@ -1,5 +1,5 @@
 -- identity-hub 基础初始化种子：MySQL 8，每张表的固定主键从 10001 开始。
--- 只包含系统运行必需的数据；演示用户、部门、认证源与应用见 sample-data.sql。
+-- 只包含系统运行必需的数据；演示用户、部门、认证源与应用见 sample/sample-data.sql。
 -- 每组种子由 seed_state 守卫，删除种子实例后再次执行不会复活。
 
 -- 应用插件实例种子：仅管理端与用户端两个内部系统 OIDC 应用。
@@ -25,7 +25,7 @@ INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
 SELECT 10001, 'internal-applications-v1', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'internal-applications-v1');
 
--- 认证源实例种子：仅密码登录；OIDC/SAML/邮箱/短信演示源见 sample-data.sql。
+-- 认证源实例种子：仅密码登录；OIDC/SAML/邮箱/短信演示源见 sample/sample-data.sql。
 INSERT IGNORE INTO authentication_plugin_instance
   (id, authentication_plugin_instance_id, authentication_plugin_id, name, security_level,
    enabled, display_order, auth_plugin_attributes, user_field_mapping, create_time, update_time)

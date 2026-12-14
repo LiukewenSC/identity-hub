@@ -62,7 +62,7 @@ init_mysql_defaults
 trap cleanup_mysql_defaults EXIT
 
 HUB_SQL_DIR="$ROOT_DIR/relation/sql"
-SAMPLE_SQL="$HUB_SQL_DIR/sample-data.sql"
+SAMPLE_SQL="$SAMPLE_DIR/sample-data.sql"
 IDP_INIT_SQL="$SAMPLE_DIR/idpdemo/init.sql"
 
 if (( INCLUDE_SAMPLE )) && [[ ! -f "$IDP_INIT_SQL" ]]; then

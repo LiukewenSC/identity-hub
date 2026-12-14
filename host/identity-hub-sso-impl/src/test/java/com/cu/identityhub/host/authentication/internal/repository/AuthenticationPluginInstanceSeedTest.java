@@ -23,7 +23,7 @@ class AuthenticationPluginInstanceSeedTest {
             DataSource dataSource = schema.dataSource();
             JdbcClient jdbcClient = JdbcClient.create(dataSource);
 
-            runScripts(dataSource, "relation/sql/data.sql", "relation/sql/sample-data.sql");
+            runScripts(dataSource, "relation/sql/data.sql", "sample/sample-data.sql");
 
             assertThat(countByInstanceId(jdbcClient, "password")).isEqualTo(1);
             assertThat(countByInstanceId(jdbcClient, "oidc")).isEqualTo(1);
@@ -74,7 +74,7 @@ class AuthenticationPluginInstanceSeedTest {
 
             jdbcClient.sql("DELETE FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'password'")
                     .update();
-            runScripts(dataSource, "relation/sql/data.sql", "relation/sql/sample-data.sql");
+            runScripts(dataSource, "relation/sql/data.sql", "sample/sample-data.sql");
 
             assertThat(countByInstanceId(jdbcClient, "password")).isZero();
             assertThat(countByInstanceId(jdbcClient, "oidc")).isEqualTo(1);
@@ -83,7 +83,7 @@ class AuthenticationPluginInstanceSeedTest {
 
             jdbcClient.sql("DELETE FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'sms-code'")
                     .update();
-            runScripts(dataSource, "relation/sql/data.sql", "relation/sql/sample-data.sql");
+            runScripts(dataSource, "relation/sql/data.sql", "sample/sample-data.sql");
 
             assertThat(countByInstanceId(jdbcClient, "sms-code")).isZero();
         }

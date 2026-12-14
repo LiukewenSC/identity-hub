@@ -13,6 +13,7 @@
 sample/
   config.properties               提交的模板：数据库/客户端/端口/jar/邮箱/通知
   config-dev.properties           本地覆盖（gitignored）：真实 SMTP/ServerChan/测试库值
+  sample-data.sql                 Hub 演示种子（--include-sample 执行）
   idpdemo/
     kw-idp-simple-1.0.0.jar       MySQL 版 IdP
     application.yml               外部配置：3307 + sample profile + 禁用启动 SQL
@@ -34,7 +35,7 @@ Hub 自身的 jar 默认取 `apps/identity-hub-starter/target/identity-hub-start
 | Hub 用户门户 | http://localhost:9001/frontend/portal/ | `admin / admin123`、`user1 / password1`、`kewen / kewen123` |
 | SP | http://localhost:8081/ | 从登录页选择 Hub 入口 |
 
-SP 默认使用 `8081`，避免与本机常见的 `8080` 服务冲突。如要改端口，需要同时改 `sample/spdemo/application.yml` 与 `relation/sql/sample-data.sql` 中的回调地址。
+SP 默认使用 `8081`，避免与本机常见的 `8080` 服务冲突。如要改端口，需要同时改 `sample/spdemo/application.yml` 与 `sample/sample-data.sql` 中的回调地址。
 
 ## 快速开始（Git Bash 为主）
 

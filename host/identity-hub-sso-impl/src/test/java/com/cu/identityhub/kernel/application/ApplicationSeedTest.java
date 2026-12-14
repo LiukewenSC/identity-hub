@@ -81,7 +81,7 @@ class ApplicationSeedTest {
             DataSource dataSource = schema.dataSource();
             JdbcClient jdbcClient = JdbcClient.create(dataSource);
 
-            runScripts(dataSource, "relation/sql/data.sql", "relation/sql/sample-data.sql");
+            runScripts(dataSource, "relation/sql/data.sql", "sample/sample-data.sql");
 
             assertThat(jdbcClient.sql("SELECT COUNT(*) FROM application_plugin_instance")
                     .query(Integer.class).single()).isEqualTo(5);
