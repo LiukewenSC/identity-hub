@@ -43,7 +43,6 @@ class UserAdminTransactionTest {
         registry.add("spring.datasource.password", SCHEMA::password);
         registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
-        registry.add("spring.sql.init.mode", () -> "always");
     }
 
     @AfterAll

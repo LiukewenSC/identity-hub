@@ -1,0 +1,55 @@
+# identity-hub sample IdP 配置：kw-idp-simple 以 MySQL 模式运行。
+# 数据库由 scripts/db-init.sh 执行 sample/idpdemo/init.sql 初始化；应用启动不写库。
+server:
+  port: 9010
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: idp-demo3
+  profiles:
+    active: sample
+  sql:
+    init:
+      mode: never
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  mapper-locations: classpath:/mapper/**/*.xml
+
+idp:
+  demo:
+    sp_entity_id: sp-demo-app
+    client_id: client_9d4b13f0e9be471e
+    client_secret: 64882c19788d49c883ab71dc4ff24e65816dd4fa20914796b76cb9a2e7a3cf13
+  web:
+    host:
+  session:
+    timeout: 1800
+  saml:
+    entity-id: idp-demo3
+    sso-service-url: http://localhost:9010/saml/sso
+  oauth2:
+    authorization-endpoint: /oauth2/authorize
+    token-endpoint: /oauth2/token
+    issuer: http://localhost:9010
+
+---
+spring:
+  config:
+    activate:
+      on-profile: sample
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: "${MYSQL_URL:jdbc:mysql://127.0.0.1:3307/kw_idp_simple?useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&transformedBitIsBoolean=true&allowMultiQueries=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=Asia/Shanghai}"
+    username: "${MYSQL_USER:root}"
+    password: "${MYSQL_PASSWORD:root}"

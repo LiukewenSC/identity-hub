@@ -75,6 +75,30 @@ class ApplicationSeedTest {
         }
     }
 
+    @Test
+    void seedsSampleApplicationsOnlyWithSampleData() {
+        try (MySqlTestSchema schema = MySqlTestSchema.createWithSampleData()) {
+            DataSource dataSource = schema.dataSource();
+            JdbcClient jdbcClient = JdbcClient.create(dataSource);
+
+            runScripts(dataSource, "relation/sql/data.sql", "relation/sql/sample-data.sql");
+
+            assertThat(jdbcClient.sql("SELECT COUNT(*) FROM application_plugin_instance")
+                    .query(Integer.class).single()).isEqualTo(5);
+            assertThat(jdbcClient.sql("""
+                            SELECT application_plugin_instance_id
+                            FROM application_plugin_instance
+                            WHERE id >= 10003
+                            ORDER BY id
+                            """)
+                    .query(String.class).list())
+                    .containsExactly("identity-hub-oidc-demo", "identity-hub-oauth2-demo",
+                            "identity-hub-saml-demo");
+            assertThat(jdbcClient.sql("SELECT COUNT(*) FROM application_access_grant")
+                    .query(Integer.class).single()).isEqualTo(7);
+        }
+    }
+
     private void runScripts(DataSource dataSource, String... locations) {
         ClassPathResource[] resources = new ClassPathResource[locations.length];
         for (int i = 0; i < locations.length; i++) {

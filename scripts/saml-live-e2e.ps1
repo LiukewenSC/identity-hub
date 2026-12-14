@@ -18,6 +18,8 @@ param(
     [string]$IdpAdminUser = "admin",
     [string]$IdpAdminPassword = "admin123",
     [string]$IdentityHubDatabase = "identity_hub",
+    [string]$MySqlHost = "127.0.0.1",
+    [int]$MySqlPort = 3307,
     [string]$MySqlExe = "mysql",
     [string]$MySqlUser = $env:IDENTITY_HUB_DB_USERNAME,
     [string]$MySqlPassword = $env:IDENTITY_HUB_DB_PASSWORD,
@@ -88,13 +90,20 @@ function Update-IdentityHubSamlInstance {
     $sql = "UPDATE authentication_plugin_instance SET " +
         "auth_plugin_attributes = '$escaped', update_time = UNIX_TIMESTAMP() * 1000 " +
         "WHERE authentication_plugin_instance_id = 'saml';"
-    $mysqlArgs = @("--default-character-set=utf8mb4", "-u$MySqlUser", $IdentityHubDatabase, "-e", $sql)
-    if (-not [string]::IsNullOrEmpty($MySqlPassword)) {
-        $mysqlArgs = @("--default-character-set=utf8mb4", "-u$MySqlUser", "-p$MySqlPassword", $IdentityHubDatabase, "-e", $sql)
-    }
-    & $MySqlExe @mysqlArgs
-    if ($LASTEXITCODE -ne 0) {
-        throw "mysql failed to update the identity-hub SAML instance."
+    # 不能把含双引号的 JSON 直接作为 mysql -e 参数：Windows 原生参数解析会吞掉引号。
+    $sqlFile = [System.IO.Path]::GetTempFileName()
+    try {
+        [System.IO.File]::WriteAllText($sqlFile, $sql, [System.Text.UTF8Encoding]::new($false))
+        $mysqlArgs = @("--default-character-set=utf8mb4", "--host=$MySqlHost", "--port=$MySqlPort", "-u$MySqlUser", $IdentityHubDatabase)
+        if (-not [string]::IsNullOrEmpty($MySqlPassword)) {
+            $mysqlArgs = @("--default-character-set=utf8mb4", "--host=$MySqlHost", "--port=$MySqlPort", "-u$MySqlUser", "-p$MySqlPassword", $IdentityHubDatabase)
+        }
+        $process = Start-Process -FilePath $MySqlExe -ArgumentList $mysqlArgs -RedirectStandardInput $sqlFile -NoNewWindow -Wait -PassThru
+        if ($process.ExitCode -ne 0) {
+            throw "mysql failed to update the identity-hub SAML instance."
+        }
+    } finally {
+        Remove-Item -LiteralPath $sqlFile -ErrorAction SilentlyContinue
     }
 }
 
@@ -138,9 +147,16 @@ Invoke-RestMethod -Uri "$IdentityHubBaseUrl/api/open/v2.0/public/portal/user/ind
 $csrf = Get-CookieValue $hubSession $IdentityHubBaseUrl "idaas_csrf_token"
 if (-not $csrf) { throw "identity-hub did not issue a CSRF cookie." }
 
-$init = Invoke-JsonPost "$IdentityHubBaseUrl/api/open/v2.0/public/login/init_login_state" @{} $hubSession
-$loginStateId = $init.data.loginStateId
-if (-not $loginStateId) { throw "init_login_state did not return a loginStateId." }
+# 登录必须从应用授权进入：用 portal 应用创建登录态，再选 SAML 认证源。
+$redirectUri = [uri]::EscapeDataString("/frontend/portal/#/oidc/callback")
+$nonce = [guid]::NewGuid().ToString("N")
+$authorizeUrl = "$IdentityHubBaseUrl/application/oidc/authorize?client_id=identity-hub-portal" +
+    "&redirect_uri=$redirectUri&response_type=code&state=e2e&scope=openid&nonce=$nonce"
+$authorize = Invoke-WebRequest -Uri $authorizeUrl -WebSession $hubSession -UseBasicParsing -MaximumRedirection 5
+$fragment = $authorize.BaseResponse.ResponseUri.Fragment
+$fragmentQuery = if ($fragment.Contains("?")) { $fragment.Substring($fragment.IndexOf("?") + 1) } else { "" }
+$loginStateId = [System.Web.HttpUtility]::ParseQueryString($fragmentQuery)["loginStateId"]
+if (-not $loginStateId) { throw "application authorize did not return a loginStateId." }
 
 $listUri = "$IdentityHubBaseUrl/api/open/v2.0/public/login/list_first_authns?loginStateId=$([uri]::EscapeDataString($loginStateId))"
 $list = Invoke-RestMethod -Uri $listUri -WebSession $hubSession

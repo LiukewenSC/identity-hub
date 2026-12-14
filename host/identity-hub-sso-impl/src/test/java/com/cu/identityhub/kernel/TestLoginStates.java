@@ -60,7 +60,7 @@ public final class TestLoginStates {
                           (id, application_plugin_instance_id, application_plugin_id,
                            application_plugin_instance_key, name, enabled,
                            application_plugin_attributes, create_time, update_time)
-                        VALUES (10003, :instanceId, 'oauth2', 'demo_app', 'Demo SP Application', 1,
+                        VALUES (99001, :instanceId, 'oauth2', 'demo_app', 'Demo SP Application', 1,
                                 :attributes, 1700000000000, 1700000000000)
                         """)
                 .param("instanceId", FIXTURE_APPLICATION_ID)
@@ -70,7 +70,7 @@ public final class TestLoginStates {
         jdbcClient.sql("""
                         INSERT IGNORE INTO application_access_grant
                           (id, application_plugin_instance_id, subject, create_time, update_time)
-                        VALUES (10013, :instanceId, 'USER:E0001', 1700000000000, 1700000000000)
+                        VALUES (99002, :instanceId, 'USER:E0001', 1700000000000, 1700000000000)
                         """)
                 .param("instanceId", FIXTURE_APPLICATION_ID)
                 .update();

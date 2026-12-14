@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 class DefaultSamlSourceSeedTest {
 
-    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.createWithSampleData();
 
     @org.junit.jupiter.api.BeforeAll
     static void insertFixtureApplication() {
@@ -44,7 +44,6 @@ class DefaultSamlSourceSeedTest {
         registry.add("spring.datasource.password", SCHEMA::password);
         registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
-        registry.add("spring.sql.init.mode", () -> "always");
     }
 
     @AfterAll

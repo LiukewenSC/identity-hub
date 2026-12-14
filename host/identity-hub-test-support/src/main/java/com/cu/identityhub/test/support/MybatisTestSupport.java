@@ -38,7 +38,21 @@ public final class MybatisTestSupport {
      * @throws IllegalStateException 创建 MyBatis 上下文失败时抛出
      */
     public static Context mysql(Class<?>... mapperTypes) {
-        MySqlTestSchema schema = MySqlTestSchema.create();
+        return mysql(MySqlTestSchema.create(), mapperTypes);
+    }
+
+    /**
+     * 创建基于独立 MySQL schema 的 MyBatis 上下文，并加载基础与 sample 种子。
+     *
+     * @param mapperTypes 需要注册的 Mapper 接口
+     * @return 测试上下文
+     * @throws IllegalStateException 创建 MyBatis 上下文失败时抛出
+     */
+    public static Context mysqlWithSampleData(Class<?>... mapperTypes) {
+        return mysql(MySqlTestSchema.createWithSampleData(), mapperTypes);
+    }
+
+    private static Context mysql(MySqlTestSchema schema, Class<?>... mapperTypes) {
         DataSource dataSource = schema.dataSource();
         JdbcClient jdbcClient = JdbcClient.create(dataSource);
 

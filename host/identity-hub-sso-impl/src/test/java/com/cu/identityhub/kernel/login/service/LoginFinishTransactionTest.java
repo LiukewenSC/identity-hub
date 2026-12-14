@@ -64,7 +64,6 @@ class LoginFinishTransactionTest {
         registry.add("spring.datasource.password", SCHEMA::password);
         registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
-        registry.add("spring.sql.init.mode", () -> "always");
     }
 
     @AfterAll
@@ -293,7 +292,7 @@ class LoginFinishTransactionTest {
                     context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
                     BeginAuthResult begin = loginService.beginFirstAuth(context, "password", null);
                     TestAuthTraces.markAuthenticated(authTraceStore, begin.getTraceId(),
-                            "admin", 30001L, "Administrator", null);
+                            "admin", 10001L, "Administrator", null);
 
                     MockHttpServletResponse finishResponse = new MockHttpServletResponse();
                     loginService.finishFirstAuth(context, begin.getTraceId(),
@@ -324,7 +323,7 @@ class LoginFinishTransactionTest {
         context = TestLoginStates.context(loginStateStore, init.getLoginStateId());
         BeginAuthResult begin = loginService.beginFirstAuth(context, "password", null);
         TestAuthTraces.markAuthenticated(
-                authTraceStore, begin.getTraceId(), "admin", 30001L, "Administrator", null);
+                authTraceStore, begin.getTraceId(), "admin", 10001L, "Administrator", null);
         return new PreparedFlow(context, begin.getTraceId());
     }
 

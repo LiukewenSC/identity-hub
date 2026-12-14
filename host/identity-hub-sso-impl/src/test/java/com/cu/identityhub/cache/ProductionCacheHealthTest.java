@@ -58,7 +58,6 @@ class ProductionCacheHealthTest {
                         "--spring.datasource.url=" + SCHEMA.jdbcUrl(),
                         "--spring.datasource.username=" + SCHEMA.username(),
                         "--spring.datasource.password=" + SCHEMA.password(),
-                        "--spring.sql.init.mode=always",
                         "--spring.datasource.hikari.maximum-pool-size=1",
                         "--identity-hub.cache.key-prefix=" + keyPrefix,
                         "--spring.data.redis.host=localhost",

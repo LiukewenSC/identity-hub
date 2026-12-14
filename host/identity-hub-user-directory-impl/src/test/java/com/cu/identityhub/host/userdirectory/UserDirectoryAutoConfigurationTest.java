@@ -30,7 +30,7 @@ class UserDirectoryAutoConfigurationTest {
 
     @Test
     void createsBeansAndReadsCentralSeedData() {
-        try (MySqlTestSchema schema = MySqlTestSchema.create()) {
+        try (MySqlTestSchema schema = MySqlTestSchema.createWithSampleData()) {
             DataSource dataSource = schema.dataSource();
 
             new ApplicationContextRunner()

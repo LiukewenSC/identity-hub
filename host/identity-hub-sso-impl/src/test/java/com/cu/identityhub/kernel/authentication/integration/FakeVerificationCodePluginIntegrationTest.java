@@ -70,7 +70,6 @@ class FakeVerificationCodePluginIntegrationTest {
         registry.add("spring.datasource.password", SCHEMA::password);
         registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
-        registry.add("spring.sql.init.mode", () -> "always");
     }
 
     @AfterAll
@@ -189,7 +188,7 @@ class FakeVerificationCodePluginIntegrationTest {
         @Override
         public AuthResult verifyCode(VerifyVerificationCodeRequest request, AuthTraceView trace) {
             if ("123456".equals(request.code())) {
-                return AuthResult.success("admin", 30001L, "E0001", "Administrator");
+                return AuthResult.success("admin", 10001L, "E0001", "Administrator");
             }
             throw AuthenticationException.failed(AuthenticationPluginErrors.VERIFICATION_CODE_INVALID);
         }

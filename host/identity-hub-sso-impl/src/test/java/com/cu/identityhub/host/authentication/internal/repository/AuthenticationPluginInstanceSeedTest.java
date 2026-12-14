@@ -1,6 +1,5 @@
 package com.cu.identityhub.host.authentication.internal.repository;
 
-import com.cu.identityhub.plugin.authentication.emailcode.EmailCodePluginConfig;
 import com.cu.identityhub.plugin.authentication.saml.SamlPluginConfig;
 import com.cu.identityhub.plugin.authentication.smscode.SmsCodePluginConfig;
 import com.cu.identityhub.test.support.MySqlTestSchema;
@@ -20,11 +19,11 @@ class AuthenticationPluginInstanceSeedTest {
 
     @Test
     void doesNotResurrectDeletedSeedInstance() {
-        try (MySqlTestSchema schema = MySqlTestSchema.create()) {
+        try (MySqlTestSchema schema = MySqlTestSchema.createWithSampleData()) {
             DataSource dataSource = schema.dataSource();
             JdbcClient jdbcClient = JdbcClient.create(dataSource);
 
-            runScripts(dataSource, "relation/sql/schema.sql", "relation/sql/data.sql");
+            runScripts(dataSource, "relation/sql/data.sql", "relation/sql/sample-data.sql");
 
             assertThat(countByInstanceId(jdbcClient, "password")).isEqualTo(1);
             assertThat(countByInstanceId(jdbcClient, "oidc")).isEqualTo(1);
@@ -32,7 +31,7 @@ class AuthenticationPluginInstanceSeedTest {
             assertThat(countByInstanceId(jdbcClient, "saml")).isEqualTo(1);
             assertThat(countByInstanceId(jdbcClient, "sms-code")).isEqualTo(1);
             assertThat(countSeedMarker(jdbcClient, "auth-instances-v1")).isEqualTo(1);
-            assertThat(countSeedMarker(jdbcClient, "auth-instances-sms-v1")).isEqualTo(1);
+            assertThat(countSeedMarker(jdbcClient, "auth-instances-sample-v1")).isEqualTo(1);
 
             String samlAttributes = jdbcClient.sql("""
                             SELECT auth_plugin_attributes FROM authentication_plugin_instance
@@ -52,12 +51,14 @@ class AuthenticationPluginInstanceSeedTest {
                             WHERE authentication_plugin_instance_id = 'email-code'
                             """)
                     .query(String.class).single();
-            EmailCodePluginConfig emailConfig = EmailCodePluginConfig.fromJson(emailAttributes);
-            assertThat(emailConfig.getDeliveryMode()).isEqualTo(EmailCodePluginConfig.DeliveryMode.OWN);
-            assertThat(emailConfig.getSmtpHost()).isEqualTo("smtp.qq.com");
-            assertThat(emailConfig.getSmtpPort()).isEqualTo(465);
-            assertThat(emailConfig.getFromAddress()).isEqualTo("kewen@example.com");
-            assertThat(emailConfig.getSmtpPassword()).isNotBlank();
+            assertThat(emailAttributes).contains("\"deliveryMode\":\"own\"");
+            assertThat(jdbcClient.sql("""
+                            SELECT enabled FROM authentication_plugin_instance
+                            WHERE authentication_plugin_instance_id = 'email-code'
+                            """)
+                    .query(Integer.class).single())
+                    .as("sample email is disabled until sample/config.properties enables it")
+                    .isZero();
 
             String smsAttributes = jdbcClient.sql("""
                             SELECT auth_plugin_attributes FROM authentication_plugin_instance
@@ -73,7 +74,7 @@ class AuthenticationPluginInstanceSeedTest {
 
             jdbcClient.sql("DELETE FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'password'")
                     .update();
-            runScripts(dataSource, "relation/sql/data.sql");
+            runScripts(dataSource, "relation/sql/data.sql", "relation/sql/sample-data.sql");
 
             assertThat(countByInstanceId(jdbcClient, "password")).isZero();
             assertThat(countByInstanceId(jdbcClient, "oidc")).isEqualTo(1);
@@ -82,7 +83,7 @@ class AuthenticationPluginInstanceSeedTest {
 
             jdbcClient.sql("DELETE FROM authentication_plugin_instance WHERE authentication_plugin_instance_id = 'sms-code'")
                     .update();
-            runScripts(dataSource, "relation/sql/data.sql");
+            runScripts(dataSource, "relation/sql/data.sql", "relation/sql/sample-data.sql");
 
             assertThat(countByInstanceId(jdbcClient, "sms-code")).isZero();
         }

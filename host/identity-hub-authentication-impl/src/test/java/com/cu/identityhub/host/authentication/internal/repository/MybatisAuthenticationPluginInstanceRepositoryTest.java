@@ -4,10 +4,6 @@ import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanc
 import com.cu.identityhub.test.support.MybatisTestSupport;
 import com.cu.identityhub.host.authentication.internal.repository.mybatis.mapper.AuthenticationPluginInstanceMapper;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,9 +14,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 2026-12-05
  */
 class MybatisAuthenticationPluginInstanceRepositoryTest {
-
-    @TempDir
-    Path tempDir;
 
     @Test
     void readsAuthenticationPluginInstances() {
@@ -36,7 +29,7 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
         assertThat(oidc.getAuthPluginAttributes()).contains("instance-a-client");
         assertThat(oidc.getUserFieldMapping()).isEqualTo("username");
         assertThat(repository.findAll()).extracting(AuthenticationPluginInstanceBo::getAuthenticationPluginInstanceId)
-                .containsExactly("password", "oidc", "email-code", "saml", "sms-code");
+                .containsExactly("password", "oidc", "saml", "sms-code");
     }
 
     @Test
@@ -56,7 +49,7 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
         repository.updateEnabled("password", false);
 
         assertThat(repository.findAll()).extracting(AuthenticationPluginInstanceBo::getAuthenticationPluginInstanceId)
-                .containsExactly("oidc", "email-code", "saml", "sms-code");
+                .containsExactly("oidc", "saml", "sms-code");
         assertThat(repository.findAllIncludingDisabled())
                 .extracting(AuthenticationPluginInstanceBo::getAuthenticationPluginInstanceId)
                 .containsExactly("password", "oidc", "email-code", "saml", "sms-code");
@@ -112,19 +105,14 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
     }
 
     private MybatisAuthenticationPluginInstanceRepository repository() {
-        try {
-            Path database = Files.createTempFile(tempDir, "authentication-plugin-instance", ".db");
-            MybatisTestSupport.Context context = MybatisTestSupport.mysql(
-                    AuthenticationPluginInstanceMapper.class);
-            context.jdbcClient().sql("""
-                            UPDATE authentication_plugin_instance
-                            SET auth_plugin_attributes = '{"clientId":"instance-a-client"}'
-                            WHERE authentication_plugin_instance_id = 'oidc'
-                            """).update();
-            return new MybatisAuthenticationPluginInstanceRepository(
-                    context.mapper(AuthenticationPluginInstanceMapper.class));
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
+        MybatisTestSupport.Context context = MybatisTestSupport.mysqlWithSampleData(
+                AuthenticationPluginInstanceMapper.class);
+        context.jdbcClient().sql("""
+                        UPDATE authentication_plugin_instance
+                        SET auth_plugin_attributes = '{"clientId":"instance-a-client"}'
+                        WHERE authentication_plugin_instance_id = 'oidc'
+                        """).update();
+        return new MybatisAuthenticationPluginInstanceRepository(
+                context.mapper(AuthenticationPluginInstanceMapper.class));
     }
 }

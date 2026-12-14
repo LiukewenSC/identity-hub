@@ -84,7 +84,7 @@ class RedisMultiInstanceLoginTest {
             context = TestLoginStates.context(stateStoreA, init.getLoginStateId());
             BeginAuthResult begin = loginA.beginFirstAuth(context, "password", null);
             TestAuthTraces.markAuthenticated(traceStoreA, begin.getTraceId(),
-                    "admin", 30001L, "Administrator", null);
+                    "admin", 10001L, "Administrator", null);
 
             // 实例 B 从共享 Redis 读取同一登录态与轨迹，完成第一步认证并写入会话。
             LoginStateContext contextB = TestLoginStates.context(
@@ -121,7 +121,6 @@ class RedisMultiInstanceLoginTest {
                 .run("--spring.datasource.url=" + SCHEMA.jdbcUrl(),
                         "--spring.datasource.username=" + SCHEMA.username(),
                         "--spring.datasource.password=" + SCHEMA.password(),
-                        "--spring.sql.init.mode=always",
                         "--spring.datasource.hikari.maximum-pool-size=1",
                         "--identity-hub.cache.provider=redis",
                         "--identity-hub.cache.key-prefix=" + keyPrefix,

@@ -6,12 +6,6 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 10
-  sql:
-    init:
-      mode: always
-      encoding: UTF-8
-      schema-locations: classpath:relation/sql/schema.sql
-      data-locations: classpath:relation/sql/data.sql
 
 mybatis-plus:
   configuration:
@@ -56,6 +50,3 @@ login-demo:
   access-token-ttl-seconds: 3600
   # 协议回调完成后前端静态页面根地址。
   frontend-base-url: http://localhost:9001/frontend/login/
-  # 本地演示 OIDC 密钥：环境变量优先，其次读取已忽略的本地文件。
-  oidc-client-secret: ${LOGIN_DEMO_OIDC_CLIENT_SECRET:}
-  oidc-client-secret-file: data/oidc-client-secret.txt

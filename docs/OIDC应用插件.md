@@ -25,7 +25,7 @@ application_plugin_instance_key = identity-hub-oidc-demo
 application_plugin_attributes =
 {
   "clientSecret": "identity-hub-oidc-secret",
-  "redirectUris": ["http://localhost:8080/login/oauth2/code/identity-hub-oidc"],
+  "redirectUris": ["http://localhost:8081/login/oauth2/code/identity-hub-oidc"],
   "scopes": ["openid", "profile", "email"]
 }
 ```
@@ -49,14 +49,14 @@ application_plugin_attributes =
 3. 启动 `C:\Users\kewen\Projects\kewen-framework\sample\login-boot-sample`。其 `demo-oidc` 的 `issuer-uri` 应配置为 `http://localhost:9001`，回调地址应登记为：
 
    ```text
-   http://localhost:8080/login/oauth2/code/demo-oidc
+   http://localhost:8081/login/oauth2/code/demo-oidc
    ```
 
-4. 打开 `http://localhost:8080/login.html`，点击 OIDC 登录入口，使用 identity-hub 的 `admin / admin123` 完成登录。sample 会用 discovery 拉取端点、用 JWKS 验签 `id_token`、校验 `nonce`，再通过 userinfo 把 `preferred_username=admin` 映射到本地示例用户。
+4. 打开 `http://localhost:8081/login.html`，点击 OIDC 登录入口，使用 identity-hub 的 `admin / admin123` 完成登录。sample 会用 discovery 拉取端点、用 JWKS 验签 `id_token`、校验 `nonce`，再通过 userinfo 把 `preferred_username=admin` 映射到本地示例用户。
 5. 验证 sample 当前用户：
 
    ```bash
-   curl http://localhost:8080/api/me --cookie cookie.txt
+   curl http://localhost:8081/api/me --cookie cookie.txt
    ```
 
    返回 `username=admin` 即闭环成功。已登录用户再次从 sample 发起 OIDC 登录时，identity-hub 会复用登录会话并直接签发授权码，不再要求输入密码。
@@ -82,3 +82,4 @@ application_plugin_attributes =
 - 当前不实现 refresh token、RP-Initiated Logout、动态客户端注册与强制 PKCE。
 - 授权码、`nonce`、access token 保存在应用插件 scoped cache；授权码用 `getAndDelete` 一次性消费，不依赖数据库事务。
 - 敏感材料（授权码、令牌、`client_secret`、`nonce`、`state`）不得进入应用日志或错误响应。
+

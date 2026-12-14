@@ -5,7 +5,12 @@ import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -25,7 +30,9 @@ class DatabaseSchemaConventionTest {
             "CREATE TABLE IF NOT EXISTS\\s+(\\w+)\\s*\\((.*?)\\)\\s*ENGINE=",
             Pattern.DOTALL);
 
-    private static final Pattern SEED_ID_PATTERN = Pattern.compile("(?m)^SELECT\\s+(\\d+),");
+    private static final Pattern SEED_ID_PATTERN = Pattern.compile(
+            "INSERT IGNORE INTO\\s+(\\w+)\\s*\\([^)]*\\)\\s*SELECT\\s+(\\d+),",
+            Pattern.DOTALL);
 
     @Test
     void schemaUsesBigintPrimaryKeysAndAuditColumns() throws IOException {
@@ -92,23 +99,55 @@ class DatabaseSchemaConventionTest {
     }
 
     @Test
-    void seedIdsUseReservedRangeExceptRootDepartment() throws IOException {
-        String data = read("relation/sql/data.sql");
-        Matcher matcher = SEED_ID_PATTERN.matcher(data);
-        int seedCount = 0;
+    void seedIdsStartAt10001PerTableAndAppendSampleRows() throws IOException {
+        Map<String, List<Long>> base = seedIds("relation/sql/data.sql");
+        Map<String, List<Long>> sample = seedIds("relation/sql/sample-data.sql");
 
-        while (matcher.find()) {
-            long id = Long.parseLong(matcher.group(1));
-            seedCount++;
-            assertThat(id == 0L || (id >= 10_000L && id <= 99_999L))
-                    .as("seed id %s must be 0 or inside 10000-99999", id)
-                    .isTrue();
+        assertThat(base).containsKeys("application_plugin_instance", "authentication_plugin_instance",
+                "ud_user", "ud_user_credential", "ud_user_dept", "authz_permission_system",
+                "authz_role", "authz_user_role", "application_access_grant", "seed_state");
+        assertThat(sample).isNotEmpty();
+
+        Set<String> tables = new LinkedHashSet<>(base.keySet());
+        tables.addAll(sample.keySet());
+        for (String table : tables) {
+            List<Long> baseIds = base.getOrDefault(table, List.of());
+            List<Long> sampleIds = sample.getOrDefault(table, List.of());
+            List<Long> all = new ArrayList<>(baseIds);
+            all.addAll(sampleIds);
+
+            assertThat(all).as("table %s seed ids must be unique", table).doesNotHaveDuplicates();
+            assertThat(all).as("table %s seed ids must be 0 or inside 10000-99999", table)
+                    .allMatch(id -> id == 0L || (id >= 10_000L && id <= 99_999L));
+
+            List<Long> nonRoot = all.stream().filter(id -> id != 0L).toList();
+            assertThat(nonRoot).as("table %s must have seed rows", table).isNotEmpty();
+            assertThat(Collections.min(nonRoot)).as("table %s first non-root seed id", table)
+                    .isEqualTo(10_001L);
+
+            if (!baseIds.isEmpty() && !sampleIds.isEmpty()) {
+                assertThat(Collections.max(baseIds)).as("table %s sample ids must append after base", table)
+                        .isLessThan(Collections.min(sampleIds));
+            }
         }
 
-        assertThat(seedCount).as("seed script must contain fixed id inserts").isGreaterThan(10);
-        assertThat(data)
+        assertThat(base.get("ud_dept")).as("base only seeds root department").containsExactly(0L);
+        assertThat(base.get("ud_user")).as("base only seeds admin").containsExactly(10_001L);
+        assertThat(sample.values().stream().mapToInt(List::size).sum())
+                .as("sample script must contain demo inserts").isGreaterThan(10);
+        assertThat(read("relation/sql/data.sql"))
                 .as("root department must use id=0 and parent_id=NULL")
                 .containsPattern("(?s)SELECT 0, 'ROOT'.*?NULL");
+    }
+
+    private Map<String, List<Long>> seedIds(String location) throws IOException {
+        Matcher matcher = SEED_ID_PATTERN.matcher(read(location));
+        Map<String, List<Long>> ids = new LinkedHashMap<>();
+        while (matcher.find()) {
+            ids.computeIfAbsent(matcher.group(1), key -> new ArrayList<>())
+                    .add(Long.parseLong(matcher.group(2)));
+        }
+        return ids;
     }
 
     private String read(String location) throws IOException {

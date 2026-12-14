@@ -49,7 +49,7 @@ import static org.mockito.Mockito.when;
 @SpringBootTest
 class OidcAuthenticationPluginInstanceTest {
 
-    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.createWithSampleData();
 
     @org.junit.jupiter.api.BeforeAll
     static void insertFixtureApplication() {
@@ -64,7 +64,6 @@ class OidcAuthenticationPluginInstanceTest {
         registry.add("spring.datasource.password", SCHEMA::password);
         registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
-        registry.add("spring.sql.init.mode", () -> "always");
     }
 
     @AfterAll
@@ -148,9 +147,9 @@ class OidcAuthenticationPluginInstanceTest {
 
         assertThat(resultA.principal().username()).isEqualTo("admin");
         assertThat(resultB.principal().username()).isEqualTo("user1");
-        assertThat(resultA.principal().userId()).isEqualTo(30001L);
+        assertThat(resultA.principal().userId()).isEqualTo(10001L);
         assertThat(resultA.principal().employeeNo()).isEqualTo("E0001");
-        assertThat(resultB.principal().userId()).isEqualTo(30002L);
+        assertThat(resultB.principal().userId()).isEqualTo(10002L);
         assertThat(resultB.principal().employeeNo()).isEqualTo("E0002");
 
         verify(tokenClient).exchangeCode(org.mockito.ArgumentMatchers.argThat(

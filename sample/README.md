@@ -1,0 +1,166 @@
+# identity-hub sample 环境
+
+可选的本地演示环境，用于验证两类能力：
+
+- **identity-hub 作为 SP**：使用 OIDC / SAML 认证源对接 `kw-idp-simple`。
+- **identity-hub 作为 IdP**：使用 OIDC / OAuth2 / SAML 应用实例对接 `login-boot-sample`。
+
+启动顺序固定为 **IdP → Hub → SP**。SP 的 OIDC discovery 和 SAML metadata 在启动期拉取，所以 Hub 必须先就绪。
+
+## 目录
+
+```
+sample/
+  config.properties               数据库/客户端/端口/jar/邮箱配置
+  idpdemo/
+    kw-idp-simple-1.0.0.jar       MySQL 版 IdP
+    application.yml               外部配置：3307 + sample profile + 禁用启动 SQL
+    init.sql                      IdP schema + admin + 两个应用 + SAML 证书
+  spdemo/
+    login-boot-sample-0.2.1.jar   Spring Security SP
+    application.yml               只保留指向 Hub 的三个 registration
+  SHA256SUMS                      jar 校验和
+```
+
+Hub 自身的 jar 默认取 `apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar`。
+
+## 端口与账号
+
+| 组件 | 地址 | 账号 |
+|---|---|---|
+| IdP | http://localhost:9010/ | `admin / admin123` |
+| Hub 管理端 | http://localhost:9001/frontend/admin/ | `admin / admin123` |
+| Hub 用户门户 | http://localhost:9001/frontend/portal/ | `admin / admin123`、`user1 / password1`、`kewen / kewen123` |
+| SP | http://localhost:8081/ | 从登录页选择 Hub 入口 |
+
+SP 默认使用 `8081`，避免与本机常见的 `8080` 服务冲突。如要改端口，需要同时改 `sample/spdemo/application.yml` 与 `relation/sql/sample-data.sql` 中的回调地址。
+
+## 快速开始（Git Bash 为主）
+
+先按需修改 `sample/config.properties`（数据库、MySQL 客户端、端口、jar 路径、邮箱配置都在这里，脚本只读这一份配置）：
+
+```properties
+db.host=127.0.0.1
+db.port=3307
+db.user=root
+db.password=root
+db.name=identity_hub
+db.idp-name=kw_idp_simple
+mysql.exe=C:/Java/DB/mysql/bin/mysql.exe
+sp.port=8081
+```
+
+```bash
+# 可选：先用独立库试，不碰已有 identity_hub
+./scripts/db-init.sh --include-sample --reset --yes \
+  --db-name identity_hub_sample_test \
+  --idp-db-name kw_idp_simple_test
+
+# 启动 IdP -> Hub -> SP（前台，Ctrl+C 停止）
+./scripts/sample-run.sh --reset --yes
+
+# 或启动后立即返回（后台运行，用 sample-stop.sh 停止）
+./scripts/sample-run.sh --reset --yes --detach
+```
+
+`sample-run.sh` 会先执行 `db-init.sh --include-sample`，再启动三个进程。前台模式下 Ctrl+C 会停止本次启动的进程；`--detach` 模式下使用 `sample-stop.sh`。
+
+只初始化数据库、不启动应用：
+
+```bash
+./scripts/db-init.sh --include-sample --reset --yes
+```
+
+只初始化基础种子（不写演示数据）：
+
+```bash
+./scripts/db-init.sh --reset --yes
+```
+
+## 配置
+
+脚本只读取 `sample/config.properties`；命令行参数只用于临时覆盖（优先级：`config.properties` < 命令行参数）。
+
+| 配置项 | 说明 |
+|---|---|
+| `db.host` / `db.port` | MySQL 地址，默认 `127.0.0.1:3307` |
+| `db.user` / `db.password` | MySQL 账号，默认 `root/root` |
+| `db.name` / `db.idp-name` | Hub 与 IdP 数据库名 |
+| `mysql.exe` | `mysql` 客户端路径；不在 PATH 时必填 |
+| `java.bin` | JDK 21 的 `java` 路径 |
+| `idp.port` / `hub.port` / `sp.port` | 三端端口；改动后需同步 sample SQL/yml 中的回调地址 |
+| `hub.jar` / `idp.jar` / `sp.jar` | jar 路径，支持相对仓库根或绝对路径 |
+| `health.timeout` | 启动健康检查超时（秒） |
+| `sample.email.enabled` | 是否启用邮箱验证码；默认 `false` |
+| `sample.email.smtp-host` / `smtp-port` / `smtp-ssl` / `smtp-starttls` | SMTP 连接参数 |
+| `sample.email.smtp-username` / `smtp-password` | SMTP 账号；密码属于敏感信息 |
+| `sample.email.from-address` / `from-name` / `subject` | 发件人与主题 |
+
+## 邮箱验证码（可选）
+
+`email-code` 认证源默认关闭，登录页不会出现 `Email Code Login`。需要时：
+
+1. 在 `sample/config.properties` 填 `sample.email.smtp-*` 与 `sample.email.from-address`；
+2. 把 `sample.email.enabled` 改为 `true`；
+3. 重新执行 `./scripts/db-init.sh --include-sample`（不需要 `--reset`，脚本会更新 `email-code` 实例并启用）。
+
+SMTP 密码是敏感信息，提交前确认不要把它带入版本库。未启用时 `Email Code Login` 不出现；启用但 SMTP 配置不完整时，`db-init.sh` 会直接报错。
+
+## Windows cmd（次选）
+
+```cmd
+scripts\db-init.cmd --include-sample --reset --yes
+scripts\sample-run.cmd --reset --yes
+scripts\sample-stop.cmd
+```
+
+`.cmd` 只负责定位 Git Bash 并转发参数；实际逻辑仍在 `.sh` 中。Git Bash 不在默认位置时设置 `GIT_BASH`。
+
+## 停止
+
+```bash
+./scripts/sample-stop.sh
+```
+
+脚本只按 `sample/run/*.pid` 停止本次启动的进程，并校验命令行包含目标 jar，不做端口扫描。日志在 `sample/logs/`。
+
+## 数据库
+
+- 默认 `127.0.0.1:3307`，`root/root`；**3306 是其他任务的实例，脚本不连接 3306**。
+- 基础种子：根部门、`admin`（`10001`）、内置权限系统、管理端/用户端应用、管理端准入、`password` 认证源。
+- sample 种子：`user1`、`kewen`、三个部门、OIDC/短信/SAML 认证源（默认启用）、禁用状态的邮箱认证源、三个演示应用与准入。
+- IdP 库 `kw_idp_simple` 由 `sample/idpdemo/init.sql` 初始化：只有 `admin`、`login-plugins-demo`、`identity-hub-sp` 与一张固定证书；不包含历史测试应用。
+- 旧库（`admin id=30001`）不会原地迁移；没有 `--reset` 时脚本直接拒绝。
+
+`--reset` 会删除 `identity_hub` 与 `kw_idp_simple`。建议先用 `--db-name identity_hub_sample_test --idp-db-name kw_idp_simple_test` 验证。
+
+## 验证矩阵
+
+1. **Hub 作为 SP / OIDC**：Hub 登录页选择 `OIDC Login` → IdP 登录 → 回到 Hub。
+2. **Hub 作为 SP / SAML**：Hub 登录页选择 `SAML Login` → IdP 登录 → 回到 Hub。
+3. **Hub 作为 IdP / OIDC**：SP 首页选择 `Identity Hub（OIDC 测试）` → Hub 登录 → SP `/api/me` 返回 `admin`。
+4. **Hub 作为 IdP / OAuth2**：SP 首页选择 `Identity Hub（OAuth2 测试）` → Hub 登录 → SP 会话建立。
+5. **Hub 作为 IdP / SAML**：SP 首页选择 `Identity Hub（SAML 测试）` → Hub 登录 → SP 通过签名/Audience/Destination/InResponseTo 校验。
+6. **短信**：`SMS Code Login` 默认启用，mock 验证码写入 `data/sms-outbox/`。
+7. **邮箱**：`Email Code Login` 默认禁用；在 `sample/config.properties` 填 SMTP 并把 `sample.email.enabled` 设为 `true` 后重新执行 `db-init.sh --include-sample`，登录页才会出现。
+
+## jar 来源与构建
+
+| jar | 源工程 | 版本/提交 | 构建 |
+|---|---|---|---|
+| `kw-idp-simple-1.0.0.jar` | `C:\Users\kewen\Projects\kw-idp-simple` | `0f81dc8`（MySQL 支持） | `mvn -q -DskipTests package` |
+| `login-boot-sample-0.2.1.jar` | `C:\Users\kewen\Projects\kewen-framework\sample\login-boot-sample` | `07151fe` | `mvn -q -DskipTests package` |
+
+校验：
+
+```bash
+cd sample
+sha256sum -c SHA256SUMS
+```
+
+## 安全说明
+
+- 本目录中的账号、OIDC 客户端密钥、SAML 私钥与证书**仅用于本地演示**，不得用于生产。
+- `sample/config.properties` 中的 SMTP 密码由用户自行填写；提交前确认不要带入版本库。
+- `sample/idpdemo/init.sql` 包含演示用 SAML 私钥；生产 IdP 必须使用自己的初始化与密钥管理流程。
+- 应用启动不再执行任何建表或种子 SQL；数据库只由 `scripts/db-init.sh` 写入。

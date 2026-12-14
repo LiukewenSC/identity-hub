@@ -42,7 +42,7 @@ SAML 应用实例的 `application_plugin_instance_key` 就是 SP entityID。`app
 
 ```json
 {
-  "acsUrl": "http://localhost:8080/login/saml2/sso/identity-hub-saml",
+  "acsUrl": "http://localhost:8081/login/saml2/sso/identity-hub-saml",
   "nameIdFormat": "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
   "nameIdAttribute": "username"
 }
@@ -132,3 +132,4 @@ powershell -ExecutionPolicy Bypass -File scripts/saml-application-live-e2e.ps1
 - 不支持 Single Logout、断言加密、Artifact/SOAP 绑定。
 - 不提供应用门户；IdP 发起使用直接 URL。
 - 示例 SP 的接入方式见 `login-boot-sample` 的 README。
+

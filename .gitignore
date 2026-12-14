@@ -11,6 +11,15 @@ logs
 *.ear
 *.iml
 
+# Sample 环境：jar 入库，本地运行产物忽略
+!sample/idpdemo/*.jar
+!sample/spdemo/*.jar
+sample/run/
+sample/logs/
+sample/*/data/
+sample/*/logs/
+sample/**/target/
+
 target/
 target.bak/
 target.back/
@@ -37,7 +46,6 @@ test-report.md
 data/*.db
 data/*.db-wal
 data/*.db-shm
-data/oidc-client-secret.txt
 data/sms-outbox/
 data/notification-sms-outbox/
 

@@ -1,0 +1,91 @@
+# identity-hub sample SP 配置：login-boot-sample 只接入 identity-hub 的三个演示应用。
+# H2 内存库，不需要 init.sql；启动时会拉取 Hub discovery 与 SAML metadata。
+server:
+  port: 8081
+
+spring:
+  application:
+    name: login-sample
+  profiles:
+    active: h2
+  session:
+    timeout: 2D
+
+cu:
+  auth:
+    permit-url: /
+
+  security:
+    current-user-url: /currentUser
+    session:
+      maximum-sessions: 10
+      max-sessions-prevents-login: false
+    remember-me:
+      enabled: true
+      remember-parameter: remember-me
+      validity-seconds: 2592000
+    login:
+      sso:
+        result-url: /login.html
+      password:
+        login-url: /login
+        username-parameter: username
+        password-parameter: password
+      oauth2:
+        sso-authorization-uri: /oauth2/authorization
+        login-processing-url: /login/oauth2/code/*
+        clients:
+          - registration-id: identity-hub-oauth2
+            protocol-type: oauth2
+            client-id: identity-hub-oauth2-demo
+            client-secret: identity-hub-oauth2-secret
+            client-authentication-method: client_secret_basic
+            redirect-uri-template: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scopes:
+              - read
+            authorization-uri: http://localhost:9001/oauth/authorize
+            token-uri: http://localhost:9001/oauth/token
+            user-info-uri: http://localhost:9001/oidc/userinfo
+            user-name-attribute-name: preferred_username
+            client-name: Identity Hub（OAuth2 测试）
+          - registration-id: identity-hub-oidc
+            protocol-type: oidc
+            issuer-uri: http://localhost:9001
+            client-id: identity-hub-oidc-demo
+            client-secret: identity-hub-oidc-secret
+            client-authentication-method: client_secret_basic
+            redirect-uri-template: "{baseUrl}/login/oauth2/code/{registrationId}"
+            scopes:
+              - openid
+              - profile
+              - email
+            client-name: Identity Hub（OIDC 测试）
+            user-name-attribute-name: preferred_username
+      saml:
+        login-processing-url: /login/saml2/sso/{registrationId}
+        logout-request-url: /logout/saml2/slo
+        logout-response-url: /logout/saml2/slo
+        registrations:
+          - registration-id: identity-hub-saml
+            sp-entity-id: identity-hub-saml-sp
+            display-name: Identity Hub（SAML 测试）
+            metadata-resource: "http://localhost:9001/application/saml/metadata"
+        sp-signing-keystore:
+          keystore-resource:
+          keystore-password: changeit
+          key-alias: sp-signing
+          key-password: changeit
+
+---
+spring:
+  config:
+    activate:
+      on-profile: h2
+  datasource:
+    url: jdbc:h2:mem:login-sample;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  session:
+    jdbc:
+      initialize-schema: embedded

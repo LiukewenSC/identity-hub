@@ -52,7 +52,7 @@ class SamlAuthenticationPluginIntegrationTest {
     private static final String ACS_URL =
             "http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback";
 
-    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.createWithSampleData();
 
     @org.junit.jupiter.api.BeforeAll
     static void insertFixtureApplication() {
@@ -67,7 +67,6 @@ class SamlAuthenticationPluginIntegrationTest {
         registry.add("spring.datasource.password", SCHEMA::password);
         registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
-        registry.add("spring.sql.init.mode", () -> "always");
     }
 
     @AfterAll
@@ -131,11 +130,11 @@ class SamlAuthenticationPluginIntegrationTest {
                 Map.of("saml_relay_state", relayState)).result();
 
         assertThat(result.principal().username()).isEqualTo("admin");
-        assertThat(result.principal().userId()).isEqualTo(30001L);
+        assertThat(result.principal().userId()).isEqualTo(10001L);
         assertThat(result.principal().employeeNo()).isEqualTo("E0001");
         AuthTrace trace = authTraceStore.findById(begin.getTraceId()).orElseThrow().value();
         assertThat(trace.isAuthSuccess()).isTrue();
-        assertThat(trace.getUserId()).isEqualTo(30001L);
+        assertThat(trace.getUserId()).isEqualTo(10001L);
 
         loginService.finishFirstAuth(context, begin.getTraceId(), request, response);
         var finished = TestLoginStates.state(loginStateStore, init.getLoginStateId());

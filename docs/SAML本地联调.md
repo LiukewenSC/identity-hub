@@ -47,7 +47,7 @@ curl "http://localhost:9010/saml/metadata?id=<applicationId>"
 
 ## 4. 配置 identity-hub 的 SAML 认证源实例
 
-`data.sql` 已经默认种入一个启用状态的 `saml` 实例，直接使用本地 `kw-idp-simple` 的 `identity-hub-sp` 应用（当前 application id=6）和它的公开签名证书。全新数据库或删除旧 `identity_hub 数据库` 后启动即可直接联调，不需要手工执行 SQL。
+`sample-data.sql` 在初始化脚本传入 `--include-sample` 时种入一个启用状态的 `saml` 实例，直接使用本地 `kw-idp-simple` 的 `identity-hub-sp` 应用（sample IdP 的 `init.sql` 中 application id=2）和它的公开签名证书。先执行 `./scripts/db-init.sh --include-sample` 或使用 `./scripts/sample-run.sh`，不需要手工执行 SQL。
 
 日常修改优先使用管理端：
 
@@ -91,8 +91,14 @@ npm run build
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/saml-live-e2e.ps1 `
-  -MySqlExe "mysql"
+  -MySqlExe "mysql" `
+  -MySqlPort 3307 `
+  -MySqlUser root `
+  -MySqlPassword root `
+  -IdentityHubDatabase identity_hub
 ```
+
+如果 `mysql` 不在 PATH，把 `-MySqlExe` 改成实际 `mysql.exe` 路径（`sample/config.properties` 的 `mysql.exe` 就是脚本使用的路径）。如果用独立测试库初始化（例如 `identity_hub_sample_test`），把 `-IdentityHubDatabase` 改成对应库名。脚本会从 IdP metadata 取证书并更新 Hub 的 `saml` 实例，再完成完整登录。
 
 脚本会：
 
@@ -123,7 +129,7 @@ IdP 重新生成证书后：
 
 1. 重新访问 `/saml/metadata?id=<applicationId>` 获取新证书。
 2. 优先在 identity-hub 管理端修改 `saml` 实例的 `idpCertificate` 并保存；也可以运行 `scripts/saml-live-e2e.ps1` 自动同步。
-3. 如果希望全新数据库仍带最新证书，同时更新 `relation/sql/data.sql` 中的默认证书。
+3. 如果希望全新数据库仍带最新证书，同时更新 `relation/sql/sample-data.sql` 与 `sample/idpdemo/init.sql` 中的证书。
 4. 重新发起认证。旧证书签名的断言会被拒绝。
 
 ## 8. 常见问题

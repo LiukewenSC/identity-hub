@@ -17,7 +17,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 固定 MySQL 实例上的测试 schema：每次创建独立数据库，执行中央
- * `relation/sql/schema.sql` 与 `data.sql`，测试结束后删除数据库。
+ * `relation/sql/schema.sql`、`data.sql` 与可选的 `sample-data.sql`，
+ * 测试结束后删除数据库。
  *
  * <p>连接信息来自环境变量：
  * `IDENTITY_HUB_TEST_MYSQL_URL`（到 MySQL 服务器、不含 schema）、
@@ -74,7 +75,16 @@ public final class MySqlTestSchema implements AutoCloseable {
      * @return 已初始化的测试 schema
      */
     public static MySqlTestSchema create() {
-        return create(true);
+        return create(true, false);
+    }
+
+    /**
+     * 创建独立测试 schema 并执行中央基础种子与 sample 种子。
+     *
+     * @return 已初始化基础与 sample 数据的测试 schema
+     */
+    public static MySqlTestSchema createWithSampleData() {
+        return create(true, true);
     }
 
     /**
@@ -83,12 +93,12 @@ public final class MySqlTestSchema implements AutoCloseable {
      * @return 已初始化表结构的测试 schema
      */
     public static MySqlTestSchema createSchemaOnly() {
-        MySqlTestSchema schema = create(false);
+        MySqlTestSchema schema = create(false, false);
         schema.seedRootDepartment();
         return schema;
     }
 
-    private static MySqlTestSchema create(boolean seedData) {
+    private static MySqlTestSchema create(boolean seedData, boolean sampleData) {
         String baseUrl = normalizeBaseUrl(requireEnvironment(URL_ENV));
         String username = requireEnvironment(USER_ENV);
         String password = System.getenv(PASSWORD_ENV);
@@ -108,7 +118,7 @@ public final class MySqlTestSchema implements AutoCloseable {
         dataSource.setPassword(password);
         MySqlTestSchema schema = new MySqlTestSchema(
                 baseUrl, schemaName, jdbcUrl(baseUrl, schemaName), username, password, dataSource);
-        schema.runScripts(seedData);
+        schema.runScripts(seedData, sampleData);
         return schema;
     }
 
@@ -150,13 +160,21 @@ public final class MySqlTestSchema implements AutoCloseable {
         }
     }
 
-    private void runScripts(boolean seedData) {
-        ResourceDatabasePopulator populator = seedData
-                ? new ResourceDatabasePopulator(
-                        new ClassPathResource("relation/sql/schema.sql"),
-                        new ClassPathResource("relation/sql/data.sql"))
-                : new ResourceDatabasePopulator(
-                        new ClassPathResource("relation/sql/schema.sql"));
+    private void runScripts(boolean seedData, boolean sampleData) {
+        ResourceDatabasePopulator populator;
+        if (sampleData) {
+            populator = new ResourceDatabasePopulator(
+                    new ClassPathResource("relation/sql/schema.sql"),
+                    new ClassPathResource("relation/sql/data.sql"),
+                    new ClassPathResource("relation/sql/sample-data.sql"));
+        } else if (seedData) {
+            populator = new ResourceDatabasePopulator(
+                    new ClassPathResource("relation/sql/schema.sql"),
+                    new ClassPathResource("relation/sql/data.sql"));
+        } else {
+            populator = new ResourceDatabasePopulator(
+                    new ClassPathResource("relation/sql/schema.sql"));
+        }
         populator.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
         populator.setContinueOnError(false);
         populator.execute(dataSource);

@@ -2,10 +2,14 @@ package com.cu.identityhub.starter;
 
 import com.cu.identityhub.admin.user.UserAdminController;
 import com.cu.identityhub.kernel.login.service.LoginService;
+import com.cu.identityhub.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +22,23 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest
 class IdentityHubStarterContextTest {
+
+    /** 独立测试 schema，避免依赖本机 identity_hub。 */
+    private static final MySqlTestSchema SCHEMA = MySqlTestSchema.create();
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", SCHEMA::jdbcUrl);
+        registry.add("spring.datasource.username", SCHEMA::username);
+        registry.add("spring.datasource.password", SCHEMA::password);
+        registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
+    }
+
+    @AfterAll
+    static void dropSchema() {
+        SCHEMA.close();
+    }
 
     /** Spring 应用上下文。 */
     @Autowired

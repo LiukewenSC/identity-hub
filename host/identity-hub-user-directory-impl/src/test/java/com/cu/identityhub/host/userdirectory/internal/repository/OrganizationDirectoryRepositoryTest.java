@@ -47,14 +47,14 @@ class OrganizationDirectoryRepositoryTest {
 
         context.jdbcClient().sql("""
                         INSERT INTO ud_user_dept (id, user_id, dept_id, is_primary, create_time, update_time)
-                        VALUES (82001, 30001, 81001, 0, 1, 1),
-                               (82002, 30001, 81003, 0, 1, 1),
-                               (82003, 30001, 81004, 0, 1, 1)
+                        VALUES (82001, 10001, 81001, 0, 1, 1),
+                               (82002, 10001, 81003, 0, 1, 1),
+                               (82003, 10001, 81004, 0, 1, 1)
                         """)
                 .update();
 
-        // 种子管理员 30001 直接挂在根部门；根部门是真实行且未归档，因此会出现在用户部门里。
-        assertThat(repository.listUserDepartments(30001))
+        // 种子管理员 10001 直接挂在根部门；根部门是真实行且未归档，因此会出现在用户部门里。
+        assertThat(repository.listUserDepartments(10001))
                 .extracting(DepartmentIdentity::deptCode)
                 .containsExactly("A", "C", "ROOT");
     }

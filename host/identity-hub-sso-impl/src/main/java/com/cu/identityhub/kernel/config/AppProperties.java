@@ -36,12 +36,6 @@ public class AppProperties {
     /** 前端静态资源根地址，用于协议回调后跳转。 */
     private String frontendBaseUrl = "http://localhost:9001/frontend/login/";
 
-    /** 本地演示 OIDC 客户端密钥，优先于本地密钥文件。 */
-    private String oidcClientSecret = "";
-
-    /** 本地演示 OIDC 客户端密钥文件。 */
-    private String oidcClientSecretFile = "data/oidc-client-secret.txt";
-
     public String getSpCodeSecret() {
         return spCodeSecret;
     }
@@ -96,22 +90,6 @@ public class AppProperties {
 
     public void setFrontendBaseUrl(String frontendBaseUrl) {
         this.frontendBaseUrl = frontendBaseUrl;
-    }
-
-    public String getOidcClientSecret() {
-        return oidcClientSecret;
-    }
-
-    public void setOidcClientSecret(String oidcClientSecret) {
-        this.oidcClientSecret = oidcClientSecret;
-    }
-
-    public String getOidcClientSecretFile() {
-        return oidcClientSecretFile;
-    }
-
-    public void setOidcClientSecretFile(String oidcClientSecretFile) {
-        this.oidcClientSecretFile = oidcClientSecretFile;
     }
 
 }

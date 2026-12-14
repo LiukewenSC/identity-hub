@@ -66,7 +66,6 @@ class FakeRedirectPluginIntegrationTest {
         registry.add("spring.datasource.password", SCHEMA::password);
         registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
-        registry.add("spring.sql.init.mode", () -> "always");
     }
 
     @AfterAll
@@ -123,11 +122,11 @@ class FakeRedirectPluginIntegrationTest {
                 .orElseThrow();
         fakePlugin.evaluateCallback(callbackRequest, traceView);
         TestAuthTraces.markAuthenticated(
-                authTraceStore, begin.getTraceId(), "admin", 30001L, "Administrator", null);
+                authTraceStore, begin.getTraceId(), "admin", 10001L, "Administrator", null);
 
         var trace = authTraceStore.findById(begin.getTraceId()).orElseThrow().value();
         assertThat(trace.isAuthSuccess()).isTrue();
-        assertThat(trace.getUserId()).isEqualTo(30001L);
+        assertThat(trace.getUserId()).isEqualTo(10001L);
 
         loginService.finishFirstAuth(context, begin.getTraceId(), request, response);
 
@@ -170,7 +169,7 @@ class FakeRedirectPluginIntegrationTest {
 
         @Override
         public AuthResult evaluateCallback(RedirectCallbackRequest request, AuthTraceView trace) {
-            return AuthResult.success("admin", 30001L, "E0001", "Administrator");
+            return AuthResult.success("admin", 10001L, "E0001", "Administrator");
         }
     }
 }

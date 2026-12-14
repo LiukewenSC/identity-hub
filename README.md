@@ -51,27 +51,35 @@ identity-hub (聚合父工程, packaging=pom)
 
 ```bash
 mvn -q -DskipTests package     # 构建全部模块，产出 apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
-mvn test                       # 全部模块测试
+mvn test                       # 全部模块测试（需先配置测试 MySQL，见下）
+```
+
+在**仓库根目录**运行。数据库只支持 MySQL 8；应用启动不再执行任何 SQL，首次启动前必须先运行初始化脚本：
+
+```bash
+export IDENTITY_HUB_DB_URL='jdbc:mysql://localhost:3307/identity_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false'
+export IDENTITY_HUB_DB_USERNAME=root
+export IDENTITY_HUB_DB_PASSWORD=root
+
+./scripts/db-init.sh                    # 基础种子
+./scripts/db-init.sh --include-sample   # 追加演示数据与 IdP sample
 java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
 ```
 
-在**仓库根目录**运行。数据库只支持 MySQL 8；首次启动前需创建数据库并配置连接：
+`relation/sql/schema.sql` 与 `relation/sql/data.sql` 是基础结构与基础种子，`relation/sql/sample-data.sql` 只在 `--include-sample` 时执行。初始化脚本的数据库、MySQL 客户端、端口与 jar 路径统一在 `sample/config.properties` 修改；命令行参数只作临时覆盖。每张表的种子主键各自从 `10001` 开始，根部门 `id=0` 例外；运行时主键使用雪花 `BIGINT`，不得使用 `10000-99999` 保留区段。旧库（例如 `admin id=30001`）不做原地迁移，使用 `--reset` 重建。`apps/identity-hub-starter/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl :identity-hub-starter spring-boot:run` 同样有效。
+
+完整 sample 环境（IdP + Hub + SP）见 `sample/README.md`：
 
 ```bash
-mysql -uroot -p -e "CREATE DATABASE identity_hub CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;"
-export IDENTITY_HUB_DB_URL='jdbc:mysql://localhost:3306/identity_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false'
-export IDENTITY_HUB_DB_USERNAME=root
-export IDENTITY_HUB_DB_PASSWORD=your-password
+./scripts/sample-run.sh --reset --yes
 ```
-
-初始化脚本统一放在 `relation/sql/schema.sql` 与 `relation/sql/data.sql`，由 Maven 打包到 `classpath:relation/sql` 后交给 `spring.sql.init` 执行。运行时主键使用雪花 `BIGINT`，种子 ID 使用 `10000-99999` 保留区段，根部门 `id=0`。`apps/identity-hub-starter/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl :identity-hub-starter spring-boot:run` 同样有效。
 
 测试连接固定 MySQL 实例，每个测试类自动创建独立 schema：
 
 ```bash
-export IDENTITY_HUB_TEST_MYSQL_URL='jdbc:mysql://localhost:3306'
+export IDENTITY_HUB_TEST_MYSQL_URL='jdbc:mysql://localhost:3307'
 export IDENTITY_HUB_TEST_MYSQL_USER=root
-export IDENTITY_HUB_TEST_MYSQL_PASSWORD=your-password
+export IDENTITY_HUB_TEST_MYSQL_PASSWORD=root
 mvn test
 ```
 
@@ -81,15 +89,13 @@ mvn test
 - 管理后台：`/frontend/admin/`
 - 统一登录页：`/frontend/login/`（必须从应用授权进入，不可直接打开登录）
 
-OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRET` → `data/oidc-client-secret.txt`。两者都不存在时，`DataInitializer` 打印告警并跳过注入。
-
 消息队列默认使用进程内实现：`identity-hub.mq.provider=inmemory`，消息不持久化、进程退出即丢、仅限单实例；生产使用 `rabbitmq`，至少一次投递、有界重试后进入死信队列。发送不参与调用方事务，审计类调用方必须自行捕获发送失败。主题规范、队列命名与运维说明见 `docs/消息队列.md`。
 
 ### 用户目录与旧库处理
 
-`ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 的表结构、索引和演示种子统一由 `relation/sql` 维护，`identity-hub-user-directory-impl` 只负责数据访问与业务校验。开发阶段表结构变化时直接删除并重建 MySQL 数据库，不提供自动迁移。
+`ud_user`、`ud_user_credential`、`ud_dept`、`ud_user_dept` 的表结构、基础种子与 sample 种子统一由 `relation/sql` 维护，`identity-hub-user-directory-impl` 只负责数据访问与业务校验。开发阶段表结构变化时直接删除并重建 MySQL 数据库，不提供自动迁移。
 
-演示账号的工号为 `E0001`（admin）、`E0002`（user1）、`E0003`（kewen）；OIDC `sub`、SAML NameID 和认证源映射均使用工号，不再使用 UUID。
+基础种子只包含 `admin`（`id=10001`，工号 `E0001`）；`--include-sample` 追加 `user1`（`id=10002`，`E0002`）与 `kewen`（`id=10003`，`E0003`）及演示部门。OIDC `sub`、SAML NameID 和认证源映射均使用工号，不再使用 UUID。
 
 ### 管理端导航与组织/人员工作台
 
@@ -173,7 +179,7 @@ npm run dev:admin    # 管理页开发服务器，默认 5174
 
 ## SAML 认证源
 
-SAML 2.0 认证源插件标识为 `system_plugin_saml`。`data.sql` 默认种入一个已启用的 `saml` 实例，直接对接本地 `kw-idp-simple`（`http://localhost:9010`）的 `identity-hub-sp` 应用：
+SAML 2.0 认证源插件标识为 `system_plugin_saml`。`sample-data.sql` 在 `--include-sample` 时种入一个已启用的 `saml` 实例，直接对接本地 `kw-idp-simple`（`http://localhost:9010`）的 `identity-hub-sp` 应用；基础种子不包含 SAML 认证源：
 
 ```json
 {
@@ -191,20 +197,22 @@ SAML 2.0 认证源插件标识为 `system_plugin_saml`。`data.sql` 默认种入
 - 管理端 `/frontend/admin/` 会按 SAML schema 展示全部配置字段；新增、修改或轮换证书都优先在管理端完成，不再需要手工改 SQL。
 - 必填：`idpEntityId`、`idpSsoUrl`、`spEntityId`、`acsUrl`、`idpCertificate`；证书支持原始 Base64 或 PEM。
 - 本地账号映射使用 NameID，字段由实例的 `user_field_mapping` 决定；`displayNameAttribute` 只影响展示名。
-- `kw-idp-simple` 为 `identity-hub-sp` 重新生成证书后，在管理端更新 `saml` 实例的 IdP 签名证书，或运行 `scripts/saml-live-e2e.ps1` 重新同步；`data.sql` 中的默认证书也需要按同一流程更新。
+- `kw-idp-simple` 为 `identity-hub-sp` 重新生成证书后，在管理端更新 `saml` 实例的 IdP 签名证书，或运行 `scripts/saml-live-e2e.ps1` 重新同步；`sample-data.sql` 中的默认证书也需要按同一流程更新。
 - 浏览器绑定 Cookie 为 `saml_relay_state`，前端代码在 `frontend/src/views/LoginPage.vue`，修改后需要重新执行 `npm run build`。
 - 本地联调步骤见 `docs/SAML本地联调.md`；自动联调脚本为 `scripts/saml-live-e2e.ps1`。
 
-邮箱验证码发送方式由实例的 `deliveryMode` 决定，在管理端 `/frontend/admin/` 编辑 `email-code` 实例：
+sample 环境默认不启用邮箱验证码：`sample-data.sql` 只种入禁用状态的 `email-code`，由 `scripts/db-init.sh` 根据 `sample/config.properties` 的 `sample.email.*` 决定是否启用并写入 SMTP。生产环境仍可在管理端 `/frontend/admin/` 编辑 `email-code` 实例：
+
+邮箱验证码发送方式由实例的 `deliveryMode` 决定：
 
 - `own`：按插件 schema 填写 SMTP 主机、端口、加密方式、账号密码、发件人与验证码参数；`smtpPassword` 为只写密钥，留空保持不变，勾选“清除已保存值”可显式清除。
 - `notification`：复用系统通知中 `system_notify_email` 当前启用的唯一实例，认证源不再保存 SMTP 配置；没有启用实例时登录发送返回 `NOTIFICATION_CHANNEL_NOT_CONFIGURED`，不会回退到 SMTP。
 
-`own` 模式的 SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `auth_plugin_attributes`，由管理端或种子数据维护；不再使用单独的 `data/email-code-config.json` 文件。切换到 `notification` 时不可见的 SMTP 字段会从实例配置中移除，切回 `own` 需要重新填写 SMTP 密码。
+`own` 模式的 SMTP 配置与其他认证源一致，统一存放在 `email-code` 实例的 `auth_plugin_attributes`，由管理端或 `sample/config.properties` 维护；不再使用单独的 `data/email-code-config.json` 文件。切换到 `notification` 时不可见的 SMTP 字段会从实例配置中移除，切回 `own` 需要重新填写 SMTP 密码。
 
 ## 邮箱验证码插件
 
-种子实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第一步认证），`deliveryMode=own`，`auth_plugin_attributes` 默认带本地联调 SMTP 配置；`smtpStarttls` 在未显式设置时由插件按 `!smtpSsl` 决定。种子中的 QQ SMTP 授权码仅用于本地联调，测试完成后必须轮换。
+sample 实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第一步认证），`deliveryMode=own`，默认禁用；在 `sample/config.properties` 填好 `sample.email.smtp-*` 与 `sample.email.from-address`，把 `sample.email.enabled` 改为 `true`，再执行 `./scripts/db-init.sh --include-sample` 写入并启用。`smtpStarttls` 在未显式设置时由插件按 `!smtpSsl` 决定。
 
 本地邮箱登录联调账号：`kewen / kewen123`，邮箱 `kewen@example.com`。邮箱验证码插件按邮箱定位本地账号，不会自动建号。
 

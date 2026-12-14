@@ -74,7 +74,6 @@ class SamlApplicationIntegrationTest {
         registry.add("spring.datasource.password", SCHEMA::password);
         registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
         registry.add("spring.datasource.hikari.maximum-pool-size", () -> "1");
-        registry.add("spring.sql.init.mode", () -> "always");
     }
 
     @AfterAll
@@ -206,7 +205,7 @@ class SamlApplicationIntegrationTest {
                 loginStateStore, context.state().getLoginStateId());
         BeginAuthResult begin = loginService.beginFirstAuth(refreshed, "password", null);
         TestAuthTraces.markAuthenticated(
-                authTraceStore, begin.getTraceId(), "admin", 30001L, "Administrator", null);
+                authTraceStore, begin.getTraceId(), "admin", 10001L, "Administrator", null);
 
         MockHttpServletRequest loginRequest = new MockHttpServletRequest(
                 "GET", "/api/open/v2.0/public/login/finish_first_auth");

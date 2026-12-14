@@ -12,7 +12,8 @@
 
 ## 运行与测试前置
 
-- 数据库只支持 MySQL 8：`IDENTITY_HUB_DB_URL/USERNAME/PASSWORD`（默认 `localhost:3306/identity_hub`、`root/root`）。表与种子统一由 `relation/sql/{schema,data}.sql` 经 `spring.sql.init` 执行（starter 打包进 `classpath:relation/sql`），无自动迁移，改表直接删库重建。
+- 数据库只支持 MySQL 8：`IDENTITY_HUB_DB_URL/USERNAME/PASSWORD`（默认 `localhost:3306/identity_hub`、`root/root`）。应用启动不执行 SQL；数据库只由 `scripts/db-init.sh` 执行 `relation/sql/{schema,data,sample-data}.sql` 写入，无自动迁移，改表直接删库重建。
+- sample 环境：`scripts/db-init.sh --include-sample`、`scripts/sample-run.sh`、`sample/idpdemo/`、`sample/spdemo/`；默认端口 IdP 9010、Hub 9001、SP 8081，启动顺序 IdP → Hub → SP。用户配置在 `sample/config.properties`；sample jar 入库，`sample/run/`、`sample/logs/` 忽略。
 - DB 测试需固定 MySQL 实例的 `IDENTITY_HUB_TEST_MYSQL_URL`（只到服务器、不含 schema）/`_USER`/`_PASSWORD`，账号须能 CREATE/DROP 数据库；`MySqlTestSchema` 会为每个测试类建随机 `ih_test_*` 库并执行中央脚本。未配会直接报错，不要指望 H2/嵌入式替代。
 - Redis 契约测试用 Testcontainers，无 Docker 自动跳过（`disabledWithoutDocker`），本地跳过不等于通过。
 - 默认缓存为进程内 memory，仅单机本地开发；登录态、认证轨迹、会话等权威状态存缓存而非 DB 表，进程重启即丢失需重新登录。生产走 `prod` profile 用 Redis（`IDENTITY_HUB_CACHE_REDIS_*`、`IDENTITY_HUB_CACHE_KEY_HMAC_SECRET`），Redis 故障 fail-closed、不自动降级到内存。
@@ -33,9 +34,9 @@
 - **消息语义**：契约在 `core.mq`，实现只在 `identity-hub-mq-impl`；RabbitMQ 至少一次、发布确认、有界重试后进 DLQ，inmemory 只保证正常路径一次。发送不参与事务、不保证顺序、不做发布订阅/RPC；消息体与个人信息不得进日志，消费方必须幂等。
 - **插件红线**：不得建表/DDL（表统一中央 `relation/sql`）、不得读写 `auth_trace`（宿主 `AuthenticationCompletionService` 独占）、不得自建连接池或裸调 `DataSource.getConnection()`（必须经 `JdbcTemplate`/`DataSourceUtils`，否则脱离宿主事务出现上下文已消费但轨迹未认证）、失败抛契约 `AuthenticationException` 而非宿主异常。插件配置由 `META-INF/<种类>-plugin/{pluginId}/schema.json` 声明，`secret: true` 字段不得设默认值，密钥只写不回显。插件私有状态走 scoped cache，持久密钥材料走宿主持久存储、不要进缓存。
 - **对象分层与命名**：后缀即层级：PO=`*Entity`（域 impl `internal.entity` 包，与表对齐）、DAO=`*Mapper`；HTTP 用宿主 `*Req`/`*Resp` record 家族，库读模型、`*Command`、内部 `*Result` 不得直接作 HTTP 签名；业务传递用 `*Command`（写）/`*Query`（读条件，超 2 个查询参数必须封装，禁止 `Map` 传查询条件）/`*Result`（内部步骤）/`*Bo`（仓储聚合）；插件 SPI 用 Request/View/Message/Config/Result 语义词汇、禁止宿主术语（Req/Resp/Entity 等）。Repository 只返回业务对象/读模型，Entity/Mapper 不得泄漏到 Service/Controller/插件。完整规则见 `conventions/持久化对象规范.md`，由 ArchUnit 强制（豁免须集中列常量）。
-- **数据库基线**：主键雪花 `BIGINT`，种子 ID 用 `10000-99999` 保留段（根部门 `id=0` 例外），含毫秒 `create_time`/`update_time`，禁止数据库外键。详见 `openspec/specs/database-baseline/spec.md`。
+- **数据库基线**：主键雪花 `BIGINT`，种子 ID 每表从 `10001` 起顺序分配（根部门 `id=0` 例外），运行时不得使用 `10000-99999` 保留段；含毫秒 `create_time`/`update_time`，禁止数据库外键。详见 `openspec/specs/database-baseline/spec.md`。
 - **注释**：中文注释。所有类型须有类级 Javadoc（职责与边界），带 `@author kewen`、`@since yyyy-MM-dd`（首次入仓日期，不随修改更新）；字段须说明业务含义；public/protected 方法须有 Javadoc 说明 `@param`/`@return`/`@throws`（简单 getter/setter、`@Override` 可免，但 `@Bean`、接口与跨层公共 API 不免）。核心链路（登录编排、轨迹、令牌/验证码、协议回调、加解密、权限判定、schema 密钥合并）必须在关键判断处注释解释「为什么」。Checkstyle 只强制 `src/main/java`，失败先补注释、禁止关规则绕过；测试类须有类级 Javadoc、测试方法靠方法名自解释。完整规则见 `conventions/代码注释规范.md`。
-- **安全**：授权码、令牌、密钥、验证码、SMTP 密码等不得出现在响应、异常消息、日志或缓存键中。`relation/sql/data.sql` 允许本地联调凭据，生产前必须轮换，且不得复制到其他代码、文档或配置。本地 mock 短信验证码只写 gitignore 的 `data/sms-outbox/`、`data/notification-sms-outbox/`，不得打日志或回响应。
+- **安全**：授权码、令牌、密钥、验证码、SMTP 密码等不得出现在响应、异常消息、日志或缓存键中。`relation/sql/sample-data.sql` 与 `sample/idpdemo/init.sql` 允许本地联调凭据，生产前必须轮换，且不得复制到其他代码、文档或配置。本地 mock 短信验证码只写 gitignore 的 `data/sms-outbox/`、`data/notification-sms-outbox/`，不得打日志或回响应。
 
 ## 变更与文档指针
 
