@@ -8,6 +8,7 @@ import com.cu.identityhub.host.authentication.internal.repository.MybatisAuthent
 import com.cu.identityhub.host.authentication.internal.repository.mybatis.mapper.AuthenticationPluginInstanceMapper;
 import com.cu.identityhub.host.authentication.internal.service.DefaultAuthenticationSourceManagementService;
 import com.cu.identityhub.host.authentication.internal.service.DefaultAuthenticationSourceQueryService;
+import com.cu.identityhub.host.audit.AuditRecorder;
 import com.cu.identityhub.host.authentication.internal.service.AuthenticationFailureRecorderAdapter;
 import com.cu.identityhub.host.authentication.internal.service.LocalAccountLookupAdapter;
 import com.cu.identityhub.host.authentication.internal.service.LocalUserResolver;
@@ -105,12 +106,15 @@ public class AuthenticationInstanceAutoConfiguration {
      * 创建登录失败上报回调适配器（插件 SPI 回调）。
      *
      * @param loginFailureService 登录失败服务
+     * @param auditRecorder       审计记录入口，裁剪装配下可为空
      * @return 失败上报适配器
      */
     @Bean
     @ConditionalOnMissingBean(AuthenticationFailureRecorder.class)
-    public AuthenticationFailureRecorder authenticationFailureRecorder(LoginFailureService loginFailureService) {
-        return new AuthenticationFailureRecorderAdapter(loginFailureService);
+    public AuthenticationFailureRecorder authenticationFailureRecorder(
+            LoginFailureService loginFailureService,
+            org.springframework.beans.factory.ObjectProvider<AuditRecorder> auditRecorder) {
+        return new AuthenticationFailureRecorderAdapter(loginFailureService, auditRecorder.getIfAvailable());
     }
 
     /**

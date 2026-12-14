@@ -411,6 +411,16 @@ export function previewByUserId(systemId, userId) {
   return http.get(`/permission-systems/${systemId}/preview/users/${userId}`)
 }
 
+// ── 审计查询 ─────────────────────────────────────────────────────
+
+export function listAuditEvents(params) {
+  return http.get('/audit/events', { params })
+}
+
+export function getAuditEvent(eventId) {
+  return http.get(`/audit/events/${eventId}`)
+}
+
 export function errorMessage(error) {
   const message = error?.response?.data?.message
   if (message) return message

@@ -13,8 +13,9 @@ public interface LoginFailureService {
      * 记录一次可计数登录失败，必要时触发自动锁定。
      *
      * @param userId 本地用户数字 ID
+     * @return 本次失败触发自动锁定时返回 true
      */
-    void recordFailure(long userId);
+    boolean recordFailure(long userId);
 
     /**
      * 清空用户失败计数（认证成功时调用）。

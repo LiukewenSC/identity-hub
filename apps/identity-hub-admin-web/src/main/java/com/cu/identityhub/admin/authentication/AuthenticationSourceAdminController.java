@@ -7,6 +7,7 @@ import com.cu.identityhub.admin.authentication.dto.EnableAuthenticationSourceReq
 import com.cu.identityhub.admin.authentication.dto.PluginCatalogItemResp;
 import com.cu.identityhub.admin.authentication.dto.UpdateAuthenticationSourceReq;
 import com.cu.identityhub.core.web.ApiResult;
+import com.cu.identityhub.host.audit.Audited;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -50,6 +51,7 @@ public class AuthenticationSourceAdminController {
 
     /** 创建认证源：宿主字段 + schema 驱动的 configValues。 */
     @PostMapping("/authentication-sources")
+    @Audited(action = "admin.auth_source.created", targetType = "AUTH_SOURCE")
     public ApiResult<AuthenticationSourceDetailResp> create(@RequestBody CreateAuthenticationSourceReq request) {
         return ApiResult.ok(adminService.create(request));
     }
@@ -62,6 +64,8 @@ public class AuthenticationSourceAdminController {
 
     /** 修改认证源：实例 ID/插件 ID 不可变，启用状态走独立端点。 */
     @PutMapping("/authentication-sources/{instanceId}")
+    @Audited(action = "admin.auth_source.updated", targetType = "AUTH_SOURCE",
+            targetIdParam = "instanceId")
     public ApiResult<AuthenticationSourceDetailResp> update(@PathVariable String instanceId,
                                                         @RequestBody UpdateAuthenticationSourceReq request) {
         return ApiResult.ok(adminService.update(instanceId, request));
@@ -69,6 +73,8 @@ public class AuthenticationSourceAdminController {
 
     /** 启用/禁用：只切换 enabled，不触碰插件配置。 */
     @PatchMapping("/authentication-sources/{instanceId}/enabled")
+    @Audited(action = "admin.auth_source.enabled", targetType = "AUTH_SOURCE",
+            targetIdParam = "instanceId")
     public ApiResult<AuthenticationSourceSummaryResp> setEnabled(@PathVariable String instanceId,
                                                              @RequestBody EnableAuthenticationSourceReq request) {
         return ApiResult.ok(adminService.setEnabled(instanceId, request.enabled()));
@@ -76,6 +82,8 @@ public class AuthenticationSourceAdminController {
 
     /** 永久删除认证源。 */
     @DeleteMapping("/authentication-sources/{instanceId}")
+    @Audited(action = "admin.auth_source.deleted", targetType = "AUTH_SOURCE",
+            targetIdParam = "instanceId")
     public ApiResult<Void> delete(@PathVariable String instanceId) {
         adminService.delete(instanceId);
         return ApiResult.ok();

@@ -5,6 +5,10 @@ import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
+import com.cu.identityhub.host.audit.AuditActions;
+import com.cu.identityhub.host.audit.AuditEventCommand;
+import com.cu.identityhub.host.audit.AuditOutcome;
+import com.cu.identityhub.host.audit.AuditRecorder;
 import com.cu.identityhub.host.authentication.AuthenticationSourceQueryService;
 import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
@@ -70,6 +74,9 @@ class LoginSecondAuthServiceTest {
     private final PluginRegistry pluginRegistry = mock(PluginRegistry.class);
     /** 应用实例查询替身。 */
     private final ApplicationInstanceQueryService applicationInstanceQueryService = mock(ApplicationInstanceQueryService.class);
+    /** 审计记录替身。 */
+    private final RecordingAuditRecorder auditRecorder = new RecordingAuditRecorder();
+
     /** 被测登录服务。 */
     private LoginServiceImpl loginService;
 
@@ -92,7 +99,8 @@ class LoginSecondAuthServiceTest {
                 mock(AppProperties.class),
                 mock(ApplicationAccessDecisionService.class),
                 applicationInstanceQueryService,
-                mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class));
+                mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class),
+                auditRecorder);
     }
 
     @Test
@@ -202,6 +210,29 @@ class LoginSecondAuthServiceTest {
         verify(loginSessionStore).save(captor.capture());
         assertThat(captor.getValue().getFirstAuthnSourceId()).isEqualTo("password");
         assertThat(captor.getValue().getSecondAuthnSourceId()).isEqualTo("email-code");
+        assertThat(auditRecorder.commands)
+                .anyMatch(command -> AuditActions.AUTHN_SECOND_FACTOR_SUCCEEDED.equals(command.action())
+                        && command.outcome() == AuditOutcome.SUCCESS
+                        && "42".equals(command.actorId()));
+        assertThat(auditRecorder.commands)
+                .anyMatch(command -> AuditActions.AUTHN_LOGIN_COMPLETED.equals(command.action())
+                        && command.outcome() == AuditOutcome.SUCCESS);
+    }
+
+    /**
+     * 记录型审计入口。
+     *
+     * @author kewen
+     * @since 2026-12-14
+     */
+    private static final class RecordingAuditRecorder implements AuditRecorder {
+
+        private final java.util.List<AuditEventCommand> commands = new java.util.ArrayList<>();
+
+        @Override
+        public void record(AuditEventCommand command) {
+            commands.add(command);
+        }
     }
 
     @Test

@@ -1,5 +1,8 @@
 package com.cu.identityhub.admin.security;
 
+import com.cu.identityhub.host.audit.AuditActor;
+import com.cu.identityhub.host.audit.AuditActorType;
+import com.cu.identityhub.host.audit.AuditRequestAttributes;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.kernel.internalclient.InternalAppEnd;
 import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
@@ -62,6 +65,11 @@ public class AdminSessionFilter extends OncePerRequestFilter {
                 .orElseThrow(() -> new AuthenticationException(
                         InternalAppEnd.ADMIN.getSessionRequiredError()));
         request.setAttribute(SESSION_ATTRIBUTE, session);
+        // 以中立快照暴露操作者，审计 Web 拦截器无需依赖管理端或内核类型。
+        String actorId = session.getUserId() == null ? session.getSub() : String.valueOf(session.getUserId());
+        String actorName = session.getName() == null ? session.getSub() : session.getName();
+        request.setAttribute(AuditRequestAttributes.ACTOR,
+                new AuditActor(AuditActorType.ADMIN, actorId, actorName));
         filterChain.doFilter(request, response);
     }
 }

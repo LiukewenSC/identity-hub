@@ -11,13 +11,22 @@ import com.cu.identityhub.kernel.authentication.api.dto.AuthenticateResp;
 import com.cu.identityhub.kernel.authentication.api.dto.CredentialReq;
 import com.cu.identityhub.kernel.authentication.api.dto.SendVerificationCodeReq;
 import com.cu.identityhub.kernel.authentication.api.dto.SendVerificationCodeResp;
+import com.cu.identityhub.host.audit.AuditActions;
+import com.cu.identityhub.host.audit.AuditActorType;
+import com.cu.identityhub.host.audit.AuditCategory;
+import com.cu.identityhub.host.audit.AuditEventCommand;
+import com.cu.identityhub.host.audit.AuditOutcome;
+import com.cu.identityhub.host.audit.AuditRecorder;
 import com.cu.identityhub.host.authentication.error.AuthenticationSourceErrors;
 import com.cu.identityhub.core.exception.BusinessException;
+import com.cu.identityhub.core.exception.IdentityHubException;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.identityhub.host.authentication.AuthenticationSourceQueryService;
+import com.cu.identityhub.kernel.audit.AuditRequestContexts;
 import com.cu.identityhub.kernel.authentication.service.AuthenticationCompletionService;
 import com.cu.identityhub.kernel.authentication.service.AuthenticationOutcome;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -40,12 +49,17 @@ public class AuthenticateController {
     /** 认证完成编排：轨迹核验、凭据校验与轨迹回填的事务边界都在宿主一侧。 */
     private final AuthenticationCompletionService completionService;
 
+    /** 审计记录入口。 */
+    private final AuditRecorder auditRecorder;
+
     public AuthenticateController(PluginRegistry pluginRegistry,
                                   AuthenticationSourceQueryService instanceQueryService,
-                                  AuthenticationCompletionService completionService) {
+                                  AuthenticationCompletionService completionService,
+                                  AuditRecorder auditRecorder) {
         this.pluginRegistry = pluginRegistry;
         this.instanceQueryService = instanceQueryService;
         this.completionService = completionService;
+        this.auditRecorder = auditRecorder;
     }
 
     /**
@@ -59,7 +73,8 @@ public class AuthenticateController {
     @PostMapping("/{authenticationPluginInstanceId}/authenticate")
     public ApiResult<AuthenticateResp> authenticate(
             @PathVariable String authenticationPluginInstanceId,
-            @RequestBody AuthenticateReq request) {
+            @RequestBody AuthenticateReq request,
+            HttpServletRequest httpRequest) {
         AuthenticationPluginInstanceBo auth = loadEnabledInstance(authenticationPluginInstanceId);
         AuthenticationPlugin plugin = loadPlugin(auth);
         if (!(plugin instanceof CredentialAuthenticationPlugin credentialPlugin)) {
@@ -70,16 +85,29 @@ public class AuthenticateController {
         AuthCredential credential = dto == null
                 ? null
                 : new AuthCredential(dto.type(), dto.values());
-        AuthenticationOutcome outcome = completionService.completeCredential(
-                credentialPlugin, auth, request.traceId(), credential);
-        AuthResult result = outcome.result();
-        return ApiResult.ok(new AuthenticateResp(
-                result.principal().username(),
-                result.principal().userId(),
-                result.principal().employeeNo(),
-                result.principal().displayName(),
-                outcome.traceId(),
-                outcome.loginStateId()));
+        try {
+            AuthenticationOutcome outcome = completionService.completeCredential(
+                    credentialPlugin, auth, request.traceId(), credential);
+            AuthResult result = outcome.result();
+            record(AuditActions.AUTHN_CREDENTIAL_SUCCEEDED, AuditOutcome.SUCCESS, auth,
+                    outcome.traceId(), outcome.loginStateId(),
+                    result.principal().userId(), httpRequest, null);
+            return ApiResult.ok(new AuthenticateResp(
+                    result.principal().username(),
+                    result.principal().userId(),
+                    result.principal().employeeNo(),
+                    result.principal().displayName(),
+                    outcome.traceId(),
+                    outcome.loginStateId()));
+        } catch (IdentityHubException e) {
+            record(AuditActions.AUTHN_CREDENTIAL_FAILED, AuditOutcome.FAILURE, auth,
+                    request.traceId(), null, null, httpRequest, e.getCode());
+            throw e;
+        } catch (RuntimeException e) {
+            record(AuditActions.AUTHN_CREDENTIAL_FAILED, AuditOutcome.FAILURE, auth,
+                    request.traceId(), null, null, httpRequest, "INTERNAL_ERROR");
+            throw e;
+        }
     }
 
     /**
@@ -94,16 +122,47 @@ public class AuthenticateController {
     @PostMapping("/{authenticationPluginInstanceId}/send_verification_code")
     public ApiResult<SendVerificationCodeResp> sendVerificationCode(
             @PathVariable String authenticationPluginInstanceId,
-            @RequestBody SendVerificationCodeReq request) {
+            @RequestBody SendVerificationCodeReq request,
+            HttpServletRequest httpRequest) {
         AuthenticationPluginInstanceBo auth = loadEnabledInstance(authenticationPluginInstanceId);
         AuthenticationPlugin plugin = loadPlugin(auth);
         if (!(plugin instanceof VerificationCodeAuthenticationPlugin verificationCodePlugin)) {
             throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
         }
 
-        int resendAfterSeconds = completionService.requestVerificationCode(
-                verificationCodePlugin, auth, request.traceId(), request.destination());
-        return ApiResult.ok(new SendVerificationCodeResp(resendAfterSeconds));
+        try {
+            int resendAfterSeconds = completionService.requestVerificationCode(
+                    verificationCodePlugin, auth, request.traceId(), request.destination());
+            record(AuditActions.AUTHN_CODE_SENT, AuditOutcome.SUCCESS, auth,
+                    request.traceId(), null, null, httpRequest, null);
+            return ApiResult.ok(new SendVerificationCodeResp(resendAfterSeconds));
+        } catch (IdentityHubException e) {
+            record(AuditActions.AUTHN_CODE_SENT, AuditOutcome.FAILURE, auth,
+                    request.traceId(), null, null, httpRequest, e.getCode());
+            throw e;
+        }
+    }
+
+    /** 记录凭据/验证码事件；审计失败不影响认证结果。 */
+    private void record(String action, AuditOutcome outcome, AuthenticationPluginInstanceBo auth,
+                        String traceId, String loginStateId, Long userId,
+                        HttpServletRequest request, String resultCode) {
+        if (auditRecorder == null) {
+            return;
+        }
+        String userIdText = userId == null ? null : String.valueOf(userId);
+        AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                .category(AuditCategory.AUTHN)
+                .action(action)
+                .outcome(outcome)
+                .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
+                .target("USER", userIdText, null)
+                .authnSourceInstanceId(auth.getAuthenticationPluginInstanceId())
+                .loginStateId(loginStateId)
+                .traceId(traceId)
+                .resultCode(resultCode);
+        AuditRequestContexts.apply(builder, request);
+        auditRecorder.record(builder.build());
     }
 
     /** 按路径加载启用中的认证源实例。 */

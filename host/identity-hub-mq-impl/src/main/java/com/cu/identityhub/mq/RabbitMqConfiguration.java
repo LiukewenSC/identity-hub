@@ -100,6 +100,21 @@ class RabbitMqConfiguration {
     }
 
     /**
+     * 创建死信队列深度监控。
+     *
+     * @param admin         AMQP 管理接口
+     * @param topology      拓扑命名
+     * @param topicRegistry 已声明主题注册表
+     * @param properties    消息配置
+     * @return 死信队列监控
+     */
+    @Bean
+    MqDlqMonitor mqDlqMonitor(AmqpAdmin admin, RabbitTopology topology,
+                             RabbitTopicRegistry topicRegistry, MqProperties properties) {
+        return new MqDlqMonitor(admin, topology, topicRegistry, properties);
+    }
+
+    /**
      * 强制开启 publisher confirm 与 return；不依赖外部配置是否写全。
      *
      * @return 连接工厂后处理器

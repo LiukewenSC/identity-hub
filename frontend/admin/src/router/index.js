@@ -10,6 +10,7 @@ import ApplicationAuthorizationPage from '../views/ApplicationAuthorizationPage.
 import SystemApplicationAuthorizationPage from '../views/SystemApplicationAuthorizationPage.vue'
 import PermissionSystemsPage from '../views/PermissionSystemsPage.vue'
 import AccountPolicyView from '../views/AccountPolicyView.vue'
+import AuditEventsPage from '../views/AuditEventsPage.vue'
 import OidcCallbackPage from '../views/OidcCallbackPage.vue'
 
 /**
@@ -115,13 +116,23 @@ const routes = [
   {
     path: '/audit/logins',
     name: 'audit-logins',
-    component: AdminPlaceholder,
+    component: AuditEventsPage,
+    props: {
+      categories: ['AUTHN', 'SESSION', 'APP_ACCESS'],
+      title: '登录审计',
+      description: '登录成功与失败、账号拒绝、会话建立与复用、应用准入与授权放行。'
+    },
     meta: { title: '登录审计', group: '审计管理' }
   },
   {
     path: '/audit/operations',
     name: 'audit-operations',
-    component: AdminPlaceholder,
+    component: AuditEventsPage,
+    props: {
+      categories: ['ADMIN_OP'],
+      title: '操作日志',
+      description: '管理端用户、部门、认证源、通知源、应用实例、权限授权与签名密钥操作。'
+    },
     meta: { title: '操作日志', group: '审计管理' }
   },
   {

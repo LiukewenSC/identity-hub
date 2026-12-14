@@ -72,7 +72,7 @@ class RedirectCallbackControllerTest {
         when(authTraceStore.replace(any(), anyString())).thenReturn(true);
         completionService = new AuthenticationCompletionService(authTraceStore, mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class));
         mockMvc = MockMvcBuilders.standaloneSetup(new RedirectCallbackController(
-                instanceRepository, pluginRegistry, properties, completionService)).build();
+                instanceRepository, pluginRegistry, properties, completionService, command -> { })).build();
     }
 
     @Test

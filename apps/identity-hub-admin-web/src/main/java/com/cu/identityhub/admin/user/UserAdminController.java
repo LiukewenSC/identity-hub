@@ -10,6 +10,9 @@ import com.cu.identityhub.admin.user.dto.UpdateUserReq;
 import com.cu.identityhub.admin.user.dto.UserDetailResp;
 import com.cu.identityhub.admin.user.dto.UserPageResp;
 import com.cu.identityhub.core.web.ApiResult;
+import com.cu.identityhub.host.audit.AuditActions;
+import com.cu.identityhub.host.audit.AuditCategory;
+import com.cu.identityhub.host.audit.Audited;
 import com.cu.identityhub.host.userdirectory.UserQuery;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -61,36 +64,42 @@ public class UserAdminController {
 
     /** 创建用户；初始密码可选。 */
     @PostMapping("/users")
+    @Audited(action = "admin.user.created", targetType = "USER")
     public ApiResult<UserDetailResp> create(@RequestBody CreateUserReq request) {
         return ApiResult.ok(adminService.create(request));
     }
 
     /** 修改用户资料和部门关系；工号不可修改。 */
     @PutMapping("/users/{id}")
+    @Audited(action = "admin.user.updated", targetType = "USER")
     public ApiResult<UserDetailResp> update(@PathVariable long id, @RequestBody UpdateUserReq request) {
         return ApiResult.ok(adminService.update(id, request));
     }
 
     /** 启用或禁用用户；禁用会立即删除已有登录会话。 */
     @PatchMapping("/users/{id}/enabled")
+    @Audited(action = "admin.user.enabled", targetType = "USER")
     public ApiResult<UserDetailResp> setEnabled(@PathVariable long id, @RequestBody EnableUserReq request) {
         return ApiResult.ok(adminService.setEnabled(id, request.enabled()));
     }
 
     /** 锁定或解锁用户；锁定会立即删除已有登录会话。 */
     @PatchMapping("/users/{id}/locked")
+    @Audited(action = "admin.user.locked", targetType = "USER")
     public ApiResult<UserDetailResp> setLocked(@PathVariable long id, @RequestBody LockUserReq request) {
         return ApiResult.ok(adminService.setLocked(id, request.locked()));
     }
 
     /** 归档或恢复用户；归档会立即删除已有登录会话。 */
     @PatchMapping("/users/{id}/archived")
+    @Audited(action = "admin.user.archived", targetType = "USER")
     public ApiResult<UserDetailResp> setArchived(@PathVariable long id, @RequestBody ArchiveUserReq request) {
         return ApiResult.ok(adminService.setArchived(id, request.archived()));
     }
 
     /** 重置密码；只保存哈希，不回显密码。 */
     @PutMapping("/users/{id}/password")
+    @Audited(action = "admin.user.password_reset", targetType = "USER")
     public ApiResult<Void> resetPassword(@PathVariable long id, @RequestBody ResetPasswordReq request) {
         adminService.resetPassword(id, request.password());
         return ApiResult.ok();
@@ -98,12 +107,15 @@ public class UserAdminController {
 
     /** 解除自动锁定（失败锁定）；不影响管理员锁定开关。 */
     @PatchMapping("/users/{id}/auto-lock/unlock")
+    @Audited(action = AuditActions.SESSION_UNLOCKED, targetType = "USER",
+            category = AuditCategory.SESSION)
     public ApiResult<UserDetailResp> unlockAutoLock(@PathVariable long id) {
         return ApiResult.ok(adminService.unlockAutoLock(id));
     }
 
     /** 启用或停用密码凭据；不影响邮箱、短信和外部认证。 */
     @PatchMapping("/users/{id}/credential-enabled")
+    @Audited(action = "admin.user.credential_enabled", targetType = "USER")
     public ApiResult<Void> setCredentialEnabled(@PathVariable long id,
                                                 @RequestBody CredentialEnabledReq request) {
         adminService.setCredentialEnabled(id, request.enabled());

@@ -48,6 +48,16 @@ identity-hub:
       max-entries: 10000
   mq:
     provider: inmemory
+  audit:
+    repository: mysql
+    dispatch:
+      queue-capacity: 4096
+      drain-timeout: 5s
+    retention:
+      days: 180
+      batch-size: 1000
+      max-batches-per-run: 100
+      cron: "0 10 3 * * *"
   internal-app:
     issuer-base-url: ${IDENTITY_HUB_ISSUER_BASE_URL:http://localhost:${server.port}}
 

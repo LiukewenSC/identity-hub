@@ -1,0 +1,93 @@
+package com.cu.identityhub.host.audit;
+
+import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
+import com.cu.identityhub.core.mq.MessagePublisher;
+import com.cu.identityhub.core.mq.OutboundMessage;
+import com.cu.identityhub.core.mq.PublishReceipt;
+import com.cu.identityhub.host.audit.internal.web.AuditWebInterceptor;
+import com.cu.identityhub.host.audit.internal.consume.AuditEventListener;
+import com.cu.identityhub.host.audit.internal.retention.AuditRetentionCleaner;
+import com.cu.identityhub.test.support.MySqlTestSchema;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.PlatformTransactionManager;
+import tools.jackson.databind.ObjectMapper;
+
+import javax.sql.DataSource;
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 验证审计自动装配、MySQL 存储选择与未实现 provider 的启动失败。
+ *
+ * @author kewen
+ * @since 2026-12-14
+ */
+class AuditAutoConfigurationTest {
+
+    @Test
+    void createsAuditBeansWithMysqlRepository() {
+        try (MySqlTestSchema schema = MySqlTestSchema.create()) {
+            DataSource dataSource = schema.dataSource();
+            new ApplicationContextRunner()
+                    .withBean(DataSource.class, () -> dataSource)
+                    .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
+                    .withBean(ObjectMapper.class, ObjectMapper::new)
+                    .withBean(MessagePublisher.class, RecordingPublisher::new)
+                    .withPropertyValues(
+                            "identity-hub.audit.repository=mysql",
+                            "mybatis-plus.global-config.banner=false")
+                    .withConfiguration(AutoConfigurations.of(
+                            MybatisPlusAutoConfiguration.class,
+                            AuditAutoConfiguration.class))
+                    .run(context -> {
+                        assertThat(context).hasSingleBean(AuditRecorder.class);
+                        assertThat(context).hasSingleBean(AuditQueryService.class);
+                        assertThat(context).hasSingleBean(AuditEventListener.class);
+                        assertThat(context).hasSingleBean(AuditRetentionCleaner.class);
+                        assertThat(context).hasSingleBean(AuditWebInterceptor.class);
+                    });
+        }
+    }
+
+    @Test
+    void rejectsUnimplementedProviderAtStartup() {
+        try (MySqlTestSchema schema = MySqlTestSchema.create()) {
+            DataSource dataSource = schema.dataSource();
+            new ApplicationContextRunner()
+                    .withBean(DataSource.class, () -> dataSource)
+                    .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
+                    .withBean(ObjectMapper.class, ObjectMapper::new)
+                    .withBean(MessagePublisher.class, RecordingPublisher::new)
+                    .withPropertyValues(
+                            "identity-hub.audit.repository=elasticsearch",
+                            "mybatis-plus.global-config.banner=false")
+                    .withConfiguration(AutoConfigurations.of(
+                            MybatisPlusAutoConfiguration.class,
+                            AuditAutoConfiguration.class))
+                    .run(context -> {
+                        assertThat(context).hasFailed();
+                        assertThat(context.getStartupFailure())
+                                .hasRootCauseMessage("No audit repository implementation configured for provider: ELASTICSEARCH");
+                    });
+        }
+    }
+
+    /**
+     * 记录型消息发布器。
+     *
+     * @author kewen
+     * @since 2026-12-14
+     */
+    private static class RecordingPublisher implements MessagePublisher {
+
+        @Override
+        public PublishReceipt publish(OutboundMessage message) {
+            return new PublishReceipt(UUID.randomUUID().toString(), Instant.now());
+        }
+    }
+}

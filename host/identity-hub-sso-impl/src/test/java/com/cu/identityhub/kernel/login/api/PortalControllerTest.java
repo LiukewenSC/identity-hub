@@ -34,7 +34,7 @@ class PortalControllerTest {
     private final PortalPasswordService passwordService = mock(PortalPasswordService.class);
 
     private final PortalController controller = new PortalController(
-            new SessionCookieManager(), mock(LoginService.class), loginClient, passwordService);
+            new SessionCookieManager(), mock(LoginService.class), loginClient, passwordService, command -> { });
 
     @Test
     void rejectsSetPasswordWithoutPortalSessionCookie() {

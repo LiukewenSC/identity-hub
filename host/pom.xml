@@ -25,6 +25,8 @@
         <module>identity-hub-user-directory-impl</module>
         <module>identity-hub-permission-api</module>
         <module>identity-hub-permission-impl</module>
+        <module>identity-hub-audit-api</module>
+        <module>identity-hub-audit-impl</module>
         <module>identity-hub-notification-api</module>
         <module>identity-hub-notification-impl</module>
         <module>identity-hub-application-api</module>

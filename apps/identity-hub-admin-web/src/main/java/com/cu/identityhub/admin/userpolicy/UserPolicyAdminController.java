@@ -3,6 +3,7 @@ package com.cu.identityhub.admin.userpolicy;
 import com.cu.identityhub.admin.userpolicy.dto.UpdateUserPolicyReq;
 import com.cu.identityhub.admin.userpolicy.dto.UserPolicyResp;
 import com.cu.identityhub.core.web.ApiResult;
+import com.cu.identityhub.host.audit.Audited;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,6 +35,7 @@ public class UserPolicyAdminController {
 
     /** 整组更新策略；非法表达式或越界数值由域服务整组拒绝。 */
     @PutMapping
+    @Audited(action = "admin.user_policy.updated", targetType = "USER_POLICY")
     public ApiResult<UserPolicyResp> updatePolicy(@RequestBody UpdateUserPolicyReq request) {
         return ApiResult.ok(adminService.updatePolicy(request));
     }

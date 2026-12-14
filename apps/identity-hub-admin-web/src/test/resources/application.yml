@@ -44,6 +44,15 @@ identity-hub:
     key-prefix: ih
     memory:
       max-entries: 10000
+  mq:
+    provider: inmemory
+  audit:
+    repository: mysql
+    dispatch:
+      queue-capacity: 256
+      drain-timeout: 1s
+    retention:
+      days: 180
   internal-app:
     issuer-base-url: ${IDENTITY_HUB_ISSUER_BASE_URL:http://localhost:9001}
 

@@ -11,8 +11,8 @@ identity-hub (聚合父工程, packaging=pom)
 │   ├── identity-hub-cache             缓存运行期实现（内存/Redis）与装配
 │   ├── identity-hub-mq-impl           消息运行期实现（内存/RabbitMQ）与装配
 │   ├── identity-hub-test-support      测试支持（MySQL schema/MyBatis 测试上下文）
-│   ├── identity-hub-{application,authentication,notification,user-directory,permission}-api/-impl
-│   │                                  五个宿主域的接口契约与实现（impl 只由 starter 引用）
+│   ├── identity-hub-{application,authentication,notification,user-directory,permission,audit}-api/-impl
+│   │                                  六个宿主域的接口契约与实现（impl 只由 starter 引用）
 │   └── identity-hub-sso-api/-impl     SSO 内核契约（登录服务等）与实现（登录编排、web 基础设施）
 ├── apps/                              应用端
 │   ├── identity-hub-admin-web         管理端 Web（管理接口与登录会话保护）

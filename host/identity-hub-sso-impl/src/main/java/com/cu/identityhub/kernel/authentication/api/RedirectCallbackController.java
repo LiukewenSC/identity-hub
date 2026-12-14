@@ -6,6 +6,13 @@ import com.cu.identityhub.plugin.authentication.core.PluginRegistry;
 import com.cu.identityhub.plugin.authentication.core.RedirectAuthenticationPlugin;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationPluginErrors;
+import com.cu.identityhub.host.audit.AuditActions;
+import com.cu.identityhub.host.audit.AuditActorType;
+import com.cu.identityhub.host.audit.AuditCategory;
+import com.cu.identityhub.host.audit.AuditEventCommand;
+import com.cu.identityhub.host.audit.AuditOutcome;
+import com.cu.identityhub.host.audit.AuditRecorder;
+import com.cu.identityhub.kernel.audit.AuditRequestContexts;
 import com.cu.identityhub.plugin.authentication.core.model.RedirectCallbackRequest;
 import com.cu.identityhub.kernel.config.AppProperties;
 import com.cu.identityhub.core.exception.BusinessException;
@@ -56,14 +63,19 @@ public class RedirectCallbackController {
     /** 认证完成编排：轨迹核验、插件求值与轨迹回填的事务边界都在宿主一侧。 */
     private final AuthenticationCompletionService completionService;
 
+    /** 审计记录入口。 */
+    private final AuditRecorder auditRecorder;
+
     public RedirectCallbackController(AuthenticationSourceQueryService instanceQueryService,
                                       PluginRegistry pluginRegistry,
                                       AppProperties appProperties,
-                                      AuthenticationCompletionService completionService) {
+                                      AuthenticationCompletionService completionService,
+                                      AuditRecorder auditRecorder) {
         this.instanceQueryService = instanceQueryService;
         this.pluginRegistry = pluginRegistry;
         this.appProperties = appProperties;
         this.completionService = completionService;
+        this.auditRecorder = auditRecorder;
     }
 
     /**
@@ -95,17 +107,19 @@ public class RedirectCallbackController {
     private void handleCallback(String authenticationPluginInstanceId, Map<String, String> parameters,
                                 HttpServletRequest request, HttpServletResponse response) throws IOException {
         RedirectAuthenticationPlugin plugin = null;
+        AuthenticationPluginInstanceBo auth = null;
         try {
-            AuthenticationPluginInstanceBo auth = instanceQueryService.findByIdIncludingDisabled(authenticationPluginInstanceId)
+            AuthenticationPluginInstanceBo loadedAuth = instanceQueryService.findByIdIncludingDisabled(authenticationPluginInstanceId)
                     .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_FOUND,
                             "Authentication plugin instance not found: " + authenticationPluginInstanceId));
-            if (!auth.isEnabled()) {
+            auth = loadedAuth;
+            if (!loadedAuth.isEnabled()) {
                 throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
             }
             AuthenticationPlugin authenticationPlugin = pluginRegistry
-                    .findByAuthenticationPluginId(auth.getAuthenticationPluginId())
+                    .findByAuthenticationPluginId(loadedAuth.getAuthenticationPluginId())
                     .orElseThrow(() -> new BusinessException(AuthenticationSourceErrors.PLUGIN_NOT_FOUND,
-                            "Plugin not found: " + auth.getAuthenticationPluginId()));
+                            "Plugin not found: " + loadedAuth.getAuthenticationPluginId()));
             if (!(authenticationPlugin instanceof RedirectAuthenticationPlugin redirectPlugin)) {
                 throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
             }
@@ -113,20 +127,51 @@ public class RedirectCallbackController {
             // 两阶段回调与轨迹回填由宿主编排服务在同一事务内完成。
             AuthenticationOutcome outcome = completionService.completeRedirect(
                     redirectPlugin, auth, parameters, readCookies(request));
+            record(AuditActions.AUTHN_REDIRECT_SUCCEEDED, AuditOutcome.SUCCESS, auth,
+                    outcome.traceId(), outcome.loginStateId(), outcome.result().principal().userId(),
+                    request, null);
             redirect(response, redirectUrl(null, outcome.loginStateId(), outcome.traceId()), plugin);
         } catch (AuthenticationException e) {
             log.warn("Authentication callback failed: code={}, exception={}",
                     e.getCode(), e.getClass().getSimpleName());
+            record(AuditActions.AUTHN_REDIRECT_FAILED, AuditOutcome.FAILURE, auth,
+                    null, null, null, request, e.getCode());
             redirect(response, redirectUrl(e.getCode(), null, null), plugin);
         } catch (BusinessException e) {
             log.warn("Authentication callback failed: code={}, exception={}",
                     e.getCode(), e.getClass().getSimpleName());
+            record(AuditActions.AUTHN_REDIRECT_FAILED, AuditOutcome.FAILURE, auth,
+                    null, null, null, request, e.getCode());
             redirect(response, redirectUrl(e.getCode(), null, null), plugin);
         } catch (RuntimeException e) {
             log.error("Authentication callback failed unexpectedly: exception={}",
                     e.getClass().getSimpleName());
+            record(AuditActions.AUTHN_REDIRECT_FAILED, AuditOutcome.FAILURE, auth,
+                    null, null, null, request, AuthenticationPluginErrors.AUTHENTICATION_FAILED.code());
             redirect(response, redirectUrl(AuthenticationPluginErrors.AUTHENTICATION_FAILED.code(), null, null), plugin);
         }
+    }
+
+    /** 记录跳转型认证事件；插件未加载时仍按路径来源记录。 */
+    private void record(String action, AuditOutcome outcome, AuthenticationPluginInstanceBo auth,
+                        String traceId, String loginStateId, Long userId,
+                        HttpServletRequest request, String resultCode) {
+        if (auditRecorder == null) {
+            return;
+        }
+        String userIdText = userId == null ? null : String.valueOf(userId);
+        AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                .category(AuditCategory.AUTHN)
+                .action(action)
+                .outcome(outcome)
+                .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
+                .target("USER", userIdText, null)
+                .authnSourceInstanceId(auth == null ? null : auth.getAuthenticationPluginInstanceId())
+                .loginStateId(loginStateId)
+                .traceId(traceId)
+                .resultCode(resultCode);
+        AuditRequestContexts.apply(builder, request);
+        auditRecorder.record(builder.build());
     }
 
     /** 清理插件声明的浏览器绑定 Cookie，不返回协议材料。 */

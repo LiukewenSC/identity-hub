@@ -1,5 +1,12 @@
 package com.cu.identityhub.kernel.login.api;
 
+import com.cu.identityhub.host.audit.AuditActions;
+import com.cu.identityhub.host.audit.AuditActorType;
+import com.cu.identityhub.host.audit.AuditCategory;
+import com.cu.identityhub.host.audit.AuditEventCommand;
+import com.cu.identityhub.host.audit.AuditOutcome;
+import com.cu.identityhub.host.audit.AuditRecorder;
+import com.cu.identityhub.kernel.audit.AuditRequestContexts;
 import com.cu.identityhub.kernel.login.api.dto.LogoutResp;
 import com.cu.identityhub.kernel.login.api.dto.SetPasswordReq;
 import com.cu.identityhub.core.exception.BusinessException;
@@ -44,12 +51,17 @@ public class PortalController {
     /** 门户自助设密服务。 */
     private final PortalPasswordService portalPasswordService;
 
+    /** 审计记录入口。 */
+    private final AuditRecorder auditRecorder;
+
     public PortalController(SessionCookieManager sessionCookieManager, LoginService loginService,
-                            InternalAppLoginClient loginClient, PortalPasswordService portalPasswordService) {
+                            InternalAppLoginClient loginClient, PortalPasswordService portalPasswordService,
+                            AuditRecorder auditRecorder) {
         this.sessionCookieManager = sessionCookieManager;
         this.loginService = loginService;
         this.loginClient = loginClient;
         this.portalPasswordService = portalPasswordService;
+        this.auditRecorder = auditRecorder;
     }
 
     /** 生成 CSRF 令牌并写入 cookie，供后续非安全方法请求携带。 */
@@ -84,6 +96,23 @@ public class PortalController {
                 .filter(candidate -> candidate.getUserId() != null)
                 .orElseThrow(() -> new BusinessException(LoginErrors.SESSION_NOT_FOUND));
         portalPasswordService.setOrChangePassword(session.getUserId(), request.oldPassword(), request.newPassword());
+        recordPasswordChanged(session.getUserId(), httpRequest);
         return ApiResult.ok(null);
+    }
+
+    /** 记录门户自助改密；审计失败不影响密码修改结果。 */
+    private void recordPasswordChanged(Long userId, HttpServletRequest request) {
+        if (auditRecorder == null) {
+            return;
+        }
+        String userIdText = userId == null ? null : String.valueOf(userId);
+        AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                .category(AuditCategory.AUTHN)
+                .action(AuditActions.AUTHN_PASSWORD_CHANGE_COMPLETED)
+                .outcome(AuditOutcome.SUCCESS)
+                .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
+                .target("USER", userIdText, null);
+        AuditRequestContexts.apply(builder, request);
+        auditRecorder.record(builder.build());
     }
 }

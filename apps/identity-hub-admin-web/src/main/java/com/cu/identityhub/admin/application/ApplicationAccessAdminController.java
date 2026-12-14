@@ -3,6 +3,7 @@ package com.cu.identityhub.admin.application;
 import com.cu.identityhub.admin.application.dto.AddApplicationAccessGrantReq;
 import com.cu.identityhub.admin.application.dto.ApplicationAccessGrantResp;
 import com.cu.identityhub.core.web.ApiResult;
+import com.cu.identityhub.host.audit.Audited;
 import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,6 +40,8 @@ public class ApplicationAccessAdminController {
 
     /** 新增准入行：结构化主键选择，表达式由服务端建构。 */
     @PostMapping
+    @Audited(action = "admin.application_access.added", targetType = "APPLICATION_ACCESS",
+            targetIdParam = "instanceId")
     public ApiResult<ApplicationAccessGrantResp> add(@PathVariable String instanceId,
                                                      @RequestBody AddApplicationAccessGrantReq request) {
         return ApiResult.ok(adminService.add(instanceId, request));
@@ -46,6 +49,8 @@ public class ApplicationAccessAdminController {
 
     /** 删除准入行：删除后立即影响后续判定。 */
     @DeleteMapping("/{grantId}")
+    @Audited(action = "admin.application_access.deleted", targetType = "APPLICATION_ACCESS",
+            targetIdParam = "grantId")
     public ApiResult<Void> delete(@PathVariable String instanceId,
                                   @PathVariable long grantId) {
         adminService.delete(instanceId, grantId);
