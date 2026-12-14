@@ -90,7 +90,7 @@ class SamlApplicationIntegrationTest {
                           (id, application_plugin_instance_id, application_plugin_id,
                            application_plugin_instance_key, name, enabled,
                            application_plugin_attributes, create_time, update_time)
-                        VALUES (10005, 'identity-hub-saml-demo', 'saml', :key, 'Identity Hub SAML Sample', 1,
+                        VALUES (10005, 'identity-hub-saml-demo', 'saml', :key, 'Identity Hub SAML 示例', 1,
                                 :attributes, 1700000000000, 1700000000000)
                         """)
                 .param("key", SP_ENTITY_ID)

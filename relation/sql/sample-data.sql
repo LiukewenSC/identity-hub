@@ -120,7 +120,7 @@ INSERT IGNORE INTO application_plugin_instance
   (id, application_plugin_instance_id, application_plugin_id, application_plugin_instance_key,
    name, enabled, application_plugin_attributes, create_time, update_time)
 SELECT 10003, 'identity-hub-oidc-demo', 'oidc', 'identity-hub-oidc-demo',
-  'Identity Hub OIDC Sample', 1,
+  'Identity Hub OIDC 示例', 1,
   '{"clientSecret":"identity-hub-oidc-secret","redirectUris":["http://localhost:8081/login/oauth2/code/identity-hub-oidc"],"postLogoutRedirectUris":["/"],"scopes":["openid","profile","email"]}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'applications-sample-v1');
@@ -129,7 +129,7 @@ INSERT IGNORE INTO application_plugin_instance
   (id, application_plugin_instance_id, application_plugin_id, application_plugin_instance_key,
    name, enabled, application_plugin_attributes, create_time, update_time)
 SELECT 10004, 'identity-hub-oauth2-demo', 'oauth2', 'identity-hub-oauth2-demo',
-  'Identity Hub OAuth2 Sample', 1,
+  'Identity Hub OAuth2 示例', 1,
   '{"clientSecret":"identity-hub-oauth2-secret","redirectUris":["http://localhost:8081/login/oauth2/code/identity-hub-oauth2"],"scopes":["read"]}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'applications-sample-v1');
@@ -138,7 +138,7 @@ INSERT IGNORE INTO application_plugin_instance
   (id, application_plugin_instance_id, application_plugin_id, application_plugin_instance_key,
    name, enabled, application_plugin_attributes, create_time, update_time)
 SELECT 10005, 'identity-hub-saml-demo', 'saml', 'identity-hub-saml-sp',
-  'Identity Hub SAML Sample', 1,
+  'Identity Hub SAML 示例', 1,
   '{"acsUrl":"http://localhost:8081/login/saml2/sso/identity-hub-saml","nameIdFormat":"urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified","nameIdAttribute":"username"}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'applications-sample-v1');

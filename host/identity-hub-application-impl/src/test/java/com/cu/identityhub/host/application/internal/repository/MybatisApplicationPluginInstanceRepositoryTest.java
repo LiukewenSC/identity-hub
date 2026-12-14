@@ -113,13 +113,13 @@ class MybatisApplicationPluginInstanceRepositoryTest {
         insertRow(jdbcClient, 10002, "demo-app-b", "oauth2", "demo_app_b", "Demo SP Application B",
                 "{\"clientSecret\":\"demo_secret_b\",\"redirectUris\":[\"/sp-b/callback\"],\"scopes\":[\"openid\"]}");
         insertRow(jdbcClient, 10003, "identity-hub-oidc-demo", "oidc", "identity-hub-oidc-demo",
-                "Identity Hub OIDC Sample",
+                "Identity Hub OIDC 示例",
                 "{\"clientSecret\":\"identity-hub-oidc-secret\",\"redirectUris\":[\"http://localhost:8080/login/oauth2/code/identity-hub-oidc\"],\"scopes\":[\"openid\",\"profile\",\"email\"]}");
         insertRow(jdbcClient, 10004, "identity-hub-oauth2-demo", "oauth2", "identity-hub-oauth2-demo",
-                "Identity Hub OAuth2 Sample",
+                "Identity Hub OAuth2 示例",
                 "{\"clientSecret\":\"identity-hub-oauth2-secret\",\"redirectUris\":[\"http://localhost:8080/login/oauth2/code/identity-hub-oauth2\"],\"scopes\":[\"read\"]}");
         insertRow(jdbcClient, 10005, "identity-hub-saml-demo", "saml", "identity-hub-saml-sp",
-                "Identity Hub SAML Sample", "{}");
+                "Identity Hub SAML 示例", "{}");
     }
 
     private void insertRow(JdbcClient jdbcClient, long id, String instanceId, String pluginId,
