@@ -300,17 +300,21 @@ drop_database() {
     mysql_exec -e "DROP DATABASE IF EXISTS \`$database\`;"
 }
 
-# Detect the old seed (admin id=30001); require an explicit --reset.
+# Detect legacy segmented seed ids; any old marker requires an explicit --reset.
+# Markers (any hit): seeded admin ud_user.id=30001 (by id, not username, so a
+# renamed admin is still caught), builtin permission system id=70001, and old
+# seed_state rows id>=90000. Missing tables (empty db) count as no hit.
 detect_legacy_seed() {
     local database="$1"
     if ! database_exists "$database"; then
         return 1
     fi
-    local admin_id=""
-    admin_id="$(mysql_exec -N -B "$database" -e \
-        "SELECT id FROM ud_user WHERE username='admin' LIMIT 1;" 2>/dev/null || true)"
-    if [[ "$admin_id" == "30001" ]]; then
-        warn "database $database still uses the old seed (admin id=30001); no in-place migration"
+    local hits=""
+    hits="$(mysql_exec -N -B "$database" -e \
+        "SELECT (SELECT COUNT(*) FROM ud_user WHERE id = 30001) + (SELECT COUNT(*) FROM authz_permission_system WHERE id = 70001) + (SELECT COUNT(*) FROM seed_state WHERE id >= 90000);" \
+        2>/dev/null || true)"
+    if [[ "$hits" =~ ^[0-9]+$ ]] && (( hits > 0 )); then
+        warn "database $database still uses the old segmented seed ids; no in-place migration"
         return 0
     fi
     return 1

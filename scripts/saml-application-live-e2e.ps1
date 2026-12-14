@@ -8,12 +8,12 @@
     - SP initiated: sample -> identity-hub AuthnRequest -> login -> SAMLResponse -> sample ACS
     - IdP initiated: identity-hub direct entry -> unsolicited SAMLResponse -> sample ACS
 
-    identity-hub (9001) and login-boot-sample (8080) must already be running.
+    identity-hub (9001) and login-boot-sample (8081) must already be running.
 #>
 [CmdletBinding()]
 param(
     [string]$IdentityHubBaseUrl = "http://localhost:9001",
-    [string]$SampleBaseUrl = "http://localhost:8080",
+    [string]$SampleBaseUrl = "http://localhost:8081",
     [string]$Username = "admin",
     [string]$Password = "admin123",
     [string]$SpEntityId = "identity-hub-saml-sp",

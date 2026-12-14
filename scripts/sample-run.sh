@@ -102,15 +102,16 @@ require_port_free() {
     fi
 }
 
-require_runtime_tools
 init_mysql_defaults
 trap cleanup_mysql_defaults EXIT
 
-[[ -f "$HUB_JAR" ]] || die "identity-hub jar 不存在: $HUB_JAR；先执行 mvn -q -DskipTests package"
-[[ -n "${IDP_JAR:-}" && -f "$IDP_JAR" ]] || die "IdP jar 不存在: $IDP_JAR"
-[[ -n "${SP_JAR:-}" && -f "$SP_JAR" ]] || die "SP jar 不存在: $SP_JAR"
-
+# --init-only 只初始化数据库：不要求运行时工具（java/curl）与三端 jar 已构建，
+# MySQL 客户端由 db-init.sh 自行校验。
 if (( ! INIT_ONLY )); then
+    require_runtime_tools
+    [[ -f "$HUB_JAR" ]] || die "identity-hub jar 不存在: $HUB_JAR；先执行 mvn -q -DskipTests package"
+    [[ -n "${IDP_JAR:-}" && -f "$IDP_JAR" ]] || die "IdP jar 不存在: $IDP_JAR"
+    [[ -n "${SP_JAR:-}" && -f "$SP_JAR" ]] || die "SP jar 不存在: $SP_JAR"
     require_port_free "IdP" "$IDP_PORT"
     require_port_free "identity-hub" "$HUB_PORT"
     require_port_free "SP" "$SP_PORT"

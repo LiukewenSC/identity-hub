@@ -79,6 +79,13 @@ sp.port=8081
 ./scripts/db-init.sh --reset --yes
 ```
 
+只启动 identity-hub（不启 IdP/SP）：`sample-run.sh` 固定为 sample 三端入口、没有无-sample 模式。先执行基础初始化，再手工启动 Hub jar（数据库连接未改 `sample/config.properties` 时与 starter `application.yml` 默认一致）：
+
+```bash
+./scripts/db-init.sh
+java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
+```
+
 ## 配置
 
 脚本先读取 `sample/config.properties`，再读取 `sample/config-dev.properties`（存在时覆盖；该文件已 gitignore，用于放真实 SMTP/ServerChan 密钥和本地测试值）；命令行参数只用于临时覆盖。
@@ -156,6 +163,8 @@ scripts\sample-stop.cmd
 - 旧库（`admin id=30001`）不会原地迁移；没有 `--reset` 时脚本直接拒绝。
 
 `--reset` 会删除 `identity_hub` 与 `kw_idp_simple`。建议先用 `--db-name identity_hub_sample_test --idp-db-name kw_idp_simple_test` 验证。
+
+初始化完成后修改端口、回调、证书或种子密码等**已写入的种子值**时，只改 `sample/sample-data.sql` 或 `relation/sql/data.sql` 再重跑初始化不会生效（`seed_state` 守卫会跳过已执行过的种子组）；须二选一：`--reset` 删库重建，或在管理端直接修改对应的应用/认证源实例。例外：邮箱与通知源的配置每次执行 `--include-sample` 都会按配置重新应用到对应实例。
 
 ## 验证矩阵
 
