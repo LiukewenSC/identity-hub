@@ -16,6 +16,7 @@
 - DB 测试需固定 MySQL 实例的 `IDENTITY_HUB_TEST_MYSQL_URL`（只到服务器、不含 schema）/`_USER`/`_PASSWORD`，账号须能 CREATE/DROP 数据库；`MySqlTestSchema` 会为每个测试类建随机 `ih_test_*` 库并执行中央脚本。未配会直接报错，不要指望 H2/嵌入式替代。
 - Redis 契约测试用 Testcontainers，无 Docker 自动跳过（`disabledWithoutDocker`），本地跳过不等于通过。
 - 默认缓存为进程内 memory，仅单机本地开发；登录态、认证轨迹、会话等权威状态存缓存而非 DB 表，进程重启即丢失需重新登录。生产走 `prod` profile 用 Redis（`IDENTITY_HUB_CACHE_REDIS_*`、`IDENTITY_HUB_CACHE_KEY_HMAC_SECRET`），Redis 故障 fail-closed、不自动降级到内存。
+- 默认消息实现为进程内 inmemory，仅单机本地开发；消息不持久化、进程退出即丢，监听器异常只记日志不重试。生产走 `prod` profile 用 RabbitMQ（`IDENTITY_HUB_MQ_RABBITMQ_*`），至少一次投递、发布确认、有界重试后进死信。发送不参与调用方事务、不保证顺序；审计类调用方必须自行捕获发送失败，不能因异步通道故障阻断主流程。Testcontainers 的 Rabbit 契约测试无 Docker 自动跳过，本地跳过不等于通过。
 - 多实例部署必须给每实例设不同的 `IDENTITY_HUB_SNOWFLAKE_WORKER_ID`/`_DATACENTER_ID`；雪花 ID 在 JSON 中以字符串传输（`@JsonLongString`），前端按字符串处理。
 
 ## 前端构建产物
@@ -27,8 +28,9 @@
 - **兼容性**：工程处于开发阶段、尚未发布，所有变更不保留向后兼容：不留废弃接口、旧配置别名、过渡迁移或双写；重构同步更新全部调用方与测试（HTTP 路径与 JSON 线格式、OAuth2/OIDC/SAML 协议端点格式除外，归协议标准）。
 - **模块边界**：三类插件只依赖各自 `*-plugin-core` 与 `identity-hub-core`，整组可搬出，不引用任何宿主类型，经 plugin-core 宿主回调（账号查找、口令校验、外部主体解析）用宿主能力，不直连宿主域模块。宿主域分 `-api`/`-impl`，消费方只依赖 api；`*-impl` 与插件实现仅 `identity-hub-starter` 可依赖（Enforcer 本地在 leaf pom 声明，聚合/根 pom 执行不触发；starter 以 `<skip>` 豁免）。内核对具体插件实现的编译期依赖是装配例外（当前仅 OIDC 应用配置解析、邮箱/短信验证码通知桥接三项），新增例外必须在 sso-impl 的 ArchUnit 测试与 pom 注释中集中列明。业务规则归域服务，admin/portal 只做 HTTP 映射与 schema 校验，宿主不解释 OIDC/SAML 协议语义。
 - **模块结构与准入**：家族为 `host/`（平台、宿主域 api/impl、内核 api/impl）、`apps/`（admin/portal/starter）、`plugins/`（三族插件）；宿主 artifact 以 `identity-hub-` 开头，包根 `com.cu.identityhub.*` 且目录与包声明一致。新增模块须自带 ArchUnit 边界测试、经 `META-INF/spring/...AutoConfiguration.imports` 自注册、实现只在 starter pom 登记。完整契约见 `openspec/specs/module-structure/spec.md`，准入清单见 `conventions/共享内核规范.md` 第 11 节。
-- **共享内核**：`identity-hub-core` 零框架依赖（无 Spring/JDBC/Jackson/Redis 及任何项目模块），只放两模块以上共用的 SPI/纯算法；实现放 `identity-hub-cache` 或域 impl。依赖不要上提根 pom 或 core，协议库只落在拥有它的插件（如 Nimbus 仅 OIDC 插件、OpenSAML+BouncyCastle 仅 SAML 插件），密码编码器由用户目录统一持有，`spring-boot-maven-plugin` 只在 starter（见 README「依赖归属」表）。
+- **共享内核**：`identity-hub-core` 零框架依赖（无 Spring/JDBC/Jackson/Redis/AMQP 及任何项目模块），只放两模块以上共用的 SPI/纯算法；实现放 `identity-hub-cache`、`identity-hub-mq-impl` 或域 impl。依赖不要上提根 pom 或 core，协议库只落在拥有它的插件（如 Nimbus 仅 OIDC 插件、OpenSAML+BouncyCastle 仅 SAML 插件），密码编码器由用户目录统一持有，`spring-boot-maven-plugin` 只在 starter（见 README「依赖归属」表）。
 - **缓存语义**：缓存是短期权威状态存储而非可丢读缓存；一次性消费用 `getAndDelete`/CAS，禁止 read-then-delete；业务代码不拼 key，走领域 Store + `PrefixedCache`；bearer 凭据（授权码、token、state、session）作键前 SHA-256，PII 用 HMAC，禁止明文凭据、密码、验证码进键、日志或响应。详见 `conventions/共享内核规范.md` §5–§7。
+- **消息语义**：契约在 `core.mq`，实现只在 `identity-hub-mq-impl`；RabbitMQ 至少一次、发布确认、有界重试后进 DLQ，inmemory 只保证正常路径一次。发送不参与事务、不保证顺序、不做发布订阅/RPC；消息体与个人信息不得进日志，消费方必须幂等。
 - **插件红线**：不得建表/DDL（表统一中央 `relation/sql`）、不得读写 `auth_trace`（宿主 `AuthenticationCompletionService` 独占）、不得自建连接池或裸调 `DataSource.getConnection()`（必须经 `JdbcTemplate`/`DataSourceUtils`，否则脱离宿主事务出现上下文已消费但轨迹未认证）、失败抛契约 `AuthenticationException` 而非宿主异常。插件配置由 `META-INF/<种类>-plugin/{pluginId}/schema.json` 声明，`secret: true` 字段不得设默认值，密钥只写不回显。插件私有状态走 scoped cache，持久密钥材料走宿主持久存储、不要进缓存。
 - **对象分层与命名**：后缀即层级：PO=`*Entity`（域 impl `internal.entity` 包，与表对齐）、DAO=`*Mapper`；HTTP 用宿主 `*Req`/`*Resp` record 家族，库读模型、`*Command`、内部 `*Result` 不得直接作 HTTP 签名；业务传递用 `*Command`（写）/`*Query`（读条件，超 2 个查询参数必须封装，禁止 `Map` 传查询条件）/`*Result`（内部步骤）/`*Bo`（仓储聚合）；插件 SPI 用 Request/View/Message/Config/Result 语义词汇、禁止宿主术语（Req/Resp/Entity 等）。Repository 只返回业务对象/读模型，Entity/Mapper 不得泄漏到 Service/Controller/插件。完整规则见 `conventions/持久化对象规范.md`，由 ArchUnit 强制（豁免须集中列常量）。
 - **数据库基线**：主键雪花 `BIGINT`，种子 ID 用 `10000-99999` 保留段（根部门 `id=0` 例外），含毫秒 `create_time`/`update_time`，禁止数据库外键。详见 `openspec/specs/database-baseline/spec.md`。
@@ -38,4 +40,4 @@
 ## 变更与文档指针
 
 - 行为变更走 OpenSpec：已发布契约 `openspec/specs/`，进行中变更 `openspec/changes/`；动到模块边界/共享内核先开变更再改代码。
-- 细节不要重复造在本文档里：登录流程看 `docs/登录流程完全指南.md`，协议与插件配置看 `README.md`，SAML 本地联调看 `docs/SAML本地联调.md` 与 `scripts/saml-live-e2e.ps1`（该脚本要求 identity-hub 与 kw-idp-simple 两端已启动）。
+- 细节不要重复造在本文档里：登录流程看 `docs/登录流程完全指南.md`，协议与插件配置看 `README.md`，消息主题、队列与 DLQ 看 `docs/消息队列.md`，SAML 本地联调看 `docs/SAML本地联调.md` 与 `scripts/saml-live-e2e.ps1`（该脚本要求 identity-hub 与 kw-idp-simple 两端已启动）。

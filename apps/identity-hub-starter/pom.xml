@@ -25,6 +25,12 @@
 
         <dependency>
             <groupId>com.cu</groupId>
+            <artifactId>identity-hub-mq-impl</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
             <artifactId>identity-hub-application-impl</artifactId>
             <version>${project.version}</version>
         </dependency>

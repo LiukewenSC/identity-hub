@@ -7,8 +7,9 @@
 ```text
 identity-hub (聚合父工程, packaging=pom)
 ├── host/                              宿主家族
-│   ├── identity-hub-core              平台契约：缓存/异常/ID/JSON 抽象，零依赖
+│   ├── identity-hub-core              平台契约：缓存/消息/异常/ID/JSON 抽象，零依赖
 │   ├── identity-hub-cache             缓存运行期实现（内存/Redis）与装配
+│   ├── identity-hub-mq-impl           消息运行期实现（内存/RabbitMQ）与装配
 │   ├── identity-hub-test-support      测试支持（MySQL schema/MyBatis 测试上下文）
 │   ├── identity-hub-{application,authentication,notification,user-directory,permission}-api/-impl
 │   │                                  五个宿主域的接口契约与实现（impl 只由 starter 引用）
@@ -23,7 +24,7 @@ identity-hub (聚合父工程, packaging=pom)
     └── notification-plugin-{core,email,sms,serverchan}
 ```
 
-依赖方向单向：应用端与内核只依赖各域 `-api`、`*-plugin-core` 与平台模块；域 impl 只依赖其他域的 api；插件只依赖自身 `*-plugin-core` 与 `identity-hub-core`，认证插件经 plugin-core 的宿主回调（`LocalAccountLookup`、`PasswordVerifier`、`ExternalIdentityResolver`）使用本地账号与口令校验，不直连用户目录。
+依赖方向单向：应用端与内核只依赖各域 `-api`、`*-plugin-core` 与平台抽象 `identity-hub-core`；域 impl 只依赖其他域的 api；插件只依赖自身 `*-plugin-core` 与 `identity-hub-core`，认证插件经 plugin-core 的宿主回调（`LocalAccountLookup`、`PasswordVerifier`、`ExternalIdentityResolver`）使用本地账号与口令校验，不直连用户目录。消息契约在 `core.mq`，内存与 RabbitMQ 实现只在 `identity-hub-mq-impl`，业务模块只注入契约。
 
 `frontend/` 是独立的 Vue 3 + Vite 工程，构建产物放在 `host/identity-hub-sso-impl/src/main/resources/static/`。
 
@@ -43,6 +44,7 @@ identity-hub (聚合父工程, packaging=pom)
 | `spring-boot-starter-mail` | `authentication-plugin-email-code`、`notification-plugin-email` | 标准 SMTP 邮件发送 |
 | `mybatis-plus-spring-boot4-starter` | `identity-hub-sso-impl`、各域 impl | 各域实例与设置持久化 |
 | `spring-boot-autoconfigure` | `notification-plugin-sms` | 通知运行时与桥接装配 |
+| `spring-boot-starter-amqp` | `identity-hub-mq-impl` | RabbitMQ 发送/消费与有界重试；其他模块只依赖 core 的消息契约 |
 | `spring-boot-maven-plugin` | 只在 `identity-hub-starter` | 只有主模块需要可执行 jar |
 
 ## 构建与运行
@@ -80,6 +82,8 @@ mvn test
 - 统一登录页：`/frontend/login/`（必须从应用授权进入，不可直接打开登录）
 
 OIDC 客户端密钥的读取顺序：环境变量 `LOGIN_DEMO_OIDC_CLIENT_SECRET` → `data/oidc-client-secret.txt`。两者都不存在时，`DataInitializer` 打印告警并跳过注入。
+
+消息队列默认使用进程内实现：`identity-hub.mq.provider=inmemory`，消息不持久化、进程退出即丢、仅限单实例；生产使用 `rabbitmq`，至少一次投递、有界重试后进入死信队列。发送不参与调用方事务，审计类调用方必须自行捕获发送失败。主题规范、队列命名与运维说明见 `docs/消息队列.md`。
 
 ### 用户目录与旧库处理
 

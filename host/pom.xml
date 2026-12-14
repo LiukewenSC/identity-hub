@@ -19,6 +19,7 @@
     <modules>
         <module>identity-hub-core</module>
         <module>identity-hub-cache</module>
+        <module>identity-hub-mq-impl</module>
         <module>identity-hub-test-support</module>
         <module>identity-hub-user-directory-api</module>
         <module>identity-hub-user-directory-impl</module>

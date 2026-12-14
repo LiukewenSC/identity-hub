@@ -1,4 +1,4 @@
-package com.cu.identityhub.core.cache;
+package com.cu.identityhub.core;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -8,12 +8,12 @@ import org.junit.jupiter.api.Test;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
 /**
- * 验证共享内核不依赖 Spring、Jackson、Redis 或项目其他模块。
+ * 验证共享内核不依赖 Spring、Jackson、AMQP、Redis 或任何项目模块。
  *
  * @author kewen
  * @since 2026-12-08
  */
-class CacheCoreArchitectureTest {
+class CoreArchitectureTest {
 
     @Test
     void coreDoesNotDependOnFrameworksOrOtherModules() {
@@ -23,15 +23,20 @@ class CacheCoreArchitectureTest {
                 .dependOnClassesThat()
                 .resideInAnyPackage(
                         "org.springframework..",
+                        "org.springframework.data.redis..",
+                        "org.springframework.amqp..",
+                        "com.rabbitmq..",
                         "tools.jackson..",
                         "com.fasterxml.jackson..",
-                        "org.springframework.data.redis..",
                         "io.lettuce..",
+                        "com.cu.identityhub.cache..",
+                        "com.cu.identityhub.mq..",
+                        "com.cu.identityhub.host..",
                         "com.cu.identityhub.kernel..",
-                        "com.cu.identityhub.plugin.authentication..",
-                        "com.cu.identityhub.plugin.application..",
-                        "com.cu.identityhub.plugin.notification..",
-                        "com.cu.identityhub.host.userdirectory..");
+                        "com.cu.identityhub.admin..",
+                        "com.cu.identityhub.portal..",
+                        "com.cu.identityhub.starter..",
+                        "com.cu.identityhub.plugin..");
         rule.check(classes);
     }
 }

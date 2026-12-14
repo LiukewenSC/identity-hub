@@ -33,6 +33,15 @@ class KernelModuleBoundaryTest {
                             "com.cu.identityhub.host.permission.internal..")
                     .allowEmptyShould(true);
 
+    /** 内核主代码不得依赖消息实现模块；消息能力只通过 core 的契约使用。 */
+    @ArchTest
+    static final ArchRule kernelMustNotDependOnMqImplementation =
+            noClasses()
+                    .that().resideInAPackage("com.cu.identityhub.kernel..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.cu.identityhub.mq..")
+                    .allowEmptyShould(true);
+
     /**
      * 内核主代码不得依赖插件实现包，集中列明的装配例外只有三项：
      * plugin.application.oidc（内部客户端回环登录的配置解析器）、

@@ -7,14 +7,25 @@ spring:
       ssl:
         enabled: ${IDENTITY_HUB_CACHE_REDIS_SSL:false}
       database: 0
+  rabbitmq:
+    host: ${IDENTITY_HUB_MQ_RABBITMQ_HOST:localhost}
+    port: ${IDENTITY_HUB_MQ_RABBITMQ_PORT:5672}
+    username: ${IDENTITY_HUB_MQ_RABBITMQ_USERNAME:guest}
+    password: ${IDENTITY_HUB_MQ_RABBITMQ_PASSWORD:guest}
+    ssl:
+      enabled: ${IDENTITY_HUB_MQ_RABBITMQ_SSL:false}
 
 identity-hub:
   cache:
     provider: redis
     key-prefix: ih
     key-hmac-secret: ${IDENTITY_HUB_CACHE_KEY_HMAC_SECRET:}
+  mq:
+    provider: rabbitmq
 
 management:
   health:
     redis:
+      enabled: true
+    rabbit:
       enabled: true

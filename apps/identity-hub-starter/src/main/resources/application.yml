@@ -31,8 +31,10 @@ management:
       exposure:
         include: health
   health:
-    # 本地 memory provider 不探测 Redis；生产 profile 再开启。
+    # 本地 memory/inmemory provider 不探测 Redis 与 Rabbit；生产 profile 再开启。
     redis:
+      enabled: false
+    rabbit:
       enabled: false
 
 identity-hub:
@@ -44,6 +46,8 @@ identity-hub:
     key-prefix: ih
     memory:
       max-entries: 10000
+  mq:
+    provider: inmemory
   internal-app:
     issuer-base-url: ${IDENTITY_HUB_ISSUER_BASE_URL:http://localhost:${server.port}}
 
