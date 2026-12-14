@@ -101,6 +101,117 @@ apply_sample_email_config() {
     log "sample email enabled: $SAMPLE_EMAIL_SMTP_HOST"
 }
 
+require_bool() {
+    case "${1,,}" in
+        true|false) ;;
+        *) die "$2 必须是 true 或 false" ;;
+    esac
+}
+
+require_number() {
+    [[ "$1" =~ ^[0-9]+$ ]] || die "$2 必须是数字"
+}
+
+notification_instance_sql() {
+    local numeric_id="$1" instance_id="$2" plugin_id="$3" name="$4" enabled="$5" attributes="$6"
+    local inst_sql plugin_sql name_sql
+    inst_sql="$(sql_escape "$instance_id")"
+    plugin_sql="$(sql_escape "$plugin_id")"
+    name_sql="$(sql_escape "$name")"
+    if [[ "$enabled" == "1" ]]; then
+        local attrs_sql
+        attrs_sql="$(sql_escape "$attributes")"
+        printf "INSERT INTO notification_plugin_instance (id, notification_plugin_instance_id, notification_plugin_id, name, enabled, notification_plugin_attributes, create_time, update_time) VALUES (%s, '%s', '%s', '%s', 1, '%s', UNIX_TIMESTAMP()*1000, UNIX_TIMESTAMP()*1000) ON DUPLICATE KEY UPDATE notification_plugin_id='%s', name='%s', enabled=1, notification_plugin_attributes='%s', update_time=UNIX_TIMESTAMP()*1000;\n" \
+            "$numeric_id" "$inst_sql" "$plugin_sql" "$name_sql" "$attrs_sql" "$plugin_sql" "$name_sql" "$attrs_sql"
+    else
+        printf "UPDATE notification_plugin_instance SET enabled=0, update_time=UNIX_TIMESTAMP()*1000 WHERE notification_plugin_instance_id='%s';\n" "$inst_sql"
+    fi
+}
+
+notification_setting_sql() {
+    local numeric_id="$1" key="$2" value="$3"
+    [[ -n "$value" ]] || return 0
+    local key_sql value_sql
+    key_sql="$(sql_escape "$key")"
+    value_sql="$(sql_escape "$value")"
+    printf "INSERT INTO notification_setting (id, setting_key, setting_value, create_time, update_time) VALUES (%s, '%s', '%s', UNIX_TIMESTAMP()*1000, UNIX_TIMESTAMP()*1000) ON DUPLICATE KEY UPDATE setting_value='%s', update_time=UNIX_TIMESTAMP()*1000;\n" \
+        "$numeric_id" "$key_sql" "$value_sql" "$value_sql"
+}
+
+apply_sample_notification_config() {
+    local sql=""
+    [[ -n "$SAMPLE_NOTIFY_EMAIL_INSTANCE_ID" ]] || die "sample.notification.email.instance-id 不能为空"
+    [[ -n "$SAMPLE_NOTIFY_SMS_INSTANCE_ID" ]] || die "sample.notification.sms.instance-id 不能为空"
+    [[ -n "$SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID" ]] || die "sample.notification.serverchan.instance-id 不能为空"
+
+    if [[ "${SAMPLE_NOTIFY_EMAIL_ENABLED,,}" == "true" ]]; then
+        [[ -n "$SAMPLE_NOTIFY_EMAIL_SMTP_HOST" ]] || die "sample.notification.email.smtp-host 未填"
+        [[ -n "$SAMPLE_NOTIFY_EMAIL_FROM_ADDRESS" ]] || die "sample.notification.email.from-address 未填"
+        if [[ -n "$SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME" && -z "$SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD" ]] \
+            || [[ -z "$SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME" && -n "$SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD" ]]; then
+            die "sample.notification.email 的 smtp-username 与 smtp-password 必须同时配置或同时留空"
+        fi
+        require_number "$SAMPLE_NOTIFY_EMAIL_SMTP_PORT" "sample.notification.email.smtp-port"
+        require_number "$SAMPLE_NOTIFY_EMAIL_SMTP_TIMEOUT_MILLIS" "sample.notification.email.smtp-timeout-millis"
+        require_bool "$SAMPLE_NOTIFY_EMAIL_SMTP_SSL" "sample.notification.email.smtp-ssl"
+        require_bool "$SAMPLE_NOTIFY_EMAIL_SMTP_STARTTLS" "sample.notification.email.smtp-starttls"
+        local email_json
+        email_json="$(printf '{"smtpHost":"%s","smtpPort":%s,"smtpSsl":%s,"smtpStarttls":%s,"smtpUsername":"%s","smtpPassword":"%s","smtpTimeoutMillis":%s,"fromAddress":"%s","fromName":"%s"}' \
+            "$(json_escape "$SAMPLE_NOTIFY_EMAIL_SMTP_HOST")" \
+            "$SAMPLE_NOTIFY_EMAIL_SMTP_PORT" \
+            "${SAMPLE_NOTIFY_EMAIL_SMTP_SSL,,}" \
+            "${SAMPLE_NOTIFY_EMAIL_SMTP_STARTTLS,,}" \
+            "$(json_escape "$SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME")" \
+            "$(json_escape "$SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD")" \
+            "$SAMPLE_NOTIFY_EMAIL_SMTP_TIMEOUT_MILLIS" \
+            "$(json_escape "$SAMPLE_NOTIFY_EMAIL_FROM_ADDRESS")" \
+            "$(json_escape "$SAMPLE_NOTIFY_EMAIL_FROM_NAME")")"
+        sql+="$(notification_instance_sql 10001 "$SAMPLE_NOTIFY_EMAIL_INSTANCE_ID" system_notify_email "$SAMPLE_NOTIFY_EMAIL_NAME" 1 "$email_json")"$'\n'
+    else
+        sql+="$(notification_instance_sql 10001 "$SAMPLE_NOTIFY_EMAIL_INSTANCE_ID" system_notify_email "$SAMPLE_NOTIFY_EMAIL_NAME" 0 "")"$'\n'
+    fi
+
+    if [[ "${SAMPLE_NOTIFY_SMS_ENABLED,,}" == "true" ]]; then
+        [[ "$SAMPLE_NOTIFY_SMS_PROVIDER" == "mock" ]] || die "sample.notification.sms.provider 目前只支持 mock"
+        [[ "$SAMPLE_NOTIFY_SMS_PHONE_REGION" == "CN" ]] || die "sample.notification.sms.phone-region 目前只支持 CN"
+        local sms_json
+        sms_json="$(printf '{"provider":"%s","phoneRegion":"%s"}' \
+            "$(json_escape "$SAMPLE_NOTIFY_SMS_PROVIDER")" \
+            "$(json_escape "$SAMPLE_NOTIFY_SMS_PHONE_REGION")")"
+        sql+="$(notification_instance_sql 10002 "$SAMPLE_NOTIFY_SMS_INSTANCE_ID" system_notify_sms "$SAMPLE_NOTIFY_SMS_NAME" 1 "$sms_json")"$'\n'
+    else
+        sql+="$(notification_instance_sql 10002 "$SAMPLE_NOTIFY_SMS_INSTANCE_ID" system_notify_sms "$SAMPLE_NOTIFY_SMS_NAME" 0 "")"$'\n'
+    fi
+
+    if [[ "${SAMPLE_NOTIFY_SERVERCHAN_ENABLED,,}" == "true" ]]; then
+        [[ "$SAMPLE_NOTIFY_SERVERCHAN_SEND_KEY" =~ ^scx-[0-9]+-[A-Za-z0-9]{24}$ ]] \
+            || die "sample.notification.serverchan.send-key 格式不合法（应为 scx-<uid>-<24位base62>）"
+        require_number "$SAMPLE_NOTIFY_SERVERCHAN_TIMEOUT_MILLIS" "sample.notification.serverchan.timeout-millis"
+        local tags_json serverchan_json
+        tags_json="$(json_string_array "$SAMPLE_NOTIFY_SERVERCHAN_TAGS")"
+        serverchan_json="$(printf '{"sendKey":"%s","tags":%s,"timeoutMillis":%s}' \
+            "$(json_escape "$SAMPLE_NOTIFY_SERVERCHAN_SEND_KEY")" \
+            "$tags_json" \
+            "$SAMPLE_NOTIFY_SERVERCHAN_TIMEOUT_MILLIS")"
+        sql+="$(notification_instance_sql 10003 "$SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID" system_notify_serverchan "$SAMPLE_NOTIFY_SERVERCHAN_NAME" 1 "$serverchan_json")"$'\n'
+    else
+        sql+="$(notification_instance_sql 10003 "$SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID" system_notify_serverchan "$SAMPLE_NOTIFY_SERVERCHAN_NAME" 0 "")"$'\n'
+    fi
+
+    sql+="$(notification_setting_sql 10001 default_user_notification_plugin_id "$SAMPLE_NOTIFY_DEFAULT_USER_PLUGIN")"$'\n'
+    sql+="$(notification_setting_sql 10002 default_system_notification_plugin_id "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_PLUGIN")"$'\n'
+    sql+="$(notification_setting_sql 10003 default_system_notification_recipient "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_RECIPIENT")"$'\n'
+
+    if [[ -n "${sql//[$'\n' ]/}" ]]; then
+        local tmp
+        tmp="$(mktemp "${TMPDIR:-/tmp}/identity-hub-notify.XXXXXX")"
+        printf '%s' "$sql" > "$tmp"
+        run_sql_file "$DB_NAME" "$tmp"
+        rm -f "$tmp"
+        log "sample notification sources applied"
+    fi
+}
+
 if (( RESET )); then
     if (( ! ASSUME_YES )); then
         printf '将删除数据库 `%s`' "$DB_NAME"
@@ -130,6 +241,7 @@ if (( INCLUDE_SAMPLE )); then
     log "写入 sample 种子: $SAMPLE_SQL"
     run_sql_file "$DB_NAME" "$SAMPLE_SQL"
     apply_sample_email_config
+    apply_sample_notification_config
 
     if database_exists "$IDP_DB_NAME"; then
         legacy_apps="$(mysql_exec -N -B "$IDP_DB_NAME" -e \

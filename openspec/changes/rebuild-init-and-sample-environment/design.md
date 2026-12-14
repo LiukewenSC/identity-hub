@@ -82,17 +82,19 @@ scripts/
   db-init.cmd         # 定位 Git Bash 后转发
   sample-run.cmd
   sample-stop.cmd
-config.properties     # 用户配置：数据库、客户端、端口、jar 路径
+sample/config.properties      # 提交模板：数据库、客户端、端口、jar、邮箱、通知
+sample/config-dev.properties  # 本地覆盖（gitignored）：真实 SMTP/ServerChan/测试库
 ```
 
 - `db-init.sh` 支持 `--include-sample`、`--reset`、`--yes`、`--db-host/--db-port/--db-user/--db-password/--db-name`、`--mysql-exe`。
-- 脚本级可调项集中在 `sample/config.properties`：DB 地址/账号/库名、MySQL 客户端、JDK、三端端口、jar 路径、健康检查超时与可选邮箱 SMTP；命令行参数只作临时覆盖。
+- 脚本级可调项集中在 `sample/config.properties`：DB 地址/账号/库名、MySQL 客户端、JDK、三端端口、jar 路径、健康检查超时、可选邮箱 SMTP 与通知源；`sample/config-dev.properties` 在其后加载并覆盖，用于真实密钥；命令行参数只作临时覆盖。
+- `db-init.sh --include-sample` 按 `sample.notification.*` 写入/启用邮件、短信、ServerChan 通知实例（种子 ID `10001-10003`）与 `notification_setting`；默认全部不写入，配置不完整时直接失败。
 - 默认 `db.host=127.0.0.1`、`db.port=3307`、`db.user=root`、`db.password=root`；仓库内应用默认仍保留 3306，避免影响其他任务。
 - 使用临时 `--defaults-extra-file` 传账号密码；SQL 文件通过 `mysql --default-character-set=utf8mb4 <db> < <file>` 执行，避免 Windows 原生参数解析吞掉 JSON 引号。
 - Git Bash 下用 `cygpath -w` 转换脚本、jar、SQL 的路径；Linux/macOS 下跳过 `cygpath`。
 - `db-init.sh` 检测 `ud_user` 中是否存在旧主键（如 `30001`）；存在且无 `--reset` 时拒绝执行。
 - `--reset` 先 `DROP DATABASE IF EXISTS`，再按 `utf8mb4/utf8mb4_bin` 建库；交互确认，`--yes` 跳过。
-- `sample-run.sh` 启动后用 `curl` 轮询：IdP `http://localhost:9010/`、Hub `http://localhost:9001/api/open/v2.0/public/portal/user/index`、SP `http://localhost:8081/login.html`；PID 与日志落 `sample/run/`、`sample/logs/`。
+- `sample-run.sh` 启动前检查 IdP/Hub/SP 端口占用（避免健康检查误判旧进程），启动后用 `curl` 轮询：IdP `http://localhost:9010/`、Hub `http://localhost:9001/api/open/v2.0/public/portal/user/index`、SP `http://localhost:8081/login.html`；PID 与日志落 `sample/run/`、`sample/logs/`。
 - `.cmd` 从 `where git` 推导 `..\..\bin\bash.exe`，找不到时提示设置 `GIT_BASH`；不硬编码安装路径。
 
 替代方案：纯 cmd 实现。放弃原因是后台进程、PID、健康检查和 Ctrl+C 清理在 cmd 下不可靠；纯 PowerShell 作为后续增强。

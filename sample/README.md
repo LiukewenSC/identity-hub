@@ -11,7 +11,8 @@
 
 ```
 sample/
-  config.properties               数据库/客户端/端口/jar/邮箱配置
+  config.properties               提交的模板：数据库/客户端/端口/jar/邮箱/通知
+  config-dev.properties           本地覆盖（gitignored）：真实 SMTP/ServerChan/测试库值
   idpdemo/
     kw-idp-simple-1.0.0.jar       MySQL 版 IdP
     application.yml               外部配置：3307 + sample profile + 禁用启动 SQL
@@ -79,7 +80,7 @@ sp.port=8081
 
 ## 配置
 
-脚本只读取 `sample/config.properties`；命令行参数只用于临时覆盖（优先级：`config.properties` < 命令行参数）。
+脚本先读取 `sample/config.properties`，再读取 `sample/config-dev.properties`（存在时覆盖；该文件已 gitignore，用于放真实 SMTP/ServerChan 密钥和本地测试值）；命令行参数只用于临时覆盖。
 
 | 配置项 | 说明 |
 |---|---|
@@ -95,6 +96,10 @@ sp.port=8081
 | `sample.email.smtp-host` / `smtp-port` / `smtp-ssl` / `smtp-starttls` | SMTP 连接参数 |
 | `sample.email.smtp-username` / `smtp-password` | SMTP 账号；密码属于敏感信息 |
 | `sample.email.from-address` / `from-name` / `subject` | 发件人与主题 |
+| `sample.notification.email.*` | 通知邮件源：实例 id/名称、SMTP、发件人 |
+| `sample.notification.sms.*` | 通知短信源：实例 id/名称、provider（mock）、phone-region（CN） |
+| `sample.notification.serverchan.*` | 通知 ServerChan：实例 id/名称、send-key、tags、timeout |
+| `sample.notification.default-*` | 默认用户/系统通知源与系统通知收件人 |
 
 ## 邮箱验证码（可选）
 
@@ -105,6 +110,23 @@ sp.port=8081
 3. 重新执行 `./scripts/db-init.sh --include-sample`（不需要 `--reset`，脚本会更新 `email-code` 实例并启用）。
 
 SMTP 密码是敏感信息，提交前确认不要把它带入版本库。未启用时 `Email Code Login` 不出现；启用但 SMTP 配置不完整时，`db-init.sh` 会直接报错。
+
+## 通知源（可选）
+
+`Email`、`SMS`、`ServerChan` 通知源默认都不写入；`scripts/db-init.sh --include-sample` 按 `sample/config-dev.properties` 中的 `sample.notification.*` 决定是否写入/启用：
+
+- `email` 写入 `qq-notify`（名称/实例 id 可在 config-dev 改），配置 SMTP、发件人；
+- `sms` 目前只支持 `mock` / `CN`，不需要外部凭据；
+- `serverchan` 写入 `serverchan`，配置 SendKey、tags、timeout；
+- `default-user-plugin`、`default-system-plugin`、`default-system-recipient` 写入 `notification_setting`。
+
+`sample/config-dev.properties` 已按旧库数据回填：`qq-notify`（QQ 邮箱）、`serverchan`（ServerChan）、`sms`（mock）以及默认通知设置。它不会提交到 Git。修改后重新执行：
+
+```bash
+./scripts/db-init.sh --include-sample
+```
+
+刷新管理端 `设置 → 通知源`（`/frontend/admin/#/settings/notifications`）即可看到已配置的实例。
 
 ## Windows cmd（次选）
 
@@ -161,6 +183,6 @@ sha256sum -c SHA256SUMS
 ## 安全说明
 
 - 本目录中的账号、OIDC 客户端密钥、SAML 私钥与证书**仅用于本地演示**，不得用于生产。
-- `sample/config.properties` 中的 SMTP 密码由用户自行填写；提交前确认不要带入版本库。
+- `sample/config-dev.properties` 已加入 `.gitignore`，用于放真实 SMTP 密码、ServerChan SendKey 与测试库配置；不要把其中的内容复制回 `config.properties` 提交。
 - `sample/idpdemo/init.sql` 包含演示用 SAML 私钥；生产 IdP 必须使用自己的初始化与密钥管理流程。
 - 应用启动不再执行任何建表或种子 SQL；数据库只由 `scripts/db-init.sh` 写入。

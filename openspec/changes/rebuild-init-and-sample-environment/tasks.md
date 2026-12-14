@@ -26,6 +26,7 @@
 - [x] 4.1 在 `sample-data.sql` 中补齐与 SP 对齐的 Hub 应用实例（OIDC/OAuth2/SAML）、认证源（OIDC/SAML）与 `USER:E0001`/`USER:E0002` 准入；验证：初始化后查询到三个应用、两个认证源与六条准入
 - [x] 4.2 新增 `sample/spdemo/application.yml`：只保留 `identity-hub-oauth2`、`identity-hub-oidc`、`identity-hub-saml` 三条 registration，H2 内存库；验证：SP 启动时能拉取 Hub discovery 与 SAML metadata
 - [x] 4.3 新增 `sample/idpdemo/application.yml`：MySQL 3307、sample/prod profile、`spring.sql.init.mode=never`；验证：IdP 启动不写库且 9010 健康检查通过
+- [x] 4.4 支持 `sample/config-dev.properties` 覆盖；`db-init.sh --include-sample` 按配置写入邮件/短信/ServerChan 通知实例与默认通知设置；验证：旧库通知数据写入后 JSON 合法，管理端通知源页显示 QQ邮箱/SMS/ServerChan 已配置
 
 ## 5. IdP 初始化 SQL 与产物
 

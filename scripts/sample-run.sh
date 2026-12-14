@@ -86,6 +86,22 @@ HUB_JAR="$(resolve_jar_path "${HUB_JAR:-apps/identity-hub-starter/target/identit
 IDP_JAR="$(resolve_jar_path "${IDP_JAR:-$(resolve_default_jar "$SAMPLE_DIR/idpdemo")}")"
 SP_JAR="$(resolve_jar_path "${SP_JAR:-$(resolve_default_jar "$SAMPLE_DIR/spdemo")}")"
 
+port_in_use() {
+    local port="$1"
+    if command -v netstat >/dev/null 2>&1; then
+        netstat -ano 2>/dev/null | grep -qE "[:.]${port}[[:space:]].*LISTEN"
+    else
+        (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null
+    fi
+}
+
+require_port_free() {
+    local name="$1" port="$2"
+    if port_in_use "$port"; then
+        die "$name 端口 $port 已被占用；先执行 ./scripts/sample-stop.sh 或释放端口"
+    fi
+}
+
 require_runtime_tools
 init_mysql_defaults
 trap cleanup_mysql_defaults EXIT
@@ -93,6 +109,12 @@ trap cleanup_mysql_defaults EXIT
 [[ -f "$HUB_JAR" ]] || die "identity-hub jar 不存在: $HUB_JAR；先执行 mvn -q -DskipTests package"
 [[ -n "${IDP_JAR:-}" && -f "$IDP_JAR" ]] || die "IdP jar 不存在: $IDP_JAR"
 [[ -n "${SP_JAR:-}" && -f "$SP_JAR" ]] || die "SP jar 不存在: $SP_JAR"
+
+if (( ! INIT_ONLY )); then
+    require_port_free "IdP" "$IDP_PORT"
+    require_port_free "identity-hub" "$HUB_PORT"
+    require_port_free "SP" "$SP_PORT"
+fi
 
 DB_INIT_ARGS=(
     --include-sample
@@ -118,6 +140,7 @@ mkdir -p "$RUN_DIR" "$LOG_DIR"
 mysql_url="jdbc:mysql://${DB_HOST}:${DB_PORT}/${DB_NAME}?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false"
 idp_url="jdbc:mysql://${DB_HOST}:${DB_PORT}/${IDP_DB_NAME}?useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&transformedBitIsBoolean=true&allowMultiQueries=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=Asia/Shanghai"
 
+require_port_free "IdP" "$IDP_PORT"
 start_java "idp" "$IDP_JAR" "$SAMPLE_DIR/idpdemo" \
     --server.port="$IDP_PORT" \
     --spring.profiles.active=sample \
@@ -127,6 +150,7 @@ start_java "idp" "$IDP_JAR" "$SAMPLE_DIR/idpdemo" \
 
 wait_http "IdP" "http://localhost:${IDP_PORT}/" "$HEALTH_TIMEOUT" "$LOG_DIR/idp.log"
 
+require_port_free "identity-hub" "$HUB_PORT"
 start_java "hub" "$HUB_JAR" "$ROOT_DIR" \
     --server.port="$HUB_PORT" \
     --spring.datasource.url="$mysql_url" \
@@ -137,6 +161,7 @@ start_java "hub" "$HUB_JAR" "$ROOT_DIR" \
 
 wait_http "identity-hub" "http://localhost:${HUB_PORT}/api/open/v2.0/public/portal/user/index" "$HEALTH_TIMEOUT" "$LOG_DIR/hub.log"
 
+require_port_free "SP" "$SP_PORT"
 start_java "sp" "$SP_JAR" "$SAMPLE_DIR/spdemo" \
     --server.port="$SP_PORT"
 

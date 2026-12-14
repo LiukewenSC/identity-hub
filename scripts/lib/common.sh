@@ -37,6 +37,36 @@ SAMPLE_EMAIL_FROM_ADDRESS="${SAMPLE_EMAIL_FROM_ADDRESS:-}"
 SAMPLE_EMAIL_FROM_NAME="${SAMPLE_EMAIL_FROM_NAME:-Identity Hub}"
 SAMPLE_EMAIL_SUBJECT="${SAMPLE_EMAIL_SUBJECT:-Identity Hub login code}"
 
+SAMPLE_NOTIFY_EMAIL_ENABLED="${SAMPLE_NOTIFY_EMAIL_ENABLED:-false}"
+SAMPLE_NOTIFY_EMAIL_INSTANCE_ID="${SAMPLE_NOTIFY_EMAIL_INSTANCE_ID:-email}"
+SAMPLE_NOTIFY_EMAIL_NAME="${SAMPLE_NOTIFY_EMAIL_NAME:-Email}"
+SAMPLE_NOTIFY_EMAIL_SMTP_HOST="${SAMPLE_NOTIFY_EMAIL_SMTP_HOST:-}"
+SAMPLE_NOTIFY_EMAIL_SMTP_PORT="${SAMPLE_NOTIFY_EMAIL_SMTP_PORT:-465}"
+SAMPLE_NOTIFY_EMAIL_SMTP_SSL="${SAMPLE_NOTIFY_EMAIL_SMTP_SSL:-true}"
+SAMPLE_NOTIFY_EMAIL_SMTP_STARTTLS="${SAMPLE_NOTIFY_EMAIL_SMTP_STARTTLS:-false}"
+SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME="${SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME:-}"
+SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD="${SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD:-}"
+SAMPLE_NOTIFY_EMAIL_SMTP_TIMEOUT_MILLIS="${SAMPLE_NOTIFY_EMAIL_SMTP_TIMEOUT_MILLIS:-5000}"
+SAMPLE_NOTIFY_EMAIL_FROM_ADDRESS="${SAMPLE_NOTIFY_EMAIL_FROM_ADDRESS:-}"
+SAMPLE_NOTIFY_EMAIL_FROM_NAME="${SAMPLE_NOTIFY_EMAIL_FROM_NAME:-Identity Hub}"
+
+SAMPLE_NOTIFY_SMS_ENABLED="${SAMPLE_NOTIFY_SMS_ENABLED:-false}"
+SAMPLE_NOTIFY_SMS_INSTANCE_ID="${SAMPLE_NOTIFY_SMS_INSTANCE_ID:-sms}"
+SAMPLE_NOTIFY_SMS_NAME="${SAMPLE_NOTIFY_SMS_NAME:-SMS}"
+SAMPLE_NOTIFY_SMS_PROVIDER="${SAMPLE_NOTIFY_SMS_PROVIDER:-mock}"
+SAMPLE_NOTIFY_SMS_PHONE_REGION="${SAMPLE_NOTIFY_SMS_PHONE_REGION:-CN}"
+
+SAMPLE_NOTIFY_SERVERCHAN_ENABLED="${SAMPLE_NOTIFY_SERVERCHAN_ENABLED:-false}"
+SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID="${SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID:-serverchan}"
+SAMPLE_NOTIFY_SERVERCHAN_NAME="${SAMPLE_NOTIFY_SERVERCHAN_NAME:-ServerChan}"
+SAMPLE_NOTIFY_SERVERCHAN_SEND_KEY="${SAMPLE_NOTIFY_SERVERCHAN_SEND_KEY:-}"
+SAMPLE_NOTIFY_SERVERCHAN_TAGS="${SAMPLE_NOTIFY_SERVERCHAN_TAGS:-}"
+SAMPLE_NOTIFY_SERVERCHAN_TIMEOUT_MILLIS="${SAMPLE_NOTIFY_SERVERCHAN_TIMEOUT_MILLIS:-5000}"
+
+SAMPLE_NOTIFY_DEFAULT_USER_PLUGIN="${SAMPLE_NOTIFY_DEFAULT_USER_PLUGIN:-}"
+SAMPLE_NOTIFY_DEFAULT_SYSTEM_PLUGIN="${SAMPLE_NOTIFY_DEFAULT_SYSTEM_PLUGIN:-}"
+SAMPLE_NOTIFY_DEFAULT_SYSTEM_RECIPIENT="${SAMPLE_NOTIFY_DEFAULT_SYSTEM_RECIPIENT:-}"
+
 MYSQL_DEFAULTS_FILE=""
 
 log() {
@@ -74,10 +104,9 @@ to_win_path() {
 
 # Read key=value config from config.properties; full-line # or ! comments and
 # blank lines are ignored. Values keep '=' characters and inline '#' text.
-load_config() {
-    local file="$CONFIG_FILE"
+load_config_file() {
+    local file="$1"
     if [[ ! -f "$file" ]]; then
-        warn "config file not found: $file; using defaults"
         return 0
     fi
     local line key value
@@ -120,10 +149,49 @@ load_config() {
             sample.email.from-address) SAMPLE_EMAIL_FROM_ADDRESS="$value" ;;
             sample.email.from-name) SAMPLE_EMAIL_FROM_NAME="$value" ;;
             sample.email.subject) SAMPLE_EMAIL_SUBJECT="$value" ;;
+            sample.notification.email.enabled) SAMPLE_NOTIFY_EMAIL_ENABLED="$value" ;;
+            sample.notification.email.instance-id) SAMPLE_NOTIFY_EMAIL_INSTANCE_ID="$value" ;;
+            sample.notification.email.name) SAMPLE_NOTIFY_EMAIL_NAME="$value" ;;
+            sample.notification.email.smtp-host) SAMPLE_NOTIFY_EMAIL_SMTP_HOST="$value" ;;
+            sample.notification.email.smtp-port) SAMPLE_NOTIFY_EMAIL_SMTP_PORT="$value" ;;
+            sample.notification.email.smtp-ssl) SAMPLE_NOTIFY_EMAIL_SMTP_SSL="$value" ;;
+            sample.notification.email.smtp-starttls) SAMPLE_NOTIFY_EMAIL_SMTP_STARTTLS="$value" ;;
+            sample.notification.email.smtp-username) SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME="$value" ;;
+            sample.notification.email.smtp-password) SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD="$value" ;;
+            sample.notification.email.smtp-timeout-millis) SAMPLE_NOTIFY_EMAIL_SMTP_TIMEOUT_MILLIS="$value" ;;
+            sample.notification.email.from-address) SAMPLE_NOTIFY_EMAIL_FROM_ADDRESS="$value" ;;
+            sample.notification.email.from-name) SAMPLE_NOTIFY_EMAIL_FROM_NAME="$value" ;;
+            sample.notification.sms.enabled) SAMPLE_NOTIFY_SMS_ENABLED="$value" ;;
+            sample.notification.sms.instance-id) SAMPLE_NOTIFY_SMS_INSTANCE_ID="$value" ;;
+            sample.notification.sms.name) SAMPLE_NOTIFY_SMS_NAME="$value" ;;
+            sample.notification.sms.provider) SAMPLE_NOTIFY_SMS_PROVIDER="$value" ;;
+            sample.notification.sms.phone-region) SAMPLE_NOTIFY_SMS_PHONE_REGION="$value" ;;
+            sample.notification.serverchan.enabled) SAMPLE_NOTIFY_SERVERCHAN_ENABLED="$value" ;;
+            sample.notification.serverchan.instance-id) SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID="$value" ;;
+            sample.notification.serverchan.name) SAMPLE_NOTIFY_SERVERCHAN_NAME="$value" ;;
+            sample.notification.serverchan.send-key) SAMPLE_NOTIFY_SERVERCHAN_SEND_KEY="$value" ;;
+            sample.notification.serverchan.tags) SAMPLE_NOTIFY_SERVERCHAN_TAGS="$value" ;;
+            sample.notification.serverchan.timeout-millis) SAMPLE_NOTIFY_SERVERCHAN_TIMEOUT_MILLIS="$value" ;;
+            sample.notification.default-user-plugin) SAMPLE_NOTIFY_DEFAULT_USER_PLUGIN="$value" ;;
+            sample.notification.default-system-plugin) SAMPLE_NOTIFY_DEFAULT_SYSTEM_PLUGIN="$value" ;;
+            sample.notification.default-system-recipient) SAMPLE_NOTIFY_DEFAULT_SYSTEM_RECIPIENT="$value" ;;
             *) warn "unknown config key: $key" ;;
         esac
     done < "$file"
     log "loaded config: $file"
+}
+
+# Load sample/config.properties, then sample/config-dev.properties if present.
+# config-dev.properties is gitignored and overrides the main file for local testing.
+load_config() {
+    if [[ ! -f "$CONFIG_FILE" ]]; then
+        warn "config file not found: $CONFIG_FILE; using defaults"
+    fi
+    load_config_file "$CONFIG_FILE"
+    local dev_file="${IDENTITY_HUB_CONFIG_DEV:-$SAMPLE_DIR/config-dev.properties}"
+    if [[ -f "$dev_file" ]]; then
+        load_config_file "$dev_file"
+    fi
 }
 
 resolve_mysql() {
@@ -148,6 +216,19 @@ resolve_mysql() {
 
 json_escape() {
     printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+json_string_array() {
+    local input="$1"
+    local item out=""
+    local IFS=','
+    for item in $input; do
+        item="$(printf '%s' "$item" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+        [[ -z "$item" ]] && continue
+        [[ -n "$out" ]] && out+=","
+        out+="\"$(json_escape "$item")\""
+    done
+    printf '[%s]' "$out"
 }
 
 sql_escape() {
