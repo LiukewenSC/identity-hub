@@ -50,6 +50,6 @@ spring:
       on-profile: sample
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: "${MYSQL_URL:jdbc:mysql://127.0.0.1:3307/kw_idp_simple?useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&transformedBitIsBoolean=true&allowMultiQueries=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=Asia/Shanghai}"
+    url: "${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/kw_idp_simple?useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&transformedBitIsBoolean=true&allowMultiQueries=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=Asia/Shanghai}"
     username: "${MYSQL_USER:root}"
     password: "${MYSQL_PASSWORD:root}"

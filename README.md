@@ -57,7 +57,7 @@ mvn test                       # 全部模块测试（需先配置测试 MySQL�
 在**仓库根目录**运行。数据库只支持 MySQL 8；应用启动不再执行任何 SQL，首次启动前必须先运行初始化脚本：
 
 ```bash
-export IDENTITY_HUB_DB_URL='jdbc:mysql://localhost:3307/identity_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false'
+export IDENTITY_HUB_DB_URL='jdbc:mysql://localhost:3306/identity_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false'
 export IDENTITY_HUB_DB_USERNAME=root
 export IDENTITY_HUB_DB_PASSWORD=root
 
@@ -77,7 +77,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 测试连接固定 MySQL 实例，每个测试类自动创建独立 schema：
 
 ```bash
-export IDENTITY_HUB_TEST_MYSQL_URL='jdbc:mysql://localhost:3307'
+export IDENTITY_HUB_TEST_MYSQL_URL='jdbc:mysql://localhost:3306'
 export IDENTITY_HUB_TEST_MYSQL_USER=root
 export IDENTITY_HUB_TEST_MYSQL_PASSWORD=root
 mvn test

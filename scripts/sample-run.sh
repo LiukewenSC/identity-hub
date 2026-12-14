@@ -31,7 +31,7 @@ usage() {
   --init-only               只初始化数据库，不启动 IdP/Hub/SP
   --detach                  启动后立即返回，进程留在后台（用 sample-stop.sh 停止）
   --db-host <host>          MySQL 主机，默认 127.0.0.1
-  --db-port <port>          MySQL 端口，默认 3307
+  --db-port <port>          MySQL 端口，默认 3306
   --db-user <user>          MySQL 用户，默认 root
   --db-password <password>  MySQL 密码，默认 root
   --db-name <name>          identity-hub 数据库名，默认 identity_hub

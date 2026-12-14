@@ -16,7 +16,7 @@ sample/
   sample-data.sql                 Hub 演示种子（--include-sample 执行）
   idpdemo/
     kw-idp-simple-1.0.0.jar       MySQL 版 IdP
-    application.yml               外部配置：3307 + sample profile + 禁用启动 SQL
+    application.yml               外部配置：3306 + sample profile + 禁用启动 SQL
     init.sql                      IdP schema + admin + 两个应用 + SAML 证书
   spdemo/
     login-boot-sample-0.2.1.jar   Spring Security SP
@@ -43,7 +43,7 @@ SP 默认使用 `8081`，避免与本机常见的 `8080` 服务冲突。如要�
 
 ```properties
 db.host=127.0.0.1
-db.port=3307
+db.port=3306
 db.user=root
 db.password=root
 db.name=identity_hub
@@ -85,7 +85,7 @@ sp.port=8081
 
 | 配置项 | 说明 |
 |---|---|
-| `db.host` / `db.port` | MySQL 地址，默认 `127.0.0.1:3307` |
+| `db.host` / `db.port` | MySQL 地址，默认 `127.0.0.1:3306` |
 | `db.user` / `db.password` | MySQL 账号，默认 `root/root` |
 | `db.name` / `db.idp-name` | Hub 与 IdP 数据库名 |
 | `mysql.exe` | `mysql` 客户端路径；不在 PATH 时必填 |
@@ -149,7 +149,7 @@ scripts\sample-stop.cmd
 
 ## 数据库
 
-- 默认 `127.0.0.1:3307`，`root/root`；**3306 是其他任务的实例，脚本不连接 3306**。
+- 默认 `127.0.0.1:3306`，`root/root`。
 - 基础种子：根部门、`admin`（`10001`）、内置权限系统、管理端/用户端应用、管理端准入、`password` 认证源。
 - sample 种子：`user1`、`kewen`、三个部门、OIDC/短信/SAML 认证源（默认启用）、禁用状态的邮箱认证源、三个演示应用与准入。
 - IdP 库 `kw_idp_simple` 由 `sample/idpdemo/init.sql` 初始化：只有 `admin`、`login-plugins-demo`、`identity-hub-sp` 与一张固定证书；不包含历史测试应用。

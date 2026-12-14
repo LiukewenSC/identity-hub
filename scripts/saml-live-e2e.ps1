@@ -19,7 +19,7 @@ param(
     [string]$IdpAdminPassword = "admin123",
     [string]$IdentityHubDatabase = "identity_hub",
     [string]$MySqlHost = "127.0.0.1",
-    [int]$MySqlPort = 3307,
+    [int]$MySqlPort = 3306,
     [string]$MySqlExe = "mysql",
     [string]$MySqlUser = $env:IDENTITY_HUB_DB_USERNAME,
     [string]$MySqlPassword = $env:IDENTITY_HUB_DB_PASSWORD,

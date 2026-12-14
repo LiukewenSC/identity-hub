@@ -7,7 +7,7 @@
 #   ./scripts/db-init.sh --include-sample    追加 Hub sample 与 IdP sample
 #   ./scripts/db-init.sh --reset --yes       删库重建（危险，仅开发/演示）
 #
-# 连接参数默认 127.0.0.1:3307/root/root，由 sample/config.properties 提供，参数可临时覆盖。
+# 连接参数默认 127.0.0.1:3306/root/root，由 sample/config.properties 提供，参数可临时覆盖。
 
 set -euo pipefail
 
@@ -30,7 +30,7 @@ usage() {
   --reset                   删除目标数据库后重建（需要确认）
   --yes                     跳过 --reset 的交互确认
   --db-host <host>          MySQL 主机，默认 127.0.0.1
-  --db-port <port>          MySQL 端口，默认 3307
+  --db-port <port>          MySQL 端口，默认 3306
   --db-user <user>          MySQL 用户，默认 root
   --db-password <password>  MySQL 密码，默认 root
   --db-name <name>          identity-hub 数据库名，默认 identity_hub

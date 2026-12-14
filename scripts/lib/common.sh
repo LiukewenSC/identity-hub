@@ -12,7 +12,7 @@ LOG_DIR="$SAMPLE_DIR/logs"
 CONFIG_FILE="${IDENTITY_HUB_CONFIG:-$SAMPLE_DIR/config.properties}"
 
 DB_HOST="${DB_HOST:-127.0.0.1}"
-DB_PORT="${DB_PORT:-3307}"
+DB_PORT="${DB_PORT:-3306}"
 DB_USER="${DB_USER:-root}"
 DB_PASSWORD="${DB_PASSWORD:-root}"
 DB_NAME="${DB_NAME:-identity_hub}"

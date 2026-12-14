@@ -92,7 +92,7 @@ npm run build
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/saml-live-e2e.ps1 `
   -MySqlExe "mysql" `
-  -MySqlPort 3307 `
+  -MySqlPort 3306 `
   -MySqlUser root `
   -MySqlPassword root `
   -IdentityHubDatabase identity_hub

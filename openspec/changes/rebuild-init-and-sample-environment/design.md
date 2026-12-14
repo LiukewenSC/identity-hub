@@ -5,7 +5,7 @@
 见 `proposal.md` 的 Why。当前约束：
 
 - 应用启动由 `spring.sql.init` 执行 `schema.sql` / `data.sql`，并在 `DataInitializer` 中注入 OIDC 密钥；这与“应用不写库”的目标冲突。
-- 现有 MySQL 在 `127.0.0.1:3307`，`identity_hub` 与 `kw_idp_simple` 均已存在；`identity_hub` 仍是旧种子 ID 与运行时雪花行混合，不能原地迁移。
+- 现有 MySQL 在 `127.0.0.1:3306`，`identity_hub` 与 `kw_idp_simple` 均已存在；`identity_hub` 仍是旧种子 ID 与运行时雪花行混合，不能原地迁移。
 - IdP 已提供 MySQL 版 `kw_idp_simple`，其中 `login-plugins-demo`（OIDC）、`identity-hub-sp`（SAML）与对应证书可直接复用。
 - 目标机器是 Windows，Git Bash 位于 `C:\Java\Git\bin\bash.exe`；MySQL 客户端位于 `C:\Java\DB\mysql\bin\mysql.exe`，均不在 PATH。
 - sample jar 各约 65–67 MB；仓库当前 `*.jar` 被忽略。
@@ -89,7 +89,7 @@ sample/config-dev.properties  # 本地覆盖（gitignored）：真实 SMTP/Serve
 - `db-init.sh` 支持 `--include-sample`、`--reset`、`--yes`、`--db-host/--db-port/--db-user/--db-password/--db-name`、`--mysql-exe`。
 - 脚本级可调项集中在 `sample/config.properties`：DB 地址/账号/库名、MySQL 客户端、JDK、三端端口、jar 路径、健康检查超时、可选邮箱 SMTP 与通知源；`sample/config-dev.properties` 在其后加载并覆盖，用于真实密钥；命令行参数只作临时覆盖。
 - `db-init.sh --include-sample` 按 `sample.notification.*` 写入/启用邮件、短信、ServerChan 通知实例（种子 ID `10001-10003`）与 `notification_setting`；默认全部不写入，配置不完整时直接失败。
-- 默认 `db.host=127.0.0.1`、`db.port=3307`、`db.user=root`、`db.password=root`；仓库内应用默认仍保留 3306，避免影响其他任务。
+- 默认 `db.host=127.0.0.1`、`db.port=3306`、`db.user=root`、`db.password=root`；仓库内应用默认也是 3306。
 - 使用临时 `--defaults-extra-file` 传账号密码；SQL 文件通过 `mysql --default-character-set=utf8mb4 <db> < <file>` 执行，避免 Windows 原生参数解析吞掉 JSON 引号。
 - Git Bash 下用 `cygpath -w` 转换脚本、jar、SQL 的路径；Linux/macOS 下跳过 `cygpath`。
 - `db-init.sh` 检测 `ud_user` 中是否存在旧主键（如 `30001`）；存在且无 `--reset` 时拒绝执行。
@@ -101,7 +101,7 @@ sample/config-dev.properties  # 本地覆盖（gitignored）：真实 SMTP/Serve
 
 ### 5. IdP sample 数据
 
-从 `kw_idp_simple`（3307）只取：
+从 `kw_idp_simple`（3306）只取：
 
 - `admin/admin123`
 - `login-plugins-demo`（OIDC，供 Hub 的 OIDC 认证源）
