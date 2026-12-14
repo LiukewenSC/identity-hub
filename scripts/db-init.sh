@@ -166,9 +166,9 @@ apply_sample_notification_config() {
             "$SAMPLE_NOTIFY_EMAIL_SMTP_TIMEOUT_MILLIS" \
             "$(json_escape "$SAMPLE_NOTIFY_EMAIL_FROM_ADDRESS")" \
             "$(json_escape "$SAMPLE_NOTIFY_EMAIL_FROM_NAME")")"
-        sql+="$(notification_instance_sql 10001 "$SAMPLE_NOTIFY_EMAIL_INSTANCE_ID" system_notify_email "$SAMPLE_NOTIFY_EMAIL_NAME" 1 "$email_json")"$'\n'
+        sql+="$(notification_instance_sql 100001 "$SAMPLE_NOTIFY_EMAIL_INSTANCE_ID" system_notify_email "$SAMPLE_NOTIFY_EMAIL_NAME" 1 "$email_json")"$'\n'
     else
-        sql+="$(notification_instance_sql 10001 "$SAMPLE_NOTIFY_EMAIL_INSTANCE_ID" system_notify_email "$SAMPLE_NOTIFY_EMAIL_NAME" 0 "")"$'\n'
+        sql+="$(notification_instance_sql 100001 "$SAMPLE_NOTIFY_EMAIL_INSTANCE_ID" system_notify_email "$SAMPLE_NOTIFY_EMAIL_NAME" 0 "")"$'\n'
     fi
 
     if [[ "${SAMPLE_NOTIFY_SMS_ENABLED,,}" == "true" ]]; then
@@ -178,9 +178,9 @@ apply_sample_notification_config() {
         sms_json="$(printf '{"provider":"%s","phoneRegion":"%s"}' \
             "$(json_escape "$SAMPLE_NOTIFY_SMS_PROVIDER")" \
             "$(json_escape "$SAMPLE_NOTIFY_SMS_PHONE_REGION")")"
-        sql+="$(notification_instance_sql 10002 "$SAMPLE_NOTIFY_SMS_INSTANCE_ID" system_notify_sms "$SAMPLE_NOTIFY_SMS_NAME" 1 "$sms_json")"$'\n'
+        sql+="$(notification_instance_sql 100002 "$SAMPLE_NOTIFY_SMS_INSTANCE_ID" system_notify_sms "$SAMPLE_NOTIFY_SMS_NAME" 1 "$sms_json")"$'\n'
     else
-        sql+="$(notification_instance_sql 10002 "$SAMPLE_NOTIFY_SMS_INSTANCE_ID" system_notify_sms "$SAMPLE_NOTIFY_SMS_NAME" 0 "")"$'\n'
+        sql+="$(notification_instance_sql 100002 "$SAMPLE_NOTIFY_SMS_INSTANCE_ID" system_notify_sms "$SAMPLE_NOTIFY_SMS_NAME" 0 "")"$'\n'
     fi
 
     if [[ "${SAMPLE_NOTIFY_SERVERCHAN_ENABLED,,}" == "true" ]]; then
@@ -193,14 +193,14 @@ apply_sample_notification_config() {
             "$(json_escape "$SAMPLE_NOTIFY_SERVERCHAN_SEND_KEY")" \
             "$tags_json" \
             "$SAMPLE_NOTIFY_SERVERCHAN_TIMEOUT_MILLIS")"
-        sql+="$(notification_instance_sql 10003 "$SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID" system_notify_serverchan "$SAMPLE_NOTIFY_SERVERCHAN_NAME" 1 "$serverchan_json")"$'\n'
+        sql+="$(notification_instance_sql 100003 "$SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID" system_notify_serverchan "$SAMPLE_NOTIFY_SERVERCHAN_NAME" 1 "$serverchan_json")"$'\n'
     else
-        sql+="$(notification_instance_sql 10003 "$SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID" system_notify_serverchan "$SAMPLE_NOTIFY_SERVERCHAN_NAME" 0 "")"$'\n'
+        sql+="$(notification_instance_sql 100003 "$SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID" system_notify_serverchan "$SAMPLE_NOTIFY_SERVERCHAN_NAME" 0 "")"$'\n'
     fi
 
-    sql+="$(notification_setting_sql 10001 default_user_notification_plugin_id "$SAMPLE_NOTIFY_DEFAULT_USER_PLUGIN")"$'\n'
-    sql+="$(notification_setting_sql 10002 default_system_notification_plugin_id "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_PLUGIN")"$'\n'
-    sql+="$(notification_setting_sql 10003 default_system_notification_recipient "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_RECIPIENT")"$'\n'
+    sql+="$(notification_setting_sql 100001 default_user_notification_plugin_id "$SAMPLE_NOTIFY_DEFAULT_USER_PLUGIN")"$'\n'
+    sql+="$(notification_setting_sql 100002 default_system_notification_plugin_id "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_PLUGIN")"$'\n'
+    sql+="$(notification_setting_sql 100003 default_system_notification_recipient "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_RECIPIENT")"$'\n'
 
     if [[ -n "${sql//[$'\n' ]/}" ]]; then
         local tmp

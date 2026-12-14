@@ -99,7 +99,7 @@ class DatabaseSchemaConventionTest {
     }
 
     @Test
-    void seedIdsStartAt10001PerTableAndAppendSampleRows() throws IOException {
+    void seedIdsStartAtBaseAndSampleSegments() throws IOException {
         Map<String, List<Long>> base = seedIds("relation/sql/data.sql");
         Map<String, List<Long>> sample = seedIds("sample/sample-data.sql");
 
@@ -117,16 +117,23 @@ class DatabaseSchemaConventionTest {
             all.addAll(sampleIds);
 
             assertThat(all).as("table %s seed ids must be unique", table).doesNotHaveDuplicates();
-            assertThat(all).as("table %s seed ids must be 0 or inside 10000-99999", table)
+            assertThat(baseIds).as("table %s base seed ids must be 0 or inside 10000-99999", table)
                     .allMatch(id -> id == 0L || (id >= 10_000L && id <= 99_999L));
+            assertThat(sampleIds).as("table %s sample seed ids must start at 100001 segment", table)
+                    .allMatch(id -> id >= 100_001L);
 
-            List<Long> nonRoot = all.stream().filter(id -> id != 0L).toList();
-            assertThat(nonRoot).as("table %s must have seed rows", table).isNotEmpty();
-            assertThat(Collections.min(nonRoot)).as("table %s first non-root seed id", table)
-                    .isEqualTo(10_001L);
+            List<Long> nonRootBase = baseIds.stream().filter(id -> id != 0L).toList();
+            if (!nonRootBase.isEmpty()) {
+                assertThat(Collections.min(nonRootBase)).as("table %s first non-root base seed id", table)
+                        .isEqualTo(10_001L);
+            }
+            if (!sampleIds.isEmpty()) {
+                assertThat(Collections.min(sampleIds)).as("table %s first sample seed id", table)
+                        .isEqualTo(100_001L);
+            }
 
             if (!baseIds.isEmpty() && !sampleIds.isEmpty()) {
-                assertThat(Collections.max(baseIds)).as("table %s sample ids must append after base", table)
+                assertThat(Collections.max(baseIds)).as("table %s sample ids must not reuse base segment", table)
                         .isLessThan(Collections.min(sampleIds));
             }
         }

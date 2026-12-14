@@ -303,7 +303,8 @@ drop_database() {
 # Detect legacy segmented seed ids; any old marker requires an explicit --reset.
 # Markers (any hit): seeded admin ud_user.id=30001 (by id, not username, so a
 # renamed admin is still caught), builtin permission system id=70001, and old
-# seed_state rows id>=90000. Missing tables (empty db) count as no hit.
+# seed_state rows in the 90000-99999 segment (bounded above so the new sample
+# segment starting at 100001 is not a false hit). Missing tables count as no hit.
 detect_legacy_seed() {
     local database="$1"
     if ! database_exists "$database"; then
@@ -311,7 +312,7 @@ detect_legacy_seed() {
     fi
     local hits=""
     hits="$(mysql_exec -N -B "$database" -e \
-        "SELECT (SELECT COUNT(*) FROM ud_user WHERE id = 30001) + (SELECT COUNT(*) FROM authz_permission_system WHERE id = 70001) + (SELECT COUNT(*) FROM seed_state WHERE id >= 90000);" \
+        "SELECT (SELECT COUNT(*) FROM ud_user WHERE id = 30001) + (SELECT COUNT(*) FROM authz_permission_system WHERE id = 70001) + (SELECT COUNT(*) FROM seed_state WHERE id >= 90000 AND id < 100000);" \
         2>/dev/null || true)"
     if [[ "$hits" =~ ^[0-9]+$ ]] && (( hits > 0 )); then
         warn "database $database still uses the old segmented seed ids; no in-place migration"

@@ -88,7 +88,7 @@ class ApplicationSeedTest {
             assertThat(jdbcClient.sql("""
                             SELECT application_plugin_instance_id
                             FROM application_plugin_instance
-                            WHERE id >= 10003
+                            WHERE id >= 100001
                             ORDER BY id
                             """)
                     .query(String.class).list())

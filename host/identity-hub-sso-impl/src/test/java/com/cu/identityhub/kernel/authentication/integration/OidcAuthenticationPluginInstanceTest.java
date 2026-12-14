@@ -149,7 +149,7 @@ class OidcAuthenticationPluginInstanceTest {
         assertThat(resultB.principal().username()).isEqualTo("user1");
         assertThat(resultA.principal().userId()).isEqualTo(10001L);
         assertThat(resultA.principal().employeeNo()).isEqualTo("E0001");
-        assertThat(resultB.principal().userId()).isEqualTo(10002L);
+        assertThat(resultB.principal().userId()).isEqualTo(100001L);
         assertThat(resultB.principal().employeeNo()).isEqualTo("E0002");
 
         verify(tokenClient).exchangeCode(org.mockito.ArgumentMatchers.argThat(
