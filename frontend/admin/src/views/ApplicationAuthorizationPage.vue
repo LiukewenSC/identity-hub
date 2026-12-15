@@ -41,7 +41,7 @@
             >
               <span class="admin-select-row-main">
                 <span class="admin-primary-text">{{ row.name }}</span>
-                <span class="admin-secondary-text">{{ row.applicationPluginInstanceKey }}</span>
+                <span class="admin-secondary-text">{{ row.applicationPluginInstanceId }}</span>
               </span>
               <span class="admin-select-row-side">
                 {{ row.systemId ? systemName(row.systemId) : '未绑定' }}
@@ -61,8 +61,7 @@
               <div>
                 <h3 class="admin-card-title">{{ selectedApp.name }}</h3>
                 <div class="admin-card-meta">
-                  <code class="org-detail-code">{{ selectedApp.applicationPluginInstanceKey }}</code>
-                  <span>{{ selectedApp.pluginDisplayName || selectedApp.applicationPluginId }}</span>
+                  <code class="org-detail-code">{{ selectedApp.applicationPluginInstanceId }}</code>
                   <el-tag v-if="selectedApp.systemId" type="success" size="small" round>
                     {{ systemName(selectedApp.systemId) }}
                   </el-tag>

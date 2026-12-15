@@ -67,6 +67,7 @@
 | BUG-049 | RBAC 扫描 L6 | Low | RBAC 验收脚本只打印不断言、种子不可重跑、清空无恢复兜底 | 已修复 |
 | BUG-059 | 测试发现（portal-application-launch 联调） | Low | SAML 应用 live-e2e 脚本仍调用已删除的 validate_password 端点 | 已修复 |
 | BUG-060 | 文件存储合并复查 | Low | 头像/图标上传按钮未按操作显隐，弱授权用户可见可点但必 403 | 已修复 |
+| BUG-061 | 三线合并复查 | Low | 应用授权页应用标识与插件名展示字段无数据来源，恒为空白 | 已修复 |
 
 ## 详情
 
@@ -492,3 +493,12 @@
 - 现象/根因：文件存储合入新增的头像与图标操作按钮只判断了文件存在性，未按当前用户操作显隐；抽屉/表单可经行点击或详情直达打开，弱授权用户能看到并点击这些按钮，提交后才由后端 403，违反管理端"按钮必须按操作显隐"口径（后端判定本身正确，无越权面）。
 - 修复：更换头像的上传控件加 `hasOperation('user', 'update')`，上传/清除图标控件加 `hasOperation('application-instance', 'update')`；门户本人头像（`/users/me/avatar`）与应用图标取流（服务层准入判定）属自助面，不套管理端功能码，未动。
 - 验证：`npm run build` 三端构建通过、产物已提交；后端守卫（`AdminFunctionAnnotationGuardTest`/`BuiltinSeedGuardTest`）与 `AdminFileControllerTest` 在合并树上全过。未做浏览器实测（按钮显隐经代码路径核对）。
+
+### 2026-12-15 三线合并复查（BUG-061）
+
+#### BUG-061（Low，已修复）应用授权页展示字段无数据来源
+
+- 位置：`frontend/admin/src/views/ApplicationAuthorizationPage.vue`（左侧应用列表次行、右侧详情头）
+- 现象/根因：合并时页面数据来源已切换为 RBAC 的选项接口（`ApplicationOptionResp` 仅含 `applicationPluginInstanceId`、`name`、`systemId`），但冲突解决保留了布局版的展示字段 `applicationPluginInstanceKey` 与 `pluginDisplayName`/`applicationPluginId`，这些字段在选项响应中不存在，加载后恒为空白（绑定保存后合并回的详情字段会偶发填充，展示不一致）。仅展示问题，准入与绑定操作均按 `applicationPluginInstanceId` 执行，不受影响。
+- 修复：列表次行与详情头改显示 `applicationPluginInstanceId`，删除无数据来源的插件名展示，与 RBAC 原版口径一致；不扩 `ApplicationOptionResp` 投影。
+- 验证：`npm run build` 三端构建通过，管理端产物更新为 `index-DQpzBqwJ.js` 且 `index.html` 引用同步；未做浏览器实测（经字段与响应结构对照确认）。
