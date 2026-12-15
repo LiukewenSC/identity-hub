@@ -32,7 +32,6 @@
 - **WHEN** 权限系统被禁用
 - **THEN** 该系统下的角色、功能授权和菜单 MUST NOT 参与授权判定
 - **AND** 绑定该系统的应用 MUST 按无权限处理
-
 ### Requirement: 内置权限系统必须受保护
 
 系统 SHALL 初始化唯一的内置权限系统，`code=identity-hub` 且 `builtin=1`。内置系统 MUST NOT 被删除、禁用或修改 code；外部应用 MUST NOT 绑定内置系统；宿主 MUST 固定使用内置系统承载自身管理端授权。
@@ -58,7 +57,6 @@
 - **WHEN** identity-hub 管理端需要校验自身权限
 - **THEN** 宿主 MUST 按 `builtin=1` 解析内置系统
 - **AND** MUST NOT 依赖应用实例行
-
 ### Requirement: 所有授权数据必须带权限系统维度
 
 `authz_role`、`authz_user_role`、`authz_function`、`authz_function_grant`、`authz_menu` MUST 包含 `system_id`。授权行、用户角色和菜单引用的功能 MUST 与所在权限系统一致；跨系统引用 MUST 被拒绝。
@@ -82,7 +80,6 @@
 
 - **WHEN** `authz_menu.system_id` 与其 `function_id` 所属系统不一致
 - **THEN** 系统 MUST 拒绝写入
-
 ### Requirement: 统一 code 规则
 
 所有授权 code（权限系统、角色、功能、菜单）MUST 匹配 `^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,62}[A-Za-z0-9])?$`，MUST NOT 包含 `:`。code MUST 在作用域内唯一、创建后不可修改、不可复用；`dept_code` 和 `employee_no` 作为主体 code 使用时 MUST 满足同一字符规则。
@@ -122,7 +119,6 @@
 - **WHEN** `dept_code` 或 `employee_no` 包含 `:`
 - **THEN** 系统 MUST 拒绝用其构造主体表达式
 - **AND** MUST NOT 写入授权行
-
 ### Requirement: 主体表达式必须使用稳定 code
 
 主体表达式 MUST 以类型打头：第一段恒为 TYPE（`USER`/`ROLE`/`DEPT`/`RELATIONDEPT`/`DEPT_ROLE`）。`USER`、`DEPT`、`RELATIONDEPT` MUST 只带自身 code（`USER:<employee_no>`、`DEPT:<dept_code>`、`RELATIONDEPT:<dept_code>`），MUST NOT 带系统段；`ROLE` MUST 为 `<systemCode>:<roleCode>`、`DEPT_ROLE` MUST 为 `<dept_code>:<systemCode>:<roleCode>`——系统 code 与角色 code 相邻成对出现。ROLE 与 DEPT_ROLE 的系统段 MUST 与授权行所在权限系统一致，角色 code MUST 属于同一系统。旧格式（系统段在前）字符串 MUST NOT 被接受。**BREAKING**
@@ -164,7 +160,6 @@
 - **THEN** 第一个 code 段 MUST 为部门 code
 - **AND** 第二个 code 段 MUST 为系统 code
 - **AND** 第三个 code 段 MUST 为角色 code
-
 ### Requirement: 主体引用必须存在且可用
 
 授权行主体 MUST 引用存在的用户、部门或角色。用户 MUST 未归档，部门 MUST 未归档，角色 MUST 属于同一权限系统且未禁用；不存在的 code MUST 被拒绝。
@@ -198,7 +193,6 @@
 
 - **WHEN** 授权行主体引用已禁用角色
 - **THEN** 系统 MUST 拒绝新增授权
-
 ### Requirement: 角色必须按权限系统隔离
 
 `authz_role` MUST 属于一个权限系统并拥有系统内唯一的 `code`。同一用户 MAY 在不同权限系统拥有不同角色；角色 MUST 支持启用/禁用，禁用角色 MUST NOT 贡献主体；角色 code MUST NOT 被修改或复用。
@@ -230,7 +224,6 @@
 - **WHEN** 角色仍被 `authz_function_grant.subject` 或任一应用的准入行引用
 - **THEN** 系统 MUST 拒绝物理删除
 - **AND** 管理员 MAY 改为禁用
-
 ### Requirement: 用户角色关系必须校验系统一致
 
 `authz_user_role` MUST 记录 `system_id`、`user_id` 和 `role_id`。`system_id` MUST 与角色一致；同一用户在同一系统同一角色 MUST 至多一条；归档用户 MUST NOT 新增角色关系。
@@ -255,7 +248,6 @@
 
 - **WHEN** 管理员给已归档用户新增角色
 - **THEN** 系统 MUST 拒绝
-
 ### Requirement: 功能资源必须扁平且按系统隔离
 
 `authz_function` MUST 表示扁平功能资源，MUST NOT 有父子层级。每个功能 MUST 有系统内唯一 `code`；`operations` MUST 是操作码数组，操作码 MUST 满足统一 code 规则且在功能内唯一。功能 MUST 支持启用/禁用，禁用功能 MUST NOT 贡献任何操作权限。
@@ -295,7 +287,6 @@
 
 - **WHEN** 更新请求试图修改功能 code
 - **THEN** 系统 MUST 拒绝
-
 ### Requirement: 功能授权必须按 function + operation + subject 存储
 
 `authz_function_grant` MUST 以 `function_id + operation_code + subject` 为一条授权。`operation_code` MUST 为功能 operations 中的 code 或 `*`；`*` MUST 表示该功能下所有操作；授权行 MUST 与功能同系统；同一三元组 MUST 至多一条。`subject` MUST 使用类型打头的主体表达式（见“主体表达式必须使用稳定 code”）。
@@ -331,7 +322,6 @@
 - **WHEN** 管理员尝试在已禁用功能上新增授权
 - **THEN** 系统 MUST 拒绝新增
 - **AND** 已存在的授权 MUST 保留但不生效
-
 ### Requirement: 菜单必须使用层级模型
 
 `authz_menu` MUST 使用 `parent_id` 形成单棵菜单树。每个菜单 MUST 有系统内唯一 `code`、`name` 和 `type`；`type` MUST 为 `DIRECTORY`、`MENU`、`BUTTON` 或 `EXTERNAL`；父节点 MUST 同系统，MUST 阻止成环；存在子节点的菜单 MUST NOT 被直接删除。
@@ -360,7 +350,6 @@
 
 - **WHEN** 管理员删除仍有子节点的菜单
 - **THEN** 系统 MUST 拒绝删除
-
 ### Requirement: 菜单必须关联功能操作而不是独立权限值
 
 菜单和按钮 MAY 通过 `function_id + operation_code` 关联功能；目录 MUST 不关联功能；`operation_code` MUST 为功能 operations 中的 code、`*` 或空；菜单 code MUST NOT 作为授权主体；系统 MUST NOT 提供菜单级授权表。
@@ -394,7 +383,6 @@
 
 - **WHEN** 授权行试图使用菜单 code 作为功能或操作
 - **THEN** 系统 MUST 拒绝
-
 ### Requirement: 菜单可见性必须由功能授权推导
 
 系统 SHALL 按用户主体和功能授权过滤菜单树。目录 MUST 在至少一个子节点可见时可见；菜单和按钮 MUST 在拥有对应 `operation_code` 或 `*` 授权时可见；`hidden` MUST 只影响展示，不影响路由或授权；禁用功能 MUST 使关联菜单不可见。
@@ -429,7 +417,6 @@
 
 - **WHEN** 菜单关联的功能被禁用
 - **THEN** 该菜单 MUST NOT 可见
-
 ### Requirement: 权限系统删除和禁用必须检查引用
 
 删除权限系统前 MUST 检查应用绑定、角色、功能、授权和菜单；存在引用时 MUST 拒绝删除。内置系统 MUST NOT 删除或禁用；禁用权限系统 MUST 使其下应用业务权限失败关闭。
@@ -453,7 +440,6 @@
 
 - **WHEN** 权限系统被禁用后应用请求业务权限
 - **THEN** 系统 MUST 按无权限处理
-
 ### Requirement: 授权预览必须返回用户可见操作和菜单
 
 系统 SHALL 提供管理面预览接口，按 `systemId` 和 `employeeNo` 返回用户主体、允许的 `functionCode + operationCode` 集合及过滤后的菜单树。预览 MUST 使用与正式授权一致的判定逻辑，MUST NOT 返回其他权限系统的数据。
@@ -479,14 +465,13 @@
 - **WHEN** 管理员预览已归档用户
 - **THEN** 结果 MUST 为空
 - **AND** 菜单树 MUST 不包含需要授权的节点
-
 ### Requirement: 权限系统管理接口必须受登录会话保护
 
-所有 `/api/admin/v1/permission-systems/**` 请求 MUST 携带有效的管理端登录会话。无会话或会话失效 MUST 返回 401 且 MUST NOT 返回任何授权数据；公开认证与应用授权接口 MUST NOT 受影响；响应 MUST NOT 返回敏感配置。管理端会话只能在通过管理端准入判定（内置系统管理员角色，见 `internal-application-login`）后建立；本变更不做接口级功能判定。
+所有 `/api/admin/v1/permission-systems/**` 请求 MUST 携带有效的管理端登录会话。无会话或会话失效 MUST 返回 401 且 MUST NOT 返回任何授权数据；公开认证与应用授权接口 MUST NOT 受影响；响应 MUST NOT 返回敏感配置。管理端会话只能在通过管理端准入判定（内置系统管理员角色，见 `internal-application-login`）后建立。本变更起，管理接口进一步按"管理端接口必须按功能操作判定"执行接口级判定。
 
 #### Scenario: 已登录访问
 
-- **WHEN** 请求携带有效的管理端登录会话
+- **WHEN** 请求携带有效的管理端登录会话且当前用户持有接口所需操作
 - **THEN** 系统 MUST 允许请求进入权限系统管理接口
 
 #### Scenario: 会话缺失或失效
@@ -499,7 +484,6 @@
 
 - **WHEN** 请求未携带管理端会话
 - **THEN** 公开认证与应用授权接口 MUST 保持可用
-
 ### Requirement: 内置系统管理员角色必须受保护且至少保留一名持有者
 
 内置权限系统 MUST 含种子角色 `platform-admin`（名称“系统管理员”）：该角色 MUST NOT 被删除、禁用或修改 code。系统 MUST 始终至少保留一名持有者：任何操作使持有者数量归零 MUST 被拒绝——包括移除最后一个持有者的用户角色关系、归档最后一个持有者、锁定或禁用最后一个持有者。为该角色新增持有者 MUST 允许（先授第二人再撤第一人以轮换）。持有者计数 MUST 只计入存在、已启用、未锁定、未归档的用户与该启用角色的真实关系。
@@ -532,3 +516,106 @@
 - **WHEN** 管理员试图归档、锁定或禁用唯一的 `platform-admin` 持有者
 - **THEN** 系统 MUST 拒绝该操作
 - **AND** 该用户状态 MUST 保持不变
+### Requirement: 内置系统种子必须包含分工角色与功能菜单目录
+
+内置权限系统（`code=identity-hub`）种子 MUST 包含角色 `platform-admin`、`hr-admin`、`audit-admin`、`plugin-admin`、`permission-admin`，覆盖管理端全部业务接口的功能目录，以及与页面一一对应的层级菜单（含每个界面动作的 BUTTON 节点）。
+
+#### Scenario: 全新数据库种子完整
+
+- **WHEN** 对全新数据库执行基础初始化
+- **THEN** 内置系统 MUST 存在五个种子角色、覆盖全部管理接口的功能与菜单
+
+#### Scenario: 重复执行不重复种子
+
+- **WHEN** 在已初始化数据库上再次执行基础初始化
+- **THEN** 五个种子角色、功能与菜单 MUST 各只存在一份
+### Requirement: 内置种子授权必须按分工授予
+
+内置种子授权 MUST 按角色分工：`platform-admin` 对每个内置功能持有 `operation_code='*'`；`hr-admin` 持有用户、部门与账号策略全部操作；`audit-admin` 仅持有审计 `read`；`plugin-admin` 持有认证源、应用实例与通知源全部操作；`permission-admin` 持有权限系统、角色、功能、授权、菜单与应用准入管理操作。签名密钥与系统应用准入功能 MUST 仅 `platform-admin` 可执行。种子管理员 MUST 仅持有 `platform-admin`，其余分工角色 MUST 无持有者。
+
+#### Scenario: 平台授权全覆盖
+
+- **WHEN** 初始化完成
+- **THEN** 每个内置功能 MUST 存在 `platform-admin` 的 `*` 授权行
+- **AND** 签名密钥与系统应用准入功能 MUST NOT 存在任何分工角色授权行
+
+#### Scenario: 分工角色默认无持有者
+
+- **WHEN** 初始化完成且未做任何分配操作
+- **THEN** `hr-admin`、`audit-admin`、`plugin-admin`、`permission-admin` MUST 无任何用户持有
+- **AND** 种子管理员 MUST 仅持有 `platform-admin`
+### Requirement: 管理端接口必须按功能操作判定并失败关闭
+
+管理端全部 `/api/admin/v1/**` 业务接口 MUST 按其标注的 `(function_code, operation_code)` 在内置权限系统（按 `builtin=1` 解析）内判定当前登录用户是否持有该操作，判定 MUST 复用与预览一致的逻辑；持有 `*` 或该操作授权才可放行，不足 MUST 返回 403 且 MUST NOT 返回业务数据。未在标注或目录中登记的接口 MUST 默认拒绝。豁免范围 MUST 仅限：换码端点、查询当前登录人与登出端点、读取当前用户自身菜单与操作的端点。无任何功能授权的已准入用户访问豁免端点 MUST 正常返回（菜单树与操作集为空）。
+
+#### Scenario: 持有操作放行
+
+- **WHEN** 当前用户持有 `user` 功能的 `create` 操作并调用新建用户接口
+- **THEN** 系统 MUST 放行
+
+#### Scenario: 无操作拒绝
+
+- **WHEN** 当前用户没有 `user.create` 授权并调用新建用户接口
+- **THEN** 系统 MUST 返回 403
+- **AND** MUST NOT 创建用户或返回业务数据
+
+#### Scenario: 平台管理员凭种子授权放行
+
+- **WHEN** `platform-admin` 持有者调用任一已登记的管理接口
+- **THEN** 系统 MUST 凭其 `*` 种子授权放行
+
+#### Scenario: 豁免端点对无授权用户可用
+
+- **WHEN** 已准入但无任何功能授权的用户查询当前登录人与自身菜单
+- **THEN** 系统 MUST 返回其身份与空菜单树而非 403
+### Requirement: 内置系统写操作必须仅系统管理员可执行
+
+对目标权限系统为内置系统的写操作——角色的创建/修改/启停/删除、用户角色分配、功能与菜单的创建/修改/启停/删除、功能授权增删与批量替换——MUST 仅当当前用户持有 `platform-admin` 时可执行，其余用户（包括持有相应管理功能的 `permission-admin`）MUST 被拒绝；系统应用准入行（管理端与用户端固定准入集合）的增删同样 MUST 仅 `platform-admin` 可执行。对非内置权限系统且当前用户持有对应管理操作时，上述写操作 MUST 按功能判定结果执行。
+
+#### Scenario: 权限管理员管理外部系统
+
+- **WHEN** `permission-admin` 持有角色管理操作并在某个非内置权限系统下创建角色
+- **THEN** 系统 MUST 允许
+
+#### Scenario: 权限管理员不得改内置系统
+
+- **WHEN** `permission-admin` 尝试在内置系统下新增角色或给用户分配内置角色
+- **THEN** 系统 MUST 拒绝
+- **AND** 内置系统数据 MUST 保持不变
+
+#### Scenario: 权限管理员不得改系统准入集合
+
+- **WHEN** `permission-admin` 尝试增删管理端应用的准入行
+- **THEN** 系统 MUST 拒绝
+### Requirement: 平台管理员种子授权必须受保护
+
+内置系统中 `platform-admin` 的 `*` 种子授权行 MUST NOT 通过管理接口删除；删除类请求命中该行 MUST 被拒绝且该行 MUST 保持不变。内置系统内发现 platform-admin 失去全部功能覆盖（例如被直接改库）时，系统 MUST NOT 自动修复，恢复操作 MUST 按运维文档的破窗程序经受控 SQL 执行。
+
+#### Scenario: 删除平台授权被拒绝
+
+- **WHEN** 管理员提交删除 `platform-admin` 某个 `*` 种子授权行的请求
+- **THEN** 系统 MUST 拒绝删除
+- **AND** 该授权行 MUST 保持存在
+### Requirement: 选择器类接口必须按消费方功能判定并最小投影
+
+为跨页面主体/对象选择而提供的接口 MUST 与其数据所有者领域的列表接口分离，建立按消费页面功能操作判定的专用接口，且返回字段 MUST 仅含选择所需的最小投影（如标识、工号/编码、名称）。消费方页面持有其自身功能操作即可使用选择器，即使不持有数据所有者领域的管理操作（如仅有应用准入管理权限的用户使用用户选择器）；数据所有者领域的完整列表接口 MUST 仍按其自身操作判定。
+
+#### Scenario: 无用户管理权仍可用选择器
+
+- **WHEN** 仅持有应用准入管理操作的用户在应用授权页打开用户选择器
+- **THEN** 选择器接口 MUST 返回最小投影的用户选项
+- **AND** 该用户直接调用完整用户列表接口 MUST 被返回 403
+### Requirement: 菜单树授权编辑必须写成功能授权而非菜单级授权
+
+角色的菜单树勾选授权 MUST 将已勾选菜单与 BUTTON 节点涉及的 `(function_id, operation_code)` 集合去重后批量写入功能授权，目录勾选 MUST 级联其全部后代叶子；同一操作被多个节点引用时 MUST 只产生一条授权。菜单 code MUST NOT 成为授权记录；系统 MUST NOT 提供菜单级授权表。不被任何菜单节点引用的操作 MUST 仍可由原始授权列表管理。`platform-admin` 的 `*` 种子授权在菜单树编辑中 MUST 只读展示为全部持有，MUST NOT 被树保存改写为逐操作授权。
+
+#### Scenario: 勾选菜单与按钮写入对应操作
+
+- **WHEN** 管理员为某角色勾选"组织与人员"菜单及其"新建用户"按钮并保存
+- **THEN** 系统 MUST 写入 `user.read` 与 `user.create` 两条授权
+- **AND** MUST NOT 写入任何菜单级授权
+
+#### Scenario: 共享操作只写一条
+
+- **WHEN** 管理员勾选登录审计与操作日志两个同绑 `audit.read` 的菜单
+- **THEN** 该角色 MUST 只产生一条 `audit.read` 授权

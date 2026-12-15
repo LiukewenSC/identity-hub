@@ -63,7 +63,7 @@
                   <span>系统内置</span>
                 </div>
               </div>
-              <el-button v-if="isAdminApp" type="primary" @click="openAddDialog">新增准入角色</el-button>
+              <el-button v-if="isAdminApp && hasOperation('system-application-access', 'create')" type="primary" @click="openAddDialog">新增准入角色</el-button>
             </div>
 
             <div class="admin-card-body">
@@ -89,7 +89,7 @@
                   </el-table-column>
                   <el-table-column label="操作" width="90" align="right">
                     <template #default="{ row }">
-                      <el-button link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
+                      <el-button v-if="hasOperation('system-application-access', 'delete')" link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
                     </template>
                   </el-table-column>
                   <template #empty>
@@ -147,6 +147,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { hasOperation } from '../permissions.js'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import AdminPageHeader from '../components/layout/AdminPageHeader.vue'

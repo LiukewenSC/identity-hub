@@ -10,6 +10,7 @@ import com.cu.identityhub.admin.application.dto.UpdateApplicationPluginInstanceR
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.audit.Audited;
 import java.util.List;
+import com.cu.identityhub.admin.security.AdminFunction;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -38,18 +39,21 @@ public class ApplicationPluginInstanceAdminController {
 
     /** 应用插件目录：返回已加载插件及其 schema 状态。 */
     @GetMapping("/application-plugins")
+    @AdminFunction(function = "application-instance", operation = "read")
     public ApiResult<List<ApplicationPluginCatalogItemResp>> listPlugins() {
         return ApiResult.ok(adminService.listPlugins());
     }
 
     /** 管理列表：包含普通禁用实例，排除系统应用，不返回配置值。 */
     @GetMapping("/application-plugin-instances")
+    @AdminFunction(function = "application-instance", operation = "read")
     public ApiResult<List<ApplicationPluginInstanceSummaryResp>> listInstances() {
         return ApiResult.ok(adminService.listInstances());
     }
 
     /** 系统应用列表：只返回管理端与用户端系统应用，供系统应用授权页读取。 */
     @GetMapping("/system-application-instances")
+    @AdminFunction(function = "system-application-access", operation = "read")
     public ApiResult<List<ApplicationPluginInstanceSummaryResp>> listSystemInstances() {
         return ApiResult.ok(adminService.listSystemInstances());
     }
@@ -57,6 +61,7 @@ public class ApplicationPluginInstanceAdminController {
     /** 创建应用实例：宿主字段 + schema 驱动的 configValues。 */
     @PostMapping("/application-plugin-instances")
     @Audited(action = "admin.application_instance.created", targetType = "APPLICATION_INSTANCE")
+    @AdminFunction(function = "application-instance", operation = "create")
     public ApiResult<ApplicationPluginInstanceDetailResp> create(
             @RequestBody CreateApplicationPluginInstanceReq request) {
         return ApiResult.ok(adminService.create(request));
@@ -64,6 +69,7 @@ public class ApplicationPluginInstanceAdminController {
 
     /** 详情：只返回 schema 声明的非密钥字段值和密钥 configured 状态。 */
     @GetMapping("/application-plugin-instances/{instanceId}")
+    @AdminFunction(function = "application-instance", operation = "read")
     public ApiResult<ApplicationPluginInstanceDetailResp> get(@PathVariable String instanceId) {
         return ApiResult.ok(adminService.getInstance(instanceId));
     }
@@ -72,6 +78,7 @@ public class ApplicationPluginInstanceAdminController {
     @PutMapping("/application-plugin-instances/{instanceId}")
     @Audited(action = "admin.application_instance.updated", targetType = "APPLICATION_INSTANCE",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "application-instance", operation = "update")
     public ApiResult<ApplicationPluginInstanceDetailResp> update(
             @PathVariable String instanceId,
             @RequestBody UpdateApplicationPluginInstanceReq request) {
@@ -82,6 +89,7 @@ public class ApplicationPluginInstanceAdminController {
     @PatchMapping("/application-plugin-instances/{instanceId}/enabled")
     @Audited(action = "admin.application_instance.enabled", targetType = "APPLICATION_INSTANCE",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "application-instance", operation = "enable")
     public ApiResult<ApplicationPluginInstanceSummaryResp> setEnabled(
             @PathVariable String instanceId,
             @RequestBody EnableApplicationPluginInstanceReq request) {
@@ -92,6 +100,7 @@ public class ApplicationPluginInstanceAdminController {
     @PatchMapping("/application-plugin-instances/{instanceId}/system")
     @Audited(action = "admin.application_instance.system_binding_changed",
             targetType = "APPLICATION_INSTANCE", targetIdParam = "instanceId")
+    @AdminFunction(function = "application-instance", operation = "bind-system")
     public ApiResult<ApplicationPluginInstanceSummaryResp> setSystem(
             @PathVariable String instanceId,
             @RequestBody SetApplicationPermissionSystemReq request) {
@@ -102,6 +111,7 @@ public class ApplicationPluginInstanceAdminController {
     @DeleteMapping("/application-plugin-instances/{instanceId}")
     @Audited(action = "admin.application_instance.deleted", targetType = "APPLICATION_INSTANCE",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "application-instance", operation = "delete")
     public ApiResult<Void> delete(@PathVariable String instanceId) {
         adminService.delete(instanceId);
         return ApiResult.ok();

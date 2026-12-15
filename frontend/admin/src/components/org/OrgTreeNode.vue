@@ -53,7 +53,7 @@
 
       <span v-if="!node.archived" class="org-tree-actions" @click.stop>
         <el-tooltip content="新建子部门" placement="top" :show-after="450">
-          <button class="org-tree-action" type="button" aria-label="新建子部门" @click="$emit('create-child', node)">
+          <button v-if="hasOperation('department', 'create')" class="org-tree-action" type="button" aria-label="新建子部门" @click="$emit('create-child', node)">
             <el-icon :size="13"><Plus /></el-icon>
           </button>
         </el-tooltip>
@@ -64,9 +64,9 @@
           </button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="edit">编辑部门</el-dropdown-item>
-              <el-dropdown-item v-if="!isRoot" command="move">移动部门</el-dropdown-item>
-              <el-dropdown-item v-if="!isRoot" command="archive" divided>归档部门</el-dropdown-item>
+              <el-dropdown-item v-if="hasOperation('department', 'update')" command="edit">编辑部门</el-dropdown-item>
+              <el-dropdown-item v-if="!isRoot && hasOperation('department', 'update')" command="move">移动部门</el-dropdown-item>
+              <el-dropdown-item v-if="!isRoot && hasOperation('department', 'archive')" command="archive" divided>归档部门</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -93,6 +93,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../../permissions.js'
 import { computed } from 'vue'
 import {
   ArrowDown,

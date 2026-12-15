@@ -16,6 +16,17 @@ public interface PermissionEvaluationService {
     /** 判断用户是否拥有指定功能操作。 */
     boolean hasOperation(long systemId, String employeeNo, String functionCode, String operationCode);
 
+    /**
+     * 按用户主键判断用户是否拥有指定功能操作，语义与按工号判定完全一致。
+     *
+     * @param systemId     权限系统 ID
+     * @param userId       用户主键
+     * @param functionCode 功能 code
+     * @param operationCode 操作码
+     * @return 持有该操作时返回 true
+     */
+    boolean hasOperationByUserId(long systemId, long userId, String functionCode, String operationCode);
+
     /** 返回用户在该权限系统下允许的全部操作。 */
     List<AllowedOperation> listAllowedOperations(long systemId, String employeeNo);
 

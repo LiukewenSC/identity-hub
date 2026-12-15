@@ -9,7 +9,7 @@
           <el-icon><Refresh /></el-icon>
           <span>刷新</span>
         </el-button>
-        <el-button type="primary" @click="openCreate">
+        <el-button v-if="hasOperation('application-instance', 'create')" type="primary" @click="openCreate">
           <el-icon><Plus /></el-icon>
           <span>新建应用</span>
         </el-button>
@@ -89,7 +89,7 @@
           </el-table-column>
           <el-table-column label="状态" width="105">
             <template #default="{ row }">
-              <el-switch :model-value="row.enabled" @change="(enabled) => toggle(row, enabled)" />
+              <el-switch :model-value="row.enabled" :disabled="!hasOperation('application-instance', 'enable')" @change="(enabled) => toggle(row, enabled)" />
               <span class="admin-secondary-text" style="margin-left: 8px">{{ row.enabled ? '启用' : '禁用' }}</span>
             </template>
           </el-table-column>
@@ -104,7 +104,7 @@
                   </el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
-                      <el-dropdown-item command="delete" divided>删除</el-dropdown-item>
+                      <el-dropdown-item v-if="hasOperation('application-instance', 'delete')" command="delete" divided>删除</el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
@@ -121,6 +121,8 @@
           :subtitle="row.applicationPluginInstanceId"
           :plugin-label="row.pluginDisplayName || row.applicationPluginId"
           :enabled="row.enabled"
+          :can-toggle="hasOperation('application-instance', 'enable')"
+          :can-delete="hasOperation('application-instance', 'delete')"
           :warning="warningFor(row)"
           :facts="factsFor(row)"
           @enter="openDetail(row)"
@@ -135,7 +137,7 @@
             title="还没有可管理的应用实例"
             description="创建第一个普通应用实例后，SP 才能通过对应协议发起登录。"
           >
-            <el-button type="primary" @click="openCreate">新建应用</el-button>
+            <el-button v-if="hasOperation('application-instance', 'create')" type="primary" @click="openCreate">新建应用</el-button>
           </EmptyState>
           <EmptyState
             v-else
@@ -151,6 +153,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { hasOperation } from '../permissions.js'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { instanceViewMode, setInstanceViewMode } from '../utils/instanceViewMode.js'

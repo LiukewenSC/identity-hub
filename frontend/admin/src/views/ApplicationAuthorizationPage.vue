@@ -69,7 +69,7 @@
                   <el-tag v-else type="info" size="small" round>未绑定权限系统</el-tag>
                 </div>
               </div>
-              <el-button type="primary" @click="openAddDialog">新增准入</el-button>
+              <el-button v-if="hasOperation('application-access', 'create')" type="primary" @click="openAddDialog">新增准入</el-button>
             </div>
 
             <div class="admin-card-body">
@@ -84,6 +84,7 @@
                   />
                 </el-select>
                 <el-button
+                  v-if="hasOperation('application-instance', 'bind-system')"
                   :disabled="bindingDraft === (selectedApp.systemId ? String(selectedApp.systemId) : '')"
                   :loading="savingBinding"
                   @click="saveBinding"
@@ -123,7 +124,7 @@
                 </el-table-column>
                 <el-table-column label="操作" width="90" align="right">
                   <template #default="{ row }">
-                    <el-button link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
+                    <el-button v-if="hasOperation('application-access', 'delete')" link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
                   </template>
                 </el-table-column>
                 <template #empty>
@@ -169,6 +170,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { hasOperation } from '../permissions.js'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import AdminPageHeader from '../components/layout/AdminPageHeader.vue'
@@ -181,11 +183,11 @@ import {
   deleteApplicationAccessGrant,
   errorMessage,
   listApplicationAccessGrants,
-  listApplicationPluginInstances,
-  listDepartments,
+  listApplicationOptions,
+  listDepartmentOptions,
   listPermissionSystems,
   listRoles,
-  listUsers,
+  listUserOptions,
   setApplicationPermissionSystem
 } from '../api.js'
 
@@ -253,14 +255,14 @@ async function loadAll() {
   error.value = ''
   try {
     const [appResponse, systemResponse, userResponse, deptResponse] = await Promise.all([
-      listApplicationPluginInstances(),
+      listApplicationOptions(),
       listPermissionSystems(),
-      listUsers({ size: 200 }),
-      listDepartments()
+      listUserOptions({ limit: 200 }),
+      listDepartmentOptions()
     ])
     apps.value = appResponse.data?.data || []
     systems.value = systemResponse.data?.data || []
-    users.value = userResponse.data?.data?.items || []
+    users.value = userResponse.data?.data || []
     departments.value = deptResponse.data?.data || []
     const requestedId = route.query.appId ? String(route.query.appId) : ''
     const initial = ordinaryApps.value.find((app) => app.applicationPluginInstanceId === requestedId)

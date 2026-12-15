@@ -100,6 +100,12 @@ public final class PermissionSystemErrors {
     /** 应用实例绑定非法。 */
     public static final ErrorDefinition INVALID_PERMISSION_SYSTEM_BINDING =
             new ErrorDefinition("INVALID_PERMISSION_SYSTEM_BINDING", "Invalid permission system binding");
+    /** 管理端当前用户未被授予接口所需功能操作（或接口未登记标注）。 */
+    public static final ErrorDefinition ADMIN_FUNCTION_FORBIDDEN =
+            new ErrorDefinition("ADMIN_FUNCTION_FORBIDDEN", "Admin function forbidden");
+    /** 内置系统管理员的种子通配授权行受保护（不可删除或替换清空）。 */
+    public static final ErrorDefinition PLATFORM_ADMIN_GRANT_PROTECTED =
+            new ErrorDefinition("PLATFORM_ADMIN_GRANT_PROTECTED", "Built-in platform admin grants are protected");
 
     private PermissionSystemErrors() {
     }

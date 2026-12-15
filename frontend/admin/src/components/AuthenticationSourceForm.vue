@@ -96,7 +96,7 @@
 
     <div class="admin-form-actions">
       <button type="button" class="admin-btn admin-btn-outline" @click="$emit('cancel')">取消</button>
-      <button type="submit" class="admin-btn admin-btn-primary" :disabled="saving || !canSave">
+      <button v-if="hasOperation('authentication-source', mode === 'create' ? 'create' : 'update')" type="submit" class="admin-btn admin-btn-primary" :disabled="saving || !canSave">
         {{ saving ? '保存中…' : '保存' }}
       </button>
     </div>
@@ -104,6 +104,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../permissions.js'
 import { computed, reactive, watch } from 'vue'
 import DynamicField from './DynamicField.vue'
 

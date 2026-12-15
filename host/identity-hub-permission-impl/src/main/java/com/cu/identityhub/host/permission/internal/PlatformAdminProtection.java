@@ -1,7 +1,11 @@
 package com.cu.identityhub.host.permission.internal;
 
 import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
+import com.cu.identityhub.host.permission.GrantView;
 import com.cu.identityhub.host.permission.PermissionException;
+import com.cu.identityhub.host.permission.PermissionSubject;
+import com.cu.identityhub.host.permission.PermissionSubjectCodec;
+import com.cu.identityhub.host.permission.PermissionSubjectType;
 import com.cu.identityhub.host.permission.PermissionSystemErrors;
 import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.host.permission.RoleView;
@@ -101,6 +105,51 @@ public final class PlatformAdminProtection {
         if (validHolderIds(holderIds, userId).isEmpty()) {
             throw new PermissionException(PermissionSystemErrors.LAST_PLATFORM_ADMIN_PROTECTED,
                     "userId", "userId: LAST_HOLDER_PROTECTED");
+        }
+    }
+
+    /**
+     * 判断授权行是否为受保护的平台管理员种子通配授权行（内置系统内主体为 platform-admin 且操作为 `*`）。
+     *
+     * @param system 授权行所属权限系统
+     * @param grant  目标授权行
+     * @return 受保护种子授权时返回 true
+     */
+    public boolean isProtectedGrant(PermissionSystemView system, GrantView grant) {
+        if (!system.builtin() || !"*".equals(grant.operationCode())) {
+            return false;
+        }
+        String expectedSubject = PermissionSubjectCodec.format(new PermissionSubject(
+                system.code(), PermissionSubjectType.ROLE,
+                List.of(SystemApplicationConstant.PLATFORM_ADMIN_ROLE_CODE)));
+        return expectedSubject.equals(grant.subject());
+    }
+
+    /**
+     * 断言授权行可被删除：受保护种子授权拒绝删除，防止把系统管理员自己锁在门外。
+     *
+     * @param system 授权行所属权限系统
+     * @param grant  目标授权行
+     * @throws PermissionException 删除受保护种子授权时抛出
+     */
+    public void assertGrantDeletable(PermissionSystemView system, GrantView grant) {
+        if (isProtectedGrant(system, grant)) {
+            throw new PermissionException(PermissionSystemErrors.PLATFORM_ADMIN_GRANT_PROTECTED,
+                    "grantId", "grantId: PLATFORM_ADMIN_GRANT_PROTECTED");
+        }
+    }
+
+    /**
+     * 断言角色的授权集合可被批量替换：受保护角色拒绝整表替换（会连带清空其种子通配授权）。
+     *
+     * @param system 角色所属权限系统
+     * @param role   目标角色
+     * @throws PermissionException 替换受保护角色授权时抛出
+     */
+    public void assertRoleGrantsReplaceable(PermissionSystemView system, RoleView role) {
+        if (isProtectedRole(system, role)) {
+            throw new PermissionException(PermissionSystemErrors.PLATFORM_ADMIN_GRANT_PROTECTED,
+                    "roleId", "roleId: PLATFORM_ADMIN_GRANT_PROTECTED");
         }
     }
 

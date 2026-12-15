@@ -7,7 +7,7 @@
         <span class="admin-secondary-text instance-card-title">{{ subtitle }}</span>
       </div>
       <span @click.stop>
-        <el-switch :model-value="enabled" @change="$emit('toggle', $event)" />
+        <el-switch :model-value="enabled" :disabled="!canToggle" @change="$emit('toggle', $event)" />
       </span>
     </div>
 
@@ -27,7 +27,7 @@
       <span class="admin-secondary-text">{{ enabled ? '已启用' : '已禁用' }}</span>
       <span @click.stop>
         <el-button link type="primary" size="small" @click="$emit('enter')">进入配置</el-button>
-        <el-dropdown trigger="click" @command="handleCommand">
+        <el-dropdown v-if="canDelete" trigger="click" @command="handleCommand">
           <el-button link size="small">
             更多
             <el-icon><ArrowDown /></el-icon>
@@ -54,7 +54,10 @@ const props = defineProps({
   pluginLabel: { type: String, default: '' },
   enabled: { type: Boolean, default: false },
   warning: { type: String, default: '' },
-  facts: { type: Array, default: () => [] }
+  facts: { type: Array, default: () => [] },
+  // 启停开关与删除菜单的可见性由父页面按当前用户操作传入（缺省放行保持既有行为）。
+  canToggle: { type: Boolean, default: true },
+  canDelete: { type: Boolean, default: true }
 })
 
 const emit = defineEmits(['enter', 'toggle', 'delete'])

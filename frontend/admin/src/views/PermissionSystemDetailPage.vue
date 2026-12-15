@@ -13,7 +13,7 @@
           <el-icon><Refresh /></el-icon>
           <span>刷新</span>
         </el-button>
-        <el-button v-if="system" @click="openSystemDialog">编辑权限系统</el-button>
+        <el-button v-if="system && hasOperation('authz-permission-system', 'update')" @click="openSystemDialog">编辑权限系统</el-button>
       </template>
     </AdminPageHeader>
 
@@ -75,11 +75,11 @@
 
           <div class="permission-tab-toolbar">
             <div class="permission-tab-actions">
-              <el-button type="primary" @click="openRoleDialog()">
+              <el-button v-if="hasOperation('authz-role', 'create')" type="primary" @click="openRoleDialog()">
                 <el-icon><Plus /></el-icon>
                 <span>新建角色</span>
               </el-button>
-              <el-button @click="openUserRoleDialog">分配用户角色</el-button>
+              <el-button v-if="hasOperation('authz-role', 'assign-users')" @click="openUserRoleDialog">分配用户角色</el-button>
             </div>
             <el-button :loading="loading" @click="loadRoles">
               <el-icon><Refresh /></el-icon>
@@ -109,20 +109,21 @@
                 <span class="admin-secondary-text">{{ formatTime(row.updatedAt) }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="220" fixed="right" align="right">
+            <el-table-column label="操作" width="300" fixed="right" align="right">
               <template #default="{ row }">
                 <div class="admin-actions">
-                  <el-button link type="primary" size="small" @click="openRoleDialog(row)">编辑</el-button>
-                  <el-button link size="small" @click="toggleRole(row)">
+                  <el-button v-if="hasOperation('authz-grant', 'replace-role-grants')" link type="primary" size="small" @click="openMenuGrantDialog(row)">菜单授权</el-button>
+                  <el-button v-if="hasOperation('authz-role', 'update')" link type="primary" size="small" @click="openRoleDialog(row)">编辑</el-button>
+                  <el-button v-if="hasOperation('authz-role', 'enable')" link size="small" @click="toggleRole(row)">
                     {{ row.enabled ? '禁用' : '启用' }}
                   </el-button>
-                  <el-button link type="danger" size="small" @click="removeRole(row)">删除</el-button>
+                  <el-button v-if="hasOperation('authz-role', 'delete')" link type="danger" size="small" @click="removeRole(row)">删除</el-button>
                 </div>
               </template>
             </el-table-column>
             <template #empty>
               <EmptyState title="还没有角色" description="在当前权限系统下创建第一个角色。">
-                <el-button type="primary" @click="openRoleDialog()">新建角色</el-button>
+                <el-button v-if="hasOperation('authz-role', 'create')" type="primary" @click="openRoleDialog()">新建角色</el-button>
               </EmptyState>
             </template>
           </el-table>
@@ -138,7 +139,7 @@
 
           <div class="permission-tab-toolbar">
             <div class="permission-tab-actions">
-              <el-button type="primary" @click="openFunctionDialog()">
+              <el-button v-if="hasOperation('authz-function', 'create')" type="primary" @click="openFunctionDialog()">
                 <el-icon><Plus /></el-icon>
                 <span>新建功能资源</span>
               </el-button>
@@ -185,17 +186,17 @@
             <el-table-column label="操作" width="240" fixed="right" align="right">
               <template #default="{ row }">
                 <div class="admin-actions">
-                  <el-button link type="primary" size="small" @click="openFunctionDialog(row)">编辑</el-button>
-                  <el-button link size="small" @click="toggleFunction(row)">
+                  <el-button v-if="hasOperation('authz-function', 'update')" link type="primary" size="small" @click="openFunctionDialog(row)">编辑</el-button>
+                  <el-button v-if="hasOperation('authz-function', 'enable')" link size="small" @click="toggleFunction(row)">
                     {{ row.enabled ? '禁用' : '启用' }}
                   </el-button>
-                  <el-button link type="danger" size="small" @click="removeFunction(row)">软删</el-button>
+                  <el-button v-if="hasOperation('authz-function', 'delete')" link type="danger" size="small" @click="removeFunction(row)">软删</el-button>
                 </div>
               </template>
             </el-table-column>
             <template #empty>
               <EmptyState title="还没有功能资源" description="创建功能资源，再为它配置操作目录。">
-                <el-button type="primary" @click="openFunctionDialog()">新建功能资源</el-button>
+                <el-button v-if="hasOperation('authz-function', 'create')" type="primary" @click="openFunctionDialog()">新建功能资源</el-button>
               </EmptyState>
             </template>
           </el-table>
@@ -211,7 +212,7 @@
 
           <div class="permission-tab-toolbar">
             <div class="permission-tab-actions">
-              <el-button type="primary" @click="openMenuDialog()">
+              <el-button v-if="hasOperation('authz-menu', 'create')" type="primary" @click="openMenuDialog()">
                 <el-icon><Plus /></el-icon>
                 <span>新建根菜单</span>
               </el-button>
@@ -264,15 +265,15 @@
             <el-table-column label="操作" width="240" fixed="right" align="right">
               <template #default="{ row }">
                 <div class="admin-actions">
-                  <el-button link type="primary" size="small" @click="openMenuDialog(row)">编辑</el-button>
-                  <el-button link size="small" @click="openMenuDialog(null, row.id)">新增子级</el-button>
-                  <el-button link type="danger" size="small" @click="removeMenu(row)">删除</el-button>
+                  <el-button v-if="hasOperation('authz-menu', 'update')" link type="primary" size="small" @click="openMenuDialog(row)">编辑</el-button>
+                  <el-button v-if="hasOperation('authz-menu', 'create')" link size="small" @click="openMenuDialog(null, row.id)">新增子级</el-button>
+                  <el-button v-if="hasOperation('authz-menu', 'delete')" link type="danger" size="small" @click="removeMenu(row)">删除</el-button>
                 </div>
               </template>
             </el-table-column>
             <template #empty>
               <EmptyState title="还没有菜单" description="创建目录、菜单或按钮，并关联功能资源操作。">
-                <el-button type="primary" @click="openMenuDialog()">新建根菜单</el-button>
+                <el-button v-if="hasOperation('authz-menu', 'create')" type="primary" @click="openMenuDialog()">新建根菜单</el-button>
               </EmptyState>
             </template>
           </el-table>
@@ -300,7 +301,7 @@
                 clearable
                 placeholder="搜索主体 / 功能 / 描述"
               />
-              <el-button type="primary" :disabled="!functions.length" @click="openGrantDialog">
+              <el-button v-if="hasOperation('authz-grant', 'create')" type="primary" :disabled="!functions.length" @click="openGrantDialog">
                 <el-icon><Plus /></el-icon>
                 <span>新增授权</span>
               </el-button>
@@ -341,7 +342,7 @@
             </el-table-column>
             <el-table-column label="操作" width="100" fixed="right" align="right">
               <template #default="{ row }">
-                <el-button link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
+                <el-button v-if="hasOperation('authz-grant', 'delete')" link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
               </template>
             </el-table-column>
             <template #empty>
@@ -370,7 +371,7 @@
               </el-select>
               <el-button
                 type="primary"
-                :disabled="!previewUserId"
+                v-if="hasOperation('authz-grant', 'preview')" :disabled="!previewUserId"
                 :loading="previewLoading"
                 @click="loadPreview"
               >
@@ -480,6 +481,32 @@
       <template #footer>
         <el-button @click="userRoleDialogVisible = false">取消</el-button>
         <el-button type="primary" :disabled="!userRoleUserId" :loading="saving" @click="saveUserRoles">
+          保存
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="menuGrantDialogVisible" :title="`菜单授权 - ${menuGrantRole?.name || ''}`" width="720px">
+      <el-alert v-if="menuGrantError" :title="menuGrantError" type="error" :closable="false" show-icon />
+      <el-alert
+        v-if="menuGrantReadonly"
+        title="系统管理员的种子授权为全部功能通配，只读展示，不可在此修改。"
+        type="info"
+        :closable="false"
+        show-icon
+      />
+      <el-tree
+        ref="menuGrantTreeRef"
+        :data="menus"
+        node-key="id"
+        :props="{ label: 'name', children: 'children' }"
+        show-checkbox
+        default-expand-all
+        :disabled="menuGrantReadonly"
+      />
+      <template #footer>
+        <el-button @click="menuGrantDialogVisible = false">取消</el-button>
+        <el-button v-if="!menuGrantReadonly" type="primary" :loading="savingMenuGrants" @click="saveMenuGrants">
           保存
         </el-button>
       </template>
@@ -661,7 +688,8 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { hasOperation } from '../permissions.js'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, Plus, Refresh } from '@element-plus/icons-vue'
@@ -680,14 +708,15 @@ import {
   deleteRole,
   errorMessage,
   getPermissionSystem,
-  listDepartments,
   listFunctions,
   listGrants,
   listMenuTree,
+  listPermissionDepartmentOptions,
+  listPermissionUserOptions,
   listRoles,
   listUserRoles,
-  listUsers,
   previewByUserId,
+  replaceRoleGrants,
   replaceUserRoles,
   setFunctionEnabled,
   setRoleEnabled,
@@ -733,6 +762,13 @@ const userRoleDialogVisible = ref(false)
 const userRoleUserId = ref('')
 const userRoleIds = ref([])
 const userRoleError = ref('')
+
+const menuGrantDialogVisible = ref(false)
+const menuGrantRole = ref(null)
+const menuGrantReadonly = ref(false)
+const menuGrantTreeRef = ref(null)
+const menuGrantError = ref('')
+const savingMenuGrants = ref(false)
 
 const functionDialogVisible = ref(false)
 const functionMode = ref('create')
@@ -867,14 +903,14 @@ async function refreshAll() {
       listRoles(systemId.value),
       listFunctions(systemId.value, false),
       listMenuTree(systemId.value, false),
-      listUsers({ size: 200 }),
-      listDepartments()
+      listPermissionUserOptions(systemId.value, { limit: 200 }),
+      listPermissionDepartmentOptions(systemId.value)
     ])
     system.value = systemResponse.data.data
     roles.value = roleResponse.data.data || []
     functions.value = functionResponse.data.data || []
     menus.value = menuResponse.data.data || []
-    users.value = userResponse.data.data?.items || []
+    users.value = userResponse.data.data || []
     departments.value = departmentResponse.data.data || []
     if (!users.value.some((user) => String(user.id) === previewUserId.value)) {
       previewUserId.value = users.value.length ? String(users.value[0].id) : ''
@@ -1125,6 +1161,82 @@ async function saveUserRoles() {
     if (!isAuthError(requestError)) userRoleError.value = errorMessage(requestError)
   } finally {
     saving.value = false
+  }
+}
+
+function menuNodesById() {
+  const map = new Map()
+  const walk = (nodes) => {
+    for (const node of nodes || []) {
+      map.set(String(node.id), node)
+      walk(node.children)
+    }
+  }
+  walk(menus.value)
+  return map
+}
+
+// 由角色既有授权反推树勾选：节点绑定的功能操作被授权（或该功能为通配授权）时勾选该节点。
+function checkedIdsForGrants(roleGrants) {
+  const walk = (nodes) => {
+    const ids = []
+    for (const node of nodes || []) {
+      if (node.functionId) {
+        const fid = String(node.functionId)
+        const on = roleGrants.some((g) => String(g.functionId) === fid
+          && (g.operationCode === '*' || !node.operationCode || node.operationCode === '*'
+            || g.operationCode === node.operationCode))
+        if (on) ids.push(String(node.id))
+      }
+      ids.push(...walk(node.children))
+    }
+    return ids
+  }
+  return walk(menus.value)
+}
+
+async function openMenuGrantDialog(role) {
+  menuGrantRole.value = role
+  menuGrantReadonly.value = Boolean(system.value?.builtin && role.code === 'platform-admin')
+  menuGrantError.value = ''
+  menuGrantDialogVisible.value = true
+  try {
+    const response = await listGrants(systemId.value, { roleId: role.id })
+    const roleGrants = response.data?.data || []
+    await nextTick()
+    menuGrantTreeRef.value?.setCheckedKeys(checkedIdsForGrants(roleGrants), false)
+  } catch (requestError) {
+    if (!isAuthError(requestError)) menuGrantError.value = errorMessage(requestError)
+  }
+}
+
+async function saveMenuGrants() {
+  if (!menuGrantRole.value) return
+  savingMenuGrants.value = true
+  menuGrantError.value = ''
+  try {
+    const byId = menuNodesById()
+    const checkedIds = menuGrantTreeRef.value?.getCheckedKeys(false) || []
+    const opMap = new Map()
+    for (const id of checkedIds) {
+      const node = byId.get(String(id))
+      if (!node?.functionId) continue
+      const fid = String(node.functionId)
+      const ops = (!node.operationCode || node.operationCode === '*')
+        ? (functions.value.find((fn) => String(fn.id) === fid)?.operations || []).map((op) => op.code)
+        : [node.operationCode]
+      for (const op of ops) {
+        opMap.set(`${fid}.${op}`, { functionId: fid, operationCode: op })
+      }
+    }
+    await replaceRoleGrants(systemId.value, menuGrantRole.value.id, [...opMap.values()])
+    menuGrantDialogVisible.value = false
+    ElMessage.success('菜单授权已保存')
+    await loadGrants()
+  } catch (requestError) {
+    if (!isAuthError(requestError)) menuGrantError.value = errorMessage(requestError)
+  } finally {
+    savingMenuGrants.value = false
   }
 }
 
