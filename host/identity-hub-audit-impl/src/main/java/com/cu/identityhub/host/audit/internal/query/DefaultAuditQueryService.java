@@ -48,6 +48,10 @@ public class DefaultAuditQueryService implements AuditQueryService {
             throw new BusinessException(AuditErrors.INVALID_PAGE_SIZE, ErrorCategory.VALIDATION,
                     "query: REQUIRED");
         }
+        if (query.page() < 1) {
+            throw new BusinessException(AuditErrors.INVALID_PAGE, ErrorCategory.VALIDATION,
+                    "page: OUT_OF_RANGE");
+        }
         if (query.size() < 1 || query.size() > MAX_PAGE_SIZE) {
             throw new BusinessException(AuditErrors.INVALID_PAGE_SIZE, ErrorCategory.VALIDATION,
                     "size: OUT_OF_RANGE");

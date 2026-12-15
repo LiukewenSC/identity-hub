@@ -27,6 +27,12 @@ class DefaultAuditQueryServiceTest {
     void rejectsInvalidPageSizeAndDeepPagination() {
         DefaultAuditQueryService service = new DefaultAuditQueryService(new NoopRepository());
 
+        assertThatThrownBy(() -> service.findPage(AuditQuery.builder().page(0, 20).build()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("code").isEqualTo("INVALID_PAGE");
+        assertThatThrownBy(() -> service.findPage(AuditQuery.builder().page(1, 0).build()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("code").isEqualTo("INVALID_PAGE_SIZE");
         assertThatThrownBy(() -> service.findPage(AuditQuery.builder().page(1, 101).build()))
                 .isInstanceOf(BusinessException.class)
                 .extracting("code").isEqualTo("INVALID_PAGE_SIZE");

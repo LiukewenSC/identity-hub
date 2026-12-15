@@ -56,7 +56,9 @@ public class DefaultAuditRecorder implements AuditRecorder {
                 return;
             }
             dispatcher.offer(sanitizer.sanitize(command, idGenerator.nextId(), Instant.now()));
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
+            // 契约承诺绝不向业务方抛出：净化产生的 Error（如栈溢出）同样在此隔离，
+            // 只吞 RuntimeException 会让审计故障反过来改变调用方结果。
             log.warn("Audit event ignored: action={}, exception={}",
                     command == null ? null : command.action(), e.getClass().getSimpleName());
         }

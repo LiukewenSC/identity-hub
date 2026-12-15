@@ -11,6 +11,13 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
 import com.cu.identityhub.core.cache.CacheEntry;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
+import com.cu.identityhub.host.audit.AuditActions;
+import com.cu.identityhub.host.audit.AuditActorType;
+import com.cu.identityhub.host.audit.AuditCategory;
+import com.cu.identityhub.host.audit.AuditEventCommand;
+import com.cu.identityhub.host.audit.AuditOutcome;
+import com.cu.identityhub.host.audit.AuditRecorder;
+import com.cu.identityhub.kernel.audit.AuditRequestContexts;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.kernel.login.domain.LoginStage;
 import com.cu.identityhub.kernel.login.domain.LoginState;
@@ -23,6 +30,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.kernel.login.error.LoginErrors;
@@ -38,6 +47,9 @@ import com.cu.identityhub.kernel.login.error.LoginErrors;
  */
 @Service
 public class ApplicationAuthorizationService {
+
+    /** 诊断日志；审计构造失败只记异常类，不改变授权结果。 */
+    private static final Logger log = LoggerFactory.getLogger(ApplicationAuthorizationService.class);
 
     /** 应用插件注册表。 */
     private final ApplicationPluginRegistry applicationPluginRegistry;
@@ -60,13 +72,17 @@ public class ApplicationAuthorizationService {
     /** 应用准入判定服务（规则在应用域，本类只编排调用）。 */
     private final ApplicationAccessDecisionService accessDecisionService;
 
+    /** 审计记录入口；快速路径的准入拒绝与签发同样必须落审计，与完整登录路径口径一致。 */
+    private final AuditRecorder auditRecorder;
+
     public ApplicationAuthorizationService(ApplicationPluginRegistry applicationPluginRegistry,
                                            ApplicationRegistry applicationRegistry,
                                            LoginService loginService,
                                            LoginStateStore loginStateStore,
                                            ApplicationSessionViewFactory sessionViewFactory,
                                            LoginStateBindingService loginStateBindingService,
-                                           ApplicationAccessDecisionService accessDecisionService) {
+                                           ApplicationAccessDecisionService accessDecisionService,
+                                           AuditRecorder auditRecorder) {
         this.applicationPluginRegistry = applicationPluginRegistry;
         this.applicationRegistry = applicationRegistry;
         this.loginService = loginService;
@@ -74,6 +90,7 @@ public class ApplicationAuthorizationService {
         this.sessionViewFactory = sessionViewFactory;
         this.loginStateBindingService = loginStateBindingService;
         this.accessDecisionService = accessDecisionService;
+        this.auditRecorder = auditRecorder;
     }
 
     /**
@@ -121,7 +138,7 @@ public class ApplicationAuthorizationService {
 
         // 8. 准入判定须在签发之前：已有会话身份已知，未命中直接拒绝且不改登录态终态。
         ApplicationSessionView sessionView = sessionViewFactory.from(loginState, currentApplication);
-        requireAccess(currentApplication.applicationPluginInstanceId(), sessionView.employeeNo());
+        requireAccess(loginState, sessionView, request);
 
         // 9. 插件签发协议凭据并生成 CSRD；登录态以 CAS 一次性结束。
         CrossSiteRedirectDirective csrd = plugin.finishAuthorization(sessionView);
@@ -131,14 +148,48 @@ public class ApplicationAuthorizationService {
         }
         // 快速路径同样要清理浏览器绑定，避免 Cookie 与绑定缓存残留到 TTL。
         loginStateBindingService.clear(loginState, response);
+        recordAccessEvent(AuditActions.APP_AUTHORIZATION_ISSUED, AuditOutcome.SUCCESS,
+                loginState, sessionView, null, request);
         CrossSiteRedirectDirectiveWriter.write(response, csrd);
     }
 
-    /** 准入守卫：判定未命中抛 APP_ACCESS_DENIED，绝不进入插件签发。 */
-    private void requireAccess(String applicationPluginInstanceId, String employeeNo) {
-        if (!accessDecisionService.canAccess(applicationPluginInstanceId, employeeNo)) {
+    /** 准入守卫：判定未命中先记拒绝审计再抛 APP_ACCESS_DENIED，绝不进入插件签发。 */
+    private void requireAccess(LoginState loginState, ApplicationSessionView sessionView,
+                               HttpServletRequest request) {
+        if (!accessDecisionService.canAccess(
+                sessionView.applicationPluginInstance().applicationPluginInstanceId(),
+                sessionView.employeeNo())) {
+            recordAccessEvent(AuditActions.APP_ACCESS_DENIED, AuditOutcome.DENIED,
+                    loginState, sessionView, ApplicationInstanceErrors.APP_ACCESS_DENIED.code(), request);
             throw new BusinessException(ApplicationInstanceErrors.APP_ACCESS_DENIED,
                     "applicationPluginInstanceId: ACCESS_DENIED");
+        }
+    }
+
+    /** 记录快速路径准入事件；构造与投递失败只记日志，绝不改变授权或拒绝结果。 */
+    private void recordAccessEvent(String action, AuditOutcome outcome, LoginState loginState,
+                                   ApplicationSessionView sessionView, String resultCode,
+                                   HttpServletRequest request) {
+        try {
+            if (auditRecorder == null) {
+                return;
+            }
+            String userIdText = String.valueOf(sessionView.userId());
+            AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                    .category(AuditCategory.APP_ACCESS)
+                    .action(action)
+                    .outcome(outcome)
+                    .actor(AuditActorType.USER, userIdText, null)
+                    .target("USER", userIdText, null)
+                    .applicationInstanceId(
+                            sessionView.applicationPluginInstance().applicationPluginInstanceId())
+                    .loginStateId(loginState.getLoginStateId())
+                    .resultCode(resultCode);
+            AuditRequestContexts.apply(builder, request);
+            auditRecorder.record(builder.build());
+        } catch (Throwable e) {
+            log.warn("Audit access event ignored: action={}, exception={}", action,
+                    e.getClass().getSimpleName());
         }
     }
 

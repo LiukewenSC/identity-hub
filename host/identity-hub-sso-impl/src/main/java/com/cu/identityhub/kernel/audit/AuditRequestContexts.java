@@ -41,6 +41,9 @@ public final class AuditRequestContexts {
      * @return 客户端 IP
      */
     public static String clientIp(HttpServletRequest request) {
+        if (request == null) {
+            return null;
+        }
         return AuditClientIp.resolve(request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
     }
 }

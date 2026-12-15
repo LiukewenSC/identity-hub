@@ -240,14 +240,22 @@ class LoginSecondAuthServiceTest {
         LoginState state = secondStepState();
         state.setBindSessionId("SS_old");
         when(loginStateStore.replace(any(LoginState.class), anyString())).thenReturn(true);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("203.0.113.9");
 
-        LoginSteps steps = loginService.undoStep1Authn(contextOf(state));
+        LoginSteps steps = loginService.undoStep1Authn(contextOf(state), request);
 
         // step-up 时身份来自旧会话；不清绑定则回退后用另一账号完成第一步会串到旧会话。
         assertThat(steps.getStage()).isEqualTo(LoginStage.WAIT_STEP1_AUTHN);
         assertThat(state.getBindSessionId()).isNull();
         assertThat(state.getUserId()).isNull();
         assertThat(state.getAuthEpoch()).isEqualTo(4);
+        // 撤销事件须带被撤销的第一步来源与客户端 IP（清空后不可恢复，记录时点尤为关键）。
+        assertThat(auditRecorder.commands).anySatisfy(command -> {
+            assertThat(command.action()).isEqualTo(AuditActions.AUTHN_STEP1_UNDONE);
+            assertThat(command.authnSourceInstanceId()).isEqualTo("password");
+            assertThat(command.ip()).isEqualTo("203.0.113.9");
+        });
     }
 
     private LoginState secondStepState() {

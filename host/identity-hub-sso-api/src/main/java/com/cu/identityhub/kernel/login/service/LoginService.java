@@ -31,8 +31,8 @@ public interface LoginService {
     /** 返回当前登录步骤快照（只读）。 */
     LoginSteps querySteps(LoginStateContext context);
 
-    /** 回退第一步认证：仅 WAIT_STEP2_AUTHN 阶段可用，清空已认证的中间字段并回到第一步。 */
-    LoginSteps undoStep1Authn(LoginStateContext context);
+    /** 回退第一步认证：仅 WAIT_STEP2_AUTHN 阶段可用，清空已认证的中间字段并回到第一步；请求供撤销审计补齐客户端上下文。 */
+    LoginSteps undoStep1Authn(LoginStateContext context, HttpServletRequest request);
 
     /** 列出可用的第一步认证源：仅 WAIT_STEP1_AUTHN 阶段可用，同时写入本次登录的认证源白名单。 */
     ListAuthResult listFirstAuthns(LoginStateContext context);

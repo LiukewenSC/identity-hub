@@ -39,7 +39,8 @@ class AuditRepositoryGuardTest {
 
         assertThatThrownBy(guard::afterPropertiesSet)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("provider: MYSQL");
+                .hasMessageContaining("provider: MYSQL")
+                .hasMessageContaining("legal values: MYSQL, ELASTICSEARCH, SLS");
     }
 
     @Test

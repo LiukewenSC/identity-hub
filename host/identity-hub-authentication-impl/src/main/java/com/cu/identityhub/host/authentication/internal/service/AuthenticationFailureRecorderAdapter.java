@@ -64,7 +64,6 @@ public class AuthenticationFailureRecorderAdapter implements AuthenticationFailu
                 .outcome(AuditOutcome.SUCCESS)
                 .actor(AuditActorType.SYSTEM, null, null)
                 .target("USER", userIdText, null)
-                .resultCode("ACCOUNT_AUTO_LOCKED")
                 .build());
     }
 }

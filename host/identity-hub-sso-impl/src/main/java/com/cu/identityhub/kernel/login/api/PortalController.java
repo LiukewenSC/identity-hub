@@ -21,6 +21,8 @@ import com.cu.identityhub.kernel.login.service.PortalPasswordService;
 import com.cu.identityhub.kernel.web.security.SessionCookieManager;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -38,6 +40,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping({"/api/open/v2.0/public/portal", "/api/bff/v2.0/public/portal"})
 public class PortalController {
+
+    /** 诊断日志；审计构造失败只记异常类，不改变改密结果。 */
+    private static final Logger log = LoggerFactory.getLogger(PortalController.class);
 
     /** 会话 cookie 管理器。 */
     private final SessionCookieManager sessionCookieManager;
@@ -100,19 +105,23 @@ public class PortalController {
         return ApiResult.ok(null);
     }
 
-    /** 记录门户自助改密；审计失败不影响密码修改结果。 */
+    /** 记录门户自助改密；整体兜底，审计失败不影响密码修改结果。 */
     private void recordPasswordChanged(Long userId, HttpServletRequest request) {
-        if (auditRecorder == null) {
-            return;
+        try {
+            if (auditRecorder == null) {
+                return;
+            }
+            String userIdText = userId == null ? null : String.valueOf(userId);
+            AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                    .category(AuditCategory.AUTHN)
+                    .action(AuditActions.AUTHN_PASSWORD_CHANGE_COMPLETED)
+                    .outcome(AuditOutcome.SUCCESS)
+                    .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
+                    .target("USER", userIdText, null);
+            AuditRequestContexts.apply(builder, request);
+            auditRecorder.record(builder.build());
+        } catch (Throwable e) {
+            log.warn("Audit password change event ignored: exception={}", e.getClass().getSimpleName());
         }
-        String userIdText = userId == null ? null : String.valueOf(userId);
-        AuditEventCommand.Builder builder = AuditEventCommand.builder()
-                .category(AuditCategory.AUTHN)
-                .action(AuditActions.AUTHN_PASSWORD_CHANGE_COMPLETED)
-                .outcome(AuditOutcome.SUCCESS)
-                .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
-                .target("USER", userIdText, null);
-        AuditRequestContexts.apply(builder, request);
-        auditRecorder.record(builder.build());
     }
 }

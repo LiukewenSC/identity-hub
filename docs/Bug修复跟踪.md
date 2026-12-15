@@ -1,0 +1,311 @@
+# Bug 修复跟踪
+
+本文档登记非需求变动类缺陷的发现、修复方案与解决状态，用于跟踪项目 Bug 的处理情况。
+
+## 记账规则
+
+- 每次修复 Bug（代码扫描发现、联调/测试发现、线上问题等，不含需求变动）时，必须在同一变更中向本文档追加条目；暂缓未修的也在发现时登记，后续修复时更新原条目状态，不重复建条。
+- 需求/行为变更走 OpenSpec（`openspec/changes/`），不在此记账；若一次变更同时含需求与 Bug 修复，只登记 Bug 部分。
+- 编号为 `BUG-NNN`，按登记顺序顺延，不复用、不跳号（跳号须注明原因）。
+- 每条包含：发现日期、级别（High/Medium/Low）、位置、现象与根因、修复方案（暂缓时写原因与再次处理触发条件）、验证方式、状态。
+- 状态取值：`已修复`、`暂缓`、`待确认`。修复完成但未随代码提交验证的，验证一栏须如实注明（例如 MySQL 契约测试未在本机跑）。
+- 不得记录密钥、令牌、口令、验证码等敏感信息；位置只写代码路径与行号区间（行号会漂移，以路径为准）。
+- 规则来源：`AGENTS.md`「变更与文档指针」节。
+
+## 汇总
+
+| 编号 | 来源 | 级别 | 问题 | 状态 |
+|---|---|---|---|---|
+| BUG-001 | 审计扫描 H1 | High | 净化器 Iterable 分支无限递归且先全量序列化再查大小 | 已修复 |
+| BUG-002 | 审计扫描 H2 | High | 已登录会话快速授权路径无任何审计记录 | 已修复 |
+| BUG-003 | 审计扫描 M1 | Medium | 敏感键过滤漏检（verifyCode/otp/captcha/apiKey 等） | 已修复 |
+| BUG-004 | 审计扫描 M2 | Medium | 邮箱/手机掩码不覆盖 Number 等非字符串值 | 已修复 |
+| BUG-005 | 审计扫描 M3 | Medium | 记录入口只吞 RuntimeException，Error 穿透业务方 | 已修复 |
+| BUG-006 | 审计扫描 M4 | Medium | 分页参数静默纠正，非法页码不被明确拒绝 | 已修复 |
+| BUG-007 | 审计扫描 M5 | Medium | X-Forwarded-For 空段/unknown 占位符原样透传 | 已修复（部分，见条目） |
+| BUG-008 | 审计扫描 M6 | Medium | 登录流事件从不填认证源实例 | 已修复 |
+| BUG-009 | 审计扫描 M7 | Medium | 跳转回调失败事件 traceId 恒为空 | 已修复 |
+| BUG-010 | 审计扫描 M8 | Medium | 第一步账号拒绝事件归属错误（恒空或误记复用会话用户） | 已修复 |
+| BUG-011 | 审计扫描 M9 | Medium | 禁用/不存在认证源的尝试无审计 | 已修复 |
+| BUG-012 | 审计扫描 M10 | Medium | 发码端点配置类异常绕过审计成 500 | 已修复 |
+| BUG-013 | 审计扫描 M11 | Medium | 审计构造在 recorder 防护之外，可反转已成功业务 | 已修复 |
+| BUG-014 | 审计扫描 M12 | Medium | 参数绑定失败落兜底 500 而非 400 | 已修复 |
+| BUG-015 | 审计扫描 M13 | Medium | 审计表过滤列无索引，全表扫描 | 已修复 |
+| BUG-016 | 审计扫描 M14 | Medium | 新增准入行以父级实例 ID 冒充目标标识 | 已修复 |
+| BUG-017 | 审计扫描 M15 | Medium | 成功事件带魔术字符串结果码 | 已修复 |
+| BUG-018 | 审计扫描 L1 | Low | 调度器关停竞态，间隙入队事件成孤儿且不计数 | 已修复 |
+| BUG-019 | 审计扫描 L2 | Low | 调度器发布失败不计数、Error 使循环停摆 | 已修复 |
+| BUG-020 | 审计扫描 L3 | Low | 审计配置无上限，极端值延后到运行时爆发 | 已修复 |
+| BUG-021 | 审计扫描 L4 | Low | 仓储守卫报错不列合法取值 | 已修复 |
+| BUG-022 | 审计扫描 L5 | Low | 查询集合含 null 元素生成空 IN 子句 | 已修复 |
+| BUG-023 | 审计扫描 L6 | Low | 多值过滤无数量上限可膨胀 SQL | 暂缓 |
+| BUG-024 | 审计扫描 L7 | Low | 消费端不复净化，直投/重放载荷原样落库 | 暂缓 |
+| BUG-025 | 审计扫描 L8 | Low | 前端审计页请求竞态，慢响应覆盖新页 | 暂缓 |
+| BUG-026 | 审计扫描 L9 | Low | 详情抽屉错误被页级提示遮住，显示误导文案 | 暂缓 |
+| BUG-027 | 审计扫描 L10 | Low | 前后端时间边界语义不一致、`from>=to` 静默空页 | 暂缓 |
+| BUG-028 | 审计扫描 L11 | Low | 留存清理多实例同 cron 齐删 | 暂缓 |
+| BUG-029 | 审计扫描 L12 | Low | 一行未知枚举值毒化含该行的整页查询 | 暂缓 |
+| BUG-030 | 审计扫描 L13 | Low | 无会话登出记 SUCCESS，可无界刷审计 | 暂缓 |
+| BUG-031 | 审计扫描 L14 | Low | 撤销第一步事件无 IP/User-Agent/路径 | 已修复 |
+| BUG-032 | 审计扫描 L15 | Low | DLQ 监控间隔亚毫秒被截断为 0 周期忙循环 | 已修复 |
+| BUG-033 | 审计扫描 L16 | Low | DLQ 深度未知当 0，误报恢复掩盖积压 | 已修复 |
+| BUG-034 | 审计扫描 L17 | Low | DLQ 调度遇非 Runtime 异常静默停摆 | 已修复 |
+| BUG-035 | 审计扫描 L18 | Low | `clientIp(null)` 直接 NPE | 已修复 |
+| BUG-036 | 审计扫描 L19 | Low | 强制改密事件虚设，目录语义与实现不符 | 暂缓 |
+| BUG-037 | 审计扫描 L20 | Low | Pre-MVC 过滤器拒绝（401/403）无审计事件 | 暂缓 |
+| BUG-038 | 审计扫描 L21 | Low | 管理登出本地回退吊销会话无审计 | 暂缓 |
+
+## 详情
+
+### 2026-12-15 审计功能代码扫描批次（BUG-001～BUG-038）
+
+来源：`ocr_delegate` 代码扫描（基线为审计提交父提交 `684494c`），High 与关键 Medium 已逐项原文复核；以下已修复项均于 2026-12-15 在本地验证（定向测试全过，MySQL 契约类需固定 MySQL 实例未跑），暂缓项为当时评估影响面过大未动。
+
+#### BUG-001（H1，High，已修复）净化器递归与大小上限可被绕过
+
+- 位置：`host/identity-hub-audit-impl/.../internal/sanitize/AuditSanitizer.java`
+- 现象/根因：`Iterable` 分支递归只增深度不查上限，且先把净化结果全量序列化再查 8KB；深度嵌套或自引用列表可在请求线程上无限递归耗尽栈/内存，宽幅详情的序列化与字节检查同样滞后于构造。
+- 修复：遍历期引入全容器共享的节点/字节预算（`TraversalBudget`，节点 ≤200、估算字节 ≤8KB，任一超限即停止下潜并返回截断标记）；深度检查覆盖 Map/Iterable/数组全部入口；保留序列化后大小检查作兜底。
+- 验证：`AuditSanitizerTest` 新增自引用列表终止性测试、用例全过。
+
+#### BUG-002（H2，High，已修复）快速授权路径无审计
+
+- 位置：`host/identity-hub-sso-impl/.../kernel/application/service/ApplicationAuthorizationService.java`
+- 现象/根因：已有 SSO 会话的快速路径在 `requireAccess` 拒绝与放行签发全程不写审计（对照的 `LoginServiceImpl.fetchResult` 路径有记录），最常见的复用准入/拒绝不落审计，违反 `openspec/specs/audit-log/spec.md` 应用准入拒绝场景。
+- 修复：服务注入 `AuditRecorder`，拒绝时先记 `app.access.denied`（DENIED + `APP_ACCESS_DENIED` 结果码）再抛异常，放行时在 CAS 成功后记 `app.authorization.issued`；记录辅助整体兜底，审计故障不改变授权结果。
+- 验证：`ApplicationAuthorizeControllerTest` 新增拒绝/放行两条审计断言，全过。
+
+#### BUG-003（M1，Medium，已修复）敏感键过滤漏检
+
+- 位置：`AuditSanitizer.java`
+- 现象/根因：仅靠片段 `verificationcode/smscode/emailcode` 与精确键 `code` 匹配，`verifyCode`、`otpCode`、`captcha`、`apiKey`、`privateKey`、`authCode`、`pass.word`（标点打断片段）均不命中，验证码/密钥材料可原样入 `detailJson`。
+- 修复：归一化剥离全部非字母数字字符；片段补充 `verification/verifycode/otp/totp/captcha/passcode/apikey/privatekey/secretkey/authcode`；精确键补充 `pin/otp/captcha`。
+- 验证：`AuditSanitizerTest` 新增扩展敏感键用例，全过。
+
+#### BUG-004（M2，Medium，已修复）PII 掩码只覆盖字符串分支
+
+- 位置：`AuditSanitizer.java`
+- 现象/根因：`{"phone":13812345678}` 等 Number 值原样返回，其他标量走 `String.valueOf` 分支也不掩码。
+- 修复：掩码判定统一到 `maskIfNeeded`，Number 且键为 phone/mobile 时按数字串掩码，其余标量同走掩码口径。
+- 验证：`AuditSanitizerTest` 新增数字手机号掩码断言（`138****5678`），全过。
+
+#### BUG-005（M3，Medium，已修复）记录入口 Error 穿透
+
+- 位置：`host/identity-hub-audit-impl/.../internal/DefaultAuditRecorder.java`
+- 现象/根因：只捕获 `RuntimeException`，净化产生的 `StackOverflowError` 等 `Error` 穿透到业务调用方，违反 `AuditRecorder`“不抛”契约（与 BUG-001 联动）。
+- 修复：改捕获 `Throwable` 只记日志（动作名 + 异常类型，不记详情内容）。
+- 验证：`DefaultAuditRecorderTest` 新增 sanitizer 抛 `StackOverflowError` 时 `record` 不抛的用例，全过。
+
+#### BUG-006（M4，Medium，已修复）分页静默纠正
+
+- 位置：`host/identity-hub-audit-api/.../AuditQuery.java`、`host/identity-hub-audit-impl/.../internal/query/DefaultAuditQueryService.java`
+- 现象/根因：紧凑构造器把 `page<=0→1`、`size<=0→20`，`?page=0` 返回 200 首页而非明确拒绝，并使查询服务的非法分页校验失效，违反 spec 深分页场景“明确拒绝、不静默回退”。
+- 修复：构造器只规范化集合（并过滤 null 元素，见 BUG-022），分页原样保留；新增错误码 `INVALID_PAGE`，查询服务对 `page<1` 显式抛验证失败。
+- 验证：`DefaultAuditQueryServiceTest` 新增 `page=0/size=0` 拒绝断言，全过。
+
+#### BUG-007（M5，Medium，已修复（部分））转发头空段/占位符透传
+
+- 位置：`host/identity-hub-audit-api/.../AuditClientIp.java`
+- 现象/根因：`split(",")[0].trim()` 不校验，`", 1.2.3.4"` 返回空串、`unknown`/任意伪造字符串直通。可信代理前提已在类注释与 `docs/审计.md` 明示，故定性为“前提无强制 + 空段缺陷”。
+- 修复：逐段取首个非空且非 `unknown`（忽略大小写）的段，全不命中回退远端地址。IP 格式校验与可信代理名单强制未做，直连暴露场景仍须靠部署约束，残留风险见类注释。
+- 验证：`AuditClientIpTest` 新增空段/`unknown` 用例，全过。
+
+#### BUG-008（M6，Medium，已修复）登录流事件不填认证源
+
+- 位置：`host/identity-hub-sso-impl/.../kernel/login/service/LoginServiceImpl.java`
+- 现象/根因：`recordAuthnEvent` 从不设置 `authnSourceInstanceId`，第一/第二步、登录完成、会话复用、撤销、账号拒绝等事件按认证源过滤（spec 要求）查不到。
+- 修复：按动作推导来源——第二步取 step2、其余取 step1，登录完成/改数事件取最后一步来源，失败且登录态未写入时回查轨迹，会话复用取绑定会话首步来源，撤销事件使用清空前留住的 step1 来源；准入类事件刻意不填，避免误归因。
+- 验证：`LoginSecondAuthServiceTest` 撤销用例新增来源与 IP 断言，全过。
+
+#### BUG-009（M7，Medium，已修复）跳转回调失败事件 traceId 恒空
+
+- 位置：`host/identity-hub-sso-impl/.../kernel/authentication/api/RedirectCallbackController.java`
+- 现象/根因：三个失败 catch 均传 `traceId=null`；completion 层已解析轨迹标识但不随异常带出（成功路径正确）。实例不存在时来源亦为空。
+- 修复：失败时借契约保证只读的 `resolveTraceId` 再解析一次补齐 traceId（失败即空并记日志）；`auth` 未加载时来源回落路径上的认证源实例标识。
+- 验证：既有 `RedirectCallbackControllerTest` 全过（该测试 mock 的 `resolveTraceId` 桩在失败回填时二次调用返回同一值）。
+
+#### BUG-010（M8，Medium，已修复）账号拒绝事件归属错误
+
+- 位置：`LoginServiceImpl.java`（`finishFirstAuth` 捕获处、`recordAccountRejected`）
+- 现象/根因：第一步账号拒绝在 `setUserId` 之前抛错，catch 用 `state.getUserId()`：全新登录恒空，step-up 时误记复用会话的另一个人。
+- 修复：归属改取轨迹身份（`userIdFromTrace`），`recordAccountRejected` 增加 userId/traceId 参数，第一步失败事件同步用轨迹身份。
+- 验证：定向测试全过；轨迹回查失败时安全回落空归属，不改变原异常。
+
+#### BUG-011（M9，Medium，已修复）认证源装载失败无审计
+
+- 位置：`host/identity-hub-sso-impl/.../kernel/authentication/api/AuthenticateController.java`
+- 现象/根因：`loadEnabledInstance/loadPlugin`/类型不符发生在 try 之外直接抛错，对禁用/不存在认证源的尝试不留痕。
+- 修复：装载与类型校验纳入 try；失敗事件来源回落路径实例标识，实例未加载成功也不丢来源。
+- 验证：既有凭据/验证码端点测试全过。
+
+#### BUG-012（M10，Medium，已修复）发码端点异常口径不一致
+
+- 位置：`AuthenticateController.java`（`sendVerificationCode`）
+- 现象/根因：只捕获 `IdentityHubException`，配置解析/存储类 `RuntimeException` 绕过记录成 500 无事件；凭据端点有兜底，口径不一致。
+- 修复：补 `RuntimeException` 兜底（结果码 `INTERNAL_ERROR`）后原样抛出，与凭据端点同口径。
+- 验证：既有端点测试全过。
+
+#### BUG-013（M11，Medium，已修复）审计构造可反转已成功业务
+
+- 位置：`LoginServiceImpl.java`、`AuthenticateController.java`、`RedirectCallbackController.java`、门户 `PortalController.java`、快速路径（BUG-002 同批）
+- 现象/根因：命令构造（`apply`+`build`）在 recorder 防护之外；成功记录位于失败映射 try 内时，构造异常可把已 CAS 成功的登录反转成 FAILURE 并改写原异常，违反 spec「审计通道故障不得改变业务结果」。
+- 修复：每个记录辅助方法整体 `try/catch (Throwable)` 只记日志。
+- 验证：定向测试全过。
+
+#### BUG-014（M12，Medium，已修复）参数绑定失败落 500
+
+- 位置：`host/identity-hub-sso-impl/.../kernel/web/error/GlobalExceptionHandler.java`
+- 现象/根因：`category=FOO`、日期格式、`page=abc`、`/events/abc` 的参数绑定失败无类型不匹配处理 → 兜底 500 `INTERNAL_ERROR` + 堆栈日志，而非 400。
+- 修复：新增 `MethodArgumentTypeMismatchException` 处理（当前 Spring 7 包名 `org.springframework.web.method.annotation`）返回 400 `BAD_REQUEST`。
+- 验证：`GlobalExceptionHandlerTest` 新增用例（400 + `BAD_REQUEST`），全过。
+
+#### BUG-015（M13，Medium，已修复）审计表缺过滤索引
+
+- 位置：`relation/sql/schema.sql`（`audit_event` 表）
+- 现象/根因：仅 6 个索引，`action/outcome/application_instance_id/authn_source_instance_id/ip/result_code` 无索引，留存期内全表扫描（含 count 查询）。
+- 修复：补 6 个复合索引（各过滤列 + `occurred_at`）。项目无自动迁移、改表删库重建，已有库需重建或手工加索引。
+- 验证：SQL 仅追加索引无表结构变更；MySQL 契约测试未在本机跑（见批次说明）。
+
+#### BUG-016（M14，Medium，已修复）创建类端点目标语义错误
+
+- 位置：`apps/identity-hub-admin-web/.../application/ApplicationAccessAdminController.java`
+- 现象/根因：新增准入行以父级 `instanceId` 作 `APPLICATION_ACCESS` 目标，违反 spec「目标 MUST 标识被操作对象本身、不得以父级容器冒充」，且为同批清理中唯一漏改的创建类端点。
+- 修复：`@Audited` 改为显式 `targetIdParam=""`（创建时无自身标识，与其余创建端点口径一致）。
+- 验证：`AdminAuditTargetSemanticsTest` 全过。
+
+#### BUG-017（M15，Medium，已修复）成功事件魔术结果码
+
+- 位置：`host/identity-hub-authentication-impl/.../internal/service/AuthenticationFailureRecorderAdapter.java`
+- 现象/根因：`session.auto_locked` 成功事件带无任何错误定义来源的结果码 `ACCOUNT_AUTO_LOCKED`，违反 spec「成功路径不产生结果码」。
+- 修复：删除该 `resultCode` 赋值。
+- 验证：全仓 grep 无其他引用；定向测试全过。
+
+#### BUG-018（L1，Low，已修复）调度器关停竞态
+
+- 位置：`host/identity-hub-audit-impl/.../internal/dispatch/AuditDispatcher.java`
+- 现象/根因：`closed` 检查与 `offer` 非原子，关停间隙入队事件被孤儿化且不计数。
+- 修复：关停置位与入队共用互斥锁；停机后滞留队列数计入丢弃计数。
+- 验证：`DefaultAuditRecorderTest` 全过。
+
+#### BUG-019（L2，Low，已修复）发布失败不计数、Error 停摆
+
+- 位置：`AuditDispatcher.java`
+- 现象/根因：发布失败不进 `droppedCount()`；非 `RuntimeException` 穿透使单线程调度循环永久终止且无日志。
+- 修复：发布捕获改 `Throwable`，失败递增丢弃计数并告警，循环继续。
+
+#### BUG-020（L3，Low，已修复）审计配置无上限
+
+- 位置：`host/identity-hub-audit-impl/.../internal/config/AuditProperties.java`
+- 现象/根因：`queueCapacity/drainTimeout/retention` 只有下限，极值迟至运行时伤害（预分配巨数组、零超时、巨型删除 LIMIT）。
+- 修复：整数项加 `@Max`（队列 10 万、留存天数 3650、批量 1 万、批数 1000），排空时限加 `@AssertTrue`（须为正且 ≤60s）。
+
+#### BUG-021（L4，Low，已修复）守卫报错不列合法值
+
+- 位置：`host/identity-hub-audit-impl/.../internal/repository/AuditRepositoryGuard.java`
+- 现象/根因：非法/未实现 provider 时错误信息不指出合法取值，违反 spec「错误信息 MUST 指出合法取值」。
+- 修复：错误信息拼接枚举合法值列表并注明当前仅 MYSQL 实现。
+- 验证：`AuditRepositoryGuardTest` 新增合法值断言，全过。
+
+#### BUG-022（L5，Low，已修复）null 元素空 IN
+
+- 位置：`host/identity-hub-audit-api/.../AuditQuery.java`
+- 现象/根因：集合含 `{null}` 时仓储层生成空 `IN ()` 致查询失败。
+- 修复：紧凑构造器复制集合时过滤 null 元素。
+
+#### BUG-023（L6，Low，暂缓）多值过滤无数量上限
+
+- 位置：`apps/identity-hub-admin-web/.../audit/AuditEventAdminController.java`、`DefaultAuditQueryService.java`
+- 现象/根因：数千个重复 `action=` 参数可膨胀 SQL。
+- 暂缓原因：上限阈值与对应错误码/契约需先定口径（与 BUG-006 同批分页契约相关），避免随手定值后返工。再次处理触发：审计查询接口做契约收紧时一并加上限与测试。
+
+#### BUG-024（L7，Low，暂缓）消费端不复净化
+
+- 位置：`host/identity-hub-audit-impl/.../internal/consume/AuditEventListener.java`、`model/AuditEventPayload.java`、`repository/MybatisAuditRepository.java`
+- 现象/根因：绕过 `AuditRecorder` 的直投/重放载荷未经净化原样落库并回显，超长字段可毒化进死信。
+- 暂缓原因：消费端复净化改变载荷处理契约，需评估主题版本与重放兼容，属消息契约变更。再次处理触发：审计主题做版本演进或出现直投先例时。
+
+#### BUG-025（L8，Low，暂缓）前端请求竞态
+
+- 位置：`frontend/admin/src/views/AuditEventsPage.vue`
+- 现象/根因：无请求序号/Abort，慢响应覆盖新页；深分页被拒后页码已前进、内容仍旧页。
+- 暂缓原因：前端改动需 `npm run build` 并提交产物、并在浏览器验证，作为独立前端变更处理。再次处理触发：下次改审计前端页面时一并处理。
+
+#### BUG-026（L9，Low，暂缓）详情抽屉吞错误
+
+- 位置：`frontend/admin/src/views/AuditEventsPage.vue`
+- 现象/根因：详情失败只设页面级 alert（被抽屉遮住），抽屉展示误导性「未加载到详情」。
+- 暂缓原因：同 BUG-025，随前端批次处理。
+
+#### BUG-027（L10，Low，暂缓）时间边界语义不一致
+
+- 位置：`AuditEventsPage.vue`、`AuditQuery.java`、`MybatisAuditRepository.java`
+- 现象/根因：前端结束秒与后端独占上界不一致，边界秒事件漏查；`from>=to` 不校验静默空页。
+- 暂缓原因：边界语义涉及前后端契约（前端传闭区间秒、后端独占上界）与校验错误码，需前后端一并定口径。再次处理触发：审计查询契约收紧批次（同 BUG-023）。
+
+#### BUG-028（L11，Low，暂缓）留存清理多实例齐删
+
+- 位置：`apps/identity-hub-starter/src/main/resources/application-prod.yml`、`host/identity-hub-audit-impl/.../internal/retention/AuditRetentionCleaner.java`
+- 现象/根因：多实例同一 cron 无锁齐删，实际删除量为配置上限 ×N。
+- 暂缓原因：需要分布式锁或选主机制，属基础设施变更而非单点修复。再次处理触发：多实例生产部署前。
+
+#### BUG-029（L12，Low，暂缓）未知枚举值毒化整页
+
+- 位置：`MybatisAuditRepository.java`、`DefaultAuditQueryService.java`
+- 现象/根因：一行坏数据（手工改库/枚举改名存量）使含该行的整页查询失败。
+- 暂缓原因：跳行、占位还是整页报错涉及数据可见性语义，需定策略并考虑存量枚举治理。再次处理触发：审计存储出现枚举演进或脏数据先例时。
+
+#### BUG-030（L13，Low，暂缓）无会话登出刷审计
+
+- 位置：`LoginServiceImpl.java`（登出记录）、门户 `PortalController.java`
+- 现象/根因：匿名反复调用登出可无界刷审计事件、挤占 handoff 队列（队列丢弃按 FULL 策略，不影响其他事件的已入队部分，但计数与噪声上升）。
+- 暂缓原因：是否保留匿名登出事件、是否限流属语义/策略决策。再次处理触发：登出审计口径复审时。
+
+#### BUG-031（L14，Low，已修复）撤销事件无客户端上下文
+
+- 位置：`LoginServiceImpl.java`（`undoStep1Authn`）、审计上下文辅助
+- 现象/根因：记录时传 `request=null`，为链上唯一无 IP/User-Agent/路径的事件。
+- 修复：`LoginService.undoStep1Authn` 接口增加 `HttpServletRequest` 参数，控制器透传，撤销事件补齐客户端上下文（细节见 BUG-008 的来源留存）。
+- 验证：`LoginSecondAuthServiceTest` 撤销用例新增 IP 与来源断言，全过。
+
+#### BUG-032（L15，Low，已修复）DLQ 间隔亚毫秒忙循环
+
+- 位置：`host/identity-hub-mq-impl/.../mq/MqDlqMonitor.java`、`MqProperties.java`
+- 现象/根因：500µs 被 `toMillis()` 截断为 0，形成 0 周期调度锤管理面。
+- 修复：启动校验拒绝小于 1ms 的配置；调度改用纳秒间隔避免截断。
+
+#### BUG-033（L16，Low，已修复）DLQ 深度未知当 0
+
+- 位置：`MqDlqMonitor.java`
+- 现象/根因：队列属性为 null 或计数非 Number 时按 0 处理，误报「recovered」掩盖真实积压并污染上次深度基线。
+- 修复：不可解析深度记为未知（-1），只告警该主题深度未知，不更新基线、不报恢复；字符串数字尝试解析。
+
+#### BUG-034（L17，Low，已修复）DLQ 调度静默停摆
+
+- 位置：`MqDlqMonitor.java`
+- 现象/根因：非 `RuntimeException` 抛出后 `scheduleWithFixedDelay` 永久取消该周期任务且无日志。
+- 修复：单主题检查与整轮检查均捕获 `Throwable` 只记日志，保证后续周期继续。
+- 验证：`MqDlqMonitorTest` 全过。
+
+#### BUG-035（L18，Low，已修复）工具方法 NPE
+
+- 位置：`host/identity-hub-sso-impl/.../kernel/audit/AuditRequestContexts.java`
+- 现象/根因：公开 `clientIp(null)` 直接 NPE（当前无外部调用者，属潜在缺陷）。
+- 修复：入参为 null 返回 null。
+
+#### BUG-036（L19，Low，暂缓）强制改密事件虚设
+
+- 位置：`LoginFlowEngine.java`（`needChangePassword` 恒 false）、`LoginServiceImpl.java`、`PortalController.java`
+- 现象/根因：`password_change.required` 永不触发，`completed` 实际为门户自助改密，与 `docs/审计.md` 事件目录语义不符。
+- 暂缓原因：根源在登录流改密需求本身未落地（产品/流程问题），审计层单删事件名牵涉文档目录与后续实现预期。再次处理触发：强制改密需求立项或事件目录修订时。
+
+#### BUG-037（L20，Low，暂缓）Pre-MVC 拒绝无事件
+
+- 位置：`apps/identity-hub-admin-web/.../web/AdminSessionFilter.java`、`CsrfFilter.java`、`AuditWebInterceptor.java`
+- 现象/根因：拦截器 `preHandle` 未执行的 401/403 写端点尝试不可见，结果码写入请求属性成孤儿。
+- 暂缓原因：需要在过滤器层补审计，涉及过滤器链结构与会话属性清理时机，属结构性改动。再次处理触发：管理端安全审计增强时。
+
+#### BUG-038（L21，Low，暂缓）登出回退路径无事件
+
+- 位置：`apps/identity-hub-admin-web/.../AdminAuthController.java`（本地回退分支）
+- 现象/根因：`redirectUri` 为空的本地回退直接吊销内部 admin 会话，无任何审计记录。
+- 暂缓原因：须确认该回退路径的事件语义（动作名/归属）并补记录点，与 BUG-037 同属管理端未覆盖路径，宜一并设计。再次处理触发：同 BUG-037。

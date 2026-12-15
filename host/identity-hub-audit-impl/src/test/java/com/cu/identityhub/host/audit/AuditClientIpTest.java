@@ -19,6 +19,14 @@ class AuditClientIpTest {
     }
 
     @Test
+    void skipsEmptyAndUnknownForwardedSegments() {
+        assertThat(AuditClientIp.resolve(", 203.0.113.7", "192.0.2.1")).isEqualTo("203.0.113.7");
+        assertThat(AuditClientIp.resolve("unknown, 203.0.113.8", "192.0.2.1")).isEqualTo("203.0.113.8");
+        assertThat(AuditClientIp.resolve("unknown", "192.0.2.1")).isEqualTo("192.0.2.1");
+        assertThat(AuditClientIp.resolve(", ,", "192.0.2.1")).isEqualTo("192.0.2.1");
+    }
+
+    @Test
     void fallsBackToRemoteAddrWhenForwardedMissingOrBlank() {
         assertThat(AuditClientIp.resolve(null, "192.0.2.1")).isEqualTo("192.0.2.1");
         assertThat(AuditClientIp.resolve("  ", "192.0.2.1")).isEqualTo("192.0.2.1");

@@ -320,5 +320,11 @@ CREATE TABLE IF NOT EXISTS audit_event (
   KEY idx_audit_event_actor (actor_id, occurred_at),
   KEY idx_audit_event_target (target_type, target_id, occurred_at),
   KEY idx_audit_event_login_state (login_state_id),
-  KEY idx_audit_event_trace (trace_id)
+  KEY idx_audit_event_trace (trace_id),
+  KEY idx_audit_event_action (action, occurred_at),
+  KEY idx_audit_event_outcome (outcome, occurred_at),
+  KEY idx_audit_event_application (application_instance_id, occurred_at),
+  KEY idx_audit_event_authn_source (authn_source_instance_id, occurred_at),
+  KEY idx_audit_event_ip (ip, occurred_at),
+  KEY idx_audit_event_result_code (result_code, occurred_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

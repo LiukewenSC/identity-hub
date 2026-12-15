@@ -47,6 +47,9 @@ public class AuditDispatcher implements InitializingBean, DisposableBean {
     /** 是否停止接收新事件。 */
     private final AtomicBoolean closed = new AtomicBoolean();
 
+    /** 关停与入队互斥锁：保证 closed 检查与 offer 原子，关停间隙入队不会被孤儿化。 */
+    private final Object stateLock = new Object();
+
     /** 丢弃计数。 */
     private final AtomicLong dropped = new AtomicLong();
 
@@ -82,12 +85,14 @@ public class AuditDispatcher implements InitializingBean, DisposableBean {
      * @param event 净化后的审计事件
      */
     public void offer(AuditEventPayload event) {
-        if (closed.get()) {
-            drop(event, "dispatcher is closed");
-            return;
-        }
-        if (!queue.offer(event)) {
-            drop(event, "handoff queue is full");
+        synchronized (stateLock) {
+            if (closed.get()) {
+                drop(event, "dispatcher is closed");
+                return;
+            }
+            if (!queue.offer(event)) {
+                drop(event, "handoff queue is full");
+            }
         }
     }
 
@@ -103,7 +108,9 @@ public class AuditDispatcher implements InitializingBean, DisposableBean {
     /** 停止接收并在配置时限内排空。 */
     @Override
     public void destroy() {
-        closed.set(true);
+        synchronized (stateLock) {
+            closed.set(true);
+        }
         ExecutorService current = executor;
         if (current == null) {
             return;
@@ -120,7 +127,10 @@ public class AuditDispatcher implements InitializingBean, DisposableBean {
             current.shutdownNow();
         }
         if (!queue.isEmpty()) {
-            log.warn("Audit dispatcher stopped with pending events: pending={}", queue.size());
+            // 停机后仍滞留队列的事件按丢弃计数，保证 droppedCount 口径完整。
+            int pending = queue.size();
+            dropped.addAndGet(pending);
+            log.warn("Audit dispatcher stopped with pending events: pending={}", pending);
         }
     }
 
@@ -146,9 +156,11 @@ public class AuditDispatcher implements InitializingBean, DisposableBean {
                     event,
                     new MessageContext(Instant.ofEpochMilli(event.occurredAt()),
                             event.actorId(), event.traceId(), Map.of())));
-        } catch (RuntimeException e) {
-            log.warn("Failed to publish audit event: eventId={}, topic={}, exception={}",
-                    event.eventId(), AuditTopics.EVENT_V1, e.getClass().getSimpleName());
+        } catch (Throwable e) {
+            // 发布失败计数并吞掉：非 RuntimeException 若穿透会终止单线程调度循环，后续事件永久停摆。
+            long count = dropped.incrementAndGet();
+            log.warn("Failed to publish audit event: eventId={}, topic={}, exception={}, droppedTotal={}",
+                    event.eventId(), AuditTopics.EVENT_V1, e.getClass().getSimpleName(), count);
         }
     }
 

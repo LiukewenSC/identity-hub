@@ -123,6 +123,19 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void mapsTypeMismatchToBadRequestInsteadOfInternalError() {
+        org.springframework.web.method.annotation.MethodArgumentTypeMismatchException exception =
+                new org.springframework.web.method.annotation.MethodArgumentTypeMismatchException(
+                        "abc", Integer.class, "page", null, new NumberFormatException("abc"));
+
+        ResponseEntity<ApiResult<Void>> response = handler.handleTypeMismatch(exception, request);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getCode()).isEqualTo("BAD_REQUEST");
+    }
+
+    @Test
     void mapsUnexpectedExceptionsToInternalError() {
         ResponseEntity<ApiResult<Void>> response =
                 handler.handleGenericException(new RuntimeException("boom"), request);
