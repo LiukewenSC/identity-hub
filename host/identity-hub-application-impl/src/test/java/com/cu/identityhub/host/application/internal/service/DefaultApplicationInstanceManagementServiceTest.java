@@ -185,6 +185,19 @@ class DefaultApplicationInstanceManagementServiceTest {
     }
 
     @Test
+    void deleteRecyclesIconFile() {
+        ApplicationPluginInstanceBo existing = instance("corp-app", "oauth2", "client_a", true);
+        existing.setIconFileId(55L);
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
+                .thenReturn(Optional.of(existing));
+
+        service.delete("corp-app");
+
+        verify(repository).deleteByInstanceId("corp-app");
+        verify(fileStorageService).delete(55L);
+    }
+
+    @Test
     void setIconFileIdValidatesAndClearDeletesOldFile() {
         ApplicationPluginInstanceBo existing = instance("corp-app", "oauth2", "client_a", true);
         when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))

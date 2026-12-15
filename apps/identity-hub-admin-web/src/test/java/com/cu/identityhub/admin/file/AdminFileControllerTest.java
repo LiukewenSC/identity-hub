@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -156,6 +157,21 @@ class AdminFileControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.iconFileId").value("777"));
         verify(applicationManagement).setIconFileId("corp-app", 777L);
+    }
+
+    @Test
+    void adminUploadIconToSystemApplicationIsRejectedBeforeStoring() throws Exception {
+        when(applicationManagement.findByIdIncludingDisabled("identity-hub-admin"))
+                .thenReturn(Optional.of(instance("identity-hub-admin")));
+
+        MockMultipartFile file = new MockMultipartFile("file", "icon.png", "image/png", new byte[]{1});
+        mvc().perform(multipart("/api/admin/v1/application-plugin-instances/identity-hub-admin/icon")
+                        .file(file)
+                        .cookie(new Cookie("ih_admin_session", "good-session")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SYSTEM_APPLICATION_PROTECTED"));
+        // 系统应用在落盘前拦截：不应产生无人引用的孤儿文件。
+        verify(fileStorageService, never()).store(any(StoreFileCommand.class));
     }
 
     @Test

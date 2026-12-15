@@ -27,7 +27,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { getMe, initCsrf, logoutPortal, myAvatarUrl, onAuthError } from './api.js'
 import { beginLogin } from './auth.js'
@@ -44,6 +44,8 @@ const isCallback = computed(() => route.path === '/oidc/callback')
 
 onMounted(async () => {
   onAuthError(handleAuthError)
+  // 个人信息页更换头像后同步顶栏头像，避免显示旧头像直至重新登录。
+  window.addEventListener('portal-avatar-changed', handleAvatarChanged)
   // 初始导航完成前 route.path 可能还是默认值，必须等路由就绪再判定回调页，
   // 否则会误触发会话检查与重新登录跳转、与回调页形成循环。
   await router.isReady()
@@ -53,6 +55,14 @@ onMounted(async () => {
   }
   checkSession()
 })
+
+onBeforeUnmount(() => {
+  window.removeEventListener('portal-avatar-changed', handleAvatarChanged)
+})
+
+function handleAvatarChanged(event) {
+  avatarFileId.value = event.detail?.avatarFileId || null
+}
 
 watch(
   () => route.path,

@@ -151,7 +151,7 @@ public class ApplicationPluginInstanceAdminController {
                                                       HttpServletRequest request) {
         StoredFileView metadata = adminService.iconMetadata(instanceId);
         return ImageFileResponses.imageResponse(metadata, outputStream -> {
-            adminService.streamIcon(instanceId, (file, input) -> input.transferTo(outputStream));
+            adminService.streamIcon(metadata.id(), (file, input) -> input.transferTo(outputStream));
             outputStream.flush();
         }, request);
     }

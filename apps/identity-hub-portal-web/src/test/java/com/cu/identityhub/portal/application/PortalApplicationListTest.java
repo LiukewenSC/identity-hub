@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -138,6 +140,9 @@ class PortalApplicationListTest {
                         .header().string("ETag", "\"iconsha\""))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
                         .content().bytes(new byte[]{1, 2, 3}));
+        // 取流只解析一次：准入全量判定仅在取元数据时执行，写体阶段不重复判定。
+        verify(decisionService, times(1)).evaluateAll(
+                org.mockito.ArgumentMatchers.anyList(), eq("E0002"));
     }
 
     @Test

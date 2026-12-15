@@ -54,7 +54,8 @@ public class S3BlobStorage implements BlobStorage {
                             .build(),
                     RequestBody.fromFile(contentFile));
         } catch (RuntimeException e) {
-            throw new IOException("s3 put failed", e);
+            // 不保留 SDK 异常为 cause：其消息可能带桶名与对象键（存储键），包装须无细节。
+            throw new IOException("s3 put failed");
         }
     }
 
@@ -66,7 +67,7 @@ public class S3BlobStorage implements BlobStorage {
                     GetObjectRequest.builder().bucket(bucket).key(storageKey).build());
             return response;
         } catch (RuntimeException e) {
-            throw new IOException("s3 get failed", e);
+            throw new IOException("s3 get failed");
         }
     }
 
@@ -79,7 +80,7 @@ public class S3BlobStorage implements BlobStorage {
                     .key(storageKey)
                     .build());
         } catch (RuntimeException e) {
-            throw new IOException("s3 delete failed", e);
+            throw new IOException("s3 delete failed");
         }
     }
 }

@@ -8,8 +8,7 @@ import java.io.InputStream;
  * @param content          文件内容流，由文件服务读尽，本方法不关闭该流
  * @param originalName     调用方提交的原始文件名，仅用于展示，落库前会被消毒，永不作为存储路径
  * @param bizType          业务类型，须命中已配置的策略，如 {@code user-avatar}
- * @param uploadedBy       上传者数字主键，可为空（系统内部写入时为空）
- * @param declaredSizeBytes 调用方声明的文件大小，仅作提示，裁决以实际流统计为准，可为空
+ * @param uploadedBy   上传者数字主键，可为空（系统内部写入时为空）
  * @author kewen
  * @since 2026-12-15
  */
@@ -17,6 +16,5 @@ public record StoreFileCommand(
         InputStream content,
         String originalName,
         String bizType,
-        Long uploadedBy,
-        Long declaredSizeBytes) {
+        Long uploadedBy) {
 }

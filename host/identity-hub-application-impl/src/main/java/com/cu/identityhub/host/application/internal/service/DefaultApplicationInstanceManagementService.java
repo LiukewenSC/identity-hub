@@ -268,8 +268,14 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
                     "applicationPluginInstanceId: SYSTEM_PROTECTED");
         }
         // 准入行无外键，同事务联动清理避免孤儿行。
+        Long iconFileId = instance.getIconFileId();
         accessGrantRepository.deleteByInstanceId(instance.getApplicationPluginInstanceId());
         instanceRepository.deleteByInstanceId(instance.getApplicationPluginInstanceId());
+        // 图标引用随实例一并消失：文件在事务提交后回收，与 setIconFileId 更换/清除图标的时序一致；
+        // 提交前删除会让回滚后的实例指向已删文件。回收失败只告警，残留孤儿留待后续清扫。
+        if (iconFileId != null) {
+            deleteIconFileAfterCommit(iconFileId);
+        }
     }
 
     /**

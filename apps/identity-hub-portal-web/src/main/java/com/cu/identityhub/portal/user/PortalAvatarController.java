@@ -10,7 +10,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -66,24 +65,10 @@ public class PortalAvatarController {
      */
     @GetMapping("/users/me/avatar")
     public ResponseEntity<StreamingResponseBody> myAvatar(HttpServletRequest request) {
-        long userId = avatarService.resolveCurrentUserId(currentSession(request));
-        return avatar(request, userId);
-    }
-
-    /**
-     * 取回指定用户的头像图片（位图内联，支持 ETag 条件请求）。
-     *
-     * @param request HTTP 请求
-     * @param userId  目标用户数字 ID（雪花字符串形式亦可，Spring 自动转 long）
-     * @return 头像图片流或 304
-     */
-    @GetMapping("/users/{userId}/avatar")
-    public ResponseEntity<StreamingResponseBody> avatar(HttpServletRequest request,
-                                                        @PathVariable long userId) {
-        StoredFileView metadata = avatarService.avatarMetadata(userId);
+        StoredFileView metadata = avatarService.currentAvatarMetadata(currentSession(request));
         return ImageFileResponses.imageResponse(metadata, outputStream -> {
             // 文件流由文件服务回调式读取：打开与关闭都在服务内，写出体只负责把字节拷到响应。
-            avatarService.streamAvatar(userId, (file, input) -> input.transferTo(outputStream));
+            avatarService.streamAvatar(metadata.id(), (file, input) -> input.transferTo(outputStream));
             outputStream.flush();
         }, request);
     }

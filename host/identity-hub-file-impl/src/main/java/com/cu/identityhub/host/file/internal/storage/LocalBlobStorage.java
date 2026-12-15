@@ -38,11 +38,20 @@ public class LocalBlobStorage implements BlobStorage {
         Path parent = target.getParent();
         Files.createDirectories(parent);
         Path temp = parent.resolve(".tmp-" + fileId);
-        Files.copy(contentFile, temp, StandardCopyOption.REPLACE_EXISTING);
         try {
-            Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException e) {
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(contentFile, temp, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            // 拷贝或移动失败时不残留 .tmp 文件；移动成功后源已不存在，删除为空操作。
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException ignored) {
+                // 残留 .tmp 由运维清扫，不掩盖主流程的失败原因。
+            }
         }
     }
 

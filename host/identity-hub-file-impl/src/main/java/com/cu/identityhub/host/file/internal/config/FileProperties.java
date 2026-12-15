@@ -189,8 +189,10 @@ public class FileProperties {
      */
     public static class Policy {
 
-        /** 该业务类型单文件大小上限（字节）。 */
-        @Min(1)
+        /**
+         * 该业务类型单文件大小上限（字节）。0 表示未配置：策略解析时逐字段回退内置默认，
+         * 故不在绑定层做非空下限校验（回退语义由 FilePolicyResolver 承担）。
+         */
         private long maxSizeBytes;
 
         /** 该业务类型允许的嗅探后内容类型集合，如 image/png。 */

@@ -54,7 +54,7 @@ abstract class FileStorageContractTest {
     /** 构造头像写入命令。 */
     StoreFileCommand avatarCommand(byte[] content, String originalName, long uploadedBy) {
         return new StoreFileCommand(
-                new ByteArrayInputStream(content), originalName, "user-avatar", uploadedBy, (long) content.length);
+                new ByteArrayInputStream(content), originalName, "user-avatar", uploadedBy);
     }
 
     @Test
@@ -99,7 +99,7 @@ abstract class FileStorageContractTest {
     @Test
     void unknownBizTypeIsRejected() {
         StoreFileCommand command = new StoreFileCommand(
-                new ByteArrayInputStream(pngContent()), "x.png", "no-such-biz", 1L, null);
+                new ByteArrayInputStream(pngContent()), "x.png", "no-such-biz", 1L);
         assertThatThrownBy(() -> service().store(command))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getCode()).isEqualTo("BIZ_TYPE_NOT_CONFIGURED"));

@@ -184,7 +184,7 @@ public class UserAdminService {
         StoredFileView stored;
         try (InputStream content = file.getInputStream()) {
             stored = fileStorageService.store(new StoreFileCommand(
-                    content, file.getOriginalFilename(), UserAvatarBizType.USER_AVATAR, actorUserId, file.getSize()));
+                    content, file.getOriginalFilename(), UserAvatarBizType.USER_AVATAR, actorUserId));
         } catch (IOException e) {
             throw new BusinessException(FileErrors.STORAGE_FAILURE, ErrorCategory.UNAVAILABLE,
                     "upload stream unreadable");
@@ -214,13 +214,17 @@ public class UserAdminService {
     }
 
     /**
-     * 回调式读取用户头像内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 回调式读取已解析头像的内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 调用方须先经 {@link #avatarMetadata(long)} 取到文件 ID，本方法不再重复解析，
+     * 保证响应头与响应体来自同一次解析结果。
      *
-     * @throws BusinessException 用户无头像或存储读取失败时抛出
+     * @param fileId   头像文件 ID（来自同一次解析的元数据视图）
+     * @param consumer 内容消费者
+     * @throws BusinessException 存储读取失败时抛出
      * @throws IOException 消费者读写失败时抛出
      */
-    public void streamAvatar(long id, FileStreamConsumer consumer) throws IOException {
-        fileStorageService.read(requireAvatarFileId(id), consumer);
+    public void streamAvatar(long fileId, FileStreamConsumer consumer) throws IOException {
+        fileStorageService.read(fileId, consumer);
     }
 
     /** 切换密码凭据启用状态。 */

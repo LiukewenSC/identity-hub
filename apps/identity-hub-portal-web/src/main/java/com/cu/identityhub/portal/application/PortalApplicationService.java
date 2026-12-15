@@ -92,16 +92,16 @@ public class PortalApplicationService {
     }
 
     /**
-     * 回调式读取准入应用图标内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 回调式读取已解析图标的内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 调用方须先经 {@link #iconMetadata(String, String)} 完成准入判定并取到文件 ID；
+     * 本方法不再重复判定，保证响应头与响应体来自同一次解析结果。
      *
-     * @param employeeNo 当前登录人工号
-     * @param instanceId 应用实例业务标识
-     * @param consumer   内容消费者
+     * @param fileId   图标文件 ID（来自同一次准入解析的元数据视图）
+     * @param consumer 内容消费者
      * @throws IOException 消费者读写失败时抛出
      */
-    public void streamIcon(String employeeNo, String instanceId, FileStreamConsumer consumer)
-            throws IOException {
-        fileStorageService.read(requireIconFileId(employeeNo, instanceId), consumer);
+    public void streamIcon(long fileId, FileStreamConsumer consumer) throws IOException {
+        fileStorageService.read(fileId, consumer);
     }
 
     /** 取准入应用的图标文件 ID；未准入或未配置图标时按不存在报错。 */

@@ -66,7 +66,7 @@ public class PortalApplicationController {
         String employeeNo = session.getSub();
         StoredFileView metadata = portalApplicationService.iconMetadata(employeeNo, instanceId);
         return ImageFileResponses.imageResponse(metadata, outputStream -> {
-            portalApplicationService.streamIcon(employeeNo, instanceId,
+            portalApplicationService.streamIcon(metadata.id(),
                     (file, input) -> input.transferTo(outputStream));
             outputStream.flush();
         }, request);

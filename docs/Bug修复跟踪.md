@@ -55,6 +55,14 @@
 | BUG-037 | 审计扫描 L20 | Low | Pre-MVC 过滤器拒绝（401/403）无审计事件 | 暂缓 |
 | BUG-038 | 审计扫描 L21 | Low | 管理登出本地回退吊销会话无审计 | 暂缓 |
 | BUG-039 | 全量构建发现 | Low | 审计自动配置测试精确匹配旧报错文案（BUG-021 改文案后未同步），mvn verify 假红 | 已修复 |
+| BUG-040 | 文件存储扫描 M1 | Medium | 门户存在可读任意用户头像的端点，前端未使用且无资源授权 | 已修复 |
+| BUG-041 | 文件存储扫描 M2 | Medium | 取流两段式重复解析，双倍查询且响应头/响应体可能不一致 | 已修复 |
+| BUG-042 | 文件存储扫描 M3 | Medium | 策略 `@Min(1)` 与逐字段回退语义冲突，部分配置启动失败 | 已修复 |
+| BUG-043 | 文件存储扫描 M4 | Medium | 门户顶栏头像在个人信息页更换后不刷新 | 已修复 |
+| BUG-044 | 文件存储扫描 L2 | Low | `StoreFileCommand.declaredSizeBytes` 无读取方仍在透传 | 已修复 |
+| BUG-045 | 文件存储扫描 L3 | Low | 删应用实例不回收图标、系统应用上传图标先落盘后被拒成孤儿 | 已修复 |
+| BUG-046 | 文件存储扫描 L4 | Low | 删除契约注释与实现不符、S3 异常保留 cause 与无细节包装声明矛盾 | 已修复 |
+| BUG-047 | 文件存储扫描 L5 | Low | local 后端写失败时 `.tmp-<id>` 临时文件无清理 | 已修复 |
 
 ## 详情
 
@@ -319,3 +327,65 @@
 - 现象/根因：BUG-021 修复把 `AuditRepositoryGuard` 的拒绝文案扩展为包含合法取值列表（`...; legal values: MYSQL, ELASTICSEARCH, SLS; only MYSQL is implemented`），但 `rejectsUnimplementedProviderAtStartup` 仍用 `hasRootCauseMessage` 精确匹配旧全串，导致 `mvn verify` 在干净代码上假红、掩盖真实回归。
 - 修复：断言改为 `hasRootCauseMessageContaining` 匹配稳定前缀；运行时行为（拒绝未实现 provider 并在文案中列出合法值）不变。
 - 验证：`AuditAutoConfigurationTest` 全过；随后全量 `mvn verify` 通过（见文件存储变更记录）。
+
+### 2026-12-15 文件存储代码扫描批次（BUG-040～BUG-047）
+
+来源：`ocr_delegate` 文件存储能力代码扫描（M1–M4、L1–L5）；已逐项核对原文后按「M1–M4 全修 + L2–L4 + L5 finally 清理」范围修复。明确未做并暂缓的扫描项：`ImageFileResponses` 双份抽取（无合规共享落点）、`file_blob` 代理主键对齐 design（需 MySQL 契约验证）、通用孤儿清扫任务（design 已立项为后续变更）、bizType 字面量下沉（模块边界决策）、非法 `provider` 值改 String 守卫、前端图片校验三处重复（后端为权威裁决）。
+
+#### BUG-040（M1，Medium，已修复）门户任意用户头像端点
+
+- 位置：`apps/identity-hub-portal-web/.../portal/user/PortalAvatarController.java`、`PortalAvatarService.java`
+- 现象/根因：`GET /users/{userId}/avatar` 只要通过门户会话过滤器即可读取任意用户头像，服务注释把「能进入会话」等同资格；前端从未使用该路径（只用 `/users/me/avatar`），是无授权的死端点。
+- 修复：删除该端点，服务层收敛为 `currentAvatarMetadata(session)` 只解析会话本人，删除按他人 ID 的解析入口。
+- 验证：`PortalAvatarControllerTest` 全过（含新增 `otherUserAvatarEndpointDoesNotExist` 断言已登录访问他人路径返回 404，取流用例改走 `/users/me/avatar`）。
+
+#### BUG-041（M2，Medium，已修复）取流两段式重复解析
+
+- 位置：门户 `PortalApplicationService`、`PortalAvatarService`，管理端 `ApplicationPluginInstanceAdminService`、`UserAdminService` 及各自 Controller
+- 现象/根因：端点先查元数据定响应头、写出时再二次解析取流：门户图标端点每次请求两次执行 `listEnabled + evaluateAll` 全量准入判定；头部 ETag 与响应体来自两次结果，两次之间更换文件可致头体不一致。
+- 修复：服务层取流方法改为接收已解析的 `fileId`（元数据的 id），端点首查后透传，准入/归属判定只执行一次。
+- 验证：`PortalApplicationListTest` 新增 `evaluateAll` 仅调用一次的断言，`PortalAvatarControllerTest`、`AdminFileControllerTest` 全过。
+
+#### BUG-042（M3，Medium，已修复）策略校验与逐字段回退矛盾
+
+- 位置：`host/identity-hub-file-impl/.../config/FileProperties.java`、`storage/FilePolicyResolver.java`
+- 现象/根因：`Policy.maxSizeBytes` 的 `@Min(1)` 使只配置 `allowed-content-types` 的策略在绑定校验时直接启动失败，与 resolver「配置与内置逐字段合并、缺失字段回退内置默认」的设计矛盾。
+- 修复：去掉该 `@Min`（`<=0` 按未配置由 resolver 回退处理），保留 `Database` 硬上限的 `@Min`（有非零默认值）。
+- 验证：新增 `FilePolicyResolverTest` 3 用例全过（只配类型回退默认上限、只配上限回退默认类型、部分配置 Bean Validation 无违规）；`FileStorageGuardTest` 全过。
+
+#### BUG-043（M4，Medium，已修复）门户顶栏头像不刷新
+
+- 位置：`frontend/portal/src/App.vue`、`frontend/portal/src/views/ProfilePage.vue`
+- 现象/根因：顶栏头像只在会话检查时赋值，个人信息页更换头像后只刷新本页 `me`，无通知顶栏，顶栏显示旧头像直至整页刷新/重新登录。
+- 修复：更换成功后派发 `portal-avatar-changed` 事件（带新头像文件 ID），`App.vue` 监听并更新头像引用（URL 按文件 ID 换版，浏览器自然取新图）。
+- 验证：`npm run build:portal` 成功，生成产物包含新事件名；无前端自动化测试，靠手工联调确认。
+
+#### BUG-044（L2，Low，已修复）死字段 declaredSizeBytes
+
+- 位置：`host/identity-hub-file-api/.../file/StoreFileCommand.java` 及三处调用方
+- 现象/根因：声明大小字段全仓无读取方（三处调用仍传 `file.getSize()`），实际裁决从未使用。
+- 修复：删除该字段及全部传参（契约测试构造同步更新）。
+- 验证：全仓 grep 无 `declaredSizeBytes` 残留；file-impl Local 契约测试全过。
+
+#### BUG-045（L3，Low，已修复）孤儿文件回收不完整
+
+- 位置：`host/identity-hub-application-impl/.../DefaultApplicationInstanceManagementService.java`、`apps/identity-hub-admin-web/.../ApplicationPluginInstanceAdminService.java`
+- 现象/根因：删除应用实例时未删除其图标文件（替换/清除路径有提交后回收），就绪元数据永久残留为孤儿；管理员对系统应用上传图标先落盘、后被域服务拒绝，同样产生孤儿。
+- 修复：`delete` 在删行后按既有 `deleteIconFileAfterCommit` 时序回收图标；`uploadIcon` 在落盘前前置系统应用拦截（域守卫保留作纵深防御）。
+- 验证：`DefaultApplicationInstanceManagementServiceTest` 新增 `deleteRecyclesIconFile`、`AdminFileControllerTest` 新增系统应用落盘前拒绝（且 `store` 从未调用）用例，均全过。
+
+#### BUG-046（L4，Low，已修复）删除契约注释与 S3 异常包装
+
+- 位置：`host/identity-hub-file-api/.../file/FileStorageService.java`、`host/identity-hub-file-impl/.../storage/S3BlobStorage.java`
+- 现象/根因：接口注释称删除物理失败抛 `BusinessException`，实现是只告警吞掉（与 design 一致，应改注释）；S3 类注释宣称包装为不含细节的异常，三处却保留 SDK 异常为 cause（消息可含桶名/对象键）。
+- 修复：注释改为「物理回收失败只告警、不抛出」；三处 S3 包装去掉 cause。
+- 验证：`S3BlobStorageTest` 3 用例全过；当前调用方本就只记录异常类型、无实际泄漏面。
+
+#### BUG-047（L5，Low，已修复）local 临时文件清理
+
+- 位置：`host/identity-hub-file-impl/.../storage/LocalBlobStorage.java`
+- 现象/根因：`put` 拷贝/移动失败时 `.tmp-<id>` 临时文件无清理，残留堆积。
+- 修复：拷贝与移动纳入 try，finally 中 `deleteIfExists` 清理（移动成功后为空操作；清理失败只吞掉不掩盖主流程错误）。
+- 验证：`LocalFileStorageContractTest` 8 用例全过。
+
+备注：本机未配置 `IDENTITY_HUB_TEST_MYSQL_URL` 与 Docker，Database 契约与 S3（MinIO）契约测试未在本机运行，不计为通过；其余定向测试在已合并 master 的 `feat/file-storage` 分支上全过（file-impl 22、portal-web 10、admin-web、application-impl 定向用例），涉及模块 checkstyle 校验通过。

@@ -26,7 +26,7 @@ import java.util.Optional;
  * 门户头像服务：本人上传并绑定头像、按用户取回头像元数据与内容流。
  *
  * <p>文件内容只经文件服务按 ID 在后端流转，本服务不生成任何文件 URL；
- * 取流端点由门户会话过滤器保护，能进入的用户才有资格读头像。</p>
+ * 取流只服务当前登录人本人（无他人头像的读取入口），归属判定在解析头像元数据时完成。</p>
  *
  * @author kewen
  * @since 2026-12-15
@@ -122,8 +122,7 @@ public class PortalAvatarService {
                     content,
                     file.getOriginalFilename(),
                     UserAvatarBizType.USER_AVATAR,
-                    userId,
-                    file.getSize()));
+                    userId));
         } catch (IOException e) {
             throw new BusinessException(FileErrors.STORAGE_FAILURE, ErrorCategory.UNAVAILABLE,
                     "upload stream unreadable");
@@ -133,12 +132,14 @@ public class PortalAvatarService {
     }
 
     /**
-     * 查询用户头像元数据（取流前用于响应头与条件请求）。
+     * 查询当前登录人本人头像的元数据（取流前用于响应头与条件请求）。
+     * 归属只取会话本人，不提供按他人用户 ID 解析的入口。
      *
-     * @param userId 目标用户数字 ID
-     * @return 头像文件视图
+     * @param session 门户会话
+     * @return 本人头像文件视图
      */
-    public StoredFileView avatarMetadata(long userId) {
+    public StoredFileView currentAvatarMetadata(InternalAppSession session) {
+        long userId = resolveCurrentUserId(session);
         Long avatarFileId = avatarFileIdOfUser(userId);
         return fileStorageService.getMetadata(avatarFileId)
                 .orElseThrow(() -> new BusinessException(FileErrors.FILE_NOT_FOUND, ErrorCategory.NOT_FOUND,
@@ -146,14 +147,16 @@ public class PortalAvatarService {
     }
 
     /**
-     * 回调式读取用户头像内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 回调式读取已解析头像的内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 调用方须先经 {@link #currentAvatarMetadata(InternalAppSession)} 取到文件 ID，
+     * 本方法不再重复解析，保证响应头与响应体来自同一次解析结果。
      *
-     * @param userId   目标用户数字 ID
+     * @param fileId   头像文件 ID（来自同一次解析的元数据视图）
      * @param consumer 内容消费者
      * @throws IOException 消费者读写失败时抛出
      */
-    public void streamAvatar(long userId, FileStreamConsumer consumer) throws IOException {
-        fileStorageService.read(avatarFileIdOfUser(userId), consumer);
+    public void streamAvatar(long fileId, FileStreamConsumer consumer) throws IOException {
+        fileStorageService.read(fileId, consumer);
     }
 
     /** 取用户头像文件 ID；用户不存在或未设置头像统一按资源不存在处理。 */

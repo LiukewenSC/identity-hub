@@ -153,7 +153,7 @@ public class UserAdminController {
     public ResponseEntity<StreamingResponseBody> avatar(@PathVariable long id, HttpServletRequest request) {
         StoredFileView metadata = adminService.avatarMetadata(id);
         return ImageFileResponses.imageResponse(metadata, outputStream -> {
-            adminService.streamAvatar(id, (file, input) -> input.transferTo(outputStream));
+            adminService.streamAvatar(metadata.id(), (file, input) -> input.transferTo(outputStream));
             outputStream.flush();
         }, request);
     }

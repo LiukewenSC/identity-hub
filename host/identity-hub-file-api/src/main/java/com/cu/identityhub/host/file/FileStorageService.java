@@ -46,10 +46,11 @@ public interface FileStorageService {
     Optional<StoredFileView> getMetadata(long fileId);
 
     /**
-     * 删除文件：先使元数据失效，再回收物理内容。
+     * 删除文件：先使元数据失效，再回收物理内容。物理内容回收失败时只告警不抛出
+     * （文件已对业务不可见，残留行留待清扫），调用方据此认为删除已生效。
      *
      * @param fileId 文件 ID
-     * @throws BusinessException 文件不存在或已删除、或存储删除失败时抛出
+     * @throws BusinessException 文件不存在或已删除时抛出
      */
     void delete(long fileId);
 }

@@ -82,9 +82,17 @@ class PortalAvatarControllerTest {
 
     @Test
     void unauthenticatedAvatarRequestIsRejected() throws Exception {
-        mvc().perform(get("/api/portal/v1/users/7/avatar"))
+        mvc().perform(get("/api/portal/v1/users/me/avatar"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("PORTAL_SESSION_REQUIRED"));
+    }
+
+    @Test
+    void otherUserAvatarEndpointDoesNotExist() throws Exception {
+        // 门户只提供本人头像读取：按他人用户 ID 的路径不应可达（已删除该端点）。
+        mvc().perform(get("/api/portal/v1/users/999/avatar")
+                        .cookie(new Cookie("ih_portal_session", "good-session")))
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -120,7 +128,7 @@ class PortalAvatarControllerTest {
             return null;
         }).when(fileStorageService).read(eq(555L), any(FileStreamConsumer.class));
 
-        var result = mvc().perform(get("/api/portal/v1/users/7/avatar")
+        var result = mvc().perform(get("/api/portal/v1/users/me/avatar")
                         .cookie(new Cookie("ih_portal_session", "good-session")))
                 .andReturn();
         mvc().perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch(result))
@@ -137,7 +145,7 @@ class PortalAvatarControllerTest {
                 "abc123", "user-avatar", 7L, "local", 1L);
         when(fileStorageService.getMetadata(555L)).thenReturn(Optional.of(metadata));
 
-        mvc().perform(get("/api/portal/v1/users/7/avatar")
+        mvc().perform(get("/api/portal/v1/users/me/avatar")
                         .header("If-None-Match", "\"abc123\"")
                         .cookie(new Cookie("ih_portal_session", "good-session")))
                 .andExpect(status().isNotModified());

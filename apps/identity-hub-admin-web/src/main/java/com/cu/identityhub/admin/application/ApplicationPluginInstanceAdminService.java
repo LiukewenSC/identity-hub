@@ -244,10 +244,16 @@ public class ApplicationPluginInstanceAdminService {
     @Transactional
     public ApplicationPluginInstanceDetailResp uploadIcon(String instanceId, MultipartFile file, Long actorUserId) {
         load(instanceId);
+        // 系统应用在本层先拦截再落盘：域服务的系统应用守卫在绑定阶段才拒绝，
+        // 若先落盘则刚上传的文件无人引用、成为孤儿。域守卫仍保留作纵深防御。
+        if (SystemApplicationConstant.isSystem(instanceId)) {
+            throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
+                    "applicationPluginInstanceId: SYSTEM_PROTECTED");
+        }
         StoredFileView stored;
         try (InputStream content = file.getInputStream()) {
             stored = fileStorageService.store(new StoreFileCommand(
-                    content, file.getOriginalFilename(), ApplicationIconBizType.APPLICATION_ICON, actorUserId, file.getSize()));
+                    content, file.getOriginalFilename(), ApplicationIconBizType.APPLICATION_ICON, actorUserId));
         } catch (IOException e) {
             throw new BusinessException(FileErrors.STORAGE_FAILURE, ErrorCategory.UNAVAILABLE,
                     "upload stream unreadable");
@@ -286,13 +292,17 @@ public class ApplicationPluginInstanceAdminService {
     }
 
     /**
-     * 回调式读取应用图标内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 回调式读取已解析图标的内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 调用方须先经 {@link #iconMetadata(String)} 取到文件 ID，本方法不再重复解析，
+     * 保证响应头与响应体来自同一次解析结果。
      *
-     * @throws BusinessException 实例不存在、无图标或存储读取失败时抛出
+     * @param fileId   图标文件 ID（来自同一次解析的元数据视图）
+     * @param consumer 内容消费者
+     * @throws BusinessException 存储读取失败时抛出
      * @throws IOException 消费者读写失败时抛出
      */
-    public void streamIcon(String instanceId, FileStreamConsumer consumer) throws IOException {
-        fileStorageService.read(requireIconFileId(instanceId), consumer);
+    public void streamIcon(long fileId, FileStreamConsumer consumer) throws IOException {
+        fileStorageService.read(fileId, consumer);
     }
 
     /**

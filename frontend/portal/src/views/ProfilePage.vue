@@ -85,6 +85,10 @@ async function handleUpload(options) {
     await uploadMyAvatar(options.file)
     ElMessage.success('头像已更换。')
     await loadMe()
+    // 通知门户顶栏（App.vue）同步刷新头像，不依赖页面跳转或整页刷新。
+    window.dispatchEvent(new CustomEvent('portal-avatar-changed', {
+      detail: { avatarFileId: me.value.avatarFileId || null },
+    }))
     options.onSuccess()
   } catch (requestError) {
     ElMessage.error(errorMessage(requestError))
