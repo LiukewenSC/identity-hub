@@ -33,12 +33,12 @@
         :key="plugin.pluginId"
         class="admin-card signing-key-card"
       >
-        <div class="signing-key-header">
-          <div class="signing-key-title">
-            <h2>{{ plugin.displayName }}</h2>
-            <p class="admin-secondary-text">
-              {{ plugin.pluginDisplayName }} · {{ plugin.algorithm }}
-            </p>
+        <div class="admin-card-head">
+          <div>
+            <h2 class="admin-card-title">{{ plugin.displayName }}</h2>
+            <div class="admin-card-meta">
+              <span>{{ plugin.pluginDisplayName }} · {{ plugin.algorithm }}</span>
+            </div>
           </div>
           <div class="admin-actions">
             <el-button @click="openPublication(plugin)">查看发布端点</el-button>
@@ -143,10 +143,12 @@
           </el-table-column>
         </el-table>
 
-        <p class="signing-key-hint">
-          同一时间只有 ACTIVE 密钥用于新签名；NEXT/RETIRED 公钥继续发布用于验签。
-          停用不会追溯撤销已签发令牌，已签发令牌/断言在到期前仍可能被接受。
-        </p>
+        <div class="admin-card-foot">
+          <p class="signing-key-hint">
+            同一时间只有 ACTIVE 密钥用于新签名；NEXT/RETIRED 公钥继续发布用于验签。
+            停用不会追溯撤销已签发令牌，已签发令牌/断言在到期前仍可能被接受。
+          </p>
+        </div>
       </section>
     </div>
 
@@ -416,34 +418,11 @@ async function run(action, successMessage) {
 
 <style scoped>
 .signing-key-card {
-  padding: 20px;
   margin-bottom: 18px;
 }
 
-.signing-key-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: flex-start;
-  margin-bottom: 16px;
-  flex-wrap: wrap;
-}
-
-.signing-key-title {
-  min-width: 0;
-}
-
-.signing-key-title h2 {
-  margin: 0 0 6px;
-  font-size: 18px;
-}
-
-.signing-key-title p {
-  margin: 0;
-}
-
 .signing-key-hint {
-  margin: 14px 0 0;
+  margin: 0;
   color: var(--admin-text-secondary);
   font-size: 12px;
   line-height: 1.6;

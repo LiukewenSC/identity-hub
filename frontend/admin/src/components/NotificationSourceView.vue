@@ -1,140 +1,151 @@
 <template>
   <div>
-    <div v-if="error" class="admin-error">{{ error }}</div>
-    <div v-for="warning in defaultWarnings" :key="warning" class="admin-warning">{{ warning }}</div>
+    <AdminPageHeader
+      title="通知源"
+      description="管理邮件、短信通知源，以及用户通知和系统通知的默认配置。"
+    >
+      <template #actions>
+        <el-button :loading="loading" @click="loadAll">
+          <el-icon><Refresh /></el-icon>
+          <span>刷新</span>
+        </el-button>
+        <el-button type="primary" @click="openCreate()">
+          <el-icon><Plus /></el-icon>
+          <span>新建配置</span>
+        </el-button>
+      </template>
+    </AdminPageHeader>
 
-    <div class="admin-toolbar">
-      <button class="admin-btn admin-btn-outline" :disabled="loading" @click="loadAll">刷新</button>
+    <el-alert
+      v-if="error"
+      class="admin-page-alert"
+      :title="error"
+      type="error"
+      :closable="false"
+      show-icon
+    />
+    <el-alert
+      v-for="warning in defaultWarnings"
+      :key="warning"
+      class="admin-page-alert"
+      :title="warning"
+      type="warning"
+      :closable="false"
+      show-icon
+    />
+
+    <div v-if="loading" class="admin-card admin-card-body admin-empty">加载中…</div>
+    <div v-else-if="groups.length === 0" class="admin-card admin-card-body">
+      <EmptyState title="没有已加载的通知插件" description="通知插件加载后会在此按插件分组展示配置。" />
     </div>
-
-    <div v-if="loading" class="admin-empty">加载中…</div>
-    <div v-else-if="groups.length === 0" class="admin-empty">没有已加载的通知插件。</div>
     <template v-else>
-      <section v-for="group in groups" :key="group.plugin.notificationPluginId" class="admin-card admin-notification-card">
-        <div class="admin-card-header admin-group-header">
+      <div class="notification-summary">
+        <div v-for="item in summaryItems" :key="item.label" class="admin-card notification-summary-item">
+          <el-icon v-if="item.warning" style="color: var(--admin-warning)"><WarningFilled /></el-icon>
+          <el-icon v-else style="color: var(--admin-success)"><CircleCheckFilled /></el-icon>
           <div>
-            <div class="admin-group-title">
-              <h3>{{ group.plugin.displayName }}</h3>
-              <span class="admin-sub">{{ group.plugin.notificationPluginId }}</span>
-              <span class="admin-sub">{{ capabilityLabel(group.plugin) }}</span>
-              <span v-if="group.isUserDefault" class="admin-badge admin-badge-default">用户通知默认</span>
-              <span v-if="group.isSystemDefault" class="admin-badge admin-badge-default">
-                系统通知默认<span v-if="settings.defaultSystemNotificationRecipient"> · {{ settings.defaultSystemNotificationRecipient }}</span>
-              </span>
-              <span v-if="group.userDefaultUnavailable" class="admin-warning-inline">
-                用户通知默认源没有启用配置
-              </span>
-              <span v-if="group.systemDefaultUnavailable" class="admin-warning-inline">
-                系统通知默认源没有启用配置
-              </span>
-              <span v-if="group.plugin.schemaStatus !== 'OK'" class="admin-warning-inline">插件配置不可用</span>
-            </div>
-            <p class="admin-sub">
-              当前使用：{{ group.enabledSource ? group.enabledSource.name : '未启用任何配置' }}
-            </p>
+            <div class="notification-summary-label">{{ item.label }}</div>
+            <div class="notification-summary-value">{{ item.text }}</div>
           </div>
-          <div class="admin-group-actions">
-            <template v-if="supportsUser(group.plugin)">
-              <button v-if="group.isUserDefault" class="admin-btn admin-btn-small" @click="clearUserDefault">
-                取消用户默认
+        </div>
+      </div>
+
+      <div class="notification-plugin-grid">
+        <section
+          v-for="group in groups"
+          :key="group.plugin.notificationPluginId"
+          class="admin-card notification-plugin-card"
+        >
+          <div class="admin-card-head">
+            <div>
+              <h3 class="admin-card-title">{{ group.plugin.displayName }}</h3>
+              <div class="admin-card-meta">
+                <code class="org-detail-code">{{ group.plugin.notificationPluginId }}</code>
+                <el-tag
+                  v-for="category in capabilityTags(group.plugin)"
+                  :key="category"
+                  size="small"
+                  effect="plain"
+                >
+                  {{ category }}
+                </el-tag>
+                <span v-if="group.plugin.schemaStatus !== 'OK'" class="admin-warning-inline">插件配置不可用</span>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="group.sources.length === 0" class="admin-card-body admin-empty" style="padding: 24px 18px">
+            尚未配置
+          </div>
+          <div v-else class="notification-config-list">
+            <div v-for="row in group.sources" :key="row.notificationPluginInstanceId" class="notification-config-row">
+              <button type="button" class="notification-config-main" @click="openDetail(row)">
+                <span class="admin-primary-cell">
+                  <span class="admin-primary-text">{{ row.name }}</span>
+                  <span class="admin-secondary-text">{{ row.notificationPluginInstanceId }}</span>
+                  <span v-if="!row.enabled && group.enabledSource" class="admin-hint">请先停用当前配置</span>
+                </span>
               </button>
-              <button
+              <el-tag :type="row.enabled ? 'success' : 'info'" size="small" round>
+                {{ row.enabled ? '当前使用' : '未启用' }}
+              </el-tag>
+              <el-switch
+                :model-value="row.enabled"
+                :disabled="!row.enabled && !!group.enabledSource"
+                @change="toggle(row, group, $event)"
+              />
+              <el-button link size="small" @click="openTest(row)">测试</el-button>
+              <el-dropdown trigger="click" @command="(command) => handleRowCommand(command, row)">
+                <el-button link size="small">
+                  更多
+                  <el-icon><ArrowDown /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="detail">进入配置</el-dropdown-item>
+                    <el-dropdown-item command="delete" divided>删除</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
+          </div>
+
+          <div class="notification-plugin-foot">
+            <template v-if="supportsUser(group.plugin)">
+              <el-button v-if="group.isUserDefault" size="small" @click="clearUserDefault">取消用户默认</el-button>
+              <el-button
                 v-else
-                class="admin-btn admin-btn-small"
+                size="small"
                 :disabled="!group.enabledSource"
                 @click="setUserDefault(group.plugin.notificationPluginId)"
               >
                 设为用户默认
-              </button>
+              </el-button>
             </template>
             <template v-if="supportsSystem(group.plugin)">
-              <button v-if="group.isSystemDefault" class="admin-btn admin-btn-small" @click="clearSystemDefault">
-                取消系统默认
-              </button>
-              <button
+              <el-button v-if="group.isSystemDefault" size="small" @click="clearSystemDefault">取消系统默认</el-button>
+              <el-button
                 v-else
-                class="admin-btn admin-btn-small"
+                size="small"
                 :disabled="!group.enabledSource"
                 @click="openSystemDefault(group)"
               >
                 设为系统默认
-              </button>
+              </el-button>
             </template>
-            <button
-              class="admin-btn admin-btn-small admin-btn-primary"
+            <span style="flex: 1" />
+            <el-button
+              type="primary"
+              size="small"
               :disabled="group.plugin.schemaStatus !== 'OK'"
               @click="openCreate(group.plugin.notificationPluginId)"
             >
               新建配置
-            </button>
+            </el-button>
           </div>
-        </div>
-
-        <div class="admin-card-body">
-          <div v-if="group.sources.length === 0" class="admin-hint">该插件还没有配置。</div>
-          <el-table v-else :data="group.sources" row-key="notificationPluginInstanceId">
-            <el-table-column label="名称" min-width="220">
-              <template #default="{ row }">
-                <div class="admin-primary-cell">
-                  <span class="admin-primary-text">{{ row.name }}</span>
-                  <span class="admin-secondary-text">{{ row.notificationPluginInstanceId }}</span>
-                </div>
-              </template>
-            </el-table-column>
-
-            <el-table-column label="状态" width="120">
-              <template #default="{ row }">
-                <el-tag :type="row.enabled ? 'success' : 'info'" round>
-                  {{ row.enabled ? '当前使用' : '未启用' }}
-                </el-tag>
-              </template>
-            </el-table-column>
-
-            <el-table-column label="启用" width="160">
-              <template #default="{ row }">
-                <el-switch
-                  :model-value="row.enabled"
-                  :disabled="!row.enabled && !!group.enabledSource"
-                  @change="toggle(row, group, $event)"
-                />
-                <div v-if="!row.enabled && group.enabledSource" class="admin-hint">
-                  请先停用当前配置
-                </div>
-              </template>
-            </el-table-column>
-
-            <el-table-column label="操作" width="180" fixed="right" align="right">
-              <template #default="{ row }">
-                <div class="admin-actions">
-                  <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-                  <el-button link size="small" @click="openTest(row)">测试</el-button>
-                  <el-button link type="danger" size="small" @click="remove(row)">删除</el-button>
-                </div>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
-      </section>
+        </section>
+      </div>
     </template>
-
-    <el-drawer
-      v-model="formVisible"
-      :title="mode === 'create' ? '新建通知源' : '编辑通知源'"
-      size="720px"
-      destroy-on-close
-      @closed="closeForm"
-    >
-      <NotificationSourceForm
-        :plugins="plugins"
-        :source="editingSource"
-        :mode="mode"
-        :preset-plugin-id="presetPluginId"
-        :saving="saving"
-        :error="formError"
-        @submit="save"
-        @cancel="closeForm"
-      />
-    </el-drawer>
 
     <el-dialog
       v-model="systemDefaultVisible"
@@ -143,25 +154,30 @@
       destroy-on-close
       @closed="closeSystemDefault"
     >
-      <el-form class="admin-form" @submit.prevent="submitSystemDefault">
-        <div v-if="systemDefaultError" class="admin-error">{{ systemDefaultError }}</div>
-        <div class="admin-field">
-          <label for="system-default-recipient">系统通知收件人 <span class="admin-required">*</span></label>
-          <input
+      <el-alert
+        v-if="systemDefaultError"
+        class="admin-page-alert"
+        :title="systemDefaultError"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <el-form label-width="110px" @submit.prevent="submitSystemDefault">
+        <el-form-item label="系统通知收件人" required>
+          <el-input
             id="system-default-recipient"
             v-model="systemDefaultRecipient"
-            type="text"
             placeholder="admin@example.com"
           />
           <p class="admin-hint">该收件人只用于系统通知，不会改变用户通知的收件人。</p>
-        </div>
-        <div class="admin-form-actions">
-          <button type="button" class="admin-btn admin-btn-outline" @click="closeSystemDefault">取消</button>
-          <button type="submit" class="admin-btn admin-btn-primary" :disabled="systemDefaultSaving">
-            {{ systemDefaultSaving ? '保存中…' : '保存' }}
-          </button>
-        </div>
+        </el-form-item>
       </el-form>
+      <template #footer>
+        <el-button @click="closeSystemDefault">取消</el-button>
+        <el-button type="primary" :disabled="systemDefaultSaving" @click="submitSystemDefault">
+          {{ systemDefaultSaving ? '保存中…' : '保存' }}
+        </el-button>
+      </template>
     </el-dialog>
 
     <el-dialog
@@ -171,75 +187,83 @@
       destroy-on-close
       @closed="closeTest"
     >
-      <el-form class="admin-form" @submit.prevent="submitTest">
-        <div v-if="testError" class="admin-error">{{ testError }}</div>
-        <div v-if="testResult" class="admin-warning">
-          已发送：{{ testResult.notificationPluginId }} / {{ testResult.notificationPluginInstanceId }}
-        </div>
-
-        <div v-if="isDualCapabilityTest" class="admin-field">
-          <label for="test-category">通知类别 <span class="admin-required">*</span></label>
-          <select id="test-category" v-model="testForm.category" @change="onTestCategoryChange">
-            <option :value="null" disabled>请选择</option>
-            <option value="USER">用户通知</option>
-            <option value="SYSTEM">系统通知</option>
-          </select>
-        </div>
-
-        <div v-if="testRecipientVisible" class="admin-field">
-          <label for="test-recipient">收件人 <span class="admin-required">*</span></label>
-          <input
+      <el-alert
+        v-if="testError"
+        class="admin-page-alert"
+        :title="testError"
+        type="error"
+        :closable="false"
+        show-icon
+      />
+      <el-alert
+        v-if="testResult"
+        class="admin-page-alert"
+        :title="`已发送：${testResult.notificationPluginId} / ${testResult.notificationPluginInstanceId}`"
+        type="success"
+        :closable="false"
+        show-icon
+      />
+      <el-form label-width="90px" @submit.prevent="submitTest">
+        <el-form-item v-if="isDualCapabilityTest" label="通知类别" required>
+          <el-select id="test-category" v-model="testForm.category" @change="onTestCategoryChange">
+            <el-option label="用户通知" value="USER" />
+            <el-option label="系统通知" value="SYSTEM" />
+          </el-select>
+        </el-form-item>
+        <el-form-item v-if="testRecipientVisible" label="收件人" required>
+          <el-input
             id="test-recipient"
             v-model="testForm.recipient"
             type="text"
             :placeholder="recipientPlaceholder"
           />
           <p class="admin-hint">{{ recipientHint }}</p>
-        </div>
-
-        <div class="admin-field">
-          <label for="test-title">标题</label>
-          <input id="test-title" v-model="testForm.title" type="text" placeholder="系统通知通常需要标题；短信可留空" />
-        </div>
-
-        <div class="admin-field">
-          <label for="test-content">正文 <span class="admin-required">*</span></label>
-          <textarea id="test-content" v-model="testForm.content" placeholder="通知正文"></textarea>
-        </div>
-
-        <p class="admin-hint">测试发送不会启用实例，也不会改变默认通知源或系统收件人。</p>
-
-        <div class="admin-form-actions">
-          <button type="button" class="admin-btn admin-btn-outline" @click="closeTest">关闭</button>
-          <button type="submit" class="admin-btn admin-btn-primary" :disabled="testing || !canTest">
-            {{ testing ? '发送中…' : '发送' }}
-          </button>
-        </div>
+        </el-form-item>
+        <el-form-item label="标题">
+          <el-input id="test-title" v-model="testForm.title" type="text" placeholder="系统通知通常需要标题；短信可留空" />
+        </el-form-item>
+        <el-form-item label="正文" required>
+          <el-input id="test-content" v-model="testForm.content" type="textarea" :rows="4" placeholder="通知正文" />
+        </el-form-item>
       </el-form>
+      <p class="admin-hint">测试发送不会启用实例，也不会改变默认通知源或系统收件人。</p>
+      <template #footer>
+        <el-button @click="closeTest">关闭</el-button>
+        <el-button type="primary" :disabled="testing || !canTest" @click="submitTest">
+          {{ testing ? '发送中…' : '发送' }}
+        </el-button>
+      </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import NotificationSourceForm from './NotificationSourceForm.vue'
 import {
-  createNotificationSource,
+  ArrowDown,
+  CircleCheckFilled,
+  Plus,
+  Refresh,
+  WarningFilled
+} from '@element-plus/icons-vue'
+import AdminPageHeader from './layout/AdminPageHeader.vue'
+import EmptyState from './common/EmptyState.vue'
+import {
   deleteNotificationSource,
   errorMessage,
   getNotificationSettings,
-  getNotificationSource,
   listNotificationPlugins,
   listNotificationSources,
   setDefaultSystemNotificationPlugin,
   setDefaultUserNotificationPlugin,
   setNotificationSourceEnabled,
-  testNotificationSource,
-  updateNotificationSource
+  testNotificationSource
 } from '../api.js'
 
 const emit = defineEmits(['auth-error'])
+const router = useRouter()
 
 const plugins = ref([])
 const sources = ref([])
@@ -250,13 +274,6 @@ const settings = ref({
 })
 const loading = ref(false)
 const error = ref('')
-
-const formVisible = ref(false)
-const mode = ref('create')
-const editingSource = ref(null)
-const presetPluginId = ref('')
-const saving = ref(false)
-const formError = ref('')
 
 const systemDefaultVisible = ref(false)
 const systemDefaultPlugin = ref(null)
@@ -375,6 +392,27 @@ const defaultWarnings = computed(() => {
   return warnings
 })
 
+// 摘要区是默认指向的只读投影：一处权威表达，不在插件头重复 badges。
+function summarizeDefault(label, pluginId, recipient) {
+  if (!pluginId) return { label, text: '未设置', warning: false }
+  const group = groups.value.find((item) => item.plugin.notificationPluginId === pluginId)
+  if (!group) return { label, text: `${pluginId}（插件未加载）`, warning: true }
+  if (!group.enabledSource) {
+    return { label, text: `${group.plugin.displayName}（无启用配置）`, warning: true }
+  }
+  const suffix = recipient ? ` · 收件人 ${recipient}` : ''
+  return { label, text: `${group.plugin.displayName} · ${group.enabledSource.name}${suffix}`, warning: false }
+}
+
+const summaryItems = computed(() => [
+  summarizeDefault('用户通知默认', settings.value.defaultUserNotificationPluginId, null),
+  summarizeDefault(
+    '系统通知默认',
+    settings.value.defaultSystemNotificationPluginId,
+    settings.value.defaultSystemNotificationRecipient
+  )
+])
+
 function supportsUser(plugin) {
   return (plugin.supportedCategories || []).includes('USER')
 }
@@ -383,14 +421,12 @@ function supportsSystem(plugin) {
   return (plugin.supportedCategories || []).includes('SYSTEM')
 }
 
-function capabilityLabel(plugin) {
+function capabilityTags(plugin) {
   const categories = plugin.supportedCategories || []
-  const user = categories.includes('USER')
-  const system = categories.includes('SYSTEM')
-  if (user && system) return '支持：用户通知 / 系统通知'
-  if (user) return '支持：用户通知'
-  if (system) return '支持：系统通知'
-  return '支持：未知'
+  const tags = []
+  if (categories.includes('USER')) tags.push('用户通知')
+  if (categories.includes('SYSTEM')) tags.push('系统通知')
+  return tags.length ? tags : ['支持：未知']
 }
 
 const testingPlugin = computed(() => {
@@ -442,57 +478,22 @@ function handleApiError(requestError) {
 }
 
 function openCreate(pluginId) {
-  mode.value = 'create'
-  editingSource.value = null
-  presetPluginId.value = pluginId
-  formError.value = ''
-  formVisible.value = true
+  router.push({
+    name: 'settings-notification-new',
+    query: pluginId ? { pluginId } : undefined
+  })
 }
 
-// 编辑前先取详情，避免列表摘要缺少 configValues/secretStates。
-async function openEdit(source) {
-  formError.value = ''
-  try {
-    const response = await getNotificationSource(source.notificationPluginInstanceId)
-    editingSource.value = response.data.data
-    presetPluginId.value = ''
-    mode.value = 'edit'
-    formVisible.value = true
-  } catch (requestError) {
-    handleApiError(requestError)
-  }
+function openDetail(source) {
+  router.push({
+    name: 'settings-notification-detail',
+    params: { instanceId: source.notificationPluginInstanceId }
+  })
 }
 
-function closeForm() {
-  formVisible.value = false
-  editingSource.value = null
-  presetPluginId.value = ''
-  formError.value = ''
-}
-
-// 创建走 POST，修改走 PUT；保存成功后关闭弹窗并刷新列表。
-async function save(payload) {
-  saving.value = true
-  formError.value = ''
-  try {
-    if (mode.value === 'create') {
-      await createNotificationSource(payload)
-    } else {
-      await updateNotificationSource(editingSource.value.notificationPluginInstanceId, payload)
-    }
-    closeForm()
-    ElMessage.success('通知源已保存')
-    await loadAll()
-  } catch (requestError) {
-    if (requestError?.response?.status === 401 || requestError?.response?.status === 503) {
-      closeForm()
-      handleApiError(requestError)
-      return
-    }
-    formError.value = errorMessage(requestError)
-  } finally {
-    saving.value = false
-  }
+function handleRowCommand(command, row) {
+  if (command === 'detail') openDetail(row)
+  else if (command === 'delete') remove(row)
 }
 
 // 启用前先在列表层判定：同组已有启用实例时直接提示，后端仍会独立校验。

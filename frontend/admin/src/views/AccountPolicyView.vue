@@ -3,72 +3,74 @@
     <AdminPageHeader
       title="账号策略"
       description="全局密码强度、有效期与登录失败锁定策略；数值段填 0 表示关闭该段。"
-    />
+    >
+      <template #actions>
+        <el-button type="primary" :loading="saving" @click="handleSave">保存策略</el-button>
+      </template>
+    </AdminPageHeader>
     <el-alert
       v-if="error"
+      class="admin-page-alert"
       :title="error"
       type="error"
       :closable="false"
       show-icon
     />
-    <div v-loading="loading" class="policy-sections">
-      <section class="admin-card policy-card">
-        <h3>密码策略</h3>
+    <div v-loading="loading" class="admin-card">
+      <div class="admin-card-body">
         <el-form label-width="130px" @submit.prevent="handleSave">
-          <el-form-item label="强度档位">
-            <el-radio-group :model-value="selectedTier" @change="handleTierChange">
-              <el-radio-button value="low">低（至少 6 位）</el-radio-button>
-              <el-radio-button value="medium">中（至少 8 位字母+数字）</el-radio-button>
-              <el-radio-button value="high">高（12 位四类字符）</el-radio-button>
-              <el-radio-button value="custom">自定义表达式</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-          <el-form-item label="强度表达式">
-            <el-input
-              v-model="form.passwordRegex"
-              type="textarea"
-              :rows="2"
-              placeholder="密码须全匹配该正则表达式，如 .{6,}"
+          <section>
+            <h3 class="policy-section-title">密码策略</h3>
+            <el-form-item label="强度档位">
+              <el-radio-group :model-value="selectedTier" @change="handleTierChange">
+                <el-radio-button value="low">低（至少 6 位）</el-radio-button>
+                <el-radio-button value="medium">中（至少 8 位字母+数字）</el-radio-button>
+                <el-radio-button value="high">高（12 位四类字符）</el-radio-button>
+                <el-radio-button value="custom">自定义表达式</el-radio-button>
+              </el-radio-group>
+            </el-form-item>
+            <el-form-item label="强度表达式">
+              <el-input
+                v-model="form.passwordRegex"
+                type="textarea"
+                :rows="2"
+                placeholder="密码须全匹配该正则表达式，如 .{6,}"
+              />
+              <p class="admin-hint">保存时校验表达式可编译；所有设密入口统一按此表达式判定。</p>
+            </el-form-item>
+            <el-form-item label="有效期天数">
+              <el-input-number v-model="form.passwordValidityDays" :min="0" :max="3650" />
+              <span class="policy-unit">天，0 表示密码不过期（建议 90 天）</span>
+            </el-form-item>
+          </section>
+
+          <section class="admin-section">
+            <h3 class="policy-section-title">登录失败锁定</h3>
+            <el-form-item label="失败窗口">
+              <el-input-number v-model="form.lockWindowMinutes" :min="0" :max="1440" />
+              <span class="policy-unit">分钟内累计失败（建议 10 分钟）</span>
+            </el-form-item>
+            <el-form-item label="失败阈值">
+              <el-input-number v-model="form.lockMaxFailures" :min="0" :max="100" />
+              <span class="policy-unit">次触发锁定，0 表示关闭锁定（建议 5 次）</span>
+            </el-form-item>
+            <el-form-item label="锁定时长">
+              <el-input-number v-model="form.lockDurationMinutes" :min="0" :max="10080" />
+              <span class="policy-unit">分钟（建议 30 分钟）</span>
+            </el-form-item>
+          </section>
+
+          <section class="admin-section">
+            <h3 class="policy-section-title">会话策略</h3>
+            <el-alert
+              title="会话有效期与并发控制将在第二步提供，当前页面不提供编辑。"
+              type="info"
+              :closable="false"
+              show-icon
             />
-            <p class="admin-hint">保存时校验表达式可编译；所有设密入口统一按此表达式判定。</p>
-          </el-form-item>
-          <el-form-item label="有效期天数">
-            <el-input-number v-model="form.passwordValidityDays" :min="0" :max="3650" />
-            <span class="policy-unit">天，0 表示密码不过期（建议 90 天）</span>
-          </el-form-item>
+          </section>
         </el-form>
-      </section>
-
-      <section class="admin-card policy-card">
-        <h3>登录失败锁定</h3>
-        <el-form label-width="130px" @submit.prevent="handleSave">
-          <el-form-item label="失败窗口">
-            <el-input-number v-model="form.lockWindowMinutes" :min="0" :max="1440" />
-            <span class="policy-unit">分钟内累计失败（建议 10 分钟）</span>
-          </el-form-item>
-          <el-form-item label="失败阈值">
-            <el-input-number v-model="form.lockMaxFailures" :min="0" :max="100" />
-            <span class="policy-unit">次触发锁定，0 表示关闭锁定（建议 5 次）</span>
-          </el-form-item>
-          <el-form-item label="锁定时长">
-            <el-input-number v-model="form.lockDurationMinutes" :min="0" :max="10080" />
-            <span class="policy-unit">分钟（建议 30 分钟）</span>
-          </el-form-item>
-        </el-form>
-      </section>
-
-      <section class="admin-card policy-card">
-        <h3>会话策略</h3>
-        <el-alert
-          title="会话有效期与并发控制将在第二步提供，当前页面不提供编辑。"
-          type="info"
-          :closable="false"
-          show-icon
-        />
-      </section>
-    </div>
-    <div class="policy-actions">
-      <el-button type="primary" :loading="saving" @click="handleSave">保存策略</el-button>
+      </div>
     </div>
   </div>
 </template>
@@ -143,23 +145,13 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.policy-sections {
-  display: grid;
-  gap: 16px;
-  margin-top: 16px;
-}
-.policy-card {
-  padding: 20px;
-}
-.policy-card h3 {
+.policy-section-title {
   margin: 0 0 16px;
+  font-size: 15px;
 }
 .policy-unit {
   margin-left: 8px;
-  color: #909399;
+  color: var(--admin-text-tertiary);
   font-size: 13px;
-}
-.policy-actions {
-  margin-top: 16px;
 }
 </style>

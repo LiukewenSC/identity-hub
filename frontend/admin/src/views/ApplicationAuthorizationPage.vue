@@ -21,107 +21,123 @@
       show-icon
     />
 
-    <div class="app-auth-layout">
-      <div class="admin-card admin-table-card app-auth-apps">
-        <el-table
-          v-loading="loading"
-          :data="ordinaryApps"
-          row-key="applicationPluginInstanceId"
-          highlight-current-row
-          @row-click="selectApp"
-        >
-          <el-table-column label="应用" min-width="180">
-            <template #default="{ row }">
-              <div class="admin-primary-cell">
-                <span>{{ row.name }}</span>
-                <span class="admin-secondary-text">{{ row.applicationPluginInstanceKey }}</span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="绑定权限系统" width="140">
-            <template #default="{ row }">
-              <span v-if="row.systemId">{{ systemName(row.systemId) }}</span>
-              <span v-else class="admin-secondary-text">未绑定</span>
-            </template>
-          </el-table-column>
-          <template #empty>
-            <EmptyState title="还没有普通应用" description="先在应用管理中创建应用实例，再回来配置准入。" />
-          </template>
-        </el-table>
-      </div>
-
-      <div class="admin-card app-auth-detail">
-        <template v-if="selectedApp">
-          <div class="app-auth-detail-head">
+    <MasterDetailLayout>
+      <template #left>
+        <div class="admin-card">
+          <div class="admin-card-head">
             <div>
-              <h3>{{ selectedApp.name }}</h3>
-              <p class="admin-secondary-text">
-                {{ selectedApp.applicationPluginInstanceKey }} · {{ selectedApp.pluginDisplayName || selectedApp.applicationPluginId }}
-              </p>
+              <h3 class="admin-card-title">应用</h3>
+              <div class="admin-card-meta">共 {{ ordinaryApps.length }} 个普通应用</div>
             </div>
-            <el-button type="primary" @click="openAddDialog">新增准入</el-button>
           </div>
+          <div v-if="ordinaryApps.length" v-loading="loading" class="admin-select-list">
+            <button
+              v-for="row in ordinaryApps"
+              :key="row.applicationPluginInstanceId"
+              type="button"
+              class="admin-select-row"
+              :class="{ 'is-selected': row.applicationPluginInstanceId === selectedAppId }"
+              @click="selectApp(row)"
+            >
+              <span class="admin-select-row-main">
+                <span class="admin-primary-text">{{ row.name }}</span>
+                <span class="admin-secondary-text">{{ row.applicationPluginInstanceKey }}</span>
+              </span>
+              <span class="admin-select-row-side">
+                {{ row.systemId ? systemName(row.systemId) : '未绑定' }}
+              </span>
+            </button>
+          </div>
+          <div v-else class="admin-card-body">
+            <EmptyState title="还没有普通应用" description="先在应用管理中创建应用实例，再回来配置准入。" />
+          </div>
+        </div>
+      </template>
 
-          <el-form label-width="110px" class="app-auth-binding">
-            <el-form-item label="权限系统绑定">
-              <el-select v-model="bindingDraft" placeholder="未绑定（仅用户/机构准入）" clearable>
-                <el-option
-                  v-for="system in bindableSystems"
-                  :key="system.id"
-                  :label="`${system.name} (${system.code})`"
-                  :value="String(system.id)"
-                />
-              </el-select>
-              <el-button
-                class="app-auth-binding-save"
-                :disabled="bindingDraft === (selectedApp.systemId ? String(selectedApp.systemId) : '')"
-                :loading="savingBinding"
-                @click="saveBinding"
-              >
-                保存绑定
-              </el-button>
-            </el-form-item>
-          </el-form>
+      <template #right>
+        <div class="admin-card">
+          <template v-if="selectedApp">
+            <div class="admin-card-head">
+              <div>
+                <h3 class="admin-card-title">{{ selectedApp.name }}</h3>
+                <div class="admin-card-meta">
+                  <code class="org-detail-code">{{ selectedApp.applicationPluginInstanceKey }}</code>
+                  <span>{{ selectedApp.pluginDisplayName || selectedApp.applicationPluginId }}</span>
+                  <el-tag v-if="selectedApp.systemId" type="success" size="small" round>
+                    {{ systemName(selectedApp.systemId) }}
+                  </el-tag>
+                  <el-tag v-else type="info" size="small" round>未绑定权限系统</el-tag>
+                </div>
+              </div>
+              <el-button type="primary" @click="openAddDialog">新增准入</el-button>
+            </div>
 
-          <el-alert
-            v-if="!grantsLoading && grants.length === 0"
-            class="admin-page-alert"
-            title="当前没有任何准入行：所有用户都无法进入该应用（失败关闭），请先新增准入。"
-            type="warning"
-            :closable="false"
-            show-icon
-          />
+            <div class="admin-card-body">
+              <div class="admin-inline-form-row">
+                <span class="admin-inline-form-label">权限系统绑定</span>
+                <el-select v-model="bindingDraft" placeholder="未绑定（仅用户/机构准入）" clearable>
+                  <el-option
+                    v-for="system in bindableSystems"
+                    :key="system.id"
+                    :label="`${system.name} (${system.code})`"
+                    :value="String(system.id)"
+                  />
+                </el-select>
+                <el-button
+                  :disabled="bindingDraft === (selectedApp.systemId ? String(selectedApp.systemId) : '')"
+                  :loading="savingBinding"
+                  @click="saveBinding"
+                >
+                  保存绑定
+                </el-button>
+              </div>
+              <p class="admin-hint" style="margin: 0 0 12px">
+                未绑定权限系统时只能配置用户、机构准入；绑定后可选择该系统下的角色。
+              </p>
 
-          <el-table v-loading="grantsLoading" :data="grants" row-key="id">
-            <el-table-column label="主体类型" width="130">
-              <template #default="{ row }">
-                <el-tag size="small" effect="plain">{{ subjectTypeLabel(row.subject) }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="主体表达式" min-width="260">
-              <template #default="{ row }">
-                <code class="org-detail-code">{{ row.subject }}</code>
-              </template>
-            </el-table-column>
-            <el-table-column label="展示名" min-width="160">
-              <template #default="{ row }">
-                <span v-if="row.displayName">{{ row.displayName }}</span>
-                <span v-else class="admin-secondary-text">—</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="90" align="right">
-              <template #default="{ row }">
-                <el-button link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
-              </template>
-            </el-table-column>
-            <template #empty>
-              <EmptyState title="暂无准入行" description="新增用户、机构或角色准入后，对应主体可进入该应用。" />
-            </template>
-          </el-table>
-        </template>
-        <EmptyState v-else title="选择一个应用" description="从左侧选择应用以维护其准入主体。" />
-      </div>
-    </div>
+              <el-alert
+                v-if="!grantsLoading && grants.length === 0"
+                class="admin-page-alert"
+                title="当前没有任何准入行：所有用户都无法进入该应用（失败关闭），请先新增准入。"
+                type="warning"
+                :closable="false"
+                show-icon
+              />
+
+              <el-table v-loading="grantsLoading" :data="grants" row-key="id">
+                <el-table-column label="主体类型" width="130">
+                  <template #default="{ row }">
+                    <el-tag size="small" effect="plain">{{ subjectTypeLabel(row.subject) }}</el-tag>
+                  </template>
+                </el-table-column>
+                <el-table-column label="主体表达式" min-width="260">
+                  <template #default="{ row }">
+                    <code class="org-detail-code">{{ row.subject }}</code>
+                  </template>
+                </el-table-column>
+                <el-table-column label="展示名" min-width="160">
+                  <template #default="{ row }">
+                    <span v-if="row.displayName">{{ row.displayName }}</span>
+                    <span v-else class="admin-secondary-text">—</span>
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="90" align="right">
+                  <template #default="{ row }">
+                    <el-button link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
+                  </template>
+                </el-table-column>
+                <template #empty>
+                  <EmptyState title="暂无准入行" description="新增用户、机构或角色准入后，对应主体可进入该应用。" />
+                </template>
+              </el-table>
+            </div>
+          </template>
+          <div v-else class="admin-card-body">
+            <EmptyState title="选择一个应用" description="从左侧选择应用以维护其准入主体。" />
+          </div>
+        </div>
+      </template>
+    </MasterDetailLayout>
 
     <el-dialog v-model="dialogVisible" title="新增准入" width="620px">
       <el-alert
@@ -151,10 +167,12 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import AdminPageHeader from '../components/layout/AdminPageHeader.vue'
+import MasterDetailLayout from '../components/layout/MasterDetailLayout.vue'
 import EmptyState from '../components/common/EmptyState.vue'
 import SubjectSelector from '../components/SubjectSelector.vue'
 import { buildSubjectExpression, subjectTypeLabelOf } from '../components/subjectExpression.js'
@@ -173,6 +191,8 @@ import {
 
 const SYSTEM_APP_IDS = new Set(['identity-hub-admin', 'identity-hub-portal'])
 
+const route = useRoute()
+const router = useRouter()
 const loading = ref(false)
 const grantsLoading = ref(false)
 const saving = ref(false)
@@ -214,6 +234,20 @@ function subjectTypeLabel(subject) {
   return subjectTypeLabelOf(subject)
 }
 
+// 选中态以主键写入 URL（appId），与组织与人员 deptId 的约定一致，刷新可还原。
+async function syncAppIdToUrl(id) {
+  if (id && String(route.query.appId || '') !== String(id)) {
+    await router.replace({ path: route.path, query: { ...route.query, appId: String(id) } })
+  }
+}
+
+watch(() => route.query.appId, (value) => {
+  const id = value ? String(value) : ''
+  if (!id || id === selectedAppId.value || !apps.value.length) return
+  const app = ordinaryApps.value.find((item) => item.applicationPluginInstanceId === id)
+  if (app) selectApp(app, { skipUrlSync: true })
+})
+
 async function loadAll() {
   loading.value = true
   error.value = ''
@@ -228,10 +262,13 @@ async function loadAll() {
     systems.value = systemResponse.data?.data || []
     users.value = userResponse.data?.data?.items || []
     departments.value = deptResponse.data?.data || []
-    if (!ordinaryApps.value.some((app) => app.applicationPluginInstanceId === selectedAppId.value)) {
-      selectedAppId.value = ordinaryApps.value[0]?.applicationPluginInstanceId || ''
-    }
-    await selectApp(selectedApp.value, { reloadRoles: true })
+    const requestedId = route.query.appId ? String(route.query.appId) : ''
+    const initial = ordinaryApps.value.find((app) => app.applicationPluginInstanceId === requestedId)
+      || ordinaryApps.value[0]
+      || null
+    selectedAppId.value = initial?.applicationPluginInstanceId || ''
+    if (initial) await syncAppIdToUrl(initial.applicationPluginInstanceId)
+    await selectApp(initial, { reloadRoles: true, skipUrlSync: true })
   } catch (err) {
     error.value = errorMessage(err)
   } finally {
@@ -248,6 +285,7 @@ async function selectApp(app, options = {}) {
   }
   selectedAppId.value = target.applicationPluginInstanceId
   bindingDraft.value = target.systemId ? String(target.systemId) : ''
+  if (!options.skipUrlSync) await syncAppIdToUrl(target.applicationPluginInstanceId)
   grantsLoading.value = true
   try {
     const [grantResponse, roleResponse] = await Promise.all([
@@ -279,7 +317,7 @@ async function saveBinding() {
       if (index >= 0) apps.value[index] = { ...apps.value[index], ...updated }
     }
     ElMessage.success('绑定已保存')
-    await selectApp(selectedApp.value)
+    await selectApp(selectedApp.value, { skipUrlSync: true })
   } catch (err) {
     ElMessage.error(errorMessage(err))
   } finally {
@@ -311,7 +349,7 @@ async function saveGrant() {
     })
     ElMessage.success('准入行已保存')
     dialogVisible.value = false
-    await selectApp(selectedApp.value)
+    await selectApp(selectedApp.value, { skipUrlSync: true })
   } catch (err) {
     dialogError.value = errorMessage(err)
   } finally {
@@ -332,7 +370,7 @@ async function removeGrant(row) {
   try {
     await deleteApplicationAccessGrant(selectedApp.value.applicationPluginInstanceId, row.id)
     ElMessage.success('准入行已删除')
-    await selectApp(selectedApp.value)
+    await selectApp(selectedApp.value, { skipUrlSync: true })
   } catch (err) {
     ElMessage.error(errorMessage(err))
   }
@@ -340,36 +378,3 @@ async function removeGrant(row) {
 
 loadAll()
 </script>
-
-<style scoped>
-.app-auth-layout {
-  display: grid;
-  grid-template-columns: minmax(300px, 380px) 1fr;
-  gap: 16px;
-  align-items: start;
-}
-.app-auth-detail-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-.app-auth-detail-head h3 {
-  margin: 0 0 4px;
-}
-.app-auth-detail-head p {
-  margin: 0;
-}
-.app-auth-binding {
-  margin-bottom: 4px;
-}
-.app-auth-binding-save {
-  margin-left: 8px;
-}
-@media (max-width: 960px) {
-  .app-auth-layout {
-    grid-template-columns: 1fr;
-  }
-}
-</style>

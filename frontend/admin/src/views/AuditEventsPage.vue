@@ -18,7 +18,8 @@
       show-icon
     />
 
-    <section class="admin-card audit-filter-card">
+    <div class="admin-card admin-table-card">
+      <div class="admin-filter-band">
       <el-form :inline="true" @submit.prevent="handleSearch">
         <el-form-item label="时间">
           <el-date-picker
@@ -56,9 +57,7 @@
           <el-button @click="reset">重置</el-button>
         </el-form-item>
       </el-form>
-    </section>
-
-    <div class="admin-card admin-table-card">
+      </div>
       <el-table v-loading="loading" :data="items" row-key="eventId">
         <el-table-column label="时间" width="180">
           <template #default="{ row }">
@@ -296,10 +295,6 @@ onMounted(load)
 </script>
 
 <style scoped>
-.audit-filter-card {
-  padding: 16px 16px 0;
-  margin-bottom: 16px;
-}
 .audit-action {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
@@ -307,7 +302,8 @@ onMounted(load)
 .audit-pagination {
   display: flex;
   justify-content: flex-end;
-  padding-top: 16px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--admin-border);
 }
 .audit-detail {
   display: grid;

@@ -3,6 +3,9 @@ import AdminPlaceholder from '../components/layout/AdminPlaceholder.vue'
 import OrgUserWorkspace from '../components/org/OrgUserWorkspace.vue'
 import ApplicationInstancesPage from '../views/ApplicationInstancesPage.vue'
 import AuthenticationSourcesPage from '../views/AuthenticationSourcesPage.vue'
+import AuthenticationSourceDetailPage from '../views/AuthenticationSourceDetailPage.vue'
+import ApplicationInstanceDetailPage from '../views/ApplicationInstanceDetailPage.vue'
+import NotificationSourceDetailPage from '../views/NotificationSourceDetailPage.vue'
 import NotificationSourcesPage from '../views/NotificationSourcesPage.vue'
 import SigningKeysPage from '../views/settings/SigningKeysPage.vue'
 import PermissionSystemDetailPage from '../views/PermissionSystemDetailPage.vue'
@@ -51,6 +54,26 @@ const routes = [
     path: '/authentication/sources',
     name: 'authentication-sources',
     component: AuthenticationSourcesPage,
+    meta: {
+      title: '认证源',
+      group: '认证管理',
+      description: '管理密码、OIDC、SAML、邮箱和短信认证源'
+    }
+  },
+  {
+    path: '/authentication/sources/new',
+    name: 'authentication-source-new',
+    component: AuthenticationSourceDetailPage,
+    meta: {
+      title: '新建认证源',
+      group: '认证管理',
+      description: '新建密码、OIDC、SAML、邮箱和短信认证源'
+    }
+  },
+  {
+    path: '/authentication/sources/:instanceId',
+    name: 'authentication-source-detail',
+    component: AuthenticationSourceDetailPage,
     meta: {
       title: '认证源',
       group: '认证管理',
@@ -114,6 +137,26 @@ const routes = [
     }
   },
   {
+    path: '/applications/instances/new',
+    name: 'application-instance-new',
+    component: ApplicationInstanceDetailPage,
+    meta: {
+      title: '新建应用',
+      group: '应用管理',
+      description: '新建 OAuth2、OIDC 和 SAML 应用接入实例'
+    }
+  },
+  {
+    path: '/applications/instances/:instanceId',
+    name: 'application-instance-detail',
+    component: ApplicationInstanceDetailPage,
+    meta: {
+      title: '应用实例',
+      group: '应用管理',
+      description: '管理 OAuth2、OIDC 和 SAML 应用接入实例'
+    }
+  },
+  {
     path: '/audit/logins',
     name: 'audit-logins',
     component: AuditEventsPage,
@@ -139,6 +182,26 @@ const routes = [
     path: '/settings/notifications',
     name: 'settings-notifications',
     component: NotificationSourcesPage,
+    meta: {
+      title: '通知源',
+      group: '设置',
+      description: '管理邮件、短信通知源和默认通知配置'
+    }
+  },
+  {
+    path: '/settings/notifications/new',
+    name: 'settings-notification-new',
+    component: NotificationSourceDetailPage,
+    meta: {
+      title: '新建通知源配置',
+      group: '设置',
+      description: '新建邮件、短信通知源配置'
+    }
+  },
+  {
+    path: '/settings/notifications/:instanceId',
+    name: 'settings-notification-detail',
+    component: NotificationSourceDetailPage,
     meta: {
       title: '通知源',
       group: '设置',
