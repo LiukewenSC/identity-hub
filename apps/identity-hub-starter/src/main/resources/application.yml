@@ -1,6 +1,6 @@
 spring:
   datasource:
-    url: ${IDENTITY_HUB_DB_URL:jdbc:mysql://localhost:3306/identity_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false}
+    url: ${IDENTITY_HUB_DB_URL:jdbc:mysql://localhost:3307/identity_hub?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false}
     username: ${IDENTITY_HUB_DB_USERNAME:root}
     password: ${IDENTITY_HUB_DB_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
