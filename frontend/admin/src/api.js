@@ -137,6 +137,27 @@ export function setApplicationPermissionSystem(instanceId, systemId) {
   return http.patch(`/application-plugin-instances/${encodeURIComponent(instanceId)}/system`, { systemId })
 }
 
+/** 上传并绑定应用图标（multipart，字段名 file）。 */
+export function uploadApplicationIcon(instanceId, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post(`/application-plugin-instances/${encodeURIComponent(instanceId)}/icon`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+}
+
+/** 清除应用图标引用。 */
+export function clearApplicationIcon(instanceId) {
+  return http.delete(`/application-plugin-instances/${encodeURIComponent(instanceId)}/icon`)
+}
+
+/** 应用图标取流地址（仅当实例已配置图标时使用，按文件 ID 换版）。 */
+export function applicationIconUrl(instance) {
+  return instance?.iconFileId
+    ? `/api/admin/v1/application-plugin-instances/${encodeURIComponent(instance.applicationPluginInstanceId)}/icon?v=${instance.iconFileId}`
+    : ''
+}
+
 // ── 应用准入授权 ──────────────────────────────────────────────────
 
 export function listApplicationAccessGrants(instanceId) {
@@ -263,6 +284,20 @@ export function setUserCredentialEnabled(id, enabled) {
 
 export function unlockUserAutoLock(id) {
   return http.patch(`/users/${id}/auto-lock/unlock`)
+}
+
+/** 管理员上传并绑定用户头像（multipart，字段名 file）。 */
+export function uploadUserAvatar(id, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post(`/users/${id}/avatar`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+}
+
+/** 用户头像取流地址（仅当用户已设置头像时使用，按文件 ID 换版）。 */
+export function userAvatarUrl(user) {
+  return user?.avatarFileId ? `/api/admin/v1/users/${user.id}/avatar?v=${user.avatarFileId}` : ''
 }
 
 // ── 用户策略 ──────────────────────────────────────────────────────

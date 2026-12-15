@@ -21,6 +21,7 @@ import com.cu.identityhub.core.json.JsonLongString;
  * @param primaryDeptCode  主部门编码
  * @param primaryDeptName  主部门名称
  * @param partTimeDeptCount 兼职部门数量
+ * @param avatarFileId      头像文件 ID，可空
  * @author kewen
  * @since 2026-12-10
  */
@@ -40,5 +41,6 @@ public record UserSummaryResp(
         @JsonLongString Long primaryDeptId,
         String primaryDeptCode,
         String primaryDeptName,
-        int partTimeDeptCount) {
+        int partTimeDeptCount,
+        @JsonLongString Long avatarFileId) {
 }

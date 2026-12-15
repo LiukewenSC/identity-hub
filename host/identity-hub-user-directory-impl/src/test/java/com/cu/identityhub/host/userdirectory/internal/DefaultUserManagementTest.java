@@ -1,6 +1,12 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
 import com.cu.identityhub.core.exception.ErrorDefinition;
+import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.host.file.StoreFileCommand;
+import com.cu.identityhub.host.file.FileStreamConsumer;
+import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.host.userdirectory.BindAvatarCommand;
+import com.cu.identityhub.host.userdirectory.UserAvatarBizType;
 import com.cu.identityhub.host.userdirectory.CreateDepartmentCommand;
 import com.cu.identityhub.host.userdirectory.CreateUserCommand;
 import com.cu.identityhub.host.userdirectory.DepartmentDetail;
@@ -33,9 +39,15 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -300,6 +312,79 @@ class DefaultUserManagementTest {
         assertThat(management.getUser(user.id()).credentialEnabled()).isFalse();
     }
 
+    @Test
+    void bindAvatarSelfSuccessAndDeletesOldAvatar() throws Exception {
+        Fixture fixture = fixture();
+        DepartmentDetail rd = createDept(fixture, "D001", "研发部", 0L);
+        UserDetail user = fixture.userManagement().createUser(new CreateUserCommand(
+                "E0001", "user1", "Test User", null, "user1@example.com",
+                null, 1, true, null, rd.id(), List.of()));
+
+        fixture.files().add(avatarView(101L, user.id()));
+        UserDetail first = fixture.userManagement().bindAvatar(
+                new BindAvatarCommand(user.id(), 101L, user.id(), false));
+        assertThat(first.avatarFileId()).isEqualTo(101L);
+
+        fixture.files().add(avatarView(102L, user.id()));
+        UserDetail second = fixture.userManagement().bindAvatar(
+                new BindAvatarCommand(user.id(), 102L, user.id(), false));
+        assertThat(second.avatarFileId()).isEqualTo(102L);
+        assertThat(fixture.files().deletedIds()).containsExactly(101L);
+    }
+
+    @Test
+    void bindAvatarRejectsOtherUsersFile() throws Exception {
+        Fixture fixture = fixture();
+        DepartmentDetail rd = createDept(fixture, "D001", "研发部", 0L);
+        UserDetail user = fixture.userManagement().createUser(new CreateUserCommand(
+                "E0001", "user1", "Test User", null, "user1@example.com",
+                null, 1, true, null, rd.id(), List.of()));
+        fixture.files().add(avatarView(201L, user.id() + 100));
+
+        assertCode(() -> fixture.userManagement().bindAvatar(
+                        new BindAvatarCommand(user.id(), 201L, user.id(), false)),
+                UserErrors.AVATAR_FILE_INVALID, "avatarFileId");
+        assertThat(fixture.userManagement().getUser(user.id()).avatarFileId()).isNull();
+    }
+
+    @Test
+    void bindAvatarRejectsWrongBizTypeAndMissingFile() throws Exception {
+        Fixture fixture = fixture();
+        DepartmentDetail rd = createDept(fixture, "D001", "研发部", 0L);
+        UserDetail user = fixture.userManagement().createUser(new CreateUserCommand(
+                "E0001", "user1", "Test User", null, "user1@example.com",
+                null, 1, true, null, rd.id(), List.of()));
+        fixture.files().add(new StoredFileView(301L, "icon.png", "image/png", 10L,
+                "0".repeat(64), "application-icon", user.id(), "local", 1L));
+
+        assertCode(() -> fixture.userManagement().bindAvatar(
+                        new BindAvatarCommand(user.id(), 301L, user.id(), false)),
+                UserErrors.AVATAR_FILE_INVALID, "avatarFileId");
+        assertCode(() -> fixture.userManagement().bindAvatar(
+                        new BindAvatarCommand(user.id(), 999L, user.id(), false)),
+                UserErrors.AVATAR_FILE_INVALID, "avatarFileId");
+    }
+
+    @Test
+    void bindAvatarAsAdministratorAllowsAdminUploadedFile() throws Exception {
+        Fixture fixture = fixture();
+        DepartmentDetail rd = createDept(fixture, "D001", "研发部", 0L);
+        UserDetail user = fixture.userManagement().createUser(new CreateUserCommand(
+                "E0001", "user1", "Test User", null, "user1@example.com",
+                null, 1, true, null, rd.id(), List.of()));
+        fixture.files().add(avatarView(401L, 999L));
+
+        UserDetail bound = fixture.userManagement().bindAvatar(
+                new BindAvatarCommand(user.id(), 401L, 999L, true));
+        assertThat(bound.avatarFileId()).isEqualTo(401L);
+    }
+
+    /** 构造头像文件视图（假件用）。 */
+    private StoredFileView avatarView(long fileId, long uploadedBy) {
+        return new StoredFileView(fileId, "avatar.png", "image/png", 10L,
+                "0".repeat(64), UserAvatarBizType.USER_AVATAR, uploadedBy, "local", 1L);
+    }
+
     private DepartmentDetail createDept(Fixture fixture, String code, String name, long parentId) {
         return fixture.organizationManagement().createDepartment(
                 new CreateDepartmentCommand(code, name, parentId, 0));
@@ -339,8 +424,9 @@ class DefaultUserManagementTest {
                 new DefaultUserPolicyService(
                         new MybatisUdSettingRepository(context.mapper(UdSettingMapper.class)),
                         transactionManager));
+        FakeFileStorageService files = new FakeFileStorageService();
         UserManagement userManagement = new DefaultUserManagement(
-                userManagementRepository, organizationRepository, credentialManager, transactionManager);
+                userManagementRepository, organizationRepository, credentialManager, transactionManager, files);
         OrganizationManagement organizationManagement = new DefaultOrganizationManagement(
                 organizationRepository, transactionManager);
         return new Fixture(
@@ -348,7 +434,8 @@ class DefaultUserManagementTest {
                 userManagement,
                 organizationManagement,
                 new DefaultUserDirectory(userRepository),
-                credentialRepository);
+                credentialRepository,
+                files);
     }
 
     private PasswordEncoder encoder() {
@@ -362,6 +449,44 @@ class DefaultUserManagementTest {
 
     private record Fixture(JdbcClient jdbcClient, UserManagement userManagement,
                            OrganizationManagement organizationManagement,
-                           UserDirectory directory, MybatisPasswordCredentialRepository credentialStore) {
+                           UserDirectory directory, MybatisPasswordCredentialRepository credentialStore,
+                           FakeFileStorageService files) {
+    }
+
+    /** 内存文件服务假件：只记录元数据与删除调用，供头像绑定用例断言。 */
+    private static final class FakeFileStorageService implements FileStorageService {
+
+        private final Map<Long, StoredFileView> files = new HashMap<>();
+        private final List<Long> deleted = new ArrayList<>();
+
+        void add(StoredFileView view) {
+            files.put(view.id(), view);
+        }
+
+        List<Long> deletedIds() {
+            return deleted;
+        }
+
+        @Override
+        public StoredFileView store(StoreFileCommand command) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void read(long fileId, FileStreamConsumer consumer) throws IOException {
+            StoredFileView view = files.get(fileId);
+            consumer.accept(view, new ByteArrayInputStream(new byte[0]));
+        }
+
+        @Override
+        public Optional<StoredFileView> getMetadata(long fileId) {
+            return Optional.ofNullable(files.get(fileId));
+        }
+
+        @Override
+        public void delete(long fileId) {
+            deleted.add(fileId);
+            files.remove(fileId);
+        }
     }
 }

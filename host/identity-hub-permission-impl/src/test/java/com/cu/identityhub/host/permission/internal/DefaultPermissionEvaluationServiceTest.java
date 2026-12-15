@@ -51,7 +51,7 @@ class DefaultPermissionEvaluationServiceTest {
     private final PermissionSystemView system =
             new PermissionSystemView(1L, "hr", "人力资源", null, false, true, 1, 1);
     private final UserView user =
-            new UserView(10L, "E0001", "user1", "User One", null, null, true, false, false);
+            new UserView(10L, "E0001", "user1", "User One", null, null, true, false, false, null);
     private final RoleView admin = new RoleView(20L, 1L, "admin", "管理员", null, true, 1, 1);
     private final RoleView viewer = new RoleView(21L, 1L, "viewer", "查看者", null, true, 1, 1);
     private final DepartmentIdentity dept = new DepartmentIdentity(100L, "D001", "研发部", 0L, false);
@@ -100,7 +100,7 @@ class DefaultPermissionEvaluationServiceTest {
 
         assertThat(evaluation.listSubjects(1L, "E0001")).contains("USER:E0001").doesNotContain("ROLE:hr:admin");
 
-        UserView archived = new UserView(10L, "E0001", "user1", "User One", null, null, true, false, true);
+        UserView archived = new UserView(10L, "E0001", "user1", "User One", null, null, true, false, true, null);
         when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(archived));
         assertThat(evaluation.listSubjects(1L, "E0001")).isEmpty();
     }

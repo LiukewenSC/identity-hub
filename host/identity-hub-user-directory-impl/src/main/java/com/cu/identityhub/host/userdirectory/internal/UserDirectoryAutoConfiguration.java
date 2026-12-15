@@ -8,6 +8,7 @@ import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserManagement;
 import com.cu.identityhub.cache.CacheKeyFactory;
 import com.cu.identityhub.core.cache.Cache;
+import com.cu.identityhub.host.file.FileStorageService;
 import com.cu.identityhub.host.permission.RoleService;
 import com.cu.identityhub.host.userdirectory.LoginFailureService;
 import com.cu.identityhub.host.userdirectory.UserPolicyService;
@@ -94,15 +95,17 @@ public class UserDirectoryAutoConfiguration {
      * @param organizationRepository 组织机构仓储
      * @param credentialManager      密码凭据管理器
      * @param transactionManager     事务管理器
+     * @param fileStorageService     文件存储服务（头像绑定校验与旧文件回收）
      * @return 用户管理能力
      */
     @Bean
     public UserManagement userManagement(UserManagementRepository userRepository,
                                          OrganizationRepository organizationRepository,
                                          PasswordCredentialManager credentialManager,
-                                         PlatformTransactionManager transactionManager) {
+                                         PlatformTransactionManager transactionManager,
+                                         FileStorageService fileStorageService) {
         return new DefaultUserManagement(userRepository, organizationRepository,
-                credentialManager, transactionManager);
+                credentialManager, transactionManager, fileStorageService);
     }
 
     /**

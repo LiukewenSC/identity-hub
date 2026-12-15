@@ -26,6 +26,7 @@ import java.util.List;
  * @param accountLockedDeadline 账号锁定截止时间（毫秒），可空
  * @param createdAt           创建时间（毫秒）
  * @param updatedAt           更新时间（毫秒）
+ * @param avatarFileId        头像文件 ID，可空
  * @author kewen
  * @since 2026-12-10
  */
@@ -48,5 +49,6 @@ public record UserDetailResp(
         Long passwordExpiredTime,
         Long accountLockedDeadline,
         long createdAt,
-        long updatedAt) {
+        long updatedAt,
+        @JsonLongString Long avatarFileId) {
 }

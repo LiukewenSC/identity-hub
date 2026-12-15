@@ -30,6 +30,12 @@
 
         <dependency>
             <groupId>com.cu</groupId>
+            <artifactId>identity-hub-file-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
             <artifactId>identity-hub-cache</artifactId>
             <version>${project.version}</version>
         </dependency>

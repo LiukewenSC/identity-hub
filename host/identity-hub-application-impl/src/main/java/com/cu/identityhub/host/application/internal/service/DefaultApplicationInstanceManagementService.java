@@ -10,12 +10,18 @@ import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
+import com.cu.identityhub.host.application.domain.ApplicationIconBizType;
+import com.cu.identityhub.host.file.FileStorageService;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * 应用实例管理服务实现：承载宿主字段校验、唯一性、不可变与系统应用保护规则，
@@ -25,6 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
  * @since 2026-12-11
  */
 public class DefaultApplicationInstanceManagementService implements ApplicationInstanceManagementService {
+
+    /** 服务日志：只记录文件 ID 与失败类型，不记录文件内容或存储信息。 */
+    private static final Logger log = LoggerFactory.getLogger(DefaultApplicationInstanceManagementService.class);
 
     /** 实例业务 ID 用于管理路径与登录态，限制为 URL 安全的小写字符。 */
     private static final Pattern INSTANCE_ID_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9_-]{1,63}$");
@@ -41,19 +50,25 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
     /** 准入行仓储（绑定守卫与删除联动）。 */
     private final ApplicationAccessGrantRepository accessGrantRepository;
 
+    /** 文件存储服务，仅用于图标文件就绪/类型校验与旧图标回收。 */
+    private final FileStorageService fileStorageService;
+
     /**
      * 构造管理服务。
      *
      * @param instanceRepository    应用实例仓储
      * @param permissionSystemService 权限系统服务
      * @param accessGrantRepository 准入行仓储
+     * @param fileStorageService    文件存储服务
      */
     public DefaultApplicationInstanceManagementService(ApplicationPluginInstanceRepository instanceRepository,
                                                        PermissionSystemService permissionSystemService,
-                                                       ApplicationAccessGrantRepository accessGrantRepository) {
+                                                       ApplicationAccessGrantRepository accessGrantRepository,
+                                                       FileStorageService fileStorageService) {
         this.instanceRepository = instanceRepository;
         this.permissionSystemService = permissionSystemService;
         this.accessGrantRepository = accessGrantRepository;
+        this.fileStorageService = fileStorageService;
     }
 
     @Override
@@ -96,6 +111,10 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
         if (command.systemId() != null) {
             permissionSystemService.requireBindable(command.systemId());
             instance.setSystemId(command.systemId());
+        }
+        if (command.iconFileId() != null) {
+            requireIconFile(command.iconFileId());
+            instance.setIconFileId(command.iconFileId());
         }
 
         instanceRepository.insert(instance);
@@ -178,6 +197,66 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
         instanceRepository.updateSystemId(instance.getApplicationPluginInstanceId(), systemId);
         instance.setSystemId(systemId);
         return instance;
+    }
+
+    /**
+     * 设置或清除图标引用（与权限系统绑定同形的独立更新路径，null 表示清除）。
+     * 旧图标在事务提交后回收：先提交 DB 引用再删文件，避免回滚后引用指向已删文件；
+     * 回收失败只告警，残留孤儿文件由文件清扫兜底。
+     */
+    @Override
+    @Transactional
+    public ApplicationPluginInstanceBo setIconFileId(String applicationPluginInstanceId, Long iconFileId) {
+        ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+        // 系统应用图标同样属于受保护的宿主字段，与普通修改守卫保持一致。
+        if (SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId())) {
+            throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
+                    "applicationPluginInstanceId: SYSTEM_PROTECTED");
+        }
+        if (iconFileId != null) {
+            requireIconFile(iconFileId);
+        }
+        Long oldIconFileId = instance.getIconFileId();
+        instanceRepository.updateIconFileId(instance.getApplicationPluginInstanceId(), iconFileId);
+        instance.setIconFileId(iconFileId);
+        if (oldIconFileId != null && !oldIconFileId.equals(iconFileId)) {
+            deleteIconFileAfterCommit(oldIconFileId);
+        }
+        return instance;
+    }
+
+    /** 图标文件必须就绪且业务类型为图标类；不满足统一按图标无效拒绝。 */
+    private void requireIconFile(long iconFileId) {
+        boolean valid = fileStorageService.getMetadata(iconFileId)
+                .filter(file -> ApplicationIconBizType.APPLICATION_ICON.equals(file.bizType()))
+                .isPresent();
+        if (!valid) {
+            throw new BusinessException(ApplicationInstanceErrors.ICON_FILE_INVALID,
+                    "iconFileId: INVALID");
+        }
+    }
+
+    /** 事务提交后删除旧图标文件；无事务同步上下文时立即尽力删除。 */
+    private void deleteIconFileAfterCommit(long iconFileId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    deleteIconFileQuietly(iconFileId);
+                }
+            });
+        } else {
+            deleteIconFileQuietly(iconFileId);
+        }
+    }
+
+    /** 尽力删除旧图标文件，失败只告警（文件已不可达，留待清扫）。 */
+    private void deleteIconFileQuietly(long iconFileId) {
+        try {
+            fileStorageService.delete(iconFileId);
+        } catch (RuntimeException e) {
+            log.warn("old icon delete failed fileId={} errorType={}", iconFileId, e.getClass().getSimpleName());
+        }
     }
 
     @Override

@@ -8,6 +8,14 @@ import com.cu.identityhub.admin.user.dto.UserPageResp;
 import com.cu.identityhub.admin.user.dto.UserSummaryResp;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.core.exception.CommonErrors;
+import com.cu.identityhub.core.exception.ErrorCategory;
+import com.cu.identityhub.host.file.FileErrors;
+import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.host.file.StoreFileCommand;
+import com.cu.identityhub.host.file.FileStreamConsumer;
+import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.host.userdirectory.BindAvatarCommand;
+import com.cu.identityhub.host.userdirectory.UserAvatarBizType;
 import com.cu.identityhub.host.permission.PermissionException;
 import com.cu.identityhub.host.permission.PermissionSystemErrors;
 import com.cu.identityhub.host.permission.RoleService;
@@ -23,7 +31,10 @@ import com.cu.identityhub.host.userdirectory.UserQuery;
 import com.cu.identityhub.host.userdirectory.UserSummary;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.List;
 
 /**
@@ -47,12 +58,16 @@ public class UserAdminService {
     /** 登录失败服务：自动锁定解除入口（清截止时间与计数）。 */
     private final LoginFailureService loginFailureService;
 
+    /** 文件存储服务：管理员头像的落盘与取流。 */
+    private final FileStorageService fileStorageService;
+
     public UserAdminService(UserManagement userManagement, LoginSessionStore loginSessionStore, RoleService roleService,
-                            LoginFailureService loginFailureService) {
+                            LoginFailureService loginFailureService, FileStorageService fileStorageService) {
         this.userManagement = userManagement;
         this.loginSessionStore = loginSessionStore;
         this.roleService = roleService;
         this.loginFailureService = loginFailureService;
+        this.fileStorageService = fileStorageService;
     }
 
     /** 分页查询用户。 */
@@ -159,6 +174,55 @@ public class UserAdminService {
         return toDetailResp(userManagement.getUser(id));
     }
 
+    /**
+     * 管理员上传并绑定用户头像：先经文件服务落盘，再以管理员身份绑定
+     * （域服务校验文件就绪与业务类型，管理员不受上传者归属限制）。
+     *
+     * @throws BusinessException 文件类型/大小不符策略、存储失败或用户不存在时抛出
+     */
+    public UserDetailResp uploadAvatar(long id, MultipartFile file, Long actorUserId) {
+        StoredFileView stored;
+        try (InputStream content = file.getInputStream()) {
+            stored = fileStorageService.store(new StoreFileCommand(
+                    content, file.getOriginalFilename(), UserAvatarBizType.USER_AVATAR, actorUserId, file.getSize()));
+        } catch (IOException e) {
+            throw new BusinessException(FileErrors.STORAGE_FAILURE, ErrorCategory.UNAVAILABLE,
+                    "upload stream unreadable");
+        }
+        long actor = actorUserId == null ? 0L : actorUserId;
+        return toDetailResp(userManagement.bindAvatar(new BindAvatarCommand(id, stored.id(), actor, true)));
+    }
+
+    /**
+     * 查询用户头像元数据（取流前用于响应头与条件请求）。
+     *
+     * @throws BusinessException 用户无头像或头像文件不存在时抛出
+     */
+    public StoredFileView avatarMetadata(long id) {
+        return fileStorageService.getMetadata(requireAvatarFileId(id))
+                .orElseThrow(() -> new BusinessException(FileErrors.FILE_NOT_FOUND, ErrorCategory.NOT_FOUND,
+                        "file: NOT_FOUND"));
+    }
+
+    /** 取用户头像文件 ID；用户无头像时按文件不存在报错。 */
+    private long requireAvatarFileId(long id) {
+        Long avatarFileId = userManagement.getUser(id).avatarFileId();
+        if (avatarFileId == null) {
+            throw new BusinessException(FileErrors.FILE_NOT_FOUND, ErrorCategory.NOT_FOUND, "file: NOT_FOUND");
+        }
+        return avatarFileId;
+    }
+
+    /**
+     * 回调式读取用户头像内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     *
+     * @throws BusinessException 用户无头像或存储读取失败时抛出
+     * @throws IOException 消费者读写失败时抛出
+     */
+    public void streamAvatar(long id, FileStreamConsumer consumer) throws IOException {
+        fileStorageService.read(requireAvatarFileId(id), consumer);
+    }
+
     /** 切换密码凭据启用状态。 */
     public void setCredentialEnabled(long id, Boolean enabled) {
         requireFlag(enabled, "enabled");
@@ -190,7 +254,7 @@ public class UserAdminService {
                 detail.enabled(), detail.locked(), detail.archived(), departments,
                 detail.passwordConfigured(), detail.credentialEnabled(),
                 detail.passwordExpiredTime(), detail.accountLockedDeadline(),
-                detail.createdAt(), detail.updatedAt());
+                detail.createdAt(), detail.updatedAt(), detail.avatarFileId());
     }
 
     private static DepartmentAssignmentResp toAssignmentResp(DepartmentAssignment assignment) {
@@ -204,7 +268,7 @@ public class UserAdminService {
                 summary.displayName(), summary.email(), summary.phone(), summary.gender(),
                 summary.enabled(), summary.locked(), summary.archived(),
                 summary.primaryDeptId(), summary.primaryDeptCode(), summary.primaryDeptName(),
-                summary.partTimeDeptCount());
+                summary.partTimeDeptCount(), summary.avatarFileId());
     }
 
     private static UserPageResp toPageResp(UserPage page) {

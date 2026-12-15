@@ -101,6 +101,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
                 .set(ApplicationPluginInstanceEntity::getApplicationPluginAttributes,
                         instance.getApplicationPluginAttributes())
                 .set(ApplicationPluginInstanceEntity::getSystemId, instance.getSystemId())
+                .set(ApplicationPluginInstanceEntity::getIconFileId, instance.getIconFileId())
                 // 第二步开关必须随普通修改一并持久化，否则管理员在管理面关闭它会静默失效；
                 // 本更新只写指定列，启停等专用更新路径仍不触碰该列，互不覆盖。
                 .set(ApplicationPluginInstanceEntity::isRequireSecondAuth, instance.isRequireSecondAuth())
@@ -112,6 +113,14 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
         mapper.update(null, Wrappers.<ApplicationPluginInstanceEntity>lambdaUpdate()
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
                 .set(ApplicationPluginInstanceEntity::getSystemId, systemId)
+                .set(ApplicationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
+    }
+
+    @Override
+    public void updateIconFileId(String applicationPluginInstanceId, Long iconFileId) {
+        mapper.update(null, Wrappers.<ApplicationPluginInstanceEntity>lambdaUpdate()
+                .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
+                .set(ApplicationPluginInstanceEntity::getIconFileId, iconFileId)
                 .set(ApplicationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
@@ -144,6 +153,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
         instance.setRequireSecondAuth(entity.isRequireSecondAuth());
         instance.setApplicationPluginAttributes(entity.getApplicationPluginAttributes());
         instance.setSystemId(entity.getSystemId());
+        instance.setIconFileId(entity.getIconFileId());
         return instance;
     }
 
@@ -158,6 +168,7 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
         entity.setRequireSecondAuth(instance.isRequireSecondAuth());
         entity.setApplicationPluginAttributes(instance.getApplicationPluginAttributes());
         entity.setSystemId(instance.getSystemId());
+        entity.setIconFileId(instance.getIconFileId());
         return entity;
     }
 }

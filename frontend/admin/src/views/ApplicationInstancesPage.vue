@@ -65,7 +65,15 @@
           <el-table-column label="名称" min-width="140">
             <template #default="{ row }">
               <div class="admin-primary-cell">
-                <span class="admin-primary-text">{{ row.name }}</span>
+                <span class="instance-name-cell">
+                  <img
+                    v-if="row.iconFileId"
+                    :src="applicationIconUrl(row)"
+                    :alt="row.name"
+                    class="instance-list-icon"
+                  />
+                  <span class="admin-primary-text">{{ row.name }}</span>
+                </span>
                 <span class="admin-secondary-text">{{ row.applicationPluginInstanceId }}</span>
                 <div v-if="row.requireSecondAuth" class="admin-inline-tags">
                   <el-tag type="warning" size="small" round>要求第二步</el-tag>
@@ -120,6 +128,7 @@
           :title="row.name"
           :subtitle="row.applicationPluginInstanceId"
           :plugin-label="row.pluginDisplayName || row.applicationPluginId"
+          :icon-url="applicationIconUrl(row)"
           :enabled="row.enabled"
           :warning="warningFor(row)"
           :facts="factsFor(row)"
@@ -158,6 +167,7 @@ import AdminPageHeader from '../components/layout/AdminPageHeader.vue'
 import EmptyState from '../components/common/EmptyState.vue'
 import InstanceCard from '../components/common/InstanceCard.vue'
 import {
+  applicationIconUrl,
   deleteApplicationPluginInstance,
   errorMessage,
   listApplicationPluginInstances,
@@ -288,3 +298,18 @@ async function remove(row) {
   }
 }
 </script>
+
+<style scoped>
+.instance-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.instance-list-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: contain;
+  flex: none;
+}
+</style>

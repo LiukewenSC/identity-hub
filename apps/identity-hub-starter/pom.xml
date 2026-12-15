@@ -67,6 +67,12 @@
 
         <dependency>
             <groupId>com.cu</groupId>
+            <artifactId>identity-hub-file-impl</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
             <artifactId>identity-hub-admin-web</artifactId>
             <version>${project.version}</version>
         </dependency>

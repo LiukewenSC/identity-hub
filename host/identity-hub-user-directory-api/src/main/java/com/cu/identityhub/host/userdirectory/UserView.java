@@ -39,8 +39,12 @@ public final class UserView {
     /** 是否归档。 */
     private final boolean archived;
 
+    /** 头像文件 ID，无头像时为空。 */
+    @JsonLongString
+    private final Long avatarFileId;
+
     public UserView(long id, String employeeNo, String username, String displayName, String email,
-                    String phone, boolean enabled, boolean locked, boolean archived) {
+                    String phone, boolean enabled, boolean locked, boolean archived, Long avatarFileId) {
         this.id = id;
         this.employeeNo = employeeNo;
         this.username = username;
@@ -50,6 +54,7 @@ public final class UserView {
         this.enabled = enabled;
         this.locked = locked;
         this.archived = archived;
+        this.avatarFileId = avatarFileId;
     }
 
     public long getId() {
@@ -86,5 +91,9 @@ public final class UserView {
 
     public boolean isArchived() {
         return archived;
+    }
+
+    public Long getAvatarFileId() {
+        return avatarFileId;
     }
 }

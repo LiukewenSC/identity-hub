@@ -65,6 +65,17 @@ public interface ApplicationInstanceManagementService {
     ApplicationPluginInstanceBo setSystemId(String applicationPluginInstanceId, Long systemId);
 
     /**
+     * 设置或清除应用图标引用（宿主字段）；iconFileId 为空表示清除。
+     * 系统应用拒绝图标变更；非空引用必须指向就绪的图标类文件。
+     *
+     * @param applicationPluginInstanceId 实例业务标识
+     * @param iconFileId                    图标文件 ID，可空
+     * @return 设置后的实例
+     * @throws BusinessException 实例不存在、为受保护的系统应用或图标文件无效时抛出
+     */
+    ApplicationPluginInstanceBo setIconFileId(String applicationPluginInstanceId, Long iconFileId);
+
+    /**
      * 删除实例；系统应用拒绝删除。
      *
      * @param applicationPluginInstanceId 实例业务标识

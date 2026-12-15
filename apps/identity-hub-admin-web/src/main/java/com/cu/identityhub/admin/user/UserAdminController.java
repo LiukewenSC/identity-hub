@@ -13,7 +13,14 @@ import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.audit.AuditActions;
 import com.cu.identityhub.host.audit.AuditCategory;
 import com.cu.identityhub.host.audit.Audited;
+import com.cu.identityhub.admin.file.ImageFileResponses;
+import com.cu.identityhub.admin.security.AdminSessionFilter;
+import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.host.userdirectory.UserQuery;
+import com.cu.identityhub.kernel.internalclient.InternalAppSession;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,6 +30,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 /**
  * 用户管理接口：列表、详情、创建、修改、启停、锁定、归档、密码和凭据开关。
@@ -111,6 +120,30 @@ public class UserAdminController {
             category = AuditCategory.SESSION)
     public ApiResult<UserDetailResp> unlockAutoLock(@PathVariable long id) {
         return ApiResult.ok(adminService.unlockAutoLock(id));
+    }
+
+    /**
+     * 管理员上传并绑定用户头像。文件只经后端服务流转，响应返回更新后的用户详情（含头像引用）。
+     */
+    @PostMapping(value = "/users/{id}/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Audited(action = "admin.user.avatar_updated", targetType = "USER")
+    public ApiResult<UserDetailResp> uploadAvatar(@PathVariable long id,
+                                                  @RequestParam("file") MultipartFile file,
+                                                  HttpServletRequest request) {
+        InternalAppSession session = (InternalAppSession) request.getAttribute(
+                AdminSessionFilter.SESSION_ATTRIBUTE);
+        Long actorUserId = session == null ? null : session.getUserId();
+        return ApiResult.ok(adminService.uploadAvatar(id, file, actorUserId));
+    }
+
+    /** 取回用户头像图片（位图内联，支持 ETag 条件请求）。 */
+    @GetMapping("/users/{id}/avatar")
+    public ResponseEntity<StreamingResponseBody> avatar(@PathVariable long id, HttpServletRequest request) {
+        StoredFileView metadata = adminService.avatarMetadata(id);
+        return ImageFileResponses.imageResponse(metadata, outputStream -> {
+            adminService.streamAvatar(id, (file, input) -> input.transferTo(outputStream));
+            outputStream.flush();
+        }, request);
     }
 
     /** 启用或停用密码凭据；不影响邮箱、短信和外部认证。 */

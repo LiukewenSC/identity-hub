@@ -56,7 +56,8 @@ public final class DefaultUserDirectory implements UserDirectory {
                 user.getPhone(),
                 user.isEnabled(),
                 user.isLocked(),
-                user.isArchived()
+                user.isArchived(),
+                user.getAvatarFileId()
         );
     }
 }

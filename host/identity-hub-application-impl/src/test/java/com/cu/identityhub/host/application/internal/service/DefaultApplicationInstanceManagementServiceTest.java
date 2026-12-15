@@ -6,6 +6,9 @@ import com.cu.identityhub.host.application.UpdateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
 import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
+import com.cu.identityhub.host.application.domain.ApplicationIconBizType;
+import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -30,8 +33,10 @@ class DefaultApplicationInstanceManagementServiceTest {
     private final ApplicationPluginInstanceRepository repository = mock(ApplicationPluginInstanceRepository.class);
     private final PermissionSystemService permissionSystemService = mock(PermissionSystemService.class);
     private final ApplicationAccessGrantRepository accessGrantRepository = mock(ApplicationAccessGrantRepository.class);
+    private final FileStorageService fileStorageService = mock(FileStorageService.class);
     private final DefaultApplicationInstanceManagementService service =
-            new DefaultApplicationInstanceManagementService(repository, permissionSystemService, accessGrantRepository);
+            new DefaultApplicationInstanceManagementService(repository, permissionSystemService,
+                    accessGrantRepository, fileStorageService);
 
     @Test
     void createRejectsDuplicateInstanceId() {
@@ -61,7 +66,7 @@ class DefaultApplicationInstanceManagementServiceTest {
         when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
                 .thenReturn(Optional.of(instance("corp-app", "oauth2", "client_a", true)));
         service.create(new CreateApplicationInstanceCommand(
-                "corp-app", "oauth2", "client_a", "Corp", true, false, "{}", 7L));
+                "corp-app", "oauth2", "client_a", "Corp", true, false, "{}", 7L, null));
         verify(permissionSystemService).requireBindable(7L);
         verify(repository).insert(any());
     }
@@ -71,7 +76,7 @@ class DefaultApplicationInstanceManagementServiceTest {
         when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
                 .thenReturn(Optional.of(instance("corp-app", "oauth2", "client_a", true)));
         service.create(new CreateApplicationInstanceCommand(
-                "corp-app", "oauth2", "client_a", "Corp", true, true, "{}", null));
+                "corp-app", "oauth2", "client_a", "Corp", true, true, "{}", null, null));
         ArgumentCaptor<ApplicationPluginInstanceBo> captor = ArgumentCaptor.forClass(ApplicationPluginInstanceBo.class);
         verify(repository).insert(captor.capture());
         assertThat(captor.getValue().isRequireSecondAuth()).isTrue();
@@ -179,8 +184,64 @@ class DefaultApplicationInstanceManagementServiceTest {
         verify(repository).deleteByInstanceId("corp-app");
     }
 
+    @Test
+    void setIconFileIdValidatesAndClearDeletesOldFile() {
+        ApplicationPluginInstanceBo existing = instance("corp-app", "oauth2", "client_a", true);
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
+                .thenReturn(Optional.of(existing));
+        when(fileStorageService.getMetadata(55L)).thenReturn(Optional.of(iconView(55L)));
+
+        ApplicationPluginInstanceBo bound = service.setIconFileId("corp-app", 55L);
+        assertThat(bound.getIconFileId()).isEqualTo(55L);
+        verify(repository).updateIconFileId("corp-app", 55L);
+
+        service.setIconFileId("corp-app", null);
+        verify(repository).updateIconFileId("corp-app", null);
+        verify(fileStorageService).delete(55L);
+    }
+
+    @Test
+    void setIconFileIdRejectsWrongBizTypeAndSystemApplication() {
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
+                .thenReturn(Optional.of(instance("corp-app", "oauth2", "client_a", true)));
+        when(fileStorageService.getMetadata(56L)).thenReturn(Optional.of(avatarView(56L)));
+        assertThatThrownBy(() -> service.setIconFileId("corp-app", 56L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("ICON_FILE_INVALID"));
+        verify(repository, never()).updateIconFileId(any(), any());
+
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
+                .thenReturn(Optional.of(instance("identity-hub-admin", "oidc", "identity-hub-admin", true)));
+        assertThatThrownBy(() -> service.setIconFileId("identity-hub-admin", 55L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("SYSTEM_PROTECTED");
+    }
+
+    @Test
+    void createWithIconValidatesAndPersists() {
+        when(repository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
+                .thenReturn(Optional.of(instance("corp-app", "oauth2", "client_a", true)));
+        when(fileStorageService.getMetadata(55L)).thenReturn(Optional.of(iconView(55L)));
+
+        service.create(new CreateApplicationInstanceCommand(
+                "corp-app", "oauth2", "client_a", "Corp", true, false, "{}", null, 55L));
+        ArgumentCaptor<ApplicationPluginInstanceBo> captor = ArgumentCaptor.forClass(ApplicationPluginInstanceBo.class);
+        verify(repository).insert(captor.capture());
+        assertThat(captor.getValue().getIconFileId()).isEqualTo(55L);
+    }
+
+    private StoredFileView iconView(long fileId) {
+        return new StoredFileView(fileId, "icon.png", "image/png", 10L,
+                "0".repeat(64), ApplicationIconBizType.APPLICATION_ICON, 9L, "local", 1L);
+    }
+
+    private StoredFileView avatarView(long fileId) {
+        return new StoredFileView(fileId, "a.png", "image/png", 10L,
+                "0".repeat(64), "user-avatar", 9L, "local", 1L);
+    }
+
     private CreateApplicationInstanceCommand command(String instanceId, String pluginId, String key) {
-        return new CreateApplicationInstanceCommand(instanceId, pluginId, key, "Corp", true, false, "{}", null);
+        return new CreateApplicationInstanceCommand(instanceId, pluginId, key, "Corp", true, false, "{}", null, null);
     }
 
     private ApplicationPluginInstanceBo instance(String instanceId, String pluginId, String key, boolean enabled) {

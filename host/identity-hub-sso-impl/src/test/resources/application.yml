@@ -40,6 +40,8 @@ identity-hub:
       max-entries: 10000
   mq:
     provider: inmemory
+  file:
+    provider: database
   audit:
     repository: mysql
     dispatch:

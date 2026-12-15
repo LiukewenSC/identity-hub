@@ -18,6 +18,9 @@ import com.cu.identityhub.kernel.internalclient.InternalAppEnd;
 import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import com.cu.identityhub.portal.security.PortalSessionFilter;
+import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.host.file.FileStreamConsumer;
+import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.kernel.web.error.GlobalExceptionHandler;
 import com.cu.identityhub.kernel.web.filter.FilterTestSupport;
 import jakarta.servlet.http.Cookie;
@@ -64,7 +67,8 @@ class PortalApplicationListTest {
         when(decisionService.evaluateAll(org.mockito.ArgumentMatchers.anyList(), eq("E0002")))
                 .thenReturn(Map.of("corp-oauth2", true, "corp-oidc", false));
 
-        service = new PortalApplicationService(repository, pluginRegistry, decisionService);
+        service = new PortalApplicationService(repository, pluginRegistry, decisionService,
+                mock(FileStorageService.class));
 
         loginClient = mock(InternalAppLoginClient.class);
         InternalAppSession session = new InternalAppSession();
@@ -98,6 +102,55 @@ class PortalApplicationListTest {
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].name").value("企业 OAuth 应用"))
                 .andExpect(jsonPath("$.data[0].pluginDisplayName").value("OAuth2"));
+    }
+
+    @Test
+    void iconStreamForAuthorizedApplication() throws Exception {
+        FileStorageService fileStorageService = mock(FileStorageService.class);
+        ApplicationInstanceQueryService repository = mock(ApplicationInstanceQueryService.class);
+        ApplicationPluginInstanceBo withIcon = instance("corp-oauth2", "企业 OAuth 应用", "oauth2", true);
+        withIcon.setIconFileId(777L);
+        when(repository.listEnabled()).thenReturn(List.of(withIcon));
+        ApplicationAccessDecisionService decisionService = mock(ApplicationAccessDecisionService.class);
+        when(decisionService.evaluateAll(org.mockito.ArgumentMatchers.anyList(), eq("E0002")))
+                .thenReturn(Map.of("corp-oauth2", true));
+        StoredFileView metadata = new StoredFileView(777L, "icon.png", "image/png", 3L,
+                "iconsha", "application-icon", 9L, "local", 1L);
+        when(fileStorageService.getMetadata(777L)).thenReturn(Optional.of(metadata));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            FileStreamConsumer consumer = invocation.getArgument(1);
+            consumer.accept(metadata, new java.io.ByteArrayInputStream(new byte[]{1, 2, 3}));
+            return null;
+        }).when(fileStorageService).read(eq(777L), org.mockito.ArgumentMatchers.any(FileStreamConsumer.class));
+        PortalApplicationService iconService = new PortalApplicationService(
+                repository, mock(ApplicationPluginRegistry.class), decisionService, fileStorageService);
+
+        MockMvc iconMvc = MockMvcBuilders.standaloneSetup(new PortalApplicationController(iconService))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .addFilters(FilterTestSupport.bridge(), new PortalSessionFilter(loginClient))
+                .build();
+        var result = iconMvc.perform(get("/api/portal/v1/applications/corp-oauth2/icon")
+                        .cookie(new Cookie("ih_portal_session", "good-session")))
+                .andReturn();
+        iconMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch(result))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .header().string("ETag", "\"iconsha\""))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .content().bytes(new byte[]{1, 2, 3}));
+    }
+
+    @Test
+    void iconForUnauthorizedOrMissingIconReturnsNotFound() throws Exception {
+        // corp-oidc 在准入判定中为 false；corp-oauth2 已授权但未配置图标，两者统一 404。
+        mvc().perform(get("/api/portal/v1/applications/corp-oidc/icon")
+                        .cookie(new Cookie("ih_portal_session", "good-session")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("FILE_NOT_FOUND"));
+        mvc().perform(get("/api/portal/v1/applications/corp-oauth2/icon")
+                        .cookie(new Cookie("ih_portal_session", "good-session")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("FILE_NOT_FOUND"));
     }
 
     private MockMvc mvc() {

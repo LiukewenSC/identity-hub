@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS application_plugin_instance (
   require_second_auth              TINYINT      NOT NULL DEFAULT 0,
   application_plugin_attributes    TEXT         NOT NULL,
   system_id                        BIGINT       NULL,
+  icon_file_id                     BIGINT       NULL,
   create_time                      BIGINT       NOT NULL,
   update_time                      BIGINT       NOT NULL,
   PRIMARY KEY (id),
@@ -86,6 +87,7 @@ CREATE TABLE IF NOT EXISTS ud_user (
   email       VARCHAR(255) NULL,
   phone       VARCHAR(32)  NULL,
   gender      INT          NULL,
+  avatar_file_id BIGINT      NULL,
   enabled     TINYINT      NOT NULL DEFAULT 1,
   locked      TINYINT      NOT NULL DEFAULT 0,
   archived    TINYINT      NOT NULL DEFAULT 0,
@@ -327,4 +329,35 @@ CREATE TABLE IF NOT EXISTS audit_event (
   KEY idx_audit_event_authn_source (authn_source_instance_id, occurred_at),
   KEY idx_audit_event_ip (ip, occurred_at),
   KEY idx_audit_event_result_code (result_code, occurred_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 19. 文件元数据：file ID 到存储位置的唯一映射；storage_key 由服务端生成，永不进响应
+CREATE TABLE IF NOT EXISTS file_object (
+  id                BIGINT       NOT NULL,
+  storage_key       VARCHAR(255) NOT NULL,
+  storage_provider  VARCHAR(32)  NOT NULL,
+  original_name     VARCHAR(255) NULL,
+  content_type      VARCHAR(128) NOT NULL,
+  size_bytes        BIGINT       NOT NULL,
+  sha256            CHAR(64)     NOT NULL,
+  biz_type          VARCHAR(64)  NOT NULL,
+  uploaded_by       BIGINT       NULL,
+  status            TINYINT      NOT NULL DEFAULT 0,
+  create_time       BIGINT       NOT NULL,
+  update_time       BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_file_object_storage_key (storage_key),
+  KEY idx_file_object_status_time (status, create_time),
+  KEY idx_file_object_uploaded_by (uploaded_by, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 20. 文件内容（仅 database 后端使用）：与 file_object 同生命周期，无外键
+CREATE TABLE IF NOT EXISTS file_blob (
+  id          BIGINT       NOT NULL,
+  file_id     BIGINT       NOT NULL,
+  content     LONGBLOB     NOT NULL,
+  create_time BIGINT       NOT NULL,
+  update_time BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_file_blob_file (file_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

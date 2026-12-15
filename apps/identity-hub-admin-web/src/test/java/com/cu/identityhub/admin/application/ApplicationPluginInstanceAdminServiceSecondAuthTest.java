@@ -76,7 +76,8 @@ class ApplicationPluginInstanceAdminServiceSecondAuthTest {
         });
 
         service = new ApplicationPluginInstanceAdminService(
-                managementService, pluginRegistry, schemaCatalog, configCodec);
+                managementService, pluginRegistry, schemaCatalog, configCodec,
+                mock(com.cu.identityhub.host.file.FileStorageService.class));
     }
 
     @Test
@@ -101,6 +102,6 @@ class ApplicationPluginInstanceAdminServiceSecondAuthTest {
 
     private CreateApplicationPluginInstanceReq request(Boolean requireSecondAuth) {
         return new CreateApplicationPluginInstanceReq(
-                "corp-app", "oidc", "client_a", "Corp", true, requireSecondAuth, null, Map.of());
+                "corp-app", "oidc", "client_a", "Corp", true, requireSecondAuth, null, null, Map.of());
     }
 }

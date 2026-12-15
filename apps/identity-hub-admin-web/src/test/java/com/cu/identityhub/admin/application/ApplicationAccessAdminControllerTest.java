@@ -57,7 +57,7 @@ class ApplicationAccessAdminControllerTest {
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
         when(userDirectory.findByEmployeeNo("E0002")).thenReturn(Optional.of(
-                new UserView(10L, "E0002", "user1", "User One", null, null, true, false, false)));
+                new UserView(10L, "E0002", "user1", "User One", null, null, true, false, false, null)));
         when(permissionSystemService.list()).thenReturn(List.of(
                 new PermissionSystemView(5L, "hr", "人力资源", null, false, true, 1, 1)));
         when(roleService.list(5L)).thenReturn(List.of(

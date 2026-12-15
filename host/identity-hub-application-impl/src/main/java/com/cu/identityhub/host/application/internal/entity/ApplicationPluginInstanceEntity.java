@@ -46,6 +46,9 @@ public class ApplicationPluginInstanceEntity {
     /** 绑定的权限系统 ID；为空表示没有业务权限系统。 */
     private Long systemId;
 
+    /** 应用图标文件 ID（宿主字段）；为空表示未配置图标。 */
+    private Long iconFileId;
+
     /** 创建时间，毫秒。 */
     private long createTime;
 
@@ -114,6 +117,14 @@ public class ApplicationPluginInstanceEntity {
 
     public void setApplicationPluginAttributes(String applicationPluginAttributes) {
         this.applicationPluginAttributes = applicationPluginAttributes;
+    }
+
+    public Long getIconFileId() {
+        return iconFileId;
+    }
+
+    public void setIconFileId(Long iconFileId) {
+        this.iconFileId = iconFileId;
     }
 
     public Long getSystemId() {

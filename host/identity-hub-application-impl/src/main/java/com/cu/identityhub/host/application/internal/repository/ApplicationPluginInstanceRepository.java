@@ -45,6 +45,9 @@ public interface ApplicationPluginInstanceRepository {
     /** 更新或清除权限系统绑定。 */
     void updateSystemId(String applicationPluginInstanceId, Long systemId);
 
+    /** 更新或清除图标文件引用。 */
+    void updateIconFileId(String applicationPluginInstanceId, Long iconFileId);
+
     /** 硬删除实例。 */
     void deleteByInstanceId(String applicationPluginInstanceId);
 }

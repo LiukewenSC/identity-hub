@@ -15,13 +15,21 @@
 
       <el-table-column label="用户" min-width="150">
         <template #default="{ row }">
-          <div class="org-user-cell">
-            <span class="org-user-name">{{ row.displayName || row.username }}</span>
-            <span class="org-user-username">
-              {{ row.username }}
-              <template v-if="row.primaryDeptCode"> · {{ row.primaryDeptCode }}</template>
-              <template v-if="row.partTimeDeptCount"> · 兼职 {{ row.partTimeDeptCount }}</template>
-            </span>
+          <div class="org-user-main">
+            <img
+              v-if="row.avatarFileId"
+              :src="userAvatarUrl(row)"
+              alt="头像"
+              class="user-table-avatar"
+            />
+            <div class="org-user-cell">
+              <span class="org-user-name">{{ row.displayName || row.username }}</span>
+              <span class="org-user-username">
+                {{ row.username }}
+                <template v-if="row.primaryDeptCode"> · {{ row.primaryDeptCode }}</template>
+                <template v-if="row.partTimeDeptCount"> · 兼职 {{ row.partTimeDeptCount }}</template>
+              </span>
+            </div>
           </div>
         </template>
       </el-table-column>
@@ -104,6 +112,7 @@
 
 <script setup>
 import { ArrowDown } from '@element-plus/icons-vue'
+import { userAvatarUrl } from '../../api.js'
 import EmptyState from '../common/EmptyState.vue'
 import StatusTag from '../common/StatusTag.vue'
 
@@ -152,6 +161,18 @@ function handleCommand(command, row) {
 </script>
 
 <style scoped>
+.org-user-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.user-table-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+}
 .org-status-cell {
   display: flex;
   align-items: center;

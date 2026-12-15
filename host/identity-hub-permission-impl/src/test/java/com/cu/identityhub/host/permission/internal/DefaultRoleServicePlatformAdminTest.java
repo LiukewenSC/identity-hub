@@ -41,7 +41,7 @@ class DefaultRoleServicePlatformAdminTest {
             ADMIN_ROLE_ID, BUILTIN_SYSTEM_ID, "platform-admin", "系统管理员", null, true, 1, 1);
 
     private UserView user(long id, boolean enabled, boolean locked, boolean archived) {
-        return new UserView(id, "E" + id, "user" + id, "User " + id, null, null, enabled, locked, archived);
+        return new UserView(id, "E" + id, "user" + id, "User " + id, null, null, enabled, locked, archived, null);
     }
 
     @BeforeEach

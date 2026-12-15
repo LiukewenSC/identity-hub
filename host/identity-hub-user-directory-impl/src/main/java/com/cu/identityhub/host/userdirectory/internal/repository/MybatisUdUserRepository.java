@@ -71,6 +71,7 @@ public final class MybatisUdUserRepository implements UdUserRepository {
                 entity.getPhone(),
                 entity.isEnabled(),
                 entity.isLocked(),
-                entity.isArchived());
+                entity.isArchived(),
+                entity.getAvatarFileId());
     }
 }

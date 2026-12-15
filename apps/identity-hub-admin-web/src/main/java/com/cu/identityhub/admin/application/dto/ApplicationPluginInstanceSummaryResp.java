@@ -16,5 +16,6 @@ public record ApplicationPluginInstanceSummaryResp(
         boolean pluginAvailable,
         boolean enabled,
         boolean requireSecondAuth,
-        @JsonLongString Long systemId) {
+        @JsonLongString Long systemId,
+        @JsonLongString Long iconFileId) {
 }

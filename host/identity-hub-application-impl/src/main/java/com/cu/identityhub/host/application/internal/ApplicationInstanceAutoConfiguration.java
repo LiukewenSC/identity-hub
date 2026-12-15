@@ -75,14 +75,18 @@ public class ApplicationInstanceAutoConfiguration {
      *
      * @param repository              应用实例仓储
      * @param permissionSystemService 权限系统服务
+     * @param accessGrantRepository   准入行仓储
+     * @param fileStorageService      文件存储服务（图标文件校验与旧图标回收）
      * @return 管理服务
      */
     @Bean
     @ConditionalOnMissingBean(ApplicationInstanceManagementService.class)
     public ApplicationInstanceManagementService applicationInstanceManagementService(
             ApplicationPluginInstanceRepository repository, PermissionSystemService permissionSystemService,
-            ApplicationAccessGrantRepository accessGrantRepository) {
-        return new DefaultApplicationInstanceManagementService(repository, permissionSystemService, accessGrantRepository);
+            ApplicationAccessGrantRepository accessGrantRepository,
+            com.cu.identityhub.host.file.FileStorageService fileStorageService) {
+        return new DefaultApplicationInstanceManagementService(repository, permissionSystemService,
+                accessGrantRepository, fileStorageService);
     }
 
     /**

@@ -1,5 +1,9 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
+import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.host.userdirectory.BindAvatarCommand;
+import com.cu.identityhub.host.userdirectory.UserAvatarBizType;
 import com.cu.identityhub.host.userdirectory.CreateUserCommand;
 import com.cu.identityhub.host.userdirectory.DepartmentDetail;
 import com.cu.identityhub.host.userdirectory.DepartmentErrors;
@@ -19,6 +23,8 @@ import com.cu.identityhub.host.userdirectory.internal.repository.UserManagementR
 import com.cu.identityhub.host.userdirectory.internal.repository.UserProfileUpdate;
 import com.cu.identityhub.host.userdirectory.internal.repository.UserStatus;
 import com.cu.identityhub.host.userdirectory.internal.repository.UserUniqueField;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -39,6 +45,9 @@ import java.util.Set;
  */
 public final class DefaultUserManagement implements UserManagement {
 
+    /** 服务日志：只记录文件 ID 与失败类型，不记录文件内容或存储信息。 */
+    private static final Logger log = LoggerFactory.getLogger(DefaultUserManagement.class);
+
     private static final int DEFAULT_PAGE_SIZE = 20;
 
     private static final int MAX_PAGE_SIZE = 200;
@@ -55,14 +64,19 @@ public final class DefaultUserManagement implements UserManagement {
     /** 账号、凭据和部门关系的事务模板。 */
     private final TransactionTemplate transactionTemplate;
 
+    /** 文件存储服务，仅用于头像文件存在性/类型/归属校验与旧头像回收。 */
+    private final FileStorageService fileStorageService;
+
     public DefaultUserManagement(UserManagementRepository userRepository,
                                  OrganizationRepository organizationRepository,
                                  PasswordCredentialManager credentialManager,
-                                 PlatformTransactionManager transactionManager) {
+                                 PlatformTransactionManager transactionManager,
+                                 FileStorageService fileStorageService) {
         this.userRepository = userRepository;
         this.organizationRepository = organizationRepository;
         this.credentialManager = credentialManager;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.fileStorageService = fileStorageService;
     }
 
     @Override
@@ -190,6 +204,52 @@ public final class DefaultUserManagement implements UserManagement {
             throw mapConstraint(e);
         }
         return getUser(id);
+    }
+
+    /**
+     * 绑定头像：先向文件服务校验就绪、类型与归属（校验失败绝不写库），
+     * 再在事务内更新引用；提交后删除旧头像文件，删除失败只告警不回滚，
+     * 因为旧文件已不可达，残留由文件清扫兜底，回滚反而会把用户卡在无效绑定上。
+     */
+    @Override
+    public UserDetail bindAvatar(BindAvatarCommand command) {
+        if (command == null) {
+            throw fieldError("request", "REQUIRED");
+        }
+        // 一次加载同时完成存在性校验与旧头像引用读取，避免先查存在再查详情的重复往返。
+        UserDetail before = getUser(command.userId());
+        StoredFileView file = fileStorageService.getMetadata(command.fileId())
+                .orElseThrow(() -> avatarInvalid());
+        if (!UserAvatarBizType.USER_AVATAR.equals(file.bizType())) {
+            throw avatarInvalid();
+        }
+        if (!command.administrator()) {
+            if (command.actorUserId() != command.userId()) {
+                throw avatarInvalid();
+            }
+            if (file.uploadedBy() == null || file.uploadedBy() != command.actorUserId()) {
+                throw avatarInvalid();
+            }
+        }
+        Long oldAvatarFileId = before.avatarFileId();
+        long now = Instant.now().toEpochMilli();
+        transactionTemplate.executeWithoutResult(status ->
+                userRepository.updateAvatarFileId(command.userId(), command.fileId(), now));
+        if (oldAvatarFileId != null && oldAvatarFileId != command.fileId()) {
+            try {
+                fileStorageService.delete(oldAvatarFileId);
+            } catch (RuntimeException e) {
+                log.warn("old avatar delete failed userId={} fileId={} errorType={}",
+                        command.userId(), oldAvatarFileId, e.getClass().getSimpleName());
+            }
+        }
+        return getUser(command.userId());
+    }
+
+    /** 头像文件无效（不存在/类型不符/归属不符），统一一个稳定错误避免存在性探测。 */
+    private UserDirectoryException avatarInvalid() {
+        return new UserDirectoryException(UserErrors.AVATAR_FILE_INVALID,
+                "avatarFileId", "avatar file is invalid");
     }
 
     @Override

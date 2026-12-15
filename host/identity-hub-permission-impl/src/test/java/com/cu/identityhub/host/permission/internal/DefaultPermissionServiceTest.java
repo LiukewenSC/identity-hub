@@ -70,7 +70,7 @@ class DefaultPermissionServiceTest {
                 codec);
         UserDirectory userDirectory = mock(UserDirectory.class);
         OrganizationDirectory organizationDirectory = mock(OrganizationDirectory.class);
-        UserView user = new UserView(10L, "E0001", "user1", "User One", null, null, true, false, false);
+        UserView user = new UserView(10L, "E0001", "user1", "User One", null, null, true, false, false, null);
         DepartmentIdentity dept = new DepartmentIdentity(100L, "D001", "研发部", 0L, false);
         when(userDirectory.findById(10L)).thenReturn(Optional.of(user));
         when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(user));

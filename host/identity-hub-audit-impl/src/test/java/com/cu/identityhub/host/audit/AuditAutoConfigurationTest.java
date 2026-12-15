@@ -74,8 +74,12 @@ class AuditAutoConfigurationTest {
                             AuditAutoConfiguration.class))
                     .run(context -> {
                         assertThat(context).hasFailed();
-                        assertThat(context.getStartupFailure())
-                                .hasRootCauseMessage("No audit repository implementation configured for provider: ELASTICSEARCH");
+                        Throwable rootCause = context.getStartupFailure();
+                        while (rootCause.getCause() != null) {
+                            rootCause = rootCause.getCause();
+                        }
+                        assertThat(rootCause.getMessage())
+                                .contains("No audit repository implementation configured for provider: ELASTICSEARCH");
                     });
         }
     }

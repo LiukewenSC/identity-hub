@@ -80,7 +80,8 @@ class UserAdminTransactionTest {
         LoginSessionStore store = mock(LoginSessionStore.class);
         UserAdminService service = new UserAdminService(management, store,
                 mock(com.cu.identityhub.host.permission.RoleService.class),
-                mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class));
+                mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class),
+                mock(com.cu.identityhub.host.file.FileStorageService.class));
         when(management.setEnabled(1L, false)).thenThrow(new IllegalStateException("update failed"));
 
         assertThatThrownBy(() -> service.setEnabled(1L, false))

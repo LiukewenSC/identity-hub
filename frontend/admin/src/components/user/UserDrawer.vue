@@ -89,6 +89,28 @@
         </el-row>
       </section>
 
+      <section v-if="mode === 'edit' && user" class="admin-section">
+        <h3>头像</h3>
+        <div class="user-drawer-avatar">
+          <img
+            v-if="avatarFileId"
+            :src="userAvatarUrl({ ...user, avatarFileId })"
+            alt="头像"
+            class="user-drawer-avatar-img"
+          />
+          <el-avatar v-else :size="56">{{ avatarInitial }}</el-avatar>
+          <el-upload
+            :http-request="handleAvatarUpload"
+            :before-upload="beforeAvatarUpload"
+            accept="image/png,image/jpeg,image/webp"
+            :show-file-list="false"
+          >
+            <el-button :loading="avatarUploading">更换头像</el-button>
+          </el-upload>
+        </div>
+        <p class="admin-hint">支持 PNG / JPEG / WebP，大小不超过 5 MiB；更换后立即生效。</p>
+      </section>
+
       <section class="admin-section">
         <h3>部门归属</h3>
 
@@ -158,6 +180,8 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
+import { errorMessage, uploadUserAvatar, userAvatarUrl } from '../../api.js'
 import { cloneDepartmentTree } from '../../utils/departmentTree.js'
 
 const props = defineProps({
@@ -170,7 +194,14 @@ const props = defineProps({
   error: { type: String, default: '' }
 })
 
-const emit = defineEmits(['update:modelValue', 'submit', 'cancel'])
+const emit = defineEmits(['update:modelValue', 'submit', 'cancel', 'avatar-changed'])
+
+const avatarFileId = ref(null)
+const avatarUploading = ref(false)
+const avatarInitial = computed(() => {
+  const text = form.nickName || form.name || form.username || '?'
+  return text.slice(0, 1).toUpperCase()
+})
 
 const formRef = ref(null)
 const form = reactive({
@@ -232,8 +263,10 @@ watch(
       form.partTimeDeptIds = departments
         .filter((dept) => !dept.primary)
         .map((dept) => String(dept.deptId))
+      avatarFileId.value = props.user.avatarFileId || null
       return
     }
+    avatarFileId.value = null
     form.employeeNo = ''
     form.username = ''
     form.name = ''
@@ -254,6 +287,35 @@ watch(
     form.partTimeDeptIds = form.partTimeDeptIds.filter((id) => String(id) !== String(value))
   }
 )
+
+function beforeAvatarUpload(file) {
+  const allowed = ['image/png', 'image/jpeg', 'image/webp']
+  if (!allowed.includes(file.type)) {
+    ElMessage.error('仅支持 PNG、JPEG、WebP 图片。')
+    return false
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.error('头像大小不能超过 5 MiB。')
+    return false
+  }
+  return true
+}
+
+async function handleAvatarUpload(options) {
+  avatarUploading.value = true
+  try {
+    const response = await uploadUserAvatar(props.user.id, options.file)
+    avatarFileId.value = response.data?.data?.avatarFileId || null
+    ElMessage.success('头像已更换。')
+    emit('avatar-changed')
+    options.onSuccess()
+  } catch (requestError) {
+    ElMessage.error(errorMessage(requestError))
+    options.onError(requestError)
+  } finally {
+    avatarUploading.value = false
+  }
+}
 
 function formatEpochSeconds(value) {
   if (value == null) {
@@ -288,6 +350,17 @@ async function submit() {
 </script>
 
 <style scoped>
+.user-drawer-avatar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.user-drawer-avatar-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+}
 .user-drawer-error {
   margin-bottom: 16px;
 }

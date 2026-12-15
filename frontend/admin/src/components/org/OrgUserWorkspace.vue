@@ -188,6 +188,7 @@
       @update:model-value="userDrawerVisible = $event"
       @submit="handleUserSubmit"
       @cancel="resetUserDrawer"
+      @avatar-changed="loadUsers"
     />
 
     <ResetPasswordDialog

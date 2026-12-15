@@ -18,7 +18,7 @@ class UserDirectoryTest {
     void viewExposesIdentityAndAccountStatus() {
         UserView view = new UserView(
                 1L, "E0001", "admin", "Admin", "admin@example.com", "13800000001",
-                true, false, false);
+                true, false, false, null);
 
         assertThat(view.getId()).isEqualTo(1L);
         assertThat(view.getEmployeeNo()).isEqualTo("E0001");

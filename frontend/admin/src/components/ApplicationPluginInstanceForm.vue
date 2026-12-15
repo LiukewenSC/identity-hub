@@ -54,6 +54,33 @@
         <input id="application-name" v-model="form.name" type="text" placeholder="例如 企业 OIDC 应用" />
       </div>
 
+      <div class="admin-field">
+        <label>图标</label>
+        <template v-if="mode === 'edit'">
+          <div class="app-icon-row">
+            <img
+              v-if="iconFileId"
+              :src="applicationIconUrl({ applicationPluginInstanceId: form.applicationPluginInstanceId, iconFileId })"
+              alt="应用图标"
+              class="app-icon-img"
+            />
+            <el-upload
+              :http-request="handleIconUpload"
+              :before-upload="beforeIconUpload"
+              accept="image/png,image/jpeg,image/webp"
+              :show-file-list="false"
+            >
+              <el-button :loading="iconUploading">上传图标</el-button>
+            </el-upload>
+            <el-button v-if="iconFileId" text type="danger" :loading="iconUploading" @click="clearIcon">
+              清除图标
+            </el-button>
+          </div>
+          <p class="admin-hint">在用户门户应用列表中展示；支持 PNG / JPEG / WebP，不超过 5 MiB。</p>
+        </template>
+        <p v-else class="admin-hint">创建并保存后可上传图标。</p>
+      </div>
+
       <label v-if="mode === 'create'" class="admin-checkbox">
         <input v-model="form.enabled" type="checkbox" />
         <span>创建后启用</span>
@@ -106,8 +133,15 @@
 </template>
 
 <script setup>
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import DynamicField from './DynamicField.vue'
+import {
+  applicationIconUrl,
+  clearApplicationIcon,
+  errorMessage,
+  uploadApplicationIcon
+} from '../api.js'
 
 const props = defineProps({
   plugins: { type: Array, default: () => [] },
@@ -117,7 +151,10 @@ const props = defineProps({
   error: { type: String, default: '' }
 })
 
-const emit = defineEmits(['submit', 'cancel'])
+const emit = defineEmits(['submit', 'cancel', 'icon-changed'])
+
+const iconFileId = ref(null)
+const iconUploading = ref(false)
 
 const form = reactive({
   applicationPluginInstanceId: '',
@@ -172,9 +209,11 @@ function initialize() {
     form.name = props.instance.name
     form.enabled = props.instance.enabled
     form.requireSecondAuth = !!props.instance.requireSecondAuth
+    iconFileId.value = props.instance.iconFileId || null
     resetConfig(props.instance.configValues || {}, props.instance.applicationPluginId)
     return
   }
+  iconFileId.value = null
 
   const firstPlugin = props.plugins.find((plugin) => plugin.schemaStatus === 'OK') || props.plugins[0] || null
   form.applicationPluginInstanceId = ''
@@ -224,6 +263,49 @@ function cloneValue(value) {
   return Array.isArray(value) ? [...value] : value
 }
 
+function beforeIconUpload(file) {
+  const allowed = ['image/png', 'image/jpeg', 'image/webp']
+  if (!allowed.includes(file.type)) {
+    ElMessage.error('仅支持 PNG、JPEG、WebP 图片。')
+    return false
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.error('图标大小不能超过 5 MiB。')
+    return false
+  }
+  return true
+}
+
+async function handleIconUpload(options) {
+  iconUploading.value = true
+  try {
+    const response = await uploadApplicationIcon(form.applicationPluginInstanceId, options.file)
+    iconFileId.value = response.data?.data?.iconFileId || null
+    ElMessage.success('图标已更新。')
+    emit('icon-changed')
+    options.onSuccess()
+  } catch (requestError) {
+    ElMessage.error(errorMessage(requestError))
+    options.onError(requestError)
+  } finally {
+    iconUploading.value = false
+  }
+}
+
+async function clearIcon() {
+  iconUploading.value = true
+  try {
+    await clearApplicationIcon(form.applicationPluginInstanceId)
+    iconFileId.value = null
+    ElMessage.success('图标已清除。')
+    emit('icon-changed')
+  } catch (requestError) {
+    ElMessage.error(errorMessage(requestError))
+  } finally {
+    iconUploading.value = false
+  }
+}
+
 // 创建时切换插件会重置插件配置区；编辑模式插件下拉框只读。
 function onPluginChange(event) {
   form.applicationPluginId = event.target.value
@@ -266,3 +348,17 @@ function submit() {
   emit('submit', payload)
 }
 </script>
+
+<style scoped>
+.app-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.app-icon-img {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+</style>

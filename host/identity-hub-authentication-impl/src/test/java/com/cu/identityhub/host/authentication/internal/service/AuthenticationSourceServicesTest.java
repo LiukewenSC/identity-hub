@@ -64,7 +64,7 @@ class AuthenticationSourceServicesTest {
     void lookupAdapterMapsUserViewWithoutPasswordMaterial() {
         UserDirectory userDirectory = mock(UserDirectory.class);
         UserView user = new UserView(10L, "E0001", "user1", "User One",
-                "u@example.com", "13800000000", true, false, false);
+                "u@example.com", "13800000000", true, false, false, null);
         when(userDirectory.findByEmail("u@example.com")).thenReturn(Optional.of(user));
         when(userDirectory.findById(10L)).thenReturn(Optional.of(user));
         when(userDirectory.findById(999L)).thenReturn(Optional.empty());

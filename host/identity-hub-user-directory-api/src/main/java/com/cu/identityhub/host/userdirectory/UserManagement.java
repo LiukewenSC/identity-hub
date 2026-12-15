@@ -23,6 +23,12 @@ public interface UserManagement {
     /** 修改用户资料和部门关系；工号不可修改。 */
     UserDetail updateUser(long id, UpdateUserCommand command);
 
+    /**
+     * 绑定头像：校验文件存在且就绪、业务类型为头像类、上传者归属匹配后写入引用，
+     * 更换成功后删除旧头像文件。
+     */
+    UserDetail bindAvatar(BindAvatarCommand command);
+
     /** 切换用户启用状态。 */
     UserDetail setEnabled(long id, boolean enabled);
 

@@ -86,7 +86,7 @@ class LocalUserResolverTest {
     }
 
     private UserView account(long id, String employeeNo, String username) {
-        return new UserView(id, employeeNo, username, username, null, null, true, false, false);
+        return new UserView(id, employeeNo, username, username, null, null, true, false, false, null);
     }
 
     private AuthenticationPluginInstanceBo instance(String id, String userFieldMapping) {

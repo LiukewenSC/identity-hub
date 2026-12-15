@@ -1,7 +1,8 @@
 <template>
   <article class="admin-card instance-card" @click="$emit('enter')">
     <div class="instance-card-head">
-      <span class="instance-card-mark">{{ markText }}</span>
+      <img v-if="iconUrl" :src="iconUrl" :alt="title" class="instance-card-icon" />
+      <span v-else class="instance-card-mark">{{ markText }}</span>
       <div class="admin-primary-cell" style="min-width: 0; flex: 1">
         <span class="admin-primary-text instance-card-title">{{ title }}</span>
         <span class="admin-secondary-text instance-card-title">{{ subtitle }}</span>
@@ -53,6 +54,7 @@ const props = defineProps({
   mark: { type: String, default: '' },
   pluginLabel: { type: String, default: '' },
   enabled: { type: Boolean, default: false },
+  iconUrl: { type: String, default: '' },
   warning: { type: String, default: '' },
   facts: { type: Array, default: () => [] }
 })
@@ -66,3 +68,13 @@ function handleCommand(command) {
   if (command === 'delete') emit('delete')
 }
 </script>
+
+<style scoped>
+.instance-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: contain;
+  flex: none;
+}
+</style>

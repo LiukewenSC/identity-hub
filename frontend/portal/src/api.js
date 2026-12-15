@@ -75,6 +75,27 @@ export function listApplications() {
   return http.get('/applications')
 }
 
+/** 上传并更换当前登录人头像（multipart，字段名 file）。 */
+export function uploadMyAvatar(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post('/users/me/avatar', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+}
+
+/** 当前登录人头像取流地址（经业务端点鉴权，按文件 ID 换版以便缓存失效）。 */
+export function myAvatarUrl(avatarFileId) {
+  return avatarFileId ? `/api/portal/v1/users/me/avatar?v=${avatarFileId}` : ''
+}
+
+/** 应用图标取流地址（仅当应用已配置图标时使用）。 */
+export function applicationIconUrl(app) {
+  return app?.iconFileId
+    ? `/api/portal/v1/applications/${app.applicationPluginInstanceId}/icon?v=${app.iconFileId}`
+    : ''
+}
+
 export function errorMessage(error) {
   return error?.response?.data?.message || error?.message || '请求失败'
 }

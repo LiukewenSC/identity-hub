@@ -29,5 +29,6 @@ public record UserDetail(
         Long passwordExpiredTime,
         Long accountLockedDeadline,
         long createdAt,
-        long updatedAt) {
+        long updatedAt,
+        @JsonLongString Long avatarFileId) {
 }

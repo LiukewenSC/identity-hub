@@ -7,9 +7,16 @@ import com.cu.identityhub.admin.application.dto.CreateApplicationPluginInstanceR
 import com.cu.identityhub.admin.application.dto.EnableApplicationPluginInstanceReq;
 import com.cu.identityhub.admin.application.dto.SetApplicationPermissionSystemReq;
 import com.cu.identityhub.admin.application.dto.UpdateApplicationPluginInstanceReq;
+import com.cu.identityhub.admin.security.AdminSessionFilter;
+import com.cu.identityhub.admin.file.ImageFileResponses;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.audit.Audited;
+import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.kernel.internalclient.InternalAppSession;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -18,7 +25,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 /**
  * 应用实例管理接口：应用插件目录、列表、创建、详情、修改、启用/禁用和删除。
@@ -96,6 +106,42 @@ public class ApplicationPluginInstanceAdminController {
             @PathVariable String instanceId,
             @RequestBody SetApplicationPermissionSystemReq request) {
         return ApiResult.ok(adminService.setSystem(instanceId, request.systemId()));
+    }
+
+    /**
+     * 上传并绑定应用图标。文件只经后端服务流转，响应返回更新后的实例详情（含图标引用）。
+     */
+    @PostMapping(value = "/application-plugin-instances/{instanceId}/icon",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Audited(action = "admin.application_instance.icon_updated", targetType = "APPLICATION_INSTANCE",
+            targetIdParam = "instanceId")
+    public ApiResult<ApplicationPluginInstanceDetailResp> uploadIcon(
+            @PathVariable String instanceId,
+            @RequestParam("file") MultipartFile file,
+            HttpServletRequest request) {
+        InternalAppSession session = (InternalAppSession) request.getAttribute(
+                AdminSessionFilter.SESSION_ATTRIBUTE);
+        Long actorUserId = session == null ? null : session.getUserId();
+        return ApiResult.ok(adminService.uploadIcon(instanceId, file, actorUserId));
+    }
+
+    /** 清除应用图标引用（旧图标文件由域服务在提交后回收）。 */
+    @DeleteMapping("/application-plugin-instances/{instanceId}/icon")
+    @Audited(action = "admin.application_instance.icon_cleared", targetType = "APPLICATION_INSTANCE",
+            targetIdParam = "instanceId")
+    public ApiResult<ApplicationPluginInstanceDetailResp> clearIcon(@PathVariable String instanceId) {
+        return ApiResult.ok(adminService.clearIcon(instanceId));
+    }
+
+    /** 取回应用图标图片（位图内联，支持 ETag 条件请求）；无图标时返回 404。 */
+    @GetMapping("/application-plugin-instances/{instanceId}/icon")
+    public ResponseEntity<StreamingResponseBody> icon(@PathVariable String instanceId,
+                                                      HttpServletRequest request) {
+        StoredFileView metadata = adminService.iconMetadata(instanceId);
+        return ImageFileResponses.imageResponse(metadata, outputStream -> {
+            adminService.streamIcon(instanceId, (file, input) -> input.transferTo(outputStream));
+            outputStream.flush();
+        }, request);
     }
 
     /** 永久删除应用实例。 */

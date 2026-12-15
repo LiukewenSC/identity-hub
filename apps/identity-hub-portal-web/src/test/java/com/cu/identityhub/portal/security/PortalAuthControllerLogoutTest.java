@@ -11,6 +11,7 @@ import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.kernel.internalclient.InternalAppEnd;
 import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
 import com.cu.identityhub.portal.security.dto.PortalLogoutResp;
+import com.cu.identityhub.portal.user.PortalAvatarService;
 import jakarta.servlet.http.Cookie;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ class PortalAuthControllerLogoutTest {
                 + "?id_token_hint=hint-value&client_id=identity-hub-portal&post_logout_redirect_uri=%2F&state=abc";
         when(loginClient.logoutRedirectUrl(InternalAppEnd.PORTAL, "IAS_portal-session"))
                 .thenReturn(Optional.of(expectedUrl));
-        PortalAuthController controller = new PortalAuthController(loginClient);
+        PortalAuthController controller = new PortalAuthController(loginClient, mock(PortalAvatarService.class));
 
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/portal/v1/auth/logout");
         request.setCookies(new Cookie("ih_portal_session", "IAS_portal-session"));
@@ -56,7 +57,7 @@ class PortalAuthControllerLogoutTest {
         InternalAppLoginClient loginClient = mock(InternalAppLoginClient.class);
         when(loginClient.logoutRedirectUrl(InternalAppEnd.PORTAL, "IAS_portal-session"))
                 .thenReturn(Optional.empty());
-        PortalAuthController controller = new PortalAuthController(loginClient);
+        PortalAuthController controller = new PortalAuthController(loginClient, mock(PortalAvatarService.class));
 
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/portal/v1/auth/logout");
         request.setCookies(new Cookie("ih_portal_session", "IAS_portal-session"));

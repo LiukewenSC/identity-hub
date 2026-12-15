@@ -87,7 +87,9 @@ class DatabaseSchemaConventionTest {
                 "authz_function_grant",
                 "authz_menu",
                 "application_access_grant",
-                "audit_event");
+                "audit_event",
+                "file_object",
+                "file_blob");
     }
 
     @Test

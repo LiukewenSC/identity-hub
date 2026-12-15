@@ -6,6 +6,11 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       maximum-pool-size: 10
+  servlet:
+    multipart:
+      # 业务策略上限为 5 MiB，容器层留出余量；真正的上限由文件服务按 bizType 裁决。
+      max-file-size: 10MB
+      max-request-size: 10MB
 
 mybatis-plus:
   configuration:
@@ -42,6 +47,9 @@ identity-hub:
       max-entries: 10000
   mq:
     provider: inmemory
+  file:
+    # 默认 database 便于本地开箱（仅适合小文件）；生产使用 s3，见 application-prod.yml。
+    provider: ${IDENTITY_HUB_FILE_PROVIDER:database}
   audit:
     repository: mysql
     dispatch:

@@ -17,5 +17,6 @@ public record CreateApplicationPluginInstanceReq(
         Boolean enabled,
         Boolean requireSecondAuth,
         @JsonLongString Long systemId,
+        @JsonLongString Long iconFileId,
         Map<String, Object> configValues) {
 }

@@ -68,7 +68,7 @@ class DefaultApplicationAccessGrantServiceTest {
     @Test
     void addUserBuildsEmployeeSubject() {
         when(userDirectory.findById(10L)).thenReturn(Optional.of(
-                new UserView(10L, "E0002", "user1", "User One", null, null, true, false, false)));
+                new UserView(10L, "E0002", "user1", "User One", null, null, true, false, false, null)));
 
         service.add("corp-app", new AddApplicationAccessGrantCommand(
                 ApplicationAccessSubjectType.USER, 10L, null, null));
@@ -141,7 +141,7 @@ class DefaultApplicationAccessGrantServiceTest {
     @Test
     void addDuplicateIsRejected() {
         when(userDirectory.findById(10L)).thenReturn(Optional.of(
-                new UserView(10L, "E0002", "user1", "User One", null, null, true, false, false)));
+                new UserView(10L, "E0002", "user1", "User One", null, null, true, false, false, null)));
         when(accessRepository.existsByInstanceIdAndSubject("corp-app", "USER:E0002")).thenReturn(true);
 
         assertThatThrownBy(() -> service.add("corp-app", new AddApplicationAccessGrantCommand(

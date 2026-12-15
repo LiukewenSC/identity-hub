@@ -64,6 +64,6 @@ class PortalPasswordServiceTest {
     private UserDetail detail(boolean passwordConfigured) {
         return new UserDetail(7L, "E0007", "portal-user", "Portal User", null, "Portal User",
                 "portal@example.com", null, null, true, false, false, List.of(),
-                passwordConfigured, true, null, null, 1L, 1L);
+                passwordConfigured, true, null, null, 1L, 1L, null);
     }
 }

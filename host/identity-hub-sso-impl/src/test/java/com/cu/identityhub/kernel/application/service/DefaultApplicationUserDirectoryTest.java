@@ -27,7 +27,7 @@ class DefaultApplicationUserDirectoryTest {
                 "admin@example.com", "13800000001", 1, true, false, false,
                 List.of(new DepartmentAssignment(10L, "D001", "研发部", true),
                         new DepartmentAssignment(11L, "D002", "运维部", false)),
-                true, true, null, null, 1, 1));
+                true, true, null, null, 1, 1, null));
         DefaultApplicationUserDirectory directory = new DefaultApplicationUserDirectory(userManagement);
 
         ApplicationUserView user = directory.findByUserId(1L).orElseThrow();

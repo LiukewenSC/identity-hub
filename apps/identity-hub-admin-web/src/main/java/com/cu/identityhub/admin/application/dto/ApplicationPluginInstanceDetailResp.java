@@ -19,6 +19,7 @@ public record ApplicationPluginInstanceDetailResp(
         boolean enabled,
         boolean requireSecondAuth,
         @JsonLongString Long systemId,
+        @JsonLongString Long iconFileId,
         Map<String, Object> configValues,
         Map<String, Boolean> secretStates) {
 }

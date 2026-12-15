@@ -7,7 +7,14 @@ import com.cu.identityhub.host.application.CreateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.UpdateApplicationInstanceCommand;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
 import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
+import com.cu.identityhub.core.exception.ErrorCategory;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
+import com.cu.identityhub.host.application.domain.ApplicationIconBizType;
+import com.cu.identityhub.host.file.FileErrors;
+import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.host.file.StoreFileCommand;
+import com.cu.identityhub.host.file.FileStreamConsumer;
+import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
 import com.cu.identityhub.plugin.application.core.ApplicationPluginRegistry;
 import com.cu.identityhub.admin.application.dto.ApplicationPluginCatalogItemResp;
@@ -27,6 +34,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.io.InputStream;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -61,14 +72,19 @@ public class ApplicationPluginInstanceAdminService {
     /** 插件配置编解码器。 */
     private final PluginConfigAttributesCodec configCodec;
 
+    /** 文件存储服务：应用图标的落盘与取流。 */
+    private final FileStorageService fileStorageService;
+
     public ApplicationPluginInstanceAdminService(ApplicationInstanceManagementService managementService,
                                                  ApplicationPluginRegistry pluginRegistry,
                                                  ApplicationPluginConfigSchemaCatalog schemaCatalog,
-                                                 PluginConfigAttributesCodec configCodec) {
+                                                 PluginConfigAttributesCodec configCodec,
+                                                 FileStorageService fileStorageService) {
         this.managementService = managementService;
         this.pluginRegistry = pluginRegistry;
         this.schemaCatalog = schemaCatalog;
         this.configCodec = configCodec;
+        this.fileStorageService = fileStorageService;
     }
 
     /** 返回当前进程已加载的应用插件目录及其 schema 状态。 */
@@ -136,7 +152,7 @@ public class ApplicationPluginInstanceAdminService {
         boolean requireSecondAuth = Boolean.TRUE.equals(request.requireSecondAuth());
         ApplicationPluginInstanceBo created = managementService.create(new CreateApplicationInstanceCommand(
                 instanceId, pluginId, instanceKey, name, enabled, requireSecondAuth,
-                configCodec.serialize(attributes), request.systemId()));
+                configCodec.serialize(attributes), request.systemId(), request.iconFileId()));
         return toDetail(created);
     }
 
@@ -220,6 +236,66 @@ public class ApplicationPluginInstanceAdminService {
     }
 
     /**
+     * 上传并绑定应用图标：先经文件服务落盘，再委托域服务设置图标引用
+     * （系统应用守卫与文件就绪/类型校验在域服务内完成）。
+     *
+     * @throws BusinessException 实例不存在、为系统应用、文件类型/大小不符策略或存储失败时抛出
+     */
+    @Transactional
+    public ApplicationPluginInstanceDetailResp uploadIcon(String instanceId, MultipartFile file, Long actorUserId) {
+        load(instanceId);
+        StoredFileView stored;
+        try (InputStream content = file.getInputStream()) {
+            stored = fileStorageService.store(new StoreFileCommand(
+                    content, file.getOriginalFilename(), ApplicationIconBizType.APPLICATION_ICON, actorUserId, file.getSize()));
+        } catch (IOException e) {
+            throw new BusinessException(FileErrors.STORAGE_FAILURE, ErrorCategory.UNAVAILABLE,
+                    "upload stream unreadable");
+        }
+        return toDetail(managementService.setIconFileId(instanceId, stored.id()));
+    }
+
+    /**
+     * 清除应用图标引用（旧图标文件由域服务在提交后回收）。
+     *
+     * @throws BusinessException 实例不存在或为系统应用时抛出
+     */
+    @Transactional
+    public ApplicationPluginInstanceDetailResp clearIcon(String instanceId) {
+        return toDetail(managementService.setIconFileId(instanceId, null));
+    }
+
+    /**
+     * 查询应用图标元数据（取流前用于响应头与条件请求）；无图标按文件不存在处理。
+     *
+     * @throws BusinessException 实例不存在或无图标时抛出
+     */
+    public StoredFileView iconMetadata(String instanceId) {
+        return fileStorageService.getMetadata(requireIconFileId(instanceId))
+                .orElseThrow(() -> new BusinessException(FileErrors.FILE_NOT_FOUND, ErrorCategory.NOT_FOUND,
+                        "file: NOT_FOUND"));
+    }
+
+    /** 取实例图标文件 ID；未配置图标时按文件不存在报错。 */
+    private long requireIconFileId(String instanceId) {
+        Long iconFileId = load(instanceId).getIconFileId();
+        if (iconFileId == null) {
+            throw new BusinessException(FileErrors.FILE_NOT_FOUND, ErrorCategory.NOT_FOUND, "file: NOT_FOUND");
+        }
+        return iconFileId;
+    }
+
+    /**
+     * 回调式读取应用图标内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     *
+     * @throws BusinessException 实例不存在、无图标或存储读取失败时抛出
+     * @throws IOException 消费者读写失败时抛出
+     */
+    public void streamIcon(String instanceId, FileStreamConsumer consumer) throws IOException {
+        fileStorageService.read(requireIconFileId(instanceId), consumer);
+    }
+
+    /**
      * 永久删除实例；种子脚本由 seed_state 保护，不会在重启时复活。
      *
      * @throws BusinessException 实例不存在或为受保护的系统应用时抛出
@@ -248,7 +324,8 @@ public class ApplicationPluginInstanceAdminService {
                 plugin != null,
                 instance.isEnabled(),
                 instance.isRequireSecondAuth(),
-                instance.getSystemId());
+                instance.getSystemId(),
+                instance.getIconFileId());
     }
 
     private ApplicationPluginInstanceDetailResp toDetail(ApplicationPluginInstanceBo instance) {
@@ -282,6 +359,7 @@ public class ApplicationPluginInstanceAdminService {
                 instance.isEnabled(),
                 instance.isRequireSecondAuth(),
                 instance.getSystemId(),
+                instance.getIconFileId(),
                 configValues,
                 secretStates);
     }

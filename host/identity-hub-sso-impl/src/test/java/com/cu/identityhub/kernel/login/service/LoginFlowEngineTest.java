@@ -36,7 +36,7 @@ class LoginFlowEngineTest {
         when(request.getRemoteAddr()).thenReturn("127.0.0.1");
         when(userDirectory.findById(1L)).thenReturn(Optional.of(
                 new UserView(1L, "E0001", "admin", "Administrator",
-                        "admin@example.com", "13800000001", true, false, false)));
+                        "admin@example.com", "13800000001", true, false, false, null)));
 
         LoginState state = new LoginState();
         state.setLoginStateId("LS_test");
@@ -93,7 +93,7 @@ class LoginFlowEngineTest {
         when(request.getRemoteAddr()).thenReturn("127.0.0.1");
         when(userDirectory.findById(1L)).thenReturn(Optional.of(
                 new UserView(1L, "E0001", "admin", "Administrator",
-                        "admin@example.com", "13800000001", true, false, false)));
+                        "admin@example.com", "13800000001", true, false, false, null)));
         LoginSession bound = new LoginSession();
         bound.setSessionId("SS_old");
         bound.setUserId(1L);
@@ -129,7 +129,7 @@ class LoginFlowEngineTest {
         when(request.getRemoteAddr()).thenReturn("127.0.0.1");
         when(userDirectory.findById(1L)).thenReturn(Optional.of(
                 new UserView(1L, "E0001", "admin", "Administrator",
-                        "admin@example.com", "13800000001", true, false, false)));
+                        "admin@example.com", "13800000001", true, false, false, null)));
         LoginSession bound = new LoginSession();
         bound.setSessionId("SS_old");
         bound.setUserId(1L);

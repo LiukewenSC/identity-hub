@@ -47,6 +47,9 @@ public class UdUserEntity {
     /** 是否归档。 */
     private boolean archived;
 
+    /** 头像文件 ID，可为空（引用完整性由用户域服务校验）。 */
+    private Long avatarFileId;
+
     /** 创建时间，毫秒级时间戳。 */
     private long createTime;
 
@@ -139,6 +142,14 @@ public class UdUserEntity {
 
     public void setArchived(boolean archived) {
         this.archived = archived;
+    }
+
+    public Long getAvatarFileId() {
+        return avatarFileId;
+    }
+
+    public void setAvatarFileId(Long avatarFileId) {
+        this.avatarFileId = avatarFileId;
     }
 
     public long getCreateTime() {

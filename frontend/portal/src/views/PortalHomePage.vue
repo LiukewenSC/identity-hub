@@ -19,6 +19,12 @@
         class="application-card"
         shadow="hover"
       >
+        <img
+          v-if="app.iconFileId"
+          :src="applicationIconUrl(app)"
+          :alt="app.name"
+          class="application-icon"
+        />
         <div class="application-name">{{ app.name }}</div>
         <div class="application-plugin">
           {{ app.pluginDisplayName || app.applicationPluginId }}
@@ -30,7 +36,7 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { errorMessage, listApplications } from '../api.js'
+import { applicationIconUrl, errorMessage, listApplications } from '../api.js'
 
 const applications = ref([])
 const loading = ref(true)
@@ -53,6 +59,12 @@ onMounted(async () => {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 16px;
+}
+.application-icon {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  margin-bottom: 8px;
 }
 .application-name {
   font-weight: 600;

@@ -64,7 +64,7 @@ class DefaultApplicationAccessDecisionServiceTest {
     @BeforeEach
     void stubUserInChildDeptAndSystems() {
         when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(
-                new UserView(10L, "E0001", "user1", "User One", null, null, true, false, false)));
+                new UserView(10L, "E0001", "user1", "User One", null, null, true, false, false, null)));
         when(organizationDirectory.listUserDepartments(10L)).thenReturn(List.of(child));
         when(organizationDirectory.listAncestors(101L)).thenReturn(List.of(rootChild));
         when(permissionSystemService.findBuiltin())
@@ -137,7 +137,7 @@ class DefaultApplicationAccessDecisionServiceTest {
     @Test
     void archivedUserMatchesNothing() {
         when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(
-                new UserView(10L, "E0001", "user1", "User One", null, null, true, false, true)));
+                new UserView(10L, "E0001", "user1", "User One", null, null, true, false, true, null)));
         when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "USER:E0001")));
 
         assertThat(service.canAccess("corp-app", "E0001")).isFalse();

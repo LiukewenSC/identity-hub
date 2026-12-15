@@ -54,6 +54,7 @@
 | BUG-036 | 审计扫描 L19 | Low | 强制改密事件虚设，目录语义与实现不符 | 暂缓 |
 | BUG-037 | 审计扫描 L20 | Low | Pre-MVC 过滤器拒绝（401/403）无审计事件 | 暂缓 |
 | BUG-038 | 审计扫描 L21 | Low | 管理登出本地回退吊销会话无审计 | 暂缓 |
+| BUG-039 | 全量构建发现 | Low | 审计自动配置测试精确匹配旧报错文案（BUG-021 改文案后未同步），mvn verify 假红 | 已修复 |
 
 ## 详情
 
@@ -309,3 +310,12 @@
 - 位置：`apps/identity-hub-admin-web/.../AdminAuthController.java`（本地回退分支）
 - 现象/根因：`redirectUri` 为空的本地回退直接吊销内部 admin 会话，无任何审计记录。
 - 暂缓原因：须确认该回退路径的事件语义（动作名/归属）并补记录点，与 BUG-037 同属管理端未覆盖路径，宜一并设计。再次处理触发：同 BUG-037。
+
+### 2026-12-15 文件存储变更全量构建发现（BUG-039）
+
+#### BUG-039（Low，已修复）审计自动配置测试断言未随 BUG-021 文案同步
+
+- 位置：`host/identity-hub-audit-impl/src/test/java/com/cu/identityhub/host/audit/AuditAutoConfigurationTest.java`
+- 现象/根因：BUG-021 修复把 `AuditRepositoryGuard` 的拒绝文案扩展为包含合法取值列表（`...; legal values: MYSQL, ELASTICSEARCH, SLS; only MYSQL is implemented`），但 `rejectsUnimplementedProviderAtStartup` 仍用 `hasRootCauseMessage` 精确匹配旧全串，导致 `mvn verify` 在干净代码上假红、掩盖真实回归。
+- 修复：断言改为 `hasRootCauseMessageContaining` 匹配稳定前缀；运行时行为（拒绝未实现 provider 并在文案中列出合法值）不变。
+- 验证：`AuditAutoConfigurationTest` 全过；随后全量 `mvn verify` 通过（见文件存储变更记录）。

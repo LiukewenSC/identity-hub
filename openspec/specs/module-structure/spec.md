@@ -24,7 +24,7 @@
 
 ### Requirement: 宿主域必须以 api/impl 双模块物理分离
 
-application、authentication、notification、user-directory、permission、audit 六个宿主域 SHALL 各拆为 `-api` 与 `-impl` 两个模块。api 模块 SHALL 只承载 Service 接口、`Command`/`Query`/`Bo`/`Errors` 等中立契约；impl 模块 SHALL 承载服务实现、Repository 实现、Entity 与 Mapper。api 模块 MUST NOT 依赖 Spring/MyBatis 等实现栈。
+application、authentication、notification、user-directory、permission、audit、file 七个宿主域 SHALL 各拆为 `-api` 与 `-impl` 两个模块。api 模块 SHALL 只承载 Service 接口、`Command`/`Query`/`Bo`/`Errors` 等中立契约；impl 模块 SHALL 承载服务实现、Repository 实现、Entity 与 Mapper。api 模块 MUST NOT 依赖 Spring/MyBatis 等实现栈。
 
 #### Scenario: 检查 api 模块的依赖纯度
 
@@ -34,7 +34,7 @@ application、authentication、notification、user-directory、permission、audi
 
 #### Scenario: 持久化类型只在 impl 内
 
-- **WHEN** 检查六个宿主域 impl 模块之外的源码
+- **WHEN** 检查七个宿主域 impl 模块之外的源码
 - **THEN** MUST NOT 出现任一域的 `*Entity` 或 `*Mapper` 类型引用
 
 ### Requirement: 宿主 impl 只准装配模块依赖

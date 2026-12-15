@@ -39,8 +39,11 @@ public final class UdUser {
     /** 是否归档。 */
     private final boolean archived;
 
+    /** 头像文件 ID，可为空。 */
+    private final Long avatarFileId;
+
     public UdUser(long id, String employeeNo, String username, String name, String nickName, String email,
-                  String phone, boolean enabled, boolean locked, boolean archived) {
+                  String phone, boolean enabled, boolean locked, boolean archived, Long avatarFileId) {
         this.id = id;
         this.employeeNo = employeeNo;
         this.username = username;
@@ -51,6 +54,7 @@ public final class UdUser {
         this.enabled = enabled;
         this.locked = locked;
         this.archived = archived;
+        this.avatarFileId = avatarFileId;
     }
 
     public long getId() {
@@ -102,5 +106,9 @@ public final class UdUser {
 
     public boolean isArchived() {
         return archived;
+    }
+
+    public Long getAvatarFileId() {
+        return avatarFileId;
     }
 }

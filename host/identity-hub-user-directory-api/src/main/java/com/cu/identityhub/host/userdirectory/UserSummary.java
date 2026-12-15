@@ -24,5 +24,6 @@ public record UserSummary(
         @JsonLongString Long primaryDeptId,
         String primaryDeptCode,
         String primaryDeptName,
-        int partTimeDeptCount) {
+        int partTimeDeptCount,
+        @JsonLongString Long avatarFileId) {
 }

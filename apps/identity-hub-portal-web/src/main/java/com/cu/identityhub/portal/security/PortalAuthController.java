@@ -8,6 +8,7 @@ import com.cu.identityhub.kernel.internalclient.InternalAppSessionCookies;
 import com.cu.identityhub.portal.security.dto.PortalExchangeReq;
 import com.cu.identityhub.portal.security.dto.PortalLogoutResp;
 import com.cu.identityhub.portal.security.dto.PortalMeResp;
+import com.cu.identityhub.portal.user.PortalAvatarService;
 import com.cu.identityhub.core.web.ApiResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -31,13 +32,18 @@ public class PortalAuthController {
     /** 内部应用登录客户端。 */
     private final InternalAppLoginClient loginClient;
 
+    /** 门户头像服务（仅供 /me 与换码响应携带头像引用）。 */
+    private final PortalAvatarService avatarService;
+
     /**
      * 构造鉴权控制器。
      *
-     * @param loginClient 内部应用登录客户端
+     * @param loginClient   内部应用登录客户端
+     * @param avatarService 门户头像服务
      */
-    public PortalAuthController(InternalAppLoginClient loginClient) {
+    public PortalAuthController(InternalAppLoginClient loginClient, PortalAvatarService avatarService) {
         this.loginClient = loginClient;
+        this.avatarService = avatarService;
     }
 
     /**
@@ -54,7 +60,8 @@ public class PortalAuthController {
                 request.code(), request.redirectUri(), request.nonce(),
                 request.state(), request.expectedState());
         InternalAppSessionCookies.write(response, InternalAppEnd.PORTAL, result.sessionId());
-        return ApiResult.ok(new PortalMeResp(result.sub(), result.name()));
+        return ApiResult.ok(new PortalMeResp(result.sub(), result.name(),
+                avatarService.avatarFileIdByEmployeeNo(result.sub())));
     }
 
     /**
@@ -67,7 +74,8 @@ public class PortalAuthController {
     public ApiResult<PortalMeResp> me(HttpServletRequest request) {
         InternalAppSession session = (InternalAppSession) request.getAttribute(
                 PortalSessionFilter.SESSION_ATTRIBUTE);
-        return ApiResult.ok(new PortalMeResp(session.getSub(), session.getName()));
+        return ApiResult.ok(new PortalMeResp(session.getSub(), session.getName(),
+                avatarService.currentAvatarFileId(session)));
     }
 
     /**

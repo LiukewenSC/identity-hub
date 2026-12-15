@@ -87,7 +87,8 @@ public final class MybatisUserManagementRepository implements UserManagementRepo
                 credential == null ? null : credential.getPasswordExpiredTime(),
                 credential == null ? null : credential.getAccountLockedDeadline(),
                 user.getCreateTime(),
-                user.getUpdateTime()));
+                user.getUpdateTime(),
+                user.getAvatarFileId()));
     }
 
     @Override
@@ -133,6 +134,15 @@ public final class MybatisUserManagementRepository implements UserManagementRepo
         }
         update.set(UdUserEntity::getUpdateTime, Instant.now().toEpochMilli());
         userMapper.update(null, update);
+    }
+
+    /** 只更新头像引用列，不触碰资料整体替换的其他列。 */
+    @Override
+    public void updateAvatarFileId(long id, Long avatarFileId, long updateTime) {
+        userMapper.update(null, Wrappers.<UdUserEntity>lambdaUpdate()
+                .eq(UdUserEntity::getId, id)
+                .set(UdUserEntity::getAvatarFileId, avatarFileId)
+                .set(UdUserEntity::getUpdateTime, updateTime));
     }
 
     @Override
@@ -198,7 +208,8 @@ public final class MybatisUserManagementRepository implements UserManagementRepo
                 row.getPrimaryDeptId(),
                 row.getPrimaryDeptCode(),
                 row.getPrimaryDeptName(),
-                row.getPartTimeCount());
+                row.getPartTimeCount(),
+                row.getAvatarFileId());
     }
 
     private String displayName(String name, String nickName, String username) {

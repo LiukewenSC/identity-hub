@@ -320,6 +320,6 @@ class LoginSecondAuthServiceTest {
 
     private UserView activeUser() {
         return new UserView(42L, "E0042", "user42", "User FortyTwo",
-                "u42@example.com", "13800000042", true, false, false);
+                "u42@example.com", "13800000042", true, false, false, null);
     }
 }

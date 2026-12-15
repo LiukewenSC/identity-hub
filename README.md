@@ -11,8 +11,8 @@ identity-hub (聚合父工程, packaging=pom)
 │   ├── identity-hub-cache             缓存运行期实现（内存/Redis）与装配
 │   ├── identity-hub-mq-impl           消息运行期实现（内存/RabbitMQ）与装配
 │   ├── identity-hub-test-support      测试支持（MySQL schema/MyBatis 测试上下文）
-│   ├── identity-hub-{application,authentication,notification,user-directory,permission,audit}-api/-impl
-│   │                                  六个宿主域的接口契约与实现（impl 只由 starter 引用）
+│   ├── identity-hub-{application,authentication,notification,user-directory,permission,audit,file}-api/-impl
+│   │                                  七个宿主域的接口契约与实现（impl 只由 starter 引用）
 │   └── identity-hub-sso-api/-impl     SSO 内核契约（登录服务等）与实现（登录编排、web 基础设施）
 ├── apps/                              应用端
 │   ├── identity-hub-admin-web         管理端 Web（管理接口与登录会话保护）
@@ -46,6 +46,7 @@ identity-hub (聚合父工程, packaging=pom)
 | `spring-boot-autoconfigure` | `notification-plugin-sms` | 通知运行时与桥接装配 |
 | `spring-boot-starter-amqp` | `identity-hub-mq-impl` | RabbitMQ 发送/消费与有界重试；其他模块只依赖 core 的消息契约 |
 | `spring-boot-maven-plugin` | 只在 `identity-hub-starter` | 只有主模块需要可执行 jar |
+| `software.amazon.awssdk:s3` | `identity-hub-file-impl` | S3 兼容对象存储客户端；其他模块只依赖文件契约（`identity-hub-file-api`） |
 
 ## 构建与运行
 
@@ -90,6 +91,8 @@ mvn test
 - 统一登录页：`/frontend/login/`（必须从应用授权进入，不可直接打开登录）
 
 消息队列默认使用进程内实现：`identity-hub.mq.provider=inmemory`，消息不持久化、进程退出即丢、仅限单实例；生产使用 `rabbitmq`，至少一次投递、有界重试后进入死信队列。发送不参与调用方事务，审计类调用方必须自行捕获发送失败。主题规范、队列命名与运维说明见 `docs/消息队列.md`。
+
+文件存储通过 `identity-hub.file.provider` 显式选择后端：`database`（MySQL `file_blob` 表，只适合小文件，单文件硬上限默认 10 MiB）、`local`（操作系统目录 `identity-hub.file.local.base-path`，默认 `data/files`，仅单实例开发，生产 profile 拒绝启动）、`s3`（S3 兼容对象存储，MinIO/OSS/AWS 同一套代码，桶须预置为私有；端点/区域/桶分别为 `identity-hub.file.s3.endpoint`/`region`/`bucket`，访问密钥经环境变量 `IDENTITY_HUB_FILE_S3_ACCESS_KEY`、`IDENTITY_HUB_FILE_S3_SECRET_KEY` 注入）。配置缺失或非法时拒绝启动，后端故障不静默回退；切换后端只影响新文件，旧文件按元数据行记录的后端读取。文件服务本身不暴露 HTTP 端点：上传接收与内容返回由业务端点鉴权后调用后端服务，业务类型策略（大小上限与允许内容类型）在 `identity-hub.file.policies.<bizType>` 声明，未配置的业务类型拒绝写入。
 
 ### 用户目录与旧库处理
 

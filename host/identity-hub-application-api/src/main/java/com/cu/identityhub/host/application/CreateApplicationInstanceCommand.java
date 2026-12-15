@@ -16,5 +16,6 @@ public record CreateApplicationInstanceCommand(
         boolean enabled,
         boolean requireSecondAuth,
         String applicationPluginAttributes,
-        Long systemId) {
+        Long systemId,
+        Long iconFileId) {
 }

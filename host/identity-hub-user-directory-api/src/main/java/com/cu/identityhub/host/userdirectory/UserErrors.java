@@ -37,6 +37,9 @@ public final class UserErrors {
     /** 同一用户重复提交同一部门。 */
     public static final ErrorDefinition DUPLICATE_DEPARTMENT_ASSIGNMENT =
             new ErrorDefinition("DUPLICATE_DEPARTMENT_ASSIGNMENT", "Duplicate department assignment");
+    /** 头像文件无效：不存在、类型不符或归属不匹配。 */
+    public static final ErrorDefinition AVATAR_FILE_INVALID =
+            new ErrorDefinition("AVATAR_FILE_INVALID", "Avatar file is invalid");
 
     private UserErrors() {
     }

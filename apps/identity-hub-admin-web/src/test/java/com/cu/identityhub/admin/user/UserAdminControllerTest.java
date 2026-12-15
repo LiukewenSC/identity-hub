@@ -54,7 +54,8 @@ class UserAdminControllerTest {
 
     @BeforeEach
     void setUp() {
-        UserAdminService service = new UserAdminService(userManagement, loginSessionStore, roleService, loginFailureService);
+        UserAdminService service = new UserAdminService(userManagement, loginSessionStore, roleService, loginFailureService,
+                mock(com.cu.identityhub.host.file.FileStorageService.class));
         mvc = MockMvcBuilders.standaloneSetup(new UserAdminController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -185,13 +186,13 @@ class UserAdminControllerTest {
     private UserSummary summary() {
         return new UserSummary(1L, "E0001", "admin", "Administrator", "Admin", "Admin",
                 "admin@example.com", "13800000001", 1, true, false, false,
-                10L, "D001", "研发部", 0);
+                10L, "D001", "研发部", 0, null);
     }
 
     private UserDetail detail() {
         return new UserDetail(1L, "E0001", "admin", "Administrator", "Admin", "Admin",
                 "admin@example.com", "13800000001", 1, true, false, false,
                 List.of(new DepartmentAssignment(10L, "D001", "研发部", true)),
-                true, true, null, null, 1, 1);
+                true, true, null, null, 1, 1, null);
     }
 }

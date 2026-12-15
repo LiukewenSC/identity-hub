@@ -53,6 +53,9 @@ public class UserSummaryRow {
     /** 兼职部门数量。 */
     private int partTimeCount;
 
+    /** 头像文件 ID，可为空。 */
+    private Long avatarFileId;
+
     public long getId() {
         return id;
     }
@@ -163,6 +166,14 @@ public class UserSummaryRow {
 
     public void setPrimaryDeptName(String primaryDeptName) {
         this.primaryDeptName = primaryDeptName;
+    }
+
+    public Long getAvatarFileId() {
+        return avatarFileId;
+    }
+
+    public void setAvatarFileId(Long avatarFileId) {
+        this.avatarFileId = avatarFileId;
     }
 
     public int getPartTimeCount() {

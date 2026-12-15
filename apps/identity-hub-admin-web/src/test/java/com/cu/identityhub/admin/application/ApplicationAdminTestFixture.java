@@ -50,7 +50,8 @@ final class ApplicationAdminTestFixture {
                                                          ApplicationPluginRegistry registry) {
         ApplicationPluginConfigSchemaCatalog catalog = new ApplicationPluginConfigSchemaCatalog(registry, MAPPER);
         return new ApplicationPluginInstanceAdminService(
-                management, registry, catalog, new PluginConfigAttributesCodec(MAPPER));
+                management, registry, catalog, new PluginConfigAttributesCodec(MAPPER),
+                org.mockito.Mockito.mock(com.cu.identityhub.host.file.FileStorageService.class));
     }
 
     static MockMvc mvc(ApplicationPluginInstanceAdminService service) {
@@ -193,6 +194,7 @@ final class ApplicationAdminTestFixture {
             instance.setEnabled(command.enabled());
             instance.setApplicationPluginAttributes(command.applicationPluginAttributes());
             instance.setSystemId(command.systemId());
+            instance.setIconFileId(command.iconFileId());
             byInstanceId.put(instance.getApplicationPluginInstanceId(), instance);
             return instance;
         }
@@ -253,6 +255,17 @@ final class ApplicationAdminTestFixture {
                 permissionSystems.requireBindable(systemId);
             }
             instance.setSystemId(systemId);
+            return instance;
+        }
+
+        @Override
+        public ApplicationPluginInstanceBo setIconFileId(String applicationPluginInstanceId, Long iconFileId) {
+            ApplicationPluginInstanceBo instance = load(applicationPluginInstanceId);
+            if (SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId())) {
+                throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
+                        "applicationPluginInstanceId: SYSTEM_PROTECTED");
+            }
+            instance.setIconFileId(iconFileId);
             return instance;
         }
 

@@ -10,6 +10,12 @@
         <RouterLink to="/password">设置密码</RouterLink>
       </nav>
       <div class="portal-user">
+        <img
+          v-if="avatarFileId"
+          :src="myAvatarUrl(avatarFileId)"
+          alt="头像"
+          class="portal-avatar"
+        />
         <span v-if="operatorName">{{ operatorName }}</span>
         <el-button text @click="handleLogout">退出</el-button>
       </div>
@@ -23,7 +29,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { getMe, initCsrf, logoutPortal, onAuthError } from './api.js'
+import { getMe, initCsrf, logoutPortal, myAvatarUrl, onAuthError } from './api.js'
 import { beginLogin } from './auth.js'
 
 const route = useRoute()
@@ -31,6 +37,7 @@ const router = useRouter()
 const checking = ref(true)
 const authenticated = ref(false)
 const operatorName = ref('')
+const avatarFileId = ref(null)
 let redirecting = false
 
 const isCallback = computed(() => route.path === '/oidc/callback')
@@ -62,6 +69,7 @@ async function checkSession() {
     const response = await getMe()
     const me = response.data?.data || {}
     operatorName.value = me.name || me.sub || ''
+    avatarFileId.value = me.avatarFileId || null
     authenticated.value = true
     checking.value = false
     initCsrf().catch(() => { /* 非致命：Cookie 可能已存在 */ })
@@ -100,6 +108,7 @@ async function handleLogout() {
   }
   authenticated.value = false
   operatorName.value = ''
+  avatarFileId.value = null
   // 标准登出：整页跳 OP 登出端点终止 IdP 会话，OP 再按登记地址回根路径，不再自动重新登录。
   // 登出地址携带 id_token_hint，属于浏览器导航参数，不得写入日志或控制台。
   window.location.href = redirectUri || '/'
@@ -144,6 +153,12 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+.portal-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
 }
 .portal-content {
   max-width: 960px;

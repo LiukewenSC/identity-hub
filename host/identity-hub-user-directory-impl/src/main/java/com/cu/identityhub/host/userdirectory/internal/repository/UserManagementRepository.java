@@ -67,6 +67,15 @@ public interface UserManagementRepository {
     void updateStatus(long id, UserStatus status, boolean value);
 
     /**
+     * 只更新头像文件引用一列（可为空表示清除）。
+     *
+     * @param id           用户数字 ID
+     * @param avatarFileId 头像文件 ID，可为空
+     * @param updateTime   更新时间，epoch 毫秒
+     */
+    void updateAvatarFileId(long id, Long avatarFileId, long updateTime);
+
+    /**
      * 删除用户全部部门关系。
      *
      * @param userId 用户数字 ID
