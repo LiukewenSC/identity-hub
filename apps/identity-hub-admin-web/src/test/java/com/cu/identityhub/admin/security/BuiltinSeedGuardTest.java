@@ -20,7 +20,9 @@ import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserView;
 import com.cu.identityhub.test.support.MySqlTestSchema;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -127,6 +129,40 @@ class BuiltinSeedGuardTest {
             if (op != null && !"*".equals(op) && function.operations().stream()
                     .map(FunctionOperation::code).noneMatch(op::equals)) {
                 failures.add("menu " + node.code() + ": 操作 " + op + " 不在功能目录");
+            }
+        }
+
+        // 菜单授权对话框会丢失未被节点表示的操作：每个目录操作须有节点表示，或显式豁免（由对话框保留语义兜底）。
+        Set<String> exempt = Set.of(
+                "department.read", "authz-role.read", "authz-function.read",
+                "authz-grant.read", "authz-menu.read");
+        Set<String> represented = new HashSet<>();
+        for (MenuNode node : flat) {
+            if (node.functionId() == null) {
+                continue;
+            }
+            FunctionView fn = byId.get(node.functionId());
+            if (fn == null) {
+                continue;
+            }
+            String nodeOp = node.operationCode();
+            if (nodeOp == null || "*".equals(nodeOp)) {
+                for (FunctionOperation op : fn.operations()) {
+                    represented.add(fn.code() + "." + op.code());
+                }
+            } else {
+                represented.add(fn.code() + "." + nodeOp);
+            }
+        }
+        for (FunctionView fn : byCode.values()) {
+            if (fn.operations() == null) {
+                continue;
+            }
+            for (FunctionOperation op : fn.operations()) {
+                String key = fn.code() + "." + op.code();
+                if (!represented.contains(key) && !exempt.contains(key)) {
+                    failures.add("operation " + key + ": 无菜单节点表示且未在豁免名单");
+                }
             }
         }
 

@@ -767,6 +767,7 @@ const menuGrantDialogVisible = ref(false)
 const menuGrantRole = ref(null)
 const menuGrantReadonly = ref(false)
 const menuGrantTreeRef = ref(null)
+const menuGrantSnapshot = ref([])
 const menuGrantError = ref('')
 const savingMenuGrants = ref(false)
 
@@ -1199,15 +1200,28 @@ async function openMenuGrantDialog(role) {
   menuGrantRole.value = role
   menuGrantReadonly.value = Boolean(system.value?.builtin && role.code === 'platform-admin')
   menuGrantError.value = ''
+  menuGrantSnapshot.value = []
   menuGrantDialogVisible.value = true
   try {
     const response = await listGrants(systemId.value, { roleId: role.id })
     const roleGrants = response.data?.data || []
+    menuGrantSnapshot.value = roleGrants
     await nextTick()
     menuGrantTreeRef.value?.setCheckedKeys(checkedIdsForGrants(roleGrants), false)
   } catch (requestError) {
     if (!isAuthError(requestError)) menuGrantError.value = errorMessage(requestError)
   }
+}
+
+function catalogOps(fn) {
+  return (fn?.operations || []).map((op) => op.code).filter(Boolean)
+}
+
+function nodeOps(node) {
+  if (!node.operationCode || node.operationCode === '*') {
+    return catalogOps(functions.value.find((fn) => String(fn.id) === String(node.functionId)))
+  }
+  return [node.operationCode]
 }
 
 async function saveMenuGrants() {
@@ -1216,17 +1230,38 @@ async function saveMenuGrants() {
   menuGrantError.value = ''
   try {
     const byId = menuNodesById()
-    const checkedIds = menuGrantTreeRef.value?.getCheckedKeys(false) || []
     const opMap = new Map()
+    const addOp = (fid, op) => {
+      opMap.set(`${fid}.${op}`, { functionId: String(fid), operationCode: op })
+    }
+    // 半选父节点的自身绑定（典型为菜单 read）同样计入：仅全选会让"取消一个按钮"连带丢掉 read。
+    const checkedIds = [
+      ...(menuGrantTreeRef.value?.getCheckedKeys(false) || []),
+      ...(menuGrantTreeRef.value?.getHalfCheckedKeys?.() || [])
+    ]
+    const represented = new Set()
+    for (const node of byId.values()) {
+      if (!node.functionId) continue
+      for (const op of nodeOps(node)) represented.add(`${node.functionId}.${op}`)
+    }
     for (const id of checkedIds) {
       const node = byId.get(String(id))
       if (!node?.functionId) continue
-      const fid = String(node.functionId)
-      const ops = (!node.operationCode || node.operationCode === '*')
-        ? (functions.value.find((fn) => String(fn.id) === fid)?.operations || []).map((op) => op.code)
-        : [node.operationCode]
-      for (const op of ops) {
-        opMap.set(`${fid}.${op}`, { functionId: fid, operationCode: op })
+      for (const op of nodeOps(node)) addOp(node.functionId, op)
+    }
+    // 菜单树表示不了的操作（如无节点承载的 read）不在树保存的管辖内：后端是整表替换，
+    // 若不保留快照中的未表示项，一次树保存会静默删除它们，只能去原始授权列表重新维护。
+    for (const grant of menuGrantSnapshot.value) {
+      const fn = functions.value.find((item) => String(item.id) === String(grant.functionId))
+      if (!fn || fn.enabled === false) continue
+      if (grant.operationCode === '*') {
+        // 通配须先展开再只保留未表示部分，否则保留的 * 会把已取消勾选的操作一并复活。
+        for (const op of catalogOps(fn)) {
+          if (!represented.has(`${fn.id}.${op}`)) addOp(fn.id, op)
+        }
+      } else if (!represented.has(`${grant.functionId}.${grant.operationCode}`)
+        && catalogOps(fn).includes(grant.operationCode)) {
+        addOp(grant.functionId, grant.operationCode)
       }
     }
     await replaceRoleGrants(systemId.value, menuGrantRole.value.id, [...opMap.values()])

@@ -54,6 +54,17 @@
 | BUG-036 | 审计扫描 L19 | Low | 强制改密事件虚设，目录语义与实现不符 | 暂缓 |
 | BUG-037 | 审计扫描 L20 | Low | Pre-MVC 过滤器拒绝（401/403）无审计事件 | 暂缓 |
 | BUG-038 | 审计扫描 L21 | Low | 管理登出本地回退吊销会话无审计 | 暂缓 |
+| BUG-039 | RBAC 扫描 H1 | High | 菜单授权全量替换静默丢失未表示授权与半选 read | 已修复 |
+| BUG-040 | RBAC 扫描 H2 | High | 非平台管理员可重置 platform-admin 持有者口令接管平台 | 已修复 |
+| BUG-041 | RBAC 扫描 M1 | Medium | 系统应用实例详情读绕过分工、非密钥配置可直读 | 已修复 |
+| BUG-042 | RBAC 扫描 M2 | Medium | 未绑定功能菜单对零授权用户可见、与空集承诺不符 | 已修复 |
+| BUG-043 | RBAC 扫描 M3 | Medium | 路由守卫对深链初始导航不生效 | 已修复 |
+| BUG-044 | RBAC 扫描 L1 | Low | 内置写判定重复三路装载主体（经完整预览判定） | 已修复 |
+| BUG-045 | RBAC 扫描 L2 | Low | 内置系统解析失败吞异常原因、DB 故障误报 403 无线索 | 已修复 |
+| BUG-046 | RBAC 扫描 L3 | Low | 选择器选项逻辑双份重复且 systemId 未校验、菜单映射双写 | 已修复 |
+| BUG-047 | RBAC 扫描 L4 | Low | handler 方法 Javadoc 缺 param/return 与成文规范不符 | 暂缓 |
+| BUG-048 | RBAC 扫描 L5 | Low | 侧栏只认两级结构、与路由守卫扁平口径不一致 | 已修复 |
+| BUG-049 | RBAC 扫描 L6 | Low | RBAC 验收脚本只打印不断言、种子不可重跑、清空无恢复兜底 | 已修复 |
 
 ## 详情
 
@@ -309,3 +320,83 @@
 - 位置：`apps/identity-hub-admin-web/.../AdminAuthController.java`（本地回退分支）
 - 现象/根因：`redirectUri` 为空的本地回退直接吊销内部 admin 会话，无任何审计记录。
 - 暂缓原因：须确认该回退路径的事件语义（动作名/归属）并补记录点，与 BUG-037 同属管理端未覆盖路径，宜一并设计。再次处理触发：同 BUG-037。
+
+### 2026-12-15 管理端 RBAC 代码扫描批次（BUG-039～BUG-049）
+
+- 发现日期：2026-12-15；来源：对 `87aea7e` 管理端 RBAC 接入提交做 diff 与调用链评审；修复随变更 `fix-admin-rbac-review-findings`（含 OpenSpec 规格同步），前端产物已重建。
+
+#### BUG-039（H1，High，已修复）菜单授权全量替换丢失未表示授权
+
+- 位置：`frontend/admin/src/views/PermissionSystemDetailPage.vue`（保存路径）、`host/identity-hub-permission-impl/.../DefaultGrantService.java`（`replaceRoleGrants` 整表替换）、`relation/sql/data.sql`
+- 现象/根因：保存只从菜单树勾选反推授权，而 `department.read`、`authz-role.read`、`authz-function.read`、`authz-grant.read`、`authz-menu.read` 五项无任何菜单/BUTTON 节点承载，整表替换后被静默删除；父菜单半选（取消一个按钮）时其 `read` 也不进全选集合，于是对话框无法表达只读角色。
+- 修复：保存集合合并全选与半选节点，并保留快照授权中未被任何节点表示的操作（`*` 先按目录展开后只留未表示部分）；`BuiltinSeedGuardTest` 新增种子操作覆盖断言（五项进显式豁免名单），防新增功能再次出现不可表示操作。
+- 验证：`BuiltinSeedGuardTest` 通过且负例验证（临时移出一项豁免能精确报出缺口）；前端构建通过。未做真实浏览器对话框往返实测（以构建与代码路径核对为准）。
+
+#### BUG-040（H2，High，已修复）非平台管理员可重置平台持有者口令
+
+- 位置：`apps/identity-hub-admin-web/.../user/UserAdminController.java`（`reset-password`/`credential-enable`）、`UserAdminService.java`、`AdminFunctionInterceptor.java`
+- 现象/根因：种子授 hr-admin 对 `user` 的 `*`，域层重置密码无平台持有者守卫（归档/锁定/禁用有最后持有者守卫但形状不适用口令重置），hr-admin 可重置平台管理员口令后以其身份登录，绕过内置写保护的分工隔离。
+- 修复：拦截器新增目标-操作者守卫——目标为 `platform-admin` 有效持有者时，重置密码与凭据启停仅限持有者本人操作；种子授权矩阵不变，HR 为普通用户重置口令不受影响。
+- 验证：`AdminFunctionInterceptorTest` 新增四例（非持有者重置/开关持有者凭据拒绝且业务未调用、非持有者重置普通用户放行、持有者互重置放行）全过。
+
+#### BUG-041（M1，Medium，已修复）系统应用实例详情读绕分工
+
+- 位置：`apps/identity-hub-admin-web/.../application/ApplicationPluginInstanceAdminController.java`（详情）、`AdminFunctionInterceptor.java`（`resolveFunction`）
+- 现象/根因：按实例切换 `system-application-access` 只覆盖准入控制器，实例详情仍按 `application-instance.read` 判定，plugin-admin 可直读系统应用（identity-hub-admin/portal）的非密钥配置，与系统应用列表独占划分不一致；写路径已有域层系统应用保护。
+- 修复：实例控制器读路径在目标为系统应用时改判 `system-application-access.read`；写路径保持声明功能以保留域层 `SYSTEM_PROTECTED` 错误语义。
+- 验证：`AdminFunctionInterceptorTest` 新增三例（系统详情拒绝且服务未调用、普通实例放行、系统实例更新仍按声明功能判定）全过。
+
+#### BUG-042（M2，Medium，已修复）未绑定菜单对零授权用户可见
+
+- 位置：`host/identity-hub-permission-impl/.../DefaultPermissionEvaluationService.java`（`filterNode`，脏空放行）、`relation/sql/data.sql`（登录策略/系统设置无绑定规划菜单）
+- 现象/根因：无功能绑定的 MENU 在过滤中直接放行成节点，零功能授权用户可获得这两个规划页面，与规格"无授权返回空集"承诺冲突（`admin-console` 旧场景甚至特意祝福了仅含规划页分组的呈现）。
+- 修复：过滤对无功能绑定 MENU/BUTTON/EXTERNAL 失败关闭，仅 DIRECTORY 在存在可见后代时呈现；规格同步改写（含 `admin-console` 场景）。规划页种子行保留，待功能落地时绑定后重新可见。
+- 验证：`DefaultPermissionEvaluationServiceTest` 新增三例（未绑定三类节点隐藏、仅含未绑定子节点的目录消失、零授权空树）及旧用例同步更新，全过。
+
+#### BUG-043（M3，Medium，已修复）路由守卫对深链初始导航不生效
+
+- 位置：`frontend/admin/src/router/index.js`（守卫在未加载时放行）、`AdminApp.vue`（`router.isReady` 后才加载权限且不重导航）
+- 现象/根因：初始导航完成时权限未加载，守卫放行一切；外壳随后直接呈现深链页面，不可达页面驻留（后端接口仍 403）。
+- 修复：权限视图写入（含加载失败置空）后 `router.replace(route.fullPath)` 重跑守卫再打开外壳。
+- 验证：前端构建通过，代码路径核对（审计角色深链落首个可见菜单、零授权落空状态页）；未做真实浏览器深链实测。
+
+#### BUG-044（L1，Low，已修复）内置写判定重复装载主体
+
+- 位置：`AdminFunctionInterceptor.java`（`isPlatformAdmin` 经完整预览判定）、`PermissionEvaluationService.java`
+- 现象/根因：判持有者走 `previewByUserId`，其内部三路各装载一次主体，叠加前置 `hasOperation` 后单请求装载四次；且接口只有按工号装载，无法按会话主键直读。
+- 修复：接口新增 `listSubjectsByUserId`（语义镜像 `previewByUserId`，不可用用户空集失败关闭），拦截器判持有者（及 BUG-040 守卫）统一用它（会话无 userId 时回落按工号）。
+- 验证：`DefaultPermissionEvaluationServiceTest` 新增三例（一致性/不可用空集/系统停用空集）、拦截器测试全过。
+
+#### BUG-045（L2，Low，已修复）内置系统解析失败吞异常原因
+
+- 位置：`AdminFunctionInterceptor.java`（`builtinOrForbidden`）
+- 现象/根因：捕获全部异常只抛无因果 403，DB 故障表现为全体权限不足且无法定位。
+- 修复：失败关闭不变，捕获后只记录异常类名的 warn（不记可能含请求明细的异常消息）。
+- 验证：`AdminFunctionInterceptorTest` 全过，全量 `mvn verify`（含 Checkstyle）通过。
+
+#### BUG-046（L3，Low，已修复）选择器重复实现与 systemId 未校验
+
+- 位置：`ApplicationAccessSelectionController.java`、`PermissionSelectionController.java`、`AdminAuthController.java` 与 `PermissionSystemAdminController.java` 的 `toMenuTreeResp`
+- 现象/根因：用户/部门选项与关键字过滤、菜单树响应映射各有两份逐字重复；`PermissionSelectionController` 路径 `systemId` 未使用未校验，任意拼错值都返回全局选项。
+- 修复：选项投影单点到共用 `SelectionOptionsAdminService`（两控制器只保留端点与标注）；菜单映射单点到 `MenuTreeResp.from(MenuNode)`；`systemId` 做存在性校验后再返回。
+- 验证：`SelectionOptionsApiTest` 更新构造并新增系统不存在拒绝用例全过；`toMenuTreeResp` 与重复 `contains` 均只剩一处。
+
+#### BUG-047（L4，Low，暂缓）handler Javadoc 与成文规范口径不一致
+
+- 位置：`apps/identity-hub-admin-web` 各控制器 handler 方法（新增的选择器端点在列）
+- 现象/根因：新 handler 用单行 Javadoc 实现，缺 `@param/@return`，与注释规范"public/跨层 API 须写全三件套"（且明示 checkstyle 仅为下限）不符；但 checkstyle 显式放行缺失标签，且存量控制器全为单行风格，单改新增四处会另类化。
+- 暂缓原因：需全量补齐 handler Javadoc 或修订规范与 checkstyle 对齐，属独立的规范收敛工作，不宜混入本次安全修复。再次处理触发：注释规范修订或 handler Javadoc 专项清扫时。
+
+#### BUG-048（L5，Low，已修复）侧栏只认两级结构与守卫不一致
+
+- 位置：`frontend/admin/src/components/layout/AdminSidebar.vue`（只渲染 DIRECTORY→MENU）、`frontend/admin/src/permissions.js`（守卫扁平展开）
+- 现象/根因：顶层 MENU 与嵌套 DIRECTORY 的后代页面在守卫放行却在侧栏消失（菜单服务对层级无约束，经管理界面即可建出该结构）。
+- 修复：侧栏改按顶层祖先分组扁平化（嵌套后代归入顶层目录、顶层 MENU 自成条目），高亮同步，两端口径一致。
+- 验证：前端构建通过，代码路径核对；未做浏览器建菜单实测。
+
+#### BUG-049（L6，Low，已修复）验收脚本无断言与种子不可重跑
+
+- 位置：`relation/script/verify_roles.py`、`verify_replace_grants.py`、`seed_test_users.sql`
+- 现象/根因：`verify_roles.py` 宽捕获只截断打印、全程只打印不断言且恒零退出码，验收靠肉眼；`verify_replace_grants.py` 先清空审计角色授权再恢复，中断即留下无授权角色且硬编码 ID 无警示；`seed_test_users.sql` 裸 INSERT 重跑即失败。
+- 修复：期望权限矩阵断言（状态码/操作数/分组）+ 失败清单 + 非零退出，解析失败与网络不可达计为失败项；清空脚本恢复进 finally 且文件头注明仅限全新种子库；种子三表改 `INSERT IGNORE`。
+- 验证：两脚本 `py_compile` 通过，期望逻辑用合成矩阵探针验证（正确零失败、错误报项），不可达环境干净以非零码退出；种子在真实 MySQL 临时库连跑两次成功且行数不变（临时库已清理）。全量登录矩阵未对运行中实例实跑。

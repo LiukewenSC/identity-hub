@@ -1,6 +1,7 @@
 package com.cu.identityhub.admin.permission.dto;
 
 import com.cu.identityhub.core.json.JsonLongString;
+import com.cu.identityhub.host.permission.MenuNode;
 
 import java.util.List;
 
@@ -51,4 +52,19 @@ public record MenuTreeResp(
         long createdAt,
         long updatedAt,
         List<MenuTreeResp> children) {
+
+    /**
+     * 由权限菜单读模型映射为响应行，子节点递归映射；库读模型字段在此单点转为宿主 Resp。
+     *
+     * @param node 菜单树节点读模型
+     * @return 菜单树响应行
+     */
+    public static MenuTreeResp from(MenuNode node) {
+        List<MenuTreeResp> children = node.children() == null ? List.of()
+                : node.children().stream().map(MenuTreeResp::from).toList();
+        return new MenuTreeResp(node.id(), node.systemId(), node.parentId(), node.code(), node.name(), node.type(),
+                node.path(), node.redirect(), node.component(), node.icon(), node.sortOrder(), node.hidden(),
+                node.meta(), node.functionId(), node.operationCode(), node.description(), node.deleted(),
+                node.createdAt(), node.updatedAt(), children);
+    }
 }

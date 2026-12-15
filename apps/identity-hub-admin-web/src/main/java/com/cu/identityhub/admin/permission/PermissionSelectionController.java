@@ -1,12 +1,11 @@
 package com.cu.identityhub.admin.permission;
 
+import com.cu.identityhub.admin.application.SelectionOptionsAdminService;
 import com.cu.identityhub.admin.application.dto.DepartmentOptionResp;
 import com.cu.identityhub.admin.application.dto.UserOptionResp;
-import com.cu.identityhub.admin.department.DepartmentAdminService;
 import com.cu.identityhub.admin.security.AdminFunction;
-import com.cu.identityhub.admin.user.UserAdminService;
 import com.cu.identityhub.core.web.ApiResult;
-import com.cu.identityhub.host.userdirectory.UserQuery;
+import com.cu.identityhub.host.permission.PermissionSystemService;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,6 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * 权限详情页选择器接口：按功能授权管理操作判定，只返回最小投影选项（授权对话框与预览共用）。
+ * 路径中的 systemId 是详情页上下文、选项本身是全局池，但仍校验该系统存在，
+ * 避免任意拼错的路径值静默返回选项、掩盖调用方问题。
  *
  * @author kewen
  * @since 2026-12-15
@@ -24,22 +25,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/admin/v1/permission-systems/{systemId}/selection")
 public class PermissionSelectionController {
 
-    /** 用户管理面服务（数据来源，投影在本层收窄）。 */
-    private final UserAdminService userAdminService;
+    /** 选择器选项共用服务（数据来源，投影在该层收窄）。 */
+    private final SelectionOptionsAdminService selectionOptions;
 
-    /** 组织管理面服务（数据来源，投影在本层收窄）。 */
-    private final DepartmentAdminService departmentAdminService;
+    /** 权限系统服务（路径系统存在性校验）。 */
+    private final PermissionSystemService systemService;
 
     /**
      * 构造选择器控制器。
      *
-     * @param userAdminService       用户管理面服务
-     * @param departmentAdminService 组织管理面服务
+     * @param selectionOptions 选择器选项共用服务
+     * @param systemService    权限系统服务
      */
-    public PermissionSelectionController(UserAdminService userAdminService,
-                                         DepartmentAdminService departmentAdminService) {
-        this.userAdminService = userAdminService;
-        this.departmentAdminService = departmentAdminService;
+    public PermissionSelectionController(SelectionOptionsAdminService selectionOptions,
+                                         PermissionSystemService systemService) {
+        this.selectionOptions = selectionOptions;
+        this.systemService = systemService;
     }
 
     /** 用户选项：排除已归档用户，关键字由用户查询服务匹配。 */
@@ -49,28 +50,23 @@ public class PermissionSelectionController {
             @PathVariable long systemId,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "200") int limit) {
-        return ApiResult.ok(userAdminService.list(
-                        new UserQuery(keyword, null, true, null, null, null, false, 1, limit))
-                .items().stream()
-                .map(u -> new UserOptionResp(u.id(), u.employeeNo(), u.username(), u.name(), u.displayName()))
-                .toList());
+        requireSystem(systemId);
+        return ApiResult.ok(selectionOptions.userOptions(keyword, limit));
     }
 
-    /** 部门选项：关键字在本层按编码或名称过滤。 */
+    /** 部门选项：关键字按编码或名称过滤。 */
     @GetMapping("/departments")
     @AdminFunction(function = "authz-grant", operation = "read")
     public ApiResult<List<DepartmentOptionResp>> departmentOptions(
             @PathVariable long systemId,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "false") boolean includeArchived) {
-        return ApiResult.ok(departmentAdminService.list(includeArchived).stream()
-                .filter(d -> keyword == null || keyword.isBlank()
-                        || contains(d.deptCode(), keyword) || contains(d.name(), keyword))
-                .map(d -> new DepartmentOptionResp(d.id(), d.deptCode(), d.name()))
-                .toList());
+        requireSystem(systemId);
+        return ApiResult.ok(selectionOptions.departmentOptions(keyword, includeArchived));
     }
 
-    private boolean contains(String value, String keyword) {
-        return value != null && value.contains(keyword);
+    /** 校验路径系统存在；不存在时由权限系统服务按 NOT_FOUND 拒绝，不返回任何选项。 */
+    private void requireSystem(long systemId) {
+        systemService.get(systemId);
     }
 }

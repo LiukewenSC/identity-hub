@@ -11,7 +11,6 @@ import com.cu.identityhub.host.permission.FunctionView;
 import com.cu.identityhub.host.permission.GrantItem;
 import com.cu.identityhub.host.permission.GrantService;
 import com.cu.identityhub.host.permission.GrantView;
-import com.cu.identityhub.host.permission.MenuNode;
 import com.cu.identityhub.host.permission.MenuService;
 import com.cu.identityhub.host.permission.MenuView;
 import com.cu.identityhub.host.permission.PermissionEvaluationService;
@@ -337,7 +336,7 @@ public class PermissionSystemAdminController {
     public ApiResult<List<MenuTreeResp>> menuTree(@PathVariable long systemId,
                                                   @RequestParam(defaultValue = "false") boolean includeDeleted) {
         return ApiResult.ok(menuService.tree(systemId, includeDeleted).stream()
-                .map(PermissionSystemAdminController::toMenuTreeResp).toList());
+                .map(MenuTreeResp::from).toList());
     }
 
     /** 创建菜单。 */
@@ -479,21 +478,12 @@ public class PermissionSystemAdminController {
                 view.createdAt(), view.updatedAt());
     }
 
-    private static MenuTreeResp toMenuTreeResp(MenuNode node) {
-        List<MenuTreeResp> children = node.children() == null ? List.of()
-                : node.children().stream().map(PermissionSystemAdminController::toMenuTreeResp).toList();
-        return new MenuTreeResp(node.id(), node.systemId(), node.parentId(), node.code(), node.name(), node.type(),
-                node.path(), node.redirect(), node.component(), node.icon(), node.sortOrder(), node.hidden(),
-                node.meta(), node.functionId(), node.operationCode(), node.description(), node.deleted(),
-                node.createdAt(), node.updatedAt(), children);
-    }
-
     private static PermissionPreviewResp toPreviewResp(PermissionPreview preview) {
         List<AllowedOperationResp> operations = preview.operations() == null ? List.of()
                 : preview.operations().stream()
                         .map(op -> new AllowedOperationResp(op.functionCode(), op.operationCode())).toList();
         List<MenuTreeResp> menus = preview.menus() == null ? List.of()
-                : preview.menus().stream().map(PermissionSystemAdminController::toMenuTreeResp).toList();
+                : preview.menus().stream().map(MenuTreeResp::from).toList();
         return new PermissionPreviewResp(preview.systemId(), preview.employeeNo(),
                 preview.subjects(), operations, menus);
     }

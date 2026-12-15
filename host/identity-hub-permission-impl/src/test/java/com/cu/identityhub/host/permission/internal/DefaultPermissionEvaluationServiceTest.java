@@ -91,6 +91,40 @@ class DefaultPermissionEvaluationServiceTest {
     }
 
     @Test
+    void loadsSubjectsByUserIdConsistentlyWithEmployeeNo() {
+        stubSystemAndUser();
+        when(userDirectory.findById(10L)).thenReturn(Optional.of(user));
+        when(repository.listUserRoles(1L, 10L)).thenReturn(List.of(admin));
+        when(organizationDirectory.listUserDepartments(10L)).thenReturn(List.of(dept));
+        when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
+
+        assertThat(evaluation.listSubjectsByUserId(1L, 10L))
+                .containsExactlyInAnyOrderElementsOf(evaluation.listSubjects(1L, "E0001"))
+                .contains("USER:E0001", "ROLE:hr:admin", "DEPT:D001", "DEPT_ROLE:D001:hr:admin");
+    }
+
+    @Test
+    void returnsEmptySubjectsForUnavailableUserById() {
+        stubSystemAndUser();
+        when(userDirectory.findById(999L)).thenReturn(Optional.empty());
+        assertThat(evaluation.listSubjectsByUserId(1L, 999L)).isEmpty();
+
+        UserView archived = new UserView(10L, "E0001", "user1", "User One", null, null, true, false, true);
+        when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(archived));
+        when(userDirectory.findById(10L)).thenReturn(Optional.of(archived));
+        assertThat(evaluation.listSubjectsByUserId(1L, 10L)).isEmpty();
+    }
+
+    @Test
+    void returnsEmptySubjectsByUserIdWhenSystemDisabled() {
+        PermissionSystemView disabled = new PermissionSystemView(1L, "hr", "人力资源", null, false, false, 1, 1);
+        when(repository.findPermissionSystem(1L)).thenReturn(Optional.of(disabled));
+        when(userDirectory.findById(10L)).thenReturn(Optional.of(user));
+
+        assertThat(evaluation.listSubjectsByUserId(1L, 10L)).isEmpty();
+    }
+
+    @Test
     void skipsDisabledRolesAndArchivedUsers() {
         stubSystemAndUser();
         when(repository.listUserRoles(1L, 10L)).thenReturn(List.of(
@@ -164,10 +198,68 @@ class DefaultPermissionEvaluationServiceTest {
         List<MenuNode> tree = evaluation.filterMenus(1L, "E0001");
 
         assertThat(tree).hasSize(1);
+        // 未绑定功能的审计菜单失败关闭，不进入过滤结果。
         assertThat(tree.get(0).children()).extracting(MenuNode::code)
-                .containsExactly("user.list", "audit");
+                .containsExactly("user.list");
         assertThat(tree.get(0).children().get(0).children()).isEmpty();
-        assertThat(tree.get(0).children().get(1).hidden()).isTrue();
+    }
+
+    @Test
+    void hidesUnboundMenuButtonAndExternalNodes() {
+        stubSystemAndUser();
+        when(repository.listUserRoles(1L, 10L)).thenReturn(List.of(admin));
+        when(organizationDirectory.listUserDepartments(10L)).thenReturn(List.of(dept));
+        when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
+        when(repository.listFunctions(1L, false)).thenReturn(List.of(function));
+        when(repository.listGrants(1L, null, null)).thenReturn(List.of(
+                grant(40L, "read", "ROLE:hr:admin")));
+        when(repository.listMenus(1L, false)).thenReturn(List.of(
+                menu(1L, 0L, "root", "根目录", "DIRECTORY", null, null, false),
+                menu(2L, 1L, "user.list", "用户列表", "MENU", 30L, "read", false),
+                menu(3L, 1L, "planned", "规划页", "MENU", null, null, false),
+                menu(4L, 1L, "ext.link", "外链", "EXTERNAL", null, null, false),
+                menu(5L, 1L, "some.button", "无功能按钮", "BUTTON", null, null, true)));
+
+        List<MenuNode> tree = evaluation.filterMenus(1L, "E0001");
+
+        assertThat(tree).hasSize(1);
+        assertThat(tree.get(0).children()).extracting(MenuNode::code).containsExactly("user.list");
+    }
+
+    @Test
+    void hidesDirectoryWhoseOnlyChildrenAreUnbound() {
+        stubSystemAndUser();
+        when(repository.listUserRoles(1L, 10L)).thenReturn(List.of(admin));
+        when(organizationDirectory.listUserDepartments(10L)).thenReturn(List.of(dept));
+        when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
+        when(repository.listFunctions(1L, false)).thenReturn(List.of(function));
+        when(repository.listGrants(1L, null, null)).thenReturn(List.of(
+                grant(40L, "read", "ROLE:hr:admin")));
+        when(repository.listMenus(1L, false)).thenReturn(List.of(
+                menu(1L, 0L, "root", "根目录", "DIRECTORY", null, null, false),
+                menu(2L, 1L, "user.list", "用户列表", "MENU", 30L, "read", false),
+                menu(3L, 0L, "plannedOnly", "仅规划目录", "DIRECTORY", null, null, false),
+                menu(4L, 3L, "planned", "规划页", "MENU", null, null, false)));
+
+        List<MenuNode> tree = evaluation.filterMenus(1L, "E0001");
+
+        assertThat(tree).extracting(MenuNode::code).containsExactly("root");
+    }
+
+    @Test
+    void returnsEmptyTreeWhenNoGrantsCoverAnyMenu() {
+        stubSystemAndUser();
+        when(repository.listUserRoles(1L, 10L)).thenReturn(List.of(admin));
+        when(organizationDirectory.listUserDepartments(10L)).thenReturn(List.of(dept));
+        when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
+        when(repository.listFunctions(1L, false)).thenReturn(List.of(function));
+        when(repository.listGrants(1L, null, null)).thenReturn(List.of());
+        when(repository.listMenus(1L, false)).thenReturn(List.of(
+                menu(1L, 0L, "root", "根目录", "DIRECTORY", null, null, false),
+                menu(2L, 1L, "user.list", "用户列表", "MENU", 30L, "read", false),
+                menu(3L, 1L, "planned", "规划页", "MENU", null, null, false)));
+
+        assertThat(evaluation.filterMenus(1L, "E0001")).isEmpty();
     }
 
     private void stubSystemAndUser() {

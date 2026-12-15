@@ -60,6 +60,11 @@ async function checkSession() {
     } catch {
       setMyPermissions(null)
     }
+    // 权限写入后重跑守卫：初始导航时守卫在未加载状态放行，深链可能已停在不可见页面，
+    // 必须在进入壳层前replace到守卫裁决的位置（含无菜单时的空状态页）。
+    try {
+      await router.replace(route.fullPath)
+    } catch { /* 重复导航等正常失败不阻断外壳打开 */ }
     authenticated.value = true
     checking.value = false
     // 登录后下发 CSRF Cookie，供后续写请求双提交校验。

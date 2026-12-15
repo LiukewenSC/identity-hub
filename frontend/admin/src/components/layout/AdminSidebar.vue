@@ -17,16 +17,22 @@
         router
         @select="$emit('navigate')"
       >
-        <el-sub-menu v-for="group in groups" :key="group.id" :index="String(group.id)">
-          <template #title>
-            <el-icon><component :is="iconFor(group)" /></el-icon>
-            <span>{{ group.name }}</span>
-          </template>
-          <el-menu-item v-for="item in group.children" :key="item.id" :index="item.path">
-            <span>{{ item.name }}</span>
-            <span v-if="isPlanned(item)" class="admin-menu-badge">规划中</span>
+        <template v-for="entry in entries" :key="entry.key">
+          <el-sub-menu v-if="entry.kind === 'group'" :index="String(entry.node.id)">
+            <template #title>
+              <el-icon><component :is="iconFor(entry.node)" /></el-icon>
+              <span>{{ entry.node.name }}</span>
+            </template>
+            <el-menu-item v-for="item in entry.children" :key="item.id" :index="item.path">
+              <span>{{ item.name }}</span>
+              <span v-if="isPlanned(item)" class="admin-menu-badge">规划中</span>
+            </el-menu-item>
+          </el-sub-menu>
+          <el-menu-item v-else :index="entry.node.path">
+            <span>{{ entry.node.name }}</span>
+            <span v-if="isPlanned(entry.node)" class="admin-menu-badge">规划中</span>
           </el-menu-item>
-        </el-sub-menu>
+        </template>
       </el-menu>
     </nav>
 
@@ -65,20 +71,34 @@ function isPlanned(node) {
   return parseMenuMeta(node).planned === true
 }
 
-// 侧栏只渲染目录下的页面项（BUTTON 仅供页内控制，不进导航）；空分组随之消失。
-const groups = computed(() => (permissionState.menus || [])
-  .filter((node) => node.type === 'DIRECTORY')
-  .map((node) => ({
-    ...node,
-    children: (node.children || []).filter((item) => item.type === 'MENU' && !item.hidden && item.path)
-  }))
-  .filter((node) => node.children.length > 0))
+// 按顶层祖先分组扁平化：嵌套目录的页面归入其顶层目录，无顶层目录的 MENU 自成条目，
+// 与路由守卫的扁平可见口径保持一致（BUTTON 仅供页内控制，不进导航）；空分组随之消失。
+const entries = computed(() => {
+  const result = []
+  const visit = (node, owner) => {
+    let current = owner
+    if (node.type === 'DIRECTORY') {
+      if (!current) {
+        current = { kind: 'group', key: `group-${node.id}`, node, children: [] }
+        result.push(current)
+      }
+    } else if (node.type === 'MENU' && !node.hidden && node.path) {
+      if (current) current.children.push(node)
+      else result.push({ kind: 'item', key: `item-${node.id}`, node })
+    }
+    for (const child of node.children || []) visit(child, current)
+  }
+  for (const node of permissionState.menus || []) visit(node, null)
+  return result.filter((entry) => entry.kind === 'item' || entry.children.length > 0)
+})
 
-const groupKeys = computed(() => groups.value.map((group) => String(group.id)))
+const groupKeys = computed(() => entries.value
+  .filter((entry) => entry.kind === 'group')
+  .map((entry) => String(entry.node.id)))
 
 // 子页面（如权限系统详情）不在菜单中，按最长匹配的菜单路径高亮所属分组项。
 const activePath = computed(() => {
-  const items = groups.value.flatMap((group) => group.children)
+  const items = entries.value.flatMap((entry) => (entry.kind === 'group' ? entry.children : [entry.node]))
   const exact = items.find((item) => item.path === route.path)
   if (exact) return exact.path
   const parent = items

@@ -7,20 +7,25 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.cu.identityhub.admin.application.ApplicationAccessAdminController;
 import com.cu.identityhub.admin.application.ApplicationAccessAdminService;
+import com.cu.identityhub.admin.application.ApplicationPluginInstanceAdminController;
+import com.cu.identityhub.admin.application.ApplicationPluginInstanceAdminService;
 import com.cu.identityhub.admin.permission.PermissionSystemAdminController;
+import com.cu.identityhub.admin.user.UserAdminController;
+import com.cu.identityhub.admin.user.UserAdminService;
 import com.cu.identityhub.admin.permission.PermissionSystemAdminService;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.permission.FunctionService;
 import com.cu.identityhub.host.permission.GrantService;
 import com.cu.identityhub.host.permission.MenuService;
 import com.cu.identityhub.host.permission.PermissionEvaluationService;
-import com.cu.identityhub.host.permission.PermissionPreview;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.host.permission.RoleService;
@@ -47,6 +52,8 @@ class AdminFunctionInterceptorTest {
     private PermissionSystemAdminService systemAdminService;
     private RoleService roleService;
     private ApplicationAccessAdminService accessAdminService;
+    private UserAdminService userAdminService;
+    private ApplicationPluginInstanceAdminService applicationAdminService;
     private PermissionEvaluationService evaluation;
     private MockMvc mvc;
 
@@ -59,13 +66,18 @@ class AdminFunctionInterceptorTest {
         systemAdminService = mock(PermissionSystemAdminService.class);
         roleService = mock(RoleService.class);
         accessAdminService = mock(ApplicationAccessAdminService.class);
+        userAdminService = mock(UserAdminService.class);
+        applicationAdminService = mock(ApplicationPluginInstanceAdminService.class);
         PermissionSystemAdminController permissionController = new PermissionSystemAdminController(
                 systemAdminService, roleService, mock(FunctionService.class), mock(GrantService.class),
                 mock(MenuService.class), evaluation);
         AdminAuthController authController = new AdminAuthController(mock(InternalAppLoginClient.class),
                 systemService, evaluation);
         mvc = MockMvcBuilders.standaloneSetup(permissionController, authController,
-                        new ApplicationAccessAdminController(accessAdminService), new UnmappedController())
+                        new ApplicationAccessAdminController(accessAdminService),
+                        new UserAdminController(userAdminService),
+                        new ApplicationPluginInstanceAdminController(applicationAdminService),
+                        new UnmappedController())
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addInterceptors(new AdminFunctionInterceptor(systemService, evaluation))
                 .build();
@@ -111,7 +123,7 @@ class AdminFunctionInterceptorTest {
     @Test
     void blocksBuiltinTargetWriteForPermissionAdmin() throws Exception {
         when(evaluation.hasOperationByUserId(10001L, 10L, "authz-role", "create")).thenReturn(true);
-        when(evaluation.previewByUserId(10001L, 10L)).thenReturn(preview("ROLE:identity-hub:permission-admin"));
+        when(evaluation.listSubjectsByUserId(10001L, 10L)).thenReturn(List.of("ROLE:identity-hub:permission-admin"));
 
         mvc.perform(post("/api/admin/v1/permission-systems/10001/roles")
                         .contentType("application/json").content("{\"code\":\"x\",\"name\":\"X\"}")
@@ -123,7 +135,7 @@ class AdminFunctionInterceptorTest {
     @Test
     void allowsBuiltinTargetWriteForPlatformAdmin() throws Exception {
         when(evaluation.hasOperationByUserId(10001L, 10L, "authz-role", "create")).thenReturn(true);
-        when(evaluation.previewByUserId(10001L, 10L)).thenReturn(preview("ROLE:identity-hub:platform-admin"));
+        when(evaluation.listSubjectsByUserId(10001L, 10L)).thenReturn(List.of("ROLE:identity-hub:platform-admin"));
         when(roleService.create(eq(10001L), any()))
                 .thenReturn(new RoleView(30L, 10001L, "x", "X", null, true, 1, 1));
 
@@ -164,8 +176,93 @@ class AdminFunctionInterceptorTest {
                 .andExpect(status().isOk());
     }
 
-    private PermissionPreview preview(String... subjects) {
-        return new PermissionPreview(10001L, "E0001", List.of(subjects), List.of(), List.of());
+    @Test
+    void blocksNonHolderResettingPlatformHolderPassword() throws Exception {
+        when(evaluation.hasOperationByUserId(10001L, 10L, "user", "reset-password")).thenReturn(true);
+        when(evaluation.listSubjectsByUserId(10001L, 10L)).thenReturn(List.of("USER:E0001"));
+        when(evaluation.listSubjectsByUserId(10001L, 20L))
+                .thenReturn(List.of("USER:E0002", "ROLE:identity-hub:platform-admin"));
+
+        mvc.perform(put("/api/admin/v1/users/20/password")
+                        .contentType("application/json").content("{\"password\":\"NewPass123\"}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ADMIN_FUNCTION_FORBIDDEN"));
+        verify(userAdminService, never()).resetPassword(eq(20L), any());
+    }
+
+    @Test
+    void blocksNonHolderTogglingPlatformHolderCredential() throws Exception {
+        when(evaluation.hasOperationByUserId(10001L, 10L, "user", "credential-enable")).thenReturn(true);
+        when(evaluation.listSubjectsByUserId(10001L, 10L)).thenReturn(List.of("USER:E0001"));
+        when(evaluation.listSubjectsByUserId(10001L, 20L))
+                .thenReturn(List.of("USER:E0002", "ROLE:identity-hub:platform-admin"));
+
+        mvc.perform(patch("/api/admin/v1/users/20/credential-enabled")
+                        .contentType("application/json").content("{\"enabled\":false}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isForbidden());
+        verify(userAdminService, never()).setCredentialEnabled(eq(20L), any());
+    }
+
+    @Test
+    void allowsNonHolderResettingOrdinaryUserPassword() throws Exception {
+        when(evaluation.hasOperationByUserId(10001L, 10L, "user", "reset-password")).thenReturn(true);
+        when(evaluation.listSubjectsByUserId(10001L, 10L)).thenReturn(List.of("USER:E0001"));
+        when(evaluation.listSubjectsByUserId(10001L, 20L)).thenReturn(List.of("USER:E0002"));
+
+        mvc.perform(put("/api/admin/v1/users/20/password")
+                        .contentType("application/json").content("{\"password\":\"NewPass123\"}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isOk());
+        verify(userAdminService).resetPassword(20L, "NewPass123");
+    }
+
+    @Test
+    void allowsPlatformHolderResettingPlatformHolderPassword() throws Exception {
+        when(evaluation.hasOperationByUserId(10001L, 10L, "user", "reset-password")).thenReturn(true);
+        when(evaluation.listSubjectsByUserId(10001L, 10L))
+                .thenReturn(List.of("USER:E0001", "ROLE:identity-hub:platform-admin"));
+        when(evaluation.listSubjectsByUserId(10001L, 20L))
+                .thenReturn(List.of("USER:E0002", "ROLE:identity-hub:platform-admin"));
+
+        mvc.perform(put("/api/admin/v1/users/20/password")
+                        .contentType("application/json").content("{\"password\":\"NewPass123\"}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isOk());
+        verify(userAdminService).resetPassword(20L, "NewPass123");
+    }
+
+    @Test
+    void requiresSystemAccessFunctionForSystemInstanceDetail() throws Exception {
+        when(evaluation.hasOperationByUserId(10001L, 10L, "application-instance", "read")).thenReturn(true);
+        when(evaluation.hasOperationByUserId(10001L, 10L, "system-application-access", "read")).thenReturn(false);
+
+        mvc.perform(get("/api/admin/v1/application-plugin-instances/identity-hub-admin")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isForbidden());
+        verify(applicationAdminService, never()).getInstance(any());
+    }
+
+    @Test
+    void allowsOrdinaryInstanceDetailWithApplicationInstanceRead() throws Exception {
+        when(evaluation.hasOperationByUserId(10001L, 10L, "application-instance", "read")).thenReturn(true);
+
+        mvc.perform(get("/api/admin/v1/application-plugin-instances/ordinary-app")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isOk());
+        verify(applicationAdminService).getInstance("ordinary-app");
+    }
+
+    @Test
+    void usesDeclaredFunctionForSystemInstanceUpdate() throws Exception {
+        when(evaluation.hasOperationByUserId(10001L, 10L, "application-instance", "update")).thenReturn(true);
+
+        mvc.perform(put("/api/admin/v1/application-plugin-instances/identity-hub-admin")
+                        .contentType("application/json").content("{}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isOk());
+        verify(applicationAdminService).update(eq("identity-hub-admin"), any());
     }
 
     private InternalAppSession session(long userId) {

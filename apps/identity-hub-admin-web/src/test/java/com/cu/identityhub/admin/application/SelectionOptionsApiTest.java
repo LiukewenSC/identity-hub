@@ -1,8 +1,11 @@
 package com.cu.identityhub.admin.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -18,6 +21,8 @@ import com.cu.identityhub.admin.user.UserAdminService;
 import com.cu.identityhub.admin.user.dto.UserPageResp;
 import com.cu.identityhub.admin.user.dto.UserSummaryResp;
 import com.cu.identityhub.host.permission.PermissionEvaluationService;
+import com.cu.identityhub.host.permission.PermissionException;
+import com.cu.identityhub.host.permission.PermissionSystemErrors;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
@@ -41,8 +46,10 @@ class SelectionOptionsApiTest {
     void userOptionProjectionExcludesContactFields() {
         UserAdminService userService = mock(UserAdminService.class);
         when(userService.list(any())).thenReturn(new UserPageResp(List.of(userSummary()), 1, 1, 200));
-        PermissionSelectionController controller =
-                new PermissionSelectionController(userService, mock(DepartmentAdminService.class));
+        PermissionSelectionController controller = new PermissionSelectionController(
+                selectionService(userService, mock(DepartmentAdminService.class),
+                        mock(ApplicationPluginInstanceAdminService.class)),
+                mock(PermissionSystemService.class));
 
         var result = controller.userOptions(10001L, null, 200).getData();
 
@@ -59,7 +66,8 @@ class SelectionOptionsApiTest {
                 new DepartmentSummaryResp(1L, "D001", "研发部", 0L, 1, false, 3, 2, 2),
                 new DepartmentSummaryResp(2L, "D002", "市场部", 0L, 2, false, 1, 1, 1)));
         ApplicationAccessSelectionController controller = new ApplicationAccessSelectionController(
-                mock(UserAdminService.class), deptService, mock(ApplicationPluginInstanceAdminService.class));
+                selectionService(mock(UserAdminService.class), deptService,
+                        mock(ApplicationPluginInstanceAdminService.class)));
 
         var result = controller.departmentOptions("研发", false).getData();
 
@@ -83,9 +91,9 @@ class SelectionOptionsApiTest {
         session.setSub("E0001");
 
         MockMvc mvc = MockMvcBuilders.standaloneSetup(
-                        new ApplicationAccessSelectionController(userService,
-                                mock(DepartmentAdminService.class),
-                                mock(ApplicationPluginInstanceAdminService.class)),
+                        new ApplicationAccessSelectionController(
+                                selectionService(userService, mock(DepartmentAdminService.class),
+                                        mock(ApplicationPluginInstanceAdminService.class))),
                         new UserAdminController(userService))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addInterceptors(new AdminFunctionInterceptor(systemService, evaluation))
@@ -100,6 +108,28 @@ class SelectionOptionsApiTest {
         mvc.perform(get("/api/admin/v1/users")
                         .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectsUnknownSystemIdBeforeListingOptions() {
+        UserAdminService userService = mock(UserAdminService.class);
+        PermissionSystemService systemService = mock(PermissionSystemService.class);
+        when(systemService.get(999L)).thenThrow(new PermissionException(
+                PermissionSystemErrors.PERMISSION_SYSTEM_NOT_FOUND, "systemId", "systemId: NOT_FOUND"));
+        PermissionSelectionController controller = new PermissionSelectionController(
+                selectionService(userService, mock(DepartmentAdminService.class),
+                        mock(ApplicationPluginInstanceAdminService.class)),
+                systemService);
+
+        assertThatThrownBy(() -> controller.userOptions(999L, null, 200))
+                .isInstanceOf(PermissionException.class);
+        verify(userService, never()).list(any());
+    }
+
+    private SelectionOptionsAdminService selectionService(UserAdminService userService,
+                                                          DepartmentAdminService deptService,
+                                                          ApplicationPluginInstanceAdminService appService) {
+        return new SelectionOptionsAdminService(userService, deptService, appService);
     }
 
     private UserSummaryResp userSummary() {
