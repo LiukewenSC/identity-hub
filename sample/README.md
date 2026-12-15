@@ -111,13 +111,13 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 ## 邮箱验证码（可选）
 
-`email-code` 认证源默认关闭，登录页不会出现 `Email Code Login`。需要时：
+`email-code` 认证源默认关闭，登录页不会出现 `QQ邮箱认证源示例`。需要时：
 
 1. 在 `sample/config.properties` 填 `sample.email.smtp-*` 与 `sample.email.from-address`；
 2. 把 `sample.email.enabled` 改为 `true`；
 3. 重新执行 `./scripts/db-init.sh --include-sample`（不需要 `--reset`，脚本会更新 `email-code` 实例并启用）。
 
-SMTP 密码是敏感信息，提交前确认不要把它带入版本库。未启用时 `Email Code Login` 不出现；启用但 SMTP 配置不完整时，`db-init.sh` 会直接报错。
+SMTP 密码是敏感信息，提交前确认不要把它带入版本库。未启用时 `QQ邮箱认证源示例` 不出现；启用但 SMTP 配置不完整时，`db-init.sh` 会直接报错。
 
 ## 通知源（可选）
 
@@ -158,7 +158,7 @@ scripts\sample-stop.cmd
 
 - 默认 `127.0.0.1:3306`，`root/root`。
 - 基础种子：根部门、`admin`（`10001`）、内置权限系统、管理端/用户端应用、管理端准入、`password` 认证源。
-- sample 种子：`user1`、`kewen`、三个部门、OIDC/短信/SAML 认证源（默认启用）、禁用状态的邮箱认证源、三个演示应用与准入。
+- sample 种子：`user1`、`kewen`、三个部门、OIDC/短信/SAML 认证源（默认启用）、禁用状态的邮箱认证源（独立 SMTP）、默认启用的邮箱认证源（复用通知源）、三个演示应用与准入。
 - IdP 库 `kw_idp_simple` 由 `sample/idpdemo/init.sql` 初始化：只有 `admin`、`login-plugins-demo`、`identity-hub-sp` 与一张固定证书；不包含历史测试应用。
 - 旧库（`admin id=30001`）不会原地迁移；没有 `--reset` 时脚本直接拒绝。
 
@@ -168,13 +168,13 @@ scripts\sample-stop.cmd
 
 ## 验证矩阵
 
-1. **Hub 作为 SP / OIDC**：Hub 登录页选择 `OIDC Login` → IdP 登录 → 回到 Hub。
-2. **Hub 作为 SP / SAML**：Hub 登录页选择 `SAML Login` → IdP 登录 → 回到 Hub。
+1. **Hub 作为 SP / OIDC**：Hub 登录页选择 `OIDC认证源示例` → IdP 登录 → 回到 Hub。
+2. **Hub 作为 SP / SAML**：Hub 登录页选择 `SAML认证源示例` → IdP 登录 → 回到 Hub。
 3. **Hub 作为 IdP / OIDC**：SP 首页选择 `Identity Hub（OIDC 测试）` → Hub 登录 → SP `/api/me` 返回 `admin`。
 4. **Hub 作为 IdP / OAuth2**：SP 首页选择 `Identity Hub（OAuth2 测试）` → Hub 登录 → SP 会话建立。
 5. **Hub 作为 IdP / SAML**：SP 首页选择 `Identity Hub（SAML 测试）` → Hub 登录 → SP 通过签名/Audience/Destination/InResponseTo 校验。
-6. **短信**：`SMS Code Login` 默认启用，mock 验证码写入 `data/sms-outbox/`。
-7. **邮箱**：`Email Code Login` 默认禁用；在 `sample/config.properties` 填 SMTP 并把 `sample.email.enabled` 设为 `true` 后重新执行 `db-init.sh --include-sample`，登录页才会出现。
+6. **短信**：`短信认证源示例（本地MOCK）` 默认启用，mock 验证码写入 `data/sms-outbox/`。
+7. **邮箱**：`QQ邮箱认证源示例` 默认禁用；在 `sample/config.properties` 填 SMTP 并把 `sample.email.enabled` 设为 `true` 后重新执行 `db-init.sh --include-sample`，登录页才会出现。
 
 ## jar 来源与构建
 

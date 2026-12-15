@@ -66,7 +66,7 @@
             <template #default="{ row }">
               <div class="admin-primary-cell">
                 <span class="admin-primary-text">{{ row.name }}</span>
-                <span class="admin-secondary-text">{{ row.authenticationPluginInstanceId }}</span>
+                <span class="admin-secondary-text instance-id-text">{{ row.authenticationPluginInstanceId }}</span>
               </div>
             </template>
           </el-table-column>
@@ -284,3 +284,13 @@ async function remove(row) {
   }
 }
 </script>
+
+<style scoped>
+/* 名称列下的实例 ID 单行省略、不折行撑高行高，与应用实例列表同一口径。 */
+.instance-id-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+</style>

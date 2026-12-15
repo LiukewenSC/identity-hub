@@ -14,7 +14,7 @@
 ### 1.1 登录流程
 
 1. 打开登录页：`http://localhost:9001/frontend/login/`
-2. 选择 **SMS Code Login**。
+2. 选择 **短信认证源示例（本地MOCK）**。
 3. 输入本地测试手机号：`13900000003`（对应演示账号 `kewen`）。
 4. 点击 **Send Code**。页面会显示统一提示「If this phone number is registered, a verification code has been sent.」，避免通过发送结果判断手机号是否存在。
 5. 在仓库根目录读取最新 outbox 文件：

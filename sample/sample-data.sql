@@ -82,7 +82,7 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'user-directory-samp
 INSERT IGNORE INTO authentication_plugin_instance
   (id, authentication_plugin_instance_id, authentication_plugin_id, name, security_level,
    enabled, display_order, auth_plugin_attributes, user_field_mapping, create_time, update_time)
-SELECT 100001, 'oidc', 'system_plugin_oidc', 'OIDC Login', 5, 1, 2,
+SELECT 100001, 'oidc', 'system_plugin_oidc', 'OIDC认证源示例', 5, 1, 2,
   '{"issuer":"http://localhost:9010","clientId":"login-plugins-demo","clientSecret":"fe6a7ec988284be6b423d653dc57290187f324d9146d4f74930ac37eb6892ede","redirectUri":"http://localhost:9001/api/bff/v2.0/public/authenticate/oidc/callback","scopes":["openid","profile","email"]}',
   'username', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-sample-v1');
@@ -90,7 +90,7 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-samp
 INSERT IGNORE INTO authentication_plugin_instance
   (id, authentication_plugin_instance_id, authentication_plugin_id, name, security_level,
    enabled, display_order, auth_plugin_attributes, user_field_mapping, create_time, update_time)
-SELECT 100002, 'email-code', 'system_plugin_email_code', 'Email Code Login', 5, 0, 3,
+SELECT 100002, 'email-code', 'system_plugin_email_code', 'QQ邮箱认证源示例', 5, 0, 3,
   '{"deliveryMode":"own","smtpHost":"","smtpPort":465,"smtpSsl":true,"smtpStarttls":false,"smtpUsername":"","smtpPassword":"","smtpTimeoutMillis":5000,"fromAddress":"","fromName":"Identity Hub","subject":"Identity Hub login code","codeLength":6,"codeTtlSeconds":300,"resendIntervalSeconds":60,"maxAttempts":5}',
   'email', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-sample-v1');
@@ -98,7 +98,7 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-samp
 INSERT IGNORE INTO authentication_plugin_instance
   (id, authentication_plugin_instance_id, authentication_plugin_id, name, security_level,
    enabled, display_order, auth_plugin_attributes, user_field_mapping, create_time, update_time)
-SELECT 100003, 'saml', 'system_plugin_saml', 'SAML Login', 5, 1, 4,
+SELECT 100003, 'saml', 'system_plugin_saml', 'SAML认证源示例', 5, 1, 4,
   '{"idpEntityId":"idp-demo3","idpSsoUrl":"http://localhost:9010/saml/sso","spEntityId":"identity-hub-sp","acsUrl":"http://localhost:9001/api/bff/v2.0/public/authenticate/saml/callback","idpCertificate":"MIIC3DCCAcSgAwIBAgIGAaJMiTQJMA0GCSqGSIb3DQEBCwUAMC8xEjAQBgNVBAMMCWlkcC1kZW1vMzEMMAoGA1UECgwDSURQMQswCQYDVQQGEwJDTjAeFw0yNjEyMDYxODA2MjlaFw0yNzEyMDYxODA2MjlaMC8xEjAQBgNVBAMMCWlkcC1kZW1vMzEMMAoGA1UECgwDSURQMQswCQYDVQQGEwJDTjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAM7sy6R8bpmufpN28V8i3O7gkbM3IWp5BehzfVq+zxZKtC+jftVLL+9JNll0lSue36Ie6M0pvi2nkZtyox0yWsPekKqNkm95mShyTP7l27ZhW3yHUhnRXvZlSsrV/Sym1lKhBP8f4BAAI63bBc+7wW7OF5EqBvixtaK15REQ7aZIwzBKlHwUF2/RwhaykfXVvcp06Y+ICayytRyCFXVUbwjw9MIF5VH5l222U6BeYTq7C06MLfW8f8EjfCfNLCOAiMrU3+bFyPzSaIxPvtTOuhEXXW0NCXOBLyXaDSIo9EWpJnfMdo0PCFJO4u6EGfIND6qE3vZpHdUiQmbvCr74g68CAwEAATANBgkqhkiG9w0BAQsFAAOCAQEAIKkmy354xqKjrVmnVAfUVtm6EAGIg++DRD1T0bJZybsmFhyuRM+JPNczeZRPYxQ+G5xSNz+qRJ9LAcWzaqfDySoYm4XW2VkhkdhOj7mgSnfQpxPuyla5+VU2znfb49g6OX8F7N02/nM2v/61ezx2xFVxVlFqr99mTQ3QBOXu+d6OgdOlULZby0t2UQPL8LmkgIIC2HFQV8dUUM+281QbJSBoEcim1vvGSzJtpg9n7iKuMBC+pRGULZcWG9GYvp4fnoT69GSjbhbjMT4FJ7+ZJy/4W6jAuhdWVnIhadItLkGrDNXZFhxp2B4i1g5t3lFjoh9p94knN/GSAD1nlrS6wQ==","nameIdFormat":"urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified","displayNameAttribute":"displayName"}',
   'username', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-sample-v1');
@@ -106,7 +106,7 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-samp
 INSERT IGNORE INTO authentication_plugin_instance
   (id, authentication_plugin_instance_id, authentication_plugin_id, name, security_level,
    enabled, display_order, auth_plugin_attributes, user_field_mapping, create_time, update_time)
-SELECT 100004, 'sms-code', 'system_plugin_sms_code', 'SMS Code Login', 5, 1, 5,
+SELECT 100004, 'sms-code', 'system_plugin_sms_code', '短信认证源示例（本地MOCK）', 5, 1, 5,
   '{"deliveryMode":"own","provider":"mock","phoneRegion":"CN","codeLength":6,"codeTtlSeconds":300,"resendIntervalSeconds":60,"phoneResendIntervalSeconds":60,"maxPerPhonePerDay":5,"dailySendLimit":50,"maxAttempts":5,"messageTemplate":"Your login verification code is {code}. It expires in {minutes} minutes."}',
   'phone', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-sample-v1');
@@ -114,6 +114,19 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-samp
 INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
 SELECT 100002, 'auth-instances-sample-v1', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-sample-v1');
+
+-- 演示认证源（追加）：邮箱验证码复用邮件通知源，与上方独立 SMTP 的 email-code 并存；其余参数与 email-code 一致。
+INSERT IGNORE INTO authentication_plugin_instance
+  (id, authentication_plugin_instance_id, authentication_plugin_id, name, security_level,
+   enabled, display_order, auth_plugin_attributes, user_field_mapping, create_time, update_time)
+SELECT 100005, 'email-code-notification', 'system_plugin_email_code', '邮箱认证源（复用通知源）', 5, 1, 6,
+  '{"deliveryMode":"notification","subject":"Identity Hub login code","codeLength":6,"codeTtlSeconds":300,"resendIntervalSeconds":60,"maxAttempts":5}',
+  'email', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-sample-v2');
+
+INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
+SELECT 100006, 'auth-instances-sample-v2', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-sample-v2');
 
 -- 演示应用实例：与 login-boot-sample 的 OAuth2/OIDC/SAML registration 对齐。
 INSERT IGNORE INTO application_plugin_instance

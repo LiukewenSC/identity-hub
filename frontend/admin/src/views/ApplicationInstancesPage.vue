@@ -74,14 +74,14 @@
                   />
                   <span class="admin-primary-text">{{ row.name }}</span>
                 </span>
-                <span class="admin-secondary-text">{{ row.applicationPluginInstanceId }}</span>
+                <span class="admin-secondary-text instance-id-text">{{ row.applicationPluginInstanceId }}</span>
                 <div v-if="row.requireSecondAuth" class="admin-inline-tags">
                   <el-tag type="warning" size="small" round>要求第二步</el-tag>
                 </div>
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="插件" min-width="130">
+          <el-table-column label="插件" min-width="140">
             <template #default="{ row }">
               <div>{{ row.pluginDisplayName || row.applicationPluginId }}</div>
               <div class="admin-secondary-text">
@@ -90,9 +90,9 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="应用标识" width="120">
+          <el-table-column label="应用标识" width="200">
             <template #default="{ row }">
-              <code class="org-detail-code">{{ row.applicationPluginInstanceKey }}</code>
+              <code class="org-detail-code application-key-code">{{ row.applicationPluginInstanceKey }}</code>
             </template>
           </el-table-column>
           <el-table-column label="状态" width="105">
@@ -314,5 +314,16 @@ async function remove(row) {
   border-radius: 6px;
   object-fit: contain;
   flex: none;
+}
+/* 应用标识多为连字符长键，禁止折行以免撑高行高，与认证源列表行高保持一致。 */
+.application-key-code {
+  white-space: nowrap;
+}
+/* 名称列下的实例 ID 与认证源列表同一口径：单行省略，不折行撑高行高。 */
+.instance-id-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

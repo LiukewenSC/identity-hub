@@ -225,17 +225,24 @@
 
           <el-table
             v-loading="loading"
+            class="permission-menu-table"
             :data="menus"
             row-key="id"
             default-expand-all
+            :indent="28"
+            :row-class-name="({ row }) => `permission-menu-depth-${row._depth || 0}`"
             :tree-props="{ children: 'children' }"
           >
             <el-table-column label="菜单" min-width="280">
               <template #default="{ row }">
-                <div class="admin-primary-cell">
+                <div class="permission-menu-cell">
                   <div class="permission-name-row">
-                    <span class="admin-primary-text">{{ row.name }}</span>
-                    <el-tag size="small" effect="plain">{{ row.type }}</el-tag>
+                    <span class="admin-primary-text" :class="`permission-menu-name--${String(row.type || '').toLowerCase()}`">{{ row.name }}</span>
+                    <el-tag
+                      size="small"
+                      effect="plain"
+                      :type="row.type === 'DIRECTORY' ? 'primary' : row.type === 'MENU' ? 'success' : 'info'"
+                    >{{ row.type }}</el-tag>
                   </div>
                   <span class="admin-secondary-text">{{ row.code }}</span>
                 </div>
@@ -911,6 +918,7 @@ async function refreshAll() {
     roles.value = roleResponse.data.data || []
     functions.value = functionResponse.data.data || []
     menus.value = menuResponse.data.data || []
+    annotateMenuDepth(menus.value)
     users.value = userResponse.data.data || []
     departments.value = departmentResponse.data.data || []
     if (!users.value.some((user) => String(user.id) === previewUserId.value)) {
@@ -992,12 +1000,21 @@ async function loadFunctions() {
   }
 }
 
+// 菜单树行类需要深度来逐级画竖线，加载时把深度写回节点本身。
+function annotateMenuDepth(nodes, depth = 0) {
+  for (const node of nodes || []) {
+    node._depth = depth
+    annotateMenuDepth(node.children, depth + 1)
+  }
+}
+
 async function loadMenus() {
   if (!systemId.value) return
   loading.value = true
   try {
     const response = await listMenuTree(systemId.value, false)
     menus.value = response.data.data || []
+    annotateMenuDepth(menus.value)
   } catch (requestError) {
     if (!isAuthError(requestError)) error.value = errorMessage(requestError)
   } finally {
@@ -1560,6 +1577,36 @@ async function removeMenu(menu) {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+/* 菜单树层级：首列按深度逐级画竖线（每级 28px，线在每级缩进中点），深度类由行类注入、须用 :deep 穿透表格内部 DOM。 */
+.permission-menu-table :deep(.permission-menu-depth-1 > td:first-child) {
+  background-image: linear-gradient(to right, transparent 0, transparent 25px, var(--admin-border-strong) 25px, var(--admin-border-strong) 26px, transparent 26px);
+}
+.permission-menu-table :deep(.permission-menu-depth-2 > td:first-child) {
+  background-image: linear-gradient(to right, transparent 0, transparent 25px, var(--admin-border-strong) 25px, var(--admin-border-strong) 26px, transparent 26px, transparent 53px, var(--admin-border-strong) 53px, var(--admin-border-strong) 54px, transparent 54px);
+}
+.permission-menu-table :deep(.permission-menu-depth-3 > td:first-child) {
+  background-image: linear-gradient(to right, transparent 0, transparent 25px, var(--admin-border-strong) 25px, var(--admin-border-strong) 26px, transparent 26px, transparent 53px, var(--admin-border-strong) 53px, var(--admin-border-strong) 54px, transparent 54px, transparent 81px, var(--admin-border-strong) 81px, var(--admin-border-strong) 82px, transparent 82px);
+}
+.permission-menu-table :deep(.el-table__expand-icon) {
+  color: var(--admin-text-tertiary);
+}
+
+/* 树列内容须与缩进、展开箭头同行：块级容器会掉到下一行使缩进只移动箭头、名称始终贴左。 */
+.permission-menu-cell {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+/* 按钮只是页内权限点，不是导航层级：名称弱化，与目录/菜单区分。 */
+.permission-menu-name--button {
+  color: var(--admin-text-secondary);
+  font-weight: 400;
 }
 
 .permission-cell-description {

@@ -170,7 +170,7 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import AdminPageHeader from '../components/layout/AdminPageHeader.vue'
 import EmptyState from '../components/common/EmptyState.vue'
@@ -277,6 +277,10 @@ function reset() {
     filters[key] = ''
   })
   page.value = 1
+  items.value = []
+  total.value = 0
+  detailVisible.value = false
+  detail.value = null
   load()
 }
 
@@ -292,6 +296,10 @@ async function openDetail(row) {
 }
 
 onMounted(load)
+
+// 登录审计与操作日志是两个路由共用本组件，切换时实例被复用、onMounted 不再执行，
+// 必须监听 categories 变化后重置筛选并按新类别重新加载，否则列表一直停留在上一页数据。
+watch(() => props.categories.join(','), reset)
 </script>
 
 <style scoped>

@@ -120,7 +120,7 @@ class OidcAuthenticationPluginInstanceTest {
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.authenticationPluginId()).isEqualTo(OidcPlugin.SYSTEM_PLUGIN_OIDC);
             assertThat(item.authenticationPluginInstanceId()).isEqualTo("oidc");
-            assertThat(item.name()).isEqualTo("OIDC Login");
+            assertThat(item.name()).isEqualTo("OIDC认证源示例");
         });
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.authenticationPluginId()).isEqualTo(OidcPlugin.SYSTEM_PLUGIN_OIDC);

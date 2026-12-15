@@ -221,7 +221,7 @@ sample 实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第�
 
 登录流程：
 
-1. 登录页选择 Email Code Login，`begin_first_auth` 创建 `PENDING` trace 并返回 `#/email-code` 页面。
+1. 登录页选择 QQ邮箱认证源示例，`begin_first_auth` 创建 `PENDING` trace 并返回 `#/email-code` 页面。
 2. 用户提交邮箱（请求体字段 `destination`），前端调用 `POST /api/bff/v2.0/public/authenticate/email-code/send_verification_code`；宿主校验 trace 但不消费，插件按邮箱定位本地账号，并按 `deliveryMode` 通过实例 SMTP 或邮件通知渠道发送 6 位验证码。
 3. 用户提交验证码，前端调用统一端点 `POST /api/bff/v2.0/public/authenticate/email-code/authenticate`，body 为 `{traceId, credential:{type:"verification_code", destination, code}}`；插件一次性消费验证码并返回身份，宿主回填 trace。
 4. 前端继续调用既有 `finish_first_auth` 与 `fetch_result`，会话仍由原状态机建立。
@@ -260,7 +260,7 @@ sample 实例：`email-code`（插件 `system_plugin_email_code`，INLINE，第�
 
 本地联调账号：`kewen`，手机号 `13900000003`。登录流程：
 
-1. 登录页选择 SMS Code Login，`begin_first_auth` 返回 `#/sms-code` 页面。
+1. 登录页选择 短信认证源示例（本地MOCK），`begin_first_auth` 返回 `#/sms-code` 页面。
 2. 输入手机号（请求体字段 `destination`），前端调用 `POST /api/bff/v2.0/public/authenticate/sms-code/send_verification_code`；宿主校验 trace 后由插件生成验证码，并按 `deliveryMode` 写入 `data/sms-outbox/` 或交由短信通知渠道写入 `data/notification-sms-outbox/`。
 3. 按当前 `deliveryMode` 打开 `data/sms-outbox/` 或 `data/notification-sms-outbox/` 的最新文件读取 `code=...`，提交验证码，前端调用统一端点 `POST /api/bff/v2.0/public/authenticate/sms-code/authenticate`，body 为 `{traceId, credential:{type:"verification_code", destination, code}}`。
 4. 校验成功后继续调用 `finish_first_auth` 与 `fetch_result`，会话仍由原状态机建立。
