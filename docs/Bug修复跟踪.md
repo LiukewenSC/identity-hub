@@ -65,6 +65,7 @@
 | BUG-047 | RBAC 扫描 L4 | Low | handler 方法 Javadoc 缺 param/return 与成文规范不符 | 暂缓 |
 | BUG-048 | RBAC 扫描 L5 | Low | 侧栏只认两级结构、与路由守卫扁平口径不一致 | 已修复 |
 | BUG-049 | RBAC 扫描 L6 | Low | RBAC 验收脚本只打印不断言、种子不可重跑、清空无恢复兜底 | 已修复 |
+| BUG-059 | 文件存储合并复查 | Low | 头像/图标上传按钮未按操作显隐，弱授权用户可见可点但必 403 | 已修复 |
 
 ## 详情
 
@@ -471,3 +472,14 @@
 - 验证：`LocalFileStorageContractTest` 8 用例全过。
 
 备注：本机未配置 `IDENTITY_HUB_TEST_MYSQL_URL` 与 Docker，Database 契约与 S3（MinIO）契约测试未在本机运行，不计为通过；其余定向测试在已合并 master 的 `feat/file-storage` 分支上全过（file-impl 22、portal-web 10、admin-web、application-impl 定向用例），涉及模块 checkstyle 校验通过。
+
+### 2026-12-15 文件存储合入后 RBAC 复查（BUG-059）
+
+来源：master 合入文件存储能力（统一文件存储、用户头像、应用图标）后，对照管理端 RBAC 标注与前端门控复查；后端新接口（头像上传/读取、图标上传/清除/读取）均已按 `user`/`application-instance` 的既有 read/update 操作标注，守卫双层测试通过，无后端缺口。
+
+#### BUG-059（Low，已修复）头像/图标按钮未按操作显隐
+
+- 位置：`frontend/admin/src/components/user/UserDrawer.vue`（更换头像）、`frontend/admin/src/components/ApplicationPluginInstanceForm.vue`（上传/清除图标）
+- 现象/根因：文件存储合入新增的头像与图标操作按钮只判断了文件存在性，未按当前用户操作显隐；抽屉/表单可经行点击或详情直达打开，弱授权用户能看到并点击这些按钮，提交后才由后端 403，违反管理端"按钮必须按操作显隐"口径（后端判定本身正确，无越权面）。
+- 修复：更换头像的上传控件加 `hasOperation('user', 'update')`，上传/清除图标控件加 `hasOperation('application-instance', 'update')`；门户本人头像（`/users/me/avatar`）与应用图标取流（服务层准入判定）属自助面，不套管理端功能码，未动。
+- 验证：`npm run build` 三端构建通过、产物已提交；后端守卫（`AdminFunctionAnnotationGuardTest`/`BuiltinSeedGuardTest`）与 `AdminFileControllerTest` 在合并树上全过。未做浏览器实测（按钮显隐经代码路径核对）。

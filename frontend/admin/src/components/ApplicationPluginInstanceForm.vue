@@ -65,6 +65,7 @@
               class="app-icon-img"
             />
             <el-upload
+              v-if="hasOperation('application-instance', 'update')"
               :http-request="handleIconUpload"
               :before-upload="beforeIconUpload"
               accept="image/png,image/jpeg,image/webp"
@@ -72,7 +73,7 @@
             >
               <el-button :loading="iconUploading">上传图标</el-button>
             </el-upload>
-            <el-button v-if="iconFileId" text type="danger" :loading="iconUploading" @click="clearIcon">
+            <el-button v-if="iconFileId && hasOperation('application-instance', 'update')" text type="danger" :loading="iconUploading" @click="clearIcon">
               清除图标
             </el-button>
           </div>
