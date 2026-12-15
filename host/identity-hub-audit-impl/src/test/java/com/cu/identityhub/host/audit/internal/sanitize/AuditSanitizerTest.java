@@ -78,6 +78,54 @@ class AuditSanitizerTest {
     }
 
     @Test
+    void selfReferentialIterableIsTruncatedInsteadOfOverflowing() {
+        java.util.List<Object> self = new java.util.ArrayList<>();
+        self.add(self);
+        AuditEventCommand command = AuditEventCommand.builder()
+                .category(AuditCategory.AUTHN)
+                .action("authn.first_factor.succeeded")
+                .outcome(AuditOutcome.SUCCESS)
+                .detail(Map.of("items", self))
+                .build();
+
+        AuditEventPayload payload = sanitizer.sanitize(command, 1004L, Instant.now());
+
+        assertThat(payload.detailJson()).contains("[TRUNCATED]");
+    }
+
+    @Test
+    void dropsExtendedSensitiveKeysAndMasksNumericPhone() throws Exception {
+        AuditEventCommand command = AuditEventCommand.builder()
+                .category(AuditCategory.AUTHN)
+                .action("authn.first_factor.failed")
+                .outcome(AuditOutcome.FAILURE)
+                .detail(Map.of(
+                        "verifyCode", "111111",
+                        "otpCode", "222222",
+                        "captcha", "3333",
+                        "apiKey", "key-1",
+                        "privateKey", "key-2",
+                        "authCode", "code-1",
+                        "pass.word", "plain",
+                        "phone", 13812345678L,
+                        "note", "ok"))
+                .build();
+
+        AuditEventPayload payload = sanitizer.sanitize(command, 1005L, Instant.now());
+        JsonNode detail = objectMapper.readTree(payload.detailJson());
+
+        assertThat(detail.has("verifyCode")).isFalse();
+        assertThat(detail.has("otpCode")).isFalse();
+        assertThat(detail.has("captcha")).isFalse();
+        assertThat(detail.has("apiKey")).isFalse();
+        assertThat(detail.has("privateKey")).isFalse();
+        assertThat(detail.has("authCode")).isFalse();
+        assertThat(detail.has("pass.word")).isFalse();
+        assertThat(detail.get("phone").asText()).isEqualTo("138****5678");
+        assertThat(detail.get("note").asText()).isEqualTo("ok");
+    }
+
+    @Test
     void keepsResultCodeAndErrorCode() throws Exception {
         AuditEventCommand command = AuditEventCommand.builder()
                 .category(AuditCategory.AUTHN)

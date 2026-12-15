@@ -61,13 +61,17 @@ public class AuditSanitizer {
     /** 详情最大嵌套深度。 */
     private static final int MAX_DETAIL_DEPTH = 3;
 
+    /** 详情全局最大节点数：所有容器共享同一预算，防止宽幅详情绕过单容器上限。 */
+    private static final int MAX_DETAIL_NODES = 200;
+
     /** 敏感键片段：出现即丢弃。 */
     private static final List<String> SENSITIVE_FRAGMENTS = List.of(
             "password", "passwd", "pwd", "secret", "token", "credential",
-            "cookie", "authorization", "session", "verificationcode", "smscode", "emailcode");
+            "cookie", "authorization", "session", "verification", "verifycode", "smscode", "emailcode",
+            "captcha", "otp", "totp", "passcode", "apikey", "privatekey", "secretkey", "authcode");
 
     /** 精确敏感键：避免误伤 resultCode/errorCode 等。 */
-    private static final List<String> SENSITIVE_EXACT = List.of("code");
+    private static final List<String> SENSITIVE_EXACT = List.of("code", "pin", "otp", "captcha");
 
     /** JSON 序列化器。 */
     private final ObjectMapper objectMapper;
@@ -123,7 +127,14 @@ public class AuditSanitizer {
         if (detail == null || detail.isEmpty()) {
             return "{}";
         }
-        Map<String, Object> sanitized = sanitizeMap(detail, 0);
+        // 遍历期用全局节点/字节预算统一收口所有容器：先全量构造再查体量会让
+        // 深层或宽幅详情在请求线程上无限放大，预算必须在访问子元素之前消费。
+        TraversalBudget budget = new TraversalBudget();
+        Map<String, Object> sanitized = sanitizeMap(detail, 0, budget);
+        if (budget.exceeded()) {
+            log.warn("Audit detail exceeds size limit and was truncated");
+            return "{\"_truncated\":true}";
+        }
         try {
             String json = objectMapper.writeValueAsString(sanitized);
             if (json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_DETAIL_JSON_BYTES) {
@@ -137,7 +148,7 @@ public class AuditSanitizer {
         }
     }
 
-    private Map<String, Object> sanitizeMap(Map<?, ?> source, int depth) {
+    private Map<String, Object> sanitizeMap(Map<?, ?> source, int depth, TraversalBudget budget) {
         Map<String, Object> result = new LinkedHashMap<>();
         if (depth > MAX_DETAIL_DEPTH) {
             result.put("_truncated", true);
@@ -152,49 +163,82 @@ public class AuditSanitizer {
             if (isSensitiveKey(key)) {
                 continue;
             }
-            if (count++ >= MAX_DETAIL_ENTRIES) {
+            if (count++ >= MAX_DETAIL_ENTRIES || budget.exceeded()) {
                 result.put("_truncated", true);
                 break;
             }
-            result.put(truncate(key, 64), sanitizeValue(key, entry.getValue(), depth + 1));
+            budget.consume(key.length() + 16);
+            result.put(truncate(key, 64), sanitizeValue(key, entry.getValue(), depth + 1, budget));
         }
         return result;
     }
 
-    private Object sanitizeValue(String key, Object value, int depth) {
+    private Object sanitizeValue(String key, Object value, int depth, TraversalBudget budget) {
         if (value == null) {
             return null;
         }
+        // 深度检查必须覆盖全部容器入口（含 Iterable/数组），否则自引用集合可无限递归。
+        if (depth > MAX_DETAIL_DEPTH || budget.exceeded()) {
+            return "[TRUNCATED]";
+        }
         if (value instanceof String text) {
             String sanitized = truncate(text, MAX_DETAIL_VALUE);
-            String normalizedKey = normalize(key);
-            if (normalizedKey.contains("email")) {
-                return maskEmail(sanitized);
-            }
-            if (normalizedKey.contains("phone") || normalizedKey.contains("mobile")) {
-                return maskPhone(sanitized);
-            }
-            return sanitized;
+            budget.consume(sanitized.length() + key.length());
+            return maskIfNeeded(key, sanitized);
         }
-        if (value instanceof Number || value instanceof Boolean) {
+        if (value instanceof Number number) {
+            budget.consume(16);
+            String normalizedKey = normalize(key);
+            if (normalizedKey.contains("phone") || normalizedKey.contains("mobile")) {
+                return maskPhone(String.valueOf(number));
+            }
+            return value;
+        }
+        if (value instanceof Boolean) {
+            budget.consume(8);
             return value;
         }
         if (value instanceof Map<?, ?> map) {
-            return sanitizeMap(map, depth);
+            return sanitizeMap(map, depth, budget);
         }
         if (value instanceof Iterable<?> iterable) {
             List<Object> items = new ArrayList<>();
             int count = 0;
             for (Object item : iterable) {
-                if (count++ >= MAX_DETAIL_ENTRIES) {
+                if (count++ >= MAX_DETAIL_ENTRIES || budget.exceeded()) {
                     items.add("[TRUNCATED]");
                     break;
                 }
-                items.add(item == null ? null : sanitizeValue(key, item, depth + 1));
+                items.add(item == null ? null : sanitizeValue(key, item, depth + 1, budget));
             }
             return items;
         }
-        return truncate(String.valueOf(value), MAX_DETAIL_VALUE);
+        if (value instanceof Object[] array) {
+            List<Object> items = new ArrayList<>();
+            int count = 0;
+            for (Object item : array) {
+                if (count++ >= MAX_DETAIL_ENTRIES || budget.exceeded()) {
+                    items.add("[TRUNCATED]");
+                    break;
+                }
+                items.add(item == null ? null : sanitizeValue(key, item, depth + 1, budget));
+            }
+            return items;
+        }
+        String text = truncate(String.valueOf(value), MAX_DETAIL_VALUE);
+        budget.consume(text.length());
+        return maskIfNeeded(key, text);
+    }
+
+    private String maskIfNeeded(String key, String text) {
+        String normalizedKey = normalize(key);
+        if (normalizedKey.contains("email")) {
+            return maskEmail(text);
+        }
+        if (normalizedKey.contains("phone") || normalizedKey.contains("mobile")) {
+            return maskPhone(text);
+        }
+        return text;
     }
 
     private boolean isSensitiveKey(String key) {
@@ -211,7 +255,8 @@ public class AuditSanitizer {
     }
 
     private String normalize(String value) {
-        return value == null ? "" : value.toLowerCase(Locale.ROOT).replace("_", "").replace("-", "");
+        // 去掉下划线/连字符之外的标点同样要剥离，否则 pass.word 之类键可绕过片段匹配。
+        return value == null ? "" : value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
 
     private String normalizePath(String path) {
@@ -251,5 +296,45 @@ public class AuditSanitizer {
             return "***";
         }
         return digits.substring(0, 3) + "****" + digits.substring(digits.length() - 4);
+    }
+
+    /**
+     * 详情遍历预算：跨全部容器累计节点与估算字节，任一超限即停止继续下潜。
+     *
+     * @author kewen
+     * @since 2026-12-15
+     */
+    private static final class TraversalBudget {
+
+        /** 已消费节点数。 */
+        private int nodes;
+
+        /** 已消费估算字节数。 */
+        private int estimatedBytes;
+
+        /** 是否已超限。 */
+        private boolean exceeded;
+
+        /**
+         * 消费一个节点及其估算字节。
+         *
+         * @param bytes 本节点估算字节数
+         */
+        private void consume(int bytes) {
+            nodes++;
+            estimatedBytes += Math.max(0, bytes);
+            if (nodes > MAX_DETAIL_NODES || estimatedBytes > MAX_DETAIL_JSON_BYTES) {
+                exceeded = true;
+            }
+        }
+
+        /**
+         * 是否已超限。
+         *
+         * @return 超限时为 true
+         */
+        private boolean exceeded() {
+            return exceeded;
+        }
     }
 }

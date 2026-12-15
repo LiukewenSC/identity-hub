@@ -11,6 +11,8 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
 import com.cu.identityhub.plugin.application.core.model.KeyValue;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
+import com.cu.identityhub.host.audit.AuditEventCommand;
+import com.cu.identityhub.host.audit.AuditRecorder;
 import com.cu.identityhub.kernel.application.service.ApplicationAuthorizationService;
 import com.cu.identityhub.kernel.application.service.ApplicationSessionViewFactory;
 import com.cu.identityhub.kernel.login.domain.LoginStage;
@@ -56,6 +58,7 @@ class ApplicationAuthorizeControllerTest {
     private ApplicationAccessDecisionService accessDecisionService;
     private ApplicationPlugin plugin;
     private ApplicationPluginInstanceView application;
+    private AuditRecorder auditRecorder;
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -68,12 +71,13 @@ class ApplicationAuthorizeControllerTest {
         loginStateBindingService = mock(LoginStateBindingService.class);
         accessDecisionService = mock(ApplicationAccessDecisionService.class);
         plugin = mock(ApplicationPlugin.class);
+        auditRecorder = mock(AuditRecorder.class);
         application = new ApplicationPluginInstanceView("app_oidc", "client_50d901b5844247df", "oidc",
                 "OIDC App", "{}");
 
         ApplicationAuthorizationService service = new ApplicationAuthorizationService(
                 pluginRegistry, applicationRegistry, loginService, loginStateStore,
-                sessionViewFactory, loginStateBindingService, accessDecisionService);
+                sessionViewFactory, loginStateBindingService, accessDecisionService, auditRecorder);
         mockMvc = MockMvcBuilders.standaloneSetup(new ApplicationAuthorizeController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -152,6 +156,13 @@ class ApplicationAuthorizeControllerTest {
         assertThat(state.getStage()).isEqualTo(LoginStage.FINISHED);
         verify(loginStateStore).replace(state, "rev");
         verify(loginStateBindingService).clear(eq(state), any());
+        org.mockito.ArgumentCaptor<AuditEventCommand> captor =
+                org.mockito.ArgumentCaptor.forClass(AuditEventCommand.class);
+        verify(auditRecorder).record(captor.capture());
+        assertThat(captor.getValue().action()).isEqualTo("app.authorization.issued");
+        assertThat(captor.getValue().outcome().name()).isEqualTo("SUCCESS");
+        assertThat(captor.getValue().applicationInstanceId()).isEqualTo("app_oidc");
+        assertThat(captor.getValue().loginStateId()).isEqualTo("LS_1");
     }
 
     @Test
@@ -183,6 +194,13 @@ class ApplicationAuthorizeControllerTest {
 
         assertThat(state.getStage()).isEqualTo(LoginStage.LOGIN_COMPLETE);
         verify(plugin, org.mockito.Mockito.never()).finishAuthorization(any(ApplicationSessionView.class));
+        org.mockito.ArgumentCaptor<AuditEventCommand> captor =
+                org.mockito.ArgumentCaptor.forClass(AuditEventCommand.class);
+        verify(auditRecorder).record(captor.capture());
+        assertThat(captor.getValue().action()).isEqualTo("app.access.denied");
+        assertThat(captor.getValue().outcome().name()).isEqualTo("DENIED");
+        assertThat(captor.getValue().resultCode()).isEqualTo("APP_ACCESS_DENIED");
+        assertThat(captor.getValue().applicationInstanceId()).isEqualTo("app_oidc");
     }
 
     private LoginState loginState(LoginStage stage) {

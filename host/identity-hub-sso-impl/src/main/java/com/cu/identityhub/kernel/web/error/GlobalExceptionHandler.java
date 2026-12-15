@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -114,6 +115,18 @@ public class GlobalExceptionHandler {
         log.warn("[PROTOCOL] {} {} - {}", request.getMethod(), request.getRequestURI(), e.getWireCode());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ApiResult.error(e.getWireCode(), e.getMessage()));
+    }
+
+    /**
+     * 请求参数类型绑定失败（如枚举/日期/数字入参非法）：400，不落入兜底 500。
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResult<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e,
+                                                                HttpServletRequest request) {
+        log.warn("[VALIDATION] {} {} - {}", request.getMethod(), request.getRequestURI(),
+                CommonErrors.BAD_REQUEST.code());
+        return response(ErrorCategory.VALIDATION, CommonErrors.BAD_REQUEST.code(),
+                CommonErrors.BAD_REQUEST.resolveMessage(ErrorCategory.VALIDATION));
     }
 
     /**

@@ -75,6 +75,20 @@ class DefaultAuditRecorderTest {
     }
 
     @Test
+    void swallowsErrorThrownBySanitizer() {
+        AuditSanitizer failing = org.mockito.Mockito.mock(AuditSanitizer.class);
+        org.mockito.Mockito.when(failing.sanitize(org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new StackOverflowError("simulated"));
+        AuditDispatcher dispatcher = org.mockito.Mockito.mock(AuditDispatcher.class);
+        DefaultAuditRecorder recorder = new DefaultAuditRecorder(
+                failing, dispatcher, new SnowflakeIdGenerator(1, 1));
+
+        assertThatCode(() -> recorder.record(command())).doesNotThrowAnyException();
+    }
+
+    @Test
     void dropsWhenHandoffQueueIsFullWithoutBlocking() throws Exception {
         BlockingPublisher publisher = new BlockingPublisher();
         AuditDispatcher dispatcher = newDispatcher(publisher, 1);

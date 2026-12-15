@@ -51,8 +51,9 @@ public class LoginStateController {
 
     /** 撤销第一步认证：仅 WAIT_STEP2_AUTHN 阶段可用。 */
     @PostMapping("/undo_step1_authn")
-    public ApiResult<QueryStepsResp> undoStep1Authn(@LoginStateParam LoginStateContext context) {
-        LoginSteps steps = loginService.undoStep1Authn(context);
+    public ApiResult<QueryStepsResp> undoStep1Authn(@LoginStateParam LoginStateContext context,
+                                                      HttpServletRequest httpRequest) {
+        LoginSteps steps = loginService.undoStep1Authn(context, httpRequest);
         return ApiResult.ok(new QueryStepsResp(steps));
     }
 }

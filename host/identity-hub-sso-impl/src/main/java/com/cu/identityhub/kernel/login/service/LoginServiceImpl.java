@@ -286,13 +286,15 @@ public class LoginServiceImpl implements LoginService {
 
     /** 仅 WAIT_STEP2_AUTHN 阶段可用：回到第一步并清空认证中间字段（含 require2Fa、改密标记）。 */
     @Override
-    public LoginSteps undoStep1Authn(LoginStateContext context) {
+    public LoginSteps undoStep1Authn(LoginStateContext context, HttpServletRequest request) {
         LoginState loginState = context.state();
         // 撤销只允许发生在已进入第二步认证时；其他阶段没有可回退的第一步结果。
         if (loginState.getStage() != LoginStage.WAIT_STEP2_AUTHN) {
             throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "Can only undo from WAIT_STEP2_AUTHN");
         }
         Long previousUserId = loginState.getUserId();
+        // 清空前先留住第一步来源，否则撤销事件在字段清空后无从得知被撤销的是哪个认证源。
+        String previousStep1SourceId = loginState.getStep1AuthnSourceId();
         loginState.setStage(LoginStage.WAIT_STEP1_AUTHN);
         // 清除第一步与第二步认证结果、用户身份以及相关标记，防止后续流程误用旧结果。
         loginState.setStep1AuthnSourceId(null);
@@ -314,7 +316,7 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
         }
         recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_STEP1_UNDONE, AuditOutcome.SUCCESS,
-                loginState, previousUserId, null, null, null);
+                loginState, previousUserId, null, null, previousStep1SourceId, request);
         return LoginSteps.fromLoginState(loginState);
     }
 
@@ -437,13 +439,16 @@ public class LoginServiceImpl implements LoginService {
         try {
             return doFinishFirstAuth(context, traceId, request, response);
         } catch (BusinessException e) {
+            // 账号拒绝发生在 userId 写入登录态之前：归属必须取轨迹身份，
+            // 取登录态在全新登录时恒空、step-up 时会误记为复用会话的另一人。
+            Long traceUserId = userIdFromTrace(traceId);
             recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_FIRST_FACTOR_FAILED, AuditOutcome.FAILURE,
-                    context.state(), null, traceId, e.getCode(), request);
-            recordAccountRejected(context.state(), e.getCode(), request);
+                    context.state(), traceUserId, traceId, e.getCode(), request);
+            recordAccountRejected(context.state(), traceUserId, traceId, e.getCode(), request);
             throw e;
         } catch (RuntimeException e) {
             recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_FIRST_FACTOR_FAILED, AuditOutcome.FAILURE,
-                    context.state(), null, traceId, "INTERNAL_ERROR", request);
+                    context.state(), userIdFromTrace(traceId), traceId, "INTERNAL_ERROR", request);
             throw e;
         }
     }
@@ -714,7 +719,7 @@ public class LoginServiceImpl implements LoginService {
         } catch (BusinessException e) {
             recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_SECOND_FACTOR_FAILED, AuditOutcome.FAILURE,
                     context.state(), context.state().getUserId(), traceId, e.getCode(), request);
-            recordAccountRejected(context.state(), e.getCode(), request);
+            recordAccountRejected(context.state(), context.state().getUserId(), traceId, e.getCode(), request);
             throw e;
         } catch (RuntimeException e) {
             recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_SECOND_FACTOR_FAILED, AuditOutcome.FAILURE,
@@ -880,27 +885,113 @@ public class LoginServiceImpl implements LoginService {
     private void recordAuthnEvent(AuditCategory category, String action, AuditOutcome outcome,
                                   LoginState state, Long userId, String traceId, String resultCode,
                                   HttpServletRequest request) {
-        if (auditRecorder == null) {
-            return;
+        recordAuthnEvent(category, action, outcome, state, userId, traceId, resultCode,
+                resolveAuthnSourceId(state, action, traceId), request);
+    }
+
+    /**
+     * 按显式认证源记录事件。整体兜底：命令构造或上下文读取失败只记日志，
+     * 绝不能让已提交的登录结果被审计构造异常反转。
+     */
+    private void recordAuthnEvent(AuditCategory category, String action, AuditOutcome outcome,
+                                  LoginState state, Long userId, String traceId, String resultCode,
+                                  String authnSourceInstanceId, HttpServletRequest request) {
+        try {
+            if (auditRecorder == null) {
+                return;
+            }
+            AuditActorType actorType = userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER;
+            String userIdText = userId == null ? null : String.valueOf(userId);
+            AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                    .category(category)
+                    .action(action)
+                    .outcome(outcome)
+                    .actor(actorType, userIdText, null)
+                    .target("USER", userIdText, null)
+                    .applicationInstanceId(state == null ? null : state.getApplicationPluginInstanceId())
+                    .authnSourceInstanceId(authnSourceInstanceId)
+                    .loginStateId(state == null ? null : state.getLoginStateId())
+                    .traceId(traceId)
+                    .resultCode(resultCode);
+            AuditRequestContexts.apply(builder, request);
+            auditRecorder.record(builder.build());
+        } catch (Throwable e) {
+            log.warn("Audit event ignored: action={}, exception={}", action, e.getClass().getSimpleName());
         }
-        AuditActorType actorType = userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER;
-        String userIdText = userId == null ? null : String.valueOf(userId);
-        AuditEventCommand.Builder builder = AuditEventCommand.builder()
-                .category(category)
-                .action(action)
-                .outcome(outcome)
-                .actor(actorType, userIdText, null)
-                .target("USER", userIdText, null)
-                .applicationInstanceId(state == null ? null : state.getApplicationPluginInstanceId())
-                .loginStateId(state == null ? null : state.getLoginStateId())
-                .traceId(traceId)
-                .resultCode(resultCode);
-        AuditRequestContexts.apply(builder, request);
-        auditRecorder.record(builder.build());
+    }
+
+    /**
+     * 按事件推导认证源实例：第一步取 step1、第二步取 step2，失败时登录态尚未写入来源，
+     * 回查轨迹补齐；会话复用取绑定会话的首次认证来源。准入类事件不填，避免误归因。
+     */
+    private String resolveAuthnSourceId(LoginState state, String action, String traceId) {
+        if (AuditActions.AUTHN_SECOND_FACTOR_SUCCEEDED.equals(action)
+                || AuditActions.AUTHN_SECOND_FACTOR_FAILED.equals(action)) {
+            String step2 = state == null ? null : state.getStep2AuthnSourceId();
+            return step2 != null ? step2 : sourceIdFromTrace(traceId);
+        }
+        if (AuditActions.AUTHN_SESSION_REUSED.equals(action) && state != null
+                && state.getBindSessionId() != null) {
+            try {
+                return loginSessionStore.findById(state.getBindSessionId())
+                        .map(LoginSession::getFirstAuthnSourceId)
+                        .orElse(null);
+            } catch (RuntimeException e) {
+                log.warn("Failed to resolve reused session authn source: exception={}",
+                        e.getClass().getSimpleName());
+                return null;
+            }
+        }
+        if (AuditActions.APP_ACCESS_DENIED.equals(action)
+                || AuditActions.APP_AUTHORIZATION_ISSUED.equals(action)) {
+            return null;
+        }
+        if (state != null) {
+            // 登录完成/改数事件优先取最后完成的一步：仅第一步时 step2 为空自然回落 step1。
+            if (state.getStep2AuthnSourceId() != null
+                    && (AuditActions.AUTHN_LOGIN_COMPLETED.equals(action)
+                        || AuditActions.AUTHN_PASSWORD_CHANGE_REQUIRED.equals(action))) {
+                return state.getStep2AuthnSourceId();
+            }
+            if (state.getStep1AuthnSourceId() != null) {
+                return state.getStep1AuthnSourceId();
+            }
+        }
+        return sourceIdFromTrace(traceId);
+    }
+
+    /** 从认证轨迹回查认证源实例；轨迹已消费或不可用时返回 null，不影响原异常流程。 */
+    private String sourceIdFromTrace(String traceId) {
+        if (traceId == null) {
+            return null;
+        }
+        try {
+            return authTraceStore.findById(traceId)
+                    .map(entry -> entry.value().getAuthenticationPluginInstanceId())
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("Failed to resolve authn source from trace: exception={}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** 从认证轨迹回查用户身份；轨迹不可用时返回 null。 */
+    private Long userIdFromTrace(String traceId) {
+        if (traceId == null) {
+            return null;
+        }
+        try {
+            return authTraceStore.findById(traceId)
+                    .map(entry -> entry.value().getUserId())
+                    .orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("Failed to resolve user from trace: exception={}", e.getClass().getSimpleName());
+            return null;
+        }
     }
 
     /** 账号状态拒绝额外记一条 SESSION 事件，便于按账号维度审计。 */
-    private void recordAccountRejected(LoginState state, String resultCode,
+    private void recordAccountRejected(LoginState state, Long userId, String traceId, String resultCode,
                                        HttpServletRequest request) {
         if (state == null || resultCode == null) {
             return;
@@ -912,23 +1003,27 @@ public class LoginServiceImpl implements LoginService {
             return;
         }
         recordAuthnEvent(AuditCategory.SESSION, AuditActions.SESSION_ACCOUNT_REJECTED, AuditOutcome.DENIED,
-                state, state.getUserId(), null, resultCode, request);
+                state, userId, traceId, resultCode, request);
     }
 
-    /** 记录登出；没有可用会话时只记匿名事件。 */
+    /** 记录登出；没有可用会话时只记匿名事件。整体兜底，审计构造失败不改变登出结果。 */
     private void recordLogout(Long userId, HttpServletRequest request) {
-        if (auditRecorder == null) {
-            return;
+        try {
+            if (auditRecorder == null) {
+                return;
+            }
+            String userIdText = userId == null ? null : String.valueOf(userId);
+            AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                    .category(AuditCategory.AUTHN)
+                    .action(AuditActions.AUTHN_LOGOUT)
+                    .outcome(AuditOutcome.SUCCESS)
+                    .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
+                    .target("USER", userIdText, null);
+            AuditRequestContexts.apply(builder, request);
+            auditRecorder.record(builder.build());
+        } catch (Throwable e) {
+            log.warn("Audit logout event ignored: exception={}", e.getClass().getSimpleName());
         }
-        String userIdText = userId == null ? null : String.valueOf(userId);
-        AuditEventCommand.Builder builder = AuditEventCommand.builder()
-                .category(AuditCategory.AUTHN)
-                .action(AuditActions.AUTHN_LOGOUT)
-                .outcome(AuditOutcome.SUCCESS)
-                .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
-                .target("USER", userIdText, null);
-        AuditRequestContexts.apply(builder, request);
-        auditRecorder.record(builder.build());
     }
 
     /** 序列化为 JSON；失败抛出 RuntimeException。 */

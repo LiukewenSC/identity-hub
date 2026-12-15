@@ -42,7 +42,12 @@ public class AuditRepositoryGuard implements InitializingBean {
         if (!matched) {
             throw new IllegalStateException(
                     "No audit repository implementation configured for provider: "
-                            + properties.getRepository());
+                            + properties.getRepository()
+                            + "; legal values: "
+                            + java.util.Arrays.stream(AuditRepositoryProvider.values())
+                                    .map(Enum::name)
+                                    .collect(java.util.stream.Collectors.joining(", "))
+                            + "; only MYSQL is implemented");
         }
     }
 }

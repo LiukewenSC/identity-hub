@@ -27,6 +27,8 @@ import com.cu.identityhub.kernel.audit.AuditRequestContexts;
 import com.cu.identityhub.kernel.authentication.service.AuthenticationCompletionService;
 import com.cu.identityhub.kernel.authentication.service.AuthenticationOutcome;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -39,6 +41,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/bff/v2.0/public/authenticate")
 public class AuthenticateController {
+
+    /** 诊断日志；审计构造失败只记异常类，不改变认证结果。 */
+    private static final Logger log = LoggerFactory.getLogger(AuthenticateController.class);
 
     /** 认证插件注册表。 */
     private final PluginRegistry pluginRegistry;
@@ -75,21 +80,24 @@ public class AuthenticateController {
             @PathVariable String authenticationPluginInstanceId,
             @RequestBody AuthenticateReq request,
             HttpServletRequest httpRequest) {
-        AuthenticationPluginInstanceBo auth = loadEnabledInstance(authenticationPluginInstanceId);
-        AuthenticationPlugin plugin = loadPlugin(auth);
-        if (!(plugin instanceof CredentialAuthenticationPlugin credentialPlugin)) {
-            throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
-        }
-
-        CredentialReq dto = request.credential();
-        AuthCredential credential = dto == null
-                ? null
-                : new AuthCredential(dto.type(), dto.values());
+        // 装载与类型校验一并纳入审计范围：禁用/不存在/类型不符的尝试同样要留痕，
+        // 失败事件的来源回落到路径标识，实例尚未加载成功时也不丢失。
+        AuthenticationPluginInstanceBo auth = null;
         try {
+            auth = loadEnabledInstance(authenticationPluginInstanceId);
+            AuthenticationPlugin plugin = loadPlugin(auth);
+            if (!(plugin instanceof CredentialAuthenticationPlugin credentialPlugin)) {
+                throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
+            }
+            CredentialReq dto = request.credential();
+            AuthCredential credential = dto == null
+                    ? null
+                    : new AuthCredential(dto.type(), dto.values());
             AuthenticationOutcome outcome = completionService.completeCredential(
                     credentialPlugin, auth, request.traceId(), credential);
             AuthResult result = outcome.result();
             record(AuditActions.AUTHN_CREDENTIAL_SUCCEEDED, AuditOutcome.SUCCESS, auth,
+                    authenticationPluginInstanceId,
                     outcome.traceId(), outcome.loginStateId(),
                     result.principal().userId(), httpRequest, null);
             return ApiResult.ok(new AuthenticateResp(
@@ -101,10 +109,12 @@ public class AuthenticateController {
                     outcome.loginStateId()));
         } catch (IdentityHubException e) {
             record(AuditActions.AUTHN_CREDENTIAL_FAILED, AuditOutcome.FAILURE, auth,
+                    authenticationPluginInstanceId,
                     request.traceId(), null, null, httpRequest, e.getCode());
             throw e;
         } catch (RuntimeException e) {
             record(AuditActions.AUTHN_CREDENTIAL_FAILED, AuditOutcome.FAILURE, auth,
+                    authenticationPluginInstanceId,
                     request.traceId(), null, null, httpRequest, "INTERNAL_ERROR");
             throw e;
         }
@@ -124,45 +134,59 @@ public class AuthenticateController {
             @PathVariable String authenticationPluginInstanceId,
             @RequestBody SendVerificationCodeReq request,
             HttpServletRequest httpRequest) {
-        AuthenticationPluginInstanceBo auth = loadEnabledInstance(authenticationPluginInstanceId);
-        AuthenticationPlugin plugin = loadPlugin(auth);
-        if (!(plugin instanceof VerificationCodeAuthenticationPlugin verificationCodePlugin)) {
-            throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
-        }
-
+        // 与凭据端点同口径：装载失败留痕，非业务 RuntimeException 同样记兜底失败事件。
+        AuthenticationPluginInstanceBo auth = null;
         try {
+            auth = loadEnabledInstance(authenticationPluginInstanceId);
+            AuthenticationPlugin plugin = loadPlugin(auth);
+            if (!(plugin instanceof VerificationCodeAuthenticationPlugin verificationCodePlugin)) {
+                throw new BusinessException(AuthenticationSourceErrors.PLUGIN_TYPE_MISMATCH);
+            }
             int resendAfterSeconds = completionService.requestVerificationCode(
                     verificationCodePlugin, auth, request.traceId(), request.destination());
             record(AuditActions.AUTHN_CODE_SENT, AuditOutcome.SUCCESS, auth,
+                    authenticationPluginInstanceId,
                     request.traceId(), null, null, httpRequest, null);
             return ApiResult.ok(new SendVerificationCodeResp(resendAfterSeconds));
         } catch (IdentityHubException e) {
             record(AuditActions.AUTHN_CODE_SENT, AuditOutcome.FAILURE, auth,
+                    authenticationPluginInstanceId,
                     request.traceId(), null, null, httpRequest, e.getCode());
+            throw e;
+        } catch (RuntimeException e) {
+            record(AuditActions.AUTHN_CODE_SENT, AuditOutcome.FAILURE, auth,
+                    authenticationPluginInstanceId,
+                    request.traceId(), null, null, httpRequest, "INTERNAL_ERROR");
             throw e;
         }
     }
 
-    /** 记录凭据/验证码事件；审计失败不影响认证结果。 */
+    /** 记录凭据/验证码事件；整体兜底，审计失败不影响认证结果。 */
     private void record(String action, AuditOutcome outcome, AuthenticationPluginInstanceBo auth,
+                        String fallbackAuthnSourceInstanceId,
                         String traceId, String loginStateId, Long userId,
                         HttpServletRequest request, String resultCode) {
-        if (auditRecorder == null) {
-            return;
+        try {
+            if (auditRecorder == null) {
+                return;
+            }
+            String userIdText = userId == null ? null : String.valueOf(userId);
+            AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                    .category(AuditCategory.AUTHN)
+                    .action(action)
+                    .outcome(outcome)
+                    .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
+                    .target("USER", userIdText, null)
+                    .authnSourceInstanceId(auth == null ? fallbackAuthnSourceInstanceId
+                            : auth.getAuthenticationPluginInstanceId())
+                    .loginStateId(loginStateId)
+                    .traceId(traceId)
+                    .resultCode(resultCode);
+            AuditRequestContexts.apply(builder, request);
+            auditRecorder.record(builder.build());
+        } catch (Throwable e) {
+            log.warn("Audit event ignored: action={}, exception={}", action, e.getClass().getSimpleName());
         }
-        String userIdText = userId == null ? null : String.valueOf(userId);
-        AuditEventCommand.Builder builder = AuditEventCommand.builder()
-                .category(AuditCategory.AUTHN)
-                .action(action)
-                .outcome(outcome)
-                .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
-                .target("USER", userIdText, null)
-                .authnSourceInstanceId(auth.getAuthenticationPluginInstanceId())
-                .loginStateId(loginStateId)
-                .traceId(traceId)
-                .resultCode(resultCode);
-        AuditRequestContexts.apply(builder, request);
-        auditRecorder.record(builder.build());
     }
 
     /** 按路径加载启用中的认证源实例。 */

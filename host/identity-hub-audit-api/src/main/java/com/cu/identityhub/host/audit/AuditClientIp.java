@@ -23,7 +23,13 @@ public final class AuditClientIp {
      */
     public static String resolve(String forwardedFor, String remoteAddr) {
         if (forwardedFor != null && !forwardedFor.isBlank()) {
-            return forwardedFor.split(",")[0].trim();
+            // 首段为空或为占位符 unknown 时顺位取下一段，避免空串/占位符原样落库。
+            for (String segment : forwardedFor.split(",")) {
+                String candidate = segment.trim();
+                if (!candidate.isEmpty() && !"unknown".equalsIgnoreCase(candidate)) {
+                    return candidate;
+                }
+            }
         }
         return remoteAddr;
     }

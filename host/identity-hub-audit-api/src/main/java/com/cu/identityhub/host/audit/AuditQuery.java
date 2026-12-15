@@ -50,11 +50,10 @@ public record AuditQuery(
         int size) {
 
     /**
-     * 规范化分页与集合字段。
+     * 规范化集合字段；分页原样保留，非法值由查询服务显式拒绝，
+     * 不在此静默纠正，否则深分页/非法页码契约在服务层失效。
      */
     public AuditQuery {
-        page = page <= 0 ? 1 : page;
-        size = size <= 0 ? 20 : size;
         categories = copy(categories);
         actions = copy(actions);
         outcomes = copy(outcomes);
@@ -79,7 +78,17 @@ public record AuditQuery(
     }
 
     private static <T> Set<T> copy(Set<T> values) {
-        return values == null ? Set.of() : Collections.unmodifiableSet(new LinkedHashSet<>(values));
+        if (values == null) {
+            return Set.of();
+        }
+        // 过滤 null 元素：仓储层对含 null 的集合会生成空 IN 子句导致查询失败。
+        Set<T> copied = new LinkedHashSet<>();
+        for (T value : values) {
+            if (value != null) {
+                copied.add(value);
+            }
+        }
+        return Collections.unmodifiableSet(copied);
     }
 
     /**

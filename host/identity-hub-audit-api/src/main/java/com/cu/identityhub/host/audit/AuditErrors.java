@@ -18,6 +18,10 @@ public final class AuditErrors {
     public static final ErrorDefinition DEEP_PAGINATION_NOT_SUPPORTED =
             new ErrorDefinition("DEEP_PAGINATION_NOT_SUPPORTED", "Deep pagination is not supported");
 
+    /** 页码小于 1。 */
+    public static final ErrorDefinition INVALID_PAGE =
+            new ErrorDefinition("INVALID_PAGE", "Page is out of range");
+
     /** 每页条数超出允许范围。 */
     public static final ErrorDefinition INVALID_PAGE_SIZE =
             new ErrorDefinition("INVALID_PAGE_SIZE", "Page size is out of range");

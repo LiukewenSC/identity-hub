@@ -67,30 +67,41 @@ final class MqDlqMonitor implements SmartInitializingSingleton, DisposableBean {
             return;
         }
         if (rabbit.getDlqMonitorInterval() == null || rabbit.getDlqMonitorInterval().isNegative()
-                || rabbit.getDlqMonitorInterval().isZero()) {
+                || rabbit.getDlqMonitorInterval().isZero()
+                || rabbit.getDlqMonitorInterval().toMillis() < 1) {
+            // 亚毫秒配置若按毫秒截断会变成 0 周期忙循环锤管理面，启动期直接拒绝。
             throw new IllegalArgumentException(
-                    "identity-hub.mq.rabbitmq.dlq-monitor-interval must be positive");
+                    "identity-hub.mq.rabbitmq.dlq-monitor-interval must be at least 1ms");
         }
-        long interval = rabbit.getDlqMonitorInterval().toMillis();
+        long intervalNanos = rabbit.getDlqMonitorInterval().toNanos();
         executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "mq-dlq-monitor");
             thread.setDaemon(true);
             return thread;
         });
-        executor.scheduleWithFixedDelay(this::checkOnce, interval, interval, TimeUnit.MILLISECONDS);
+        executor.scheduleWithFixedDelay(this::checkOnce, intervalNanos, intervalNanos, TimeUnit.NANOSECONDS);
     }
 
-    /** 执行一次深度检查；测试可直接调用。 */
+    /** 执行一次深度检查；测试可直接调用。整体兜底：非 Runtime 异常穿透会取消后续周期调度。 */
     void checkOnce() {
-        for (String topic : topicRegistry.topics()) {
-            checkTopic(topic);
+        try {
+            for (String topic : topicRegistry.topics()) {
+                checkTopic(topic);
+            }
+        } catch (Throwable e) {
+            log.warn("Dead-letter queue inspection failed: exception={}", e.getClass().getSimpleName());
         }
     }
 
     private void checkTopic(String topic) {
         try {
             Properties queueProperties = admin.getQueueProperties(topology.deadLetterQueueName(topic));
-            int depth = queueProperties == null ? 0 : messageCount(queueProperties);
+            int depth = queueProperties == null ? -1 : messageCount(queueProperties);
+            if (depth < 0) {
+                // 深度未知不能当作 0：误报恢复会掩盖真实积压，且会污染上一次深度基线。
+                log.warn("RabbitMQ dead-letter queue depth unknown: topic={}", topic);
+                return;
+            }
             int previous = previousDepths.getOrDefault(topic, 0);
             if (depth > 0) {
                 log.warn("RabbitMQ dead-letter queue has messages: topic={}, depth={}", topic, depth);
@@ -98,15 +109,26 @@ final class MqDlqMonitor implements SmartInitializingSingleton, DisposableBean {
                 log.info("RabbitMQ dead-letter queue recovered: topic={}", topic);
             }
             previousDepths.put(topic, depth);
-        } catch (RuntimeException e) {
+        } catch (Throwable e) {
             log.warn("Failed to inspect dead-letter queue: topic={}, exception={}",
                     topic, e.getClass().getSimpleName());
         }
     }
 
+    /** 返回队列深度；管理面未给出可解析计数时返回 -1 表示未知。 */
     private int messageCount(Properties properties) {
         Object value = properties.get("QUEUE_MESSAGE_COUNT");
-        return value instanceof Number number ? number.intValue() : 0;
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String text) {
+            try {
+                return Integer.parseInt(text.trim());
+            } catch (NumberFormatException e) {
+                return -1;
+            }
+        }
+        return -1;
     }
 
     @Override

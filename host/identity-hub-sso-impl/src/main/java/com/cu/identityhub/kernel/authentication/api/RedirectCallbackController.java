@@ -19,6 +19,7 @@ import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.identityhub.kernel.authentication.service.AuthenticationCompletionService;
 import com.cu.identityhub.kernel.authentication.service.AuthenticationOutcome;
+import com.cu.identityhub.kernel.authentication.support.PluginParamsConverter;
 import com.cu.identityhub.host.authentication.AuthenticationSourceQueryService;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -128,6 +129,7 @@ public class RedirectCallbackController {
             AuthenticationOutcome outcome = completionService.completeRedirect(
                     redirectPlugin, auth, parameters, readCookies(request));
             record(AuditActions.AUTHN_REDIRECT_SUCCEEDED, AuditOutcome.SUCCESS, auth,
+                    authenticationPluginInstanceId,
                     outcome.traceId(), outcome.loginStateId(), outcome.result().principal().userId(),
                     request, null);
             redirect(response, redirectUrl(null, outcome.loginStateId(), outcome.traceId()), plugin);
@@ -135,43 +137,77 @@ public class RedirectCallbackController {
             log.warn("Authentication callback failed: code={}, exception={}",
                     e.getCode(), e.getClass().getSimpleName());
             record(AuditActions.AUTHN_REDIRECT_FAILED, AuditOutcome.FAILURE, auth,
-                    null, null, null, request, e.getCode());
+                    authenticationPluginInstanceId,
+                    resolveTraceIdForAudit(plugin, auth, parameters, request),
+                    null, null, request, e.getCode());
             redirect(response, redirectUrl(e.getCode(), null, null), plugin);
         } catch (BusinessException e) {
             log.warn("Authentication callback failed: code={}, exception={}",
                     e.getCode(), e.getClass().getSimpleName());
             record(AuditActions.AUTHN_REDIRECT_FAILED, AuditOutcome.FAILURE, auth,
-                    null, null, null, request, e.getCode());
+                    authenticationPluginInstanceId,
+                    resolveTraceIdForAudit(plugin, auth, parameters, request),
+                    null, null, request, e.getCode());
             redirect(response, redirectUrl(e.getCode(), null, null), plugin);
         } catch (RuntimeException e) {
             log.error("Authentication callback failed unexpectedly: exception={}",
                     e.getClass().getSimpleName());
             record(AuditActions.AUTHN_REDIRECT_FAILED, AuditOutcome.FAILURE, auth,
-                    null, null, null, request, AuthenticationPluginErrors.AUTHENTICATION_FAILED.code());
+                    authenticationPluginInstanceId,
+                    resolveTraceIdForAudit(plugin, auth, parameters, request),
+                    null, null, request, AuthenticationPluginErrors.AUTHENTICATION_FAILED.code());
             redirect(response, redirectUrl(AuthenticationPluginErrors.AUTHENTICATION_FAILED.code(), null, null), plugin);
         }
     }
 
-    /** 记录跳转型认证事件；插件未加载时仍按路径来源记录。 */
+    /**
+     * 失败审计的轨迹回填：completion 层已解析出 traceId 但不随异常带出，
+     * 此处借只读的 resolveTraceId（契约保证不消费状态）再解析一次补齐；失败即空。
+     */
+    private String resolveTraceIdForAudit(RedirectAuthenticationPlugin plugin,
+                                          AuthenticationPluginInstanceBo auth,
+                                          Map<String, String> parameters,
+                                          HttpServletRequest request) {
+        if (plugin == null || auth == null) {
+            return null;
+        }
+        try {
+            RedirectCallbackRequest callbackRequest = new RedirectCallbackRequest(
+                    PluginParamsConverter.toAuthenticationPluginInstanceView(auth),
+                    parameters, readCookies(request));
+            return plugin.resolveTraceId(callbackRequest).orElse(null);
+        } catch (RuntimeException e) {
+            log.warn("Failed to resolve traceId for audit: exception={}", e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** 记录跳转型认证事件；整体兜底，插件未加载时仍按路径来源记录。 */
     private void record(String action, AuditOutcome outcome, AuthenticationPluginInstanceBo auth,
+                        String fallbackAuthnSourceInstanceId,
                         String traceId, String loginStateId, Long userId,
                         HttpServletRequest request, String resultCode) {
-        if (auditRecorder == null) {
-            return;
+        try {
+            if (auditRecorder == null) {
+                return;
+            }
+            String userIdText = userId == null ? null : String.valueOf(userId);
+            AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                    .category(AuditCategory.AUTHN)
+                    .action(action)
+                    .outcome(outcome)
+                    .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
+                    .target("USER", userIdText, null)
+                    .authnSourceInstanceId(auth == null ? fallbackAuthnSourceInstanceId
+                            : auth.getAuthenticationPluginInstanceId())
+                    .loginStateId(loginStateId)
+                    .traceId(traceId)
+                    .resultCode(resultCode);
+            AuditRequestContexts.apply(builder, request);
+            auditRecorder.record(builder.build());
+        } catch (Throwable e) {
+            log.warn("Audit event ignored: action={}, exception={}", action, e.getClass().getSimpleName());
         }
-        String userIdText = userId == null ? null : String.valueOf(userId);
-        AuditEventCommand.Builder builder = AuditEventCommand.builder()
-                .category(AuditCategory.AUTHN)
-                .action(action)
-                .outcome(outcome)
-                .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
-                .target("USER", userIdText, null)
-                .authnSourceInstanceId(auth == null ? null : auth.getAuthenticationPluginInstanceId())
-                .loginStateId(loginStateId)
-                .traceId(traceId)
-                .resultCode(resultCode);
-        AuditRequestContexts.apply(builder, request);
-        auditRecorder.record(builder.build());
     }
 
     /** 清理插件声明的浏览器绑定 Cookie，不返回协议材料。 */
