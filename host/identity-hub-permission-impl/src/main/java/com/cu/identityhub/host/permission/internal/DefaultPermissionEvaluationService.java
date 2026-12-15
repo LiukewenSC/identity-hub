@@ -71,6 +71,16 @@ public final class DefaultPermissionEvaluationService implements PermissionEvalu
     }
 
     @Override
+    public List<String> listSubjectsByUserId(long systemId, long userId) {
+        // 先按主键解析工号再复用按工号装载，保证两种入口语义永远一致（与 previewByUserId 同径）。
+        UserView user = userDirectory.findById(userId).orElse(null);
+        if (user == null) {
+            return List.of();
+        }
+        return listSubjects(systemId, user.getEmployeeNo());
+    }
+
+    @Override
     public boolean hasOperation(long systemId, String employeeNo, String functionCode, String operationCode) {
         if (functionCode == null || functionCode.isBlank() || operationCode == null || operationCode.isBlank()) {
             return false;
@@ -219,7 +229,10 @@ public final class DefaultPermissionEvaluationService implements PermissionEvalu
                     subjects)) {
                 return null;
             }
-        } else if ("DIRECTORY".equals(menu.type())) {
+        } else if (!"DIRECTORY".equals(menu.type())) {
+            // 无功能绑定的页面/按钮/外链节点没有判定依据，一律失败关闭；仅目录可无功能存在（须有可见后代）。
+            return null;
+        } else {
             List<MenuNode> children = filteredChildren(menu, childrenByParent, functions, grantsByFunction, subjects);
             if (children.isEmpty()) {
                 return null;

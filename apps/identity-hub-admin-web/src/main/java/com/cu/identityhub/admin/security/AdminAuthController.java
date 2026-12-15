@@ -6,7 +6,6 @@ import com.cu.identityhub.admin.security.dto.AdminExchangeReq;
 import com.cu.identityhub.admin.security.dto.AdminLogoutResp;
 import com.cu.identityhub.admin.security.dto.AdminMeResp;
 import com.cu.identityhub.admin.security.dto.AdminMyPermissionsResp;
-import com.cu.identityhub.host.permission.MenuNode;
 import com.cu.identityhub.host.permission.PermissionEvaluationService;
 import com.cu.identityhub.host.permission.PermissionPreview;
 import com.cu.identityhub.host.permission.PermissionSystemService;
@@ -136,16 +135,8 @@ public class AdminAuthController {
                 : preview.operations().stream()
                         .map(op -> new AllowedOperationResp(op.functionCode(), op.operationCode())).toList();
         List<MenuTreeResp> menus = preview.menus() == null ? List.of()
-                : preview.menus().stream().map(AdminAuthController::toMenuTreeResp).toList();
+                : preview.menus().stream().map(MenuTreeResp::from).toList();
         return new AdminMyPermissionsResp(operations, menus);
     }
 
-    private static MenuTreeResp toMenuTreeResp(MenuNode node) {
-        List<MenuTreeResp> children = node.children() == null ? List.of()
-                : node.children().stream().map(AdminAuthController::toMenuTreeResp).toList();
-        return new MenuTreeResp(node.id(), node.systemId(), node.parentId(), node.code(), node.name(), node.type(),
-                node.path(), node.redirect(), node.component(), node.icon(), node.sortOrder(), node.hidden(),
-                node.meta(), node.functionId(), node.operationCode(), node.description(), node.deleted(),
-                node.createdAt(), node.updatedAt(), children);
-    }
 }

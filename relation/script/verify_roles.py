@@ -59,6 +59,9 @@ class Client:
                 return resp.status, resp.headers.get("Location"), resp.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             return e.code, e.headers.get("Location"), e.read().decode("utf-8", "replace")
+        except urllib.error.URLError as e:
+            # 网络不可达计为普通失败项（状态码 -1），由 main 的期望矩阵统一报告并以非零退出。
+            return -1, None, f"URLError: {e}"
 
     def json(self, method, path, body=None):
         st, loc, raw = self.call(method, path, body)
@@ -124,14 +127,20 @@ def matrix(c):
         "userOptions": "/api/admin/v1/application-access/user-options?limit=1",
     }
     out = {}
+    parse_error = False
     for k, p in paths.items():
-        st, _ = c.json("GET", p)
+        st, body = c.json("GET", p)
         out[k] = st
+        if isinstance(body, dict) and "raw" in body:
+            parse_error = True
     st, mine = c.json("GET", "/api/admin/v1/auth/my-permissions")
+    if isinstance(mine, dict) and "raw" in mine:
+        parse_error = True
     data = (mine or {}).get("data") or {}
     out["myPerm"] = st
     out["ops"] = len(data.get("operations") or [])
     out["groups"] = [m.get("name") for m in (data.get("menus") or [])]
+    out["parseError"] = parse_error
     return out
 
 
@@ -142,6 +151,46 @@ USERS = [("admin", "platform-admin"), ("hruser", "hr-admin"), ("audituser", "aud
 # 测试用户主键（与 seed_test_users.sql 对应）与应分配的内置角色 code。
 TEST_ASSIGNMENTS = [(200001, "hr-admin"), (200002, "audit-admin"),
                     (200003, "plugin-admin"), (200004, "permission-admin")]
+
+# 期望矩阵：未列路径一律期望 403；ops 为按种子功能目录展开后的操作数（目录变更时同步更新）。
+PATH_KEYS = ["users", "deptTree", "policy", "audit", "keys", "permSystems",
+             "authSources", "appInstances", "notifSources", "userOptions"]
+LOGIN_MUST_FAIL = {"plainuser"}
+EXPECT = {
+    "admin": {"status": {k: 200 for k in PATH_KEYS}, "ops": 71,
+              "groups": ["账号管理", "认证管理", "授权管理", "应用管理", "审计管理", "设置"]},
+    "hruser": {"status": {"users": 200, "deptTree": 200, "policy": 200}, "ops": 15,
+               "groups": ["账号管理"]},
+    "audituser": {"status": {"audit": 200}, "ops": 1, "groups": ["审计管理"]},
+    "pluginuser": {"status": {"authSources": 200, "appInstances": 200, "notifSources": 200},
+                   "ops": 18, "groups": ["认证管理", "应用管理", "设置"]},
+    "permuser": {"status": {"permSystems": 200, "userOptions": 200}, "ops": 28,
+                 "groups": ["授权管理"]},
+}
+# 建系统链路期望：admin 两条写路径俱可；permuser 仅可建自定义系统内角色，写内置系统被拒。
+CREATE_EXPECT = {
+    "admin": {"create-system": 200, "builtin-role": 200, "custom-role": 200},
+    "permuser": {"create-system": 200, "builtin-role": 403, "custom-role": 200},
+}
+
+
+def check_matrix(username, m):
+    """纯函数：按期望矩阵核对一个用户的 matrix() 结果，返回失败项列表（空列表表示通过）。"""
+    exp = EXPECT[username]
+    failures = []
+    if m.get("parseError"):
+        failures.append(f"{username}: 响应 JSON 解析失败")
+    for k in PATH_KEYS:
+        want = exp["status"].get(k, 403)
+        if m.get(k) != want:
+            failures.append(f"{username}.{k}: want {want}, got {m.get(k)}")
+    if m.get("myPerm") != 200:
+        failures.append(f"{username}.myPerm: want 200, got {m.get('myPerm')}")
+    if m.get("ops") != exp["ops"]:
+        failures.append(f"{username}.ops: want {exp['ops']}, got {m.get('ops')}")
+    if m.get("groups") != exp["groups"]:
+        failures.append(f"{username}.groups: want {exp['groups']}, got {m.get('groups')}")
+    return failures
 
 
 def assign_roles(client):
@@ -158,30 +207,59 @@ def assign_roles(client):
 
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
+    failures = []
     # 前置自举：先以系统管理员登录并给测试用户分配角色，否则分工用户会被准入拒绝。
     admin_client, msg = login("admin", PASSWORD)
-    print("bootstrap admin login:", msg, "->", assign_roles(admin_client) if msg == "OK" else "")
+    if msg != "OK":
+        failures.append(f"bootstrap admin login failed: {msg}")
+        print("bootstrap admin login:", msg)
+    else:
+        assigned = assign_roles(admin_client)
+        print("bootstrap admin login: OK ->", assigned)
+        for code, st in (assigned or {}).items():
+            if st != 200:
+                failures.append(f"assign_roles.{code}: want 200, got {st}")
     for username, label in USERS:
         if only and username != only:
             continue
         c, msg = login(username, PASSWORD)
         print(f"== {username} ({label}) login: {msg}")
         if msg != "OK":
+            if username not in LOGIN_MUST_FAIL:
+                failures.append(f"{username} login failed: {msg}")
             continue
-        print("  ", json.dumps(matrix(c), ensure_ascii=False))
+        if username in LOGIN_MUST_FAIL:
+            failures.append(f"{username} should be rejected at admission but logged in")
+            continue
+        result = matrix(c)
+        print("  ", json.dumps(result, ensure_ascii=False))
+        failures.extend(check_matrix(username, result))
         if username in ("permuser", "admin"):
             stamp = username
+            want = CREATE_EXPECT[username]
             st, created = c.json("POST", "/api/admin/v1/permission-systems",
                                  {"code": f"verify-{stamp}", "name": f"验证系统-{stamp}"})
             cid = ((created or {}).get("data") or {}).get("id")
             print(f"   create-system->{st} id={cid}")
+            if st != want["create-system"]:
+                failures.append(f"{stamp}.create-system: want {want['create-system']}, got {st}")
             st2, _ = c.json("POST", "/api/admin/v1/permission-systems/10001/roles",
                             {"code": f"builtin-role-{stamp}", "name": "内置角色测试"})
             print(f"   create-builtin-role->{st2}")
+            if st2 != want["builtin-role"]:
+                failures.append(f"{stamp}.builtin-role: want {want['builtin-role']}, got {st2}")
             if cid:
                 st3, _ = c.json("POST", f"/api/admin/v1/permission-systems/{cid}/roles",
                                 {"code": "member", "name": "成员"})
                 print(f"   create-custom-role->{st3}")
+                if st3 != want["custom-role"]:
+                    failures.append(f"{stamp}.custom-role: want {want['custom-role']}, got {st3}")
+    if failures:
+        print("FAILURES:")
+        for f in failures:
+            print(" -", f)
+        sys.exit(1)
+    print("ALL CHECKS PASSED")
 
 
 if __name__ == "__main__":
