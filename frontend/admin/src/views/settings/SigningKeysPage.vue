@@ -48,12 +48,12 @@
               placement="top"
             >
               <span>
-                <el-button type="primary" :disabled="busy || hasNext(plugin)" @click="rotate(plugin)">
+                <el-button v-if="hasOperation('signing-key', 'rotate')" type="primary" :disabled="busy || hasNext(plugin)" @click="rotate(plugin)">
                   轮转
                 </el-button>
               </span>
             </el-tooltip>
-            <el-button type="danger" plain :disabled="busy" @click="openEmergency(plugin)">
+            <el-button v-if="hasOperation('signing-key', 'emergency-rotate')" type="danger" plain :disabled="busy" @click="openEmergency(plugin)">
               紧急轮转
             </el-button>
           </div>
@@ -101,7 +101,7 @@
             <template #default="{ row }">
               <div class="admin-actions">
                 <el-button
-                  v-if="row.status === 'NEXT'"
+                  v-if="row.status === 'NEXT' && hasOperation('signing-key', 'activate')"
                   link
                   type="primary"
                   size="small"
@@ -110,7 +110,7 @@
                   激活
                 </el-button>
                 <el-button
-                  v-if="row.status === 'NEXT' || row.status === 'RETIRED'"
+                  v-if="(row.status === 'NEXT' || row.status === 'RETIRED') && hasOperation('signing-key', 'disable')"
                   link
                   size="small"
                   @click="disable(plugin, row)"
@@ -127,7 +127,7 @@
                   </span>
                 </el-tooltip>
                 <el-button
-                  v-if="row.status === 'DISABLED'"
+                  v-if="row.status === 'DISABLED' && hasOperation('signing-key', 'destroy')"
                   link
                   type="danger"
                   size="small"
@@ -192,6 +192,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../../permissions.js'
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'

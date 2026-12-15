@@ -9,7 +9,7 @@
           <el-icon><Refresh /></el-icon>
           <span>刷新</span>
         </el-button>
-        <el-button type="primary" @click="openCreate">
+        <el-button v-if="hasOperation('authentication-source', 'create')" type="primary" @click="openCreate">
           <el-icon><Plus /></el-icon>
           <span>新建认证源</span>
         </el-button>
@@ -63,11 +63,11 @@
         <el-table-column label="操作" width="170" fixed="right" align="right">
           <template #default="{ row }">
             <div class="admin-actions">
-              <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-              <el-button link size="small" @click="toggle(row)">
+              <el-button v-if="hasOperation('authentication-source', 'update')" link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+              <el-button v-if="hasOperation('authentication-source', 'enable')" link size="small" @click="toggle(row)">
                 {{ row.enabled ? '禁用' : '启用' }}
               </el-button>
-              <el-button link type="danger" size="small" @click="remove(row)">删除</el-button>
+              <el-button v-if="hasOperation('authentication-source', 'delete')" link type="danger" size="small" @click="remove(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -77,7 +77,7 @@
             title="还没有认证源"
             description="创建第一个认证源后，登录页会按排序展示可选认证方式。"
           >
-            <el-button type="primary" @click="openCreate">新建认证源</el-button>
+            <el-button v-if="hasOperation('authentication-source', 'create')" type="primary" @click="openCreate">新建认证源</el-button>
           </EmptyState>
         </template>
       </el-table>
@@ -104,6 +104,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../permissions.js'
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'

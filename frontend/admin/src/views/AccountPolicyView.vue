@@ -68,12 +68,13 @@
       </section>
     </div>
     <div class="policy-actions">
-      <el-button type="primary" :loading="saving" @click="handleSave">保存策略</el-button>
+      <el-button v-if="hasOperation('user-policy', 'update')" type="primary" :loading="saving" @click="handleSave">保存策略</el-button>
     </div>
   </div>
 </template>
 
 <script setup>
+import { hasOperation } from '../permissions.js'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import AdminPageHeader from '../components/layout/AdminPageHeader.vue'

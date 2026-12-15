@@ -12,8 +12,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterView, useRoute, useRouter } from 'vue-router'
 import AdminShell from './components/layout/AdminShell.vue'
-import { getMe, initCsrf, logoutAdmin, onAuthError } from './api.js'
+import { getMe, getMyPermissions, initCsrf, logoutAdmin, onAuthError } from './api.js'
 import { beginLogin } from './auth.js'
+import { setMyPermissions } from './permissions.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -52,6 +53,13 @@ async function checkSession() {
     const response = await getMe()
     const me = response.data?.data || {}
     operatorName.value = me.name || me.sub || ''
+    // 权限视图加载完成前不打开壳层，避免守卫在未加载状态下放行不可见页面。
+    try {
+      const permissions = await getMyPermissions()
+      setMyPermissions(permissions.data?.data || null)
+    } catch {
+      setMyPermissions(null)
+    }
     authenticated.value = true
     checking.value = false
     // 登录后下发 CSRF Cookie，供后续写请求双提交校验。
@@ -91,6 +99,7 @@ async function handleLogout() {
   }
   authenticated.value = false
   operatorName.value = ''
+  setMyPermissions(null)
   // 标准登出：整页跳 OP 登出端点终止 IdP 会话，OP 再按登记地址回根路径，不再自动重新登录。
   // 登出地址携带 id_token_hint，属于浏览器导航参数，不得写入日志或控制台。
   window.location.href = redirectUri || '/'

@@ -1,0 +1,199 @@
+package com.cu.identityhub.admin.security;
+
+import com.cu.identityhub.admin.application.ApplicationAccessAdminController;
+import com.cu.identityhub.admin.permission.PermissionSystemAdminController;
+import com.cu.identityhub.core.exception.AuthorizationException;
+import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
+import com.cu.identityhub.host.permission.PermissionEvaluationService;
+import com.cu.identityhub.host.permission.PermissionSubject;
+import com.cu.identityhub.host.permission.PermissionSubjectCodec;
+import com.cu.identityhub.host.permission.PermissionSubjectType;
+import com.cu.identityhub.host.permission.PermissionSystemErrors;
+import com.cu.identityhub.host.permission.PermissionSystemService;
+import com.cu.identityhub.host.permission.PermissionSystemView;
+import com.cu.identityhub.kernel.internalclient.InternalAppSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.stereotype.Component;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.HandlerMapping;
+
+/**
+ * 管理端功能判定拦截器：在会话过滤器之后按 `@AdminFunction` 标注校验当前登录人的内置系统功能授权。
+ *
+ * <p>未标注接口失败关闭（会话与当前用户自身端点白名单除外）；准入维护接口按目标实例是否为系统应用
+ * 切换到系统应用准入功能；权限管理写操作作用于内置系统时额外要求持有系统管理员角色，
+ * 防止权限系统管理员经内置系统自提权。判定统一复用权限判定服务，不做 URL 或路径推断。</p>
+ *
+ * @author kewen
+ * @since 2026-12-15
+ */
+@Component
+public class AdminFunctionInterceptor implements HandlerInterceptor {
+
+    /** 只读操作集合：内置目标保护仅作用于写操作，read/preview 不在拦截范围。 */
+    private static final Set<String> READ_OPERATIONS = Set.of("read", "preview");
+
+    /** 系统应用准入功能 code（种子仅平台管理员持有）。 */
+    private static final String SYSTEM_ACCESS_FUNCTION = "system-application-access";
+
+    /** 权限系统管理服务（内置系统解析）。 */
+    private final PermissionSystemService systemService;
+
+    /** 权限判定服务。 */
+    private final PermissionEvaluationService evaluation;
+
+    /**
+     * 构造功能判定拦截器。
+     *
+     * @param systemService 权限系统管理服务
+     * @param evaluation    权限判定服务
+     */
+    public AdminFunctionInterceptor(PermissionSystemService systemService,
+                                    PermissionEvaluationService evaluation) {
+        this.systemService = systemService;
+        this.evaluation = evaluation;
+    }
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        if (!(handler instanceof HandlerMethod handlerMethod)) {
+            return true;
+        }
+        AdminFunction annotation = AnnotatedElementUtils.findMergedAnnotation(
+                handlerMethod.getMethod(), AdminFunction.class);
+        if (annotation == null) {
+            // 会话与当前用户自身端点整类豁免；其余未标注接口一律失败关闭。
+            if (AdminAuthController.class.isAssignableFrom(handlerMethod.getBeanType())) {
+                return true;
+            }
+            throw forbidden("unmapped admin endpoint");
+        }
+        InternalAppSession session = (InternalAppSession) request.getAttribute(
+                AdminSessionFilter.SESSION_ATTRIBUTE);
+        if (session == null) {
+            throw forbidden("admin session required");
+        }
+        PermissionSystemView builtin = builtinOrForbidden();
+        String functionCode = resolveFunction(request, handlerMethod, annotation.function());
+        if (!hasOperation(builtin, session, functionCode, annotation.operation())) {
+            throw forbidden(functionCode + "." + annotation.operation() + " required");
+        }
+        assertBuiltinTargetWritable(request, handlerMethod, builtin, session, annotation.operation());
+        return true;
+    }
+
+    /**
+     * 解析内置权限系统；解析失败按失败关闭处理，绝不放行无判定依据的请求。
+     *
+     * @return 内置权限系统视图
+     */
+    private PermissionSystemView builtinOrForbidden() {
+        try {
+            return systemService.findBuiltin();
+        } catch (RuntimeException ex) {
+            throw forbidden("builtin permission system unavailable");
+        }
+    }
+
+    /**
+     * 准入维护接口同一端点同时服务普通应用与系统应用：目标为系统应用时改判系统应用准入功能，
+     * 无论从哪个页面发起，判定对象都由被操作实例决定，不由前端入参决定。
+     *
+     * @param request     当前请求
+     * @param handler     处理方法
+     * @param declared    方法标注声明的功能 code
+     * @return 实际判定功能 code
+     */
+    private String resolveFunction(HttpServletRequest request, HandlerMethod handler, String declared) {
+        if (!ApplicationAccessAdminController.class.isAssignableFrom(handler.getBeanType())) {
+            return declared;
+        }
+        Object instanceId = pathVariables(request).get("instanceId");
+        return instanceId != null && SystemApplicationConstant.isSystem(String.valueOf(instanceId))
+                ? SYSTEM_ACCESS_FUNCTION
+                : declared;
+    }
+
+    /**
+     * 内置目标写保护：权限管理端点以内置系统为目标的写操作仅系统管理员持有者可执行。
+     *
+     * @param request     当前请求
+     * @param handler     处理方法
+     * @param builtin     内置权限系统
+     * @param session     当前登录会话
+     * @param operation   本次操作码
+     */
+    private void assertBuiltinTargetWritable(HttpServletRequest request, HandlerMethod handler,
+                                             PermissionSystemView builtin, InternalAppSession session,
+                                             String operation) {
+        if (!PermissionSystemAdminController.class.isAssignableFrom(handler.getBeanType())
+                || READ_OPERATIONS.contains(operation)) {
+            return;
+        }
+        Object systemId = pathVariables(request).get("systemId");
+        if (systemId == null) {
+            return;
+        }
+        long targetId;
+        try {
+            targetId = Long.parseLong(String.valueOf(systemId));
+        } catch (NumberFormatException ex) {
+            return;
+        }
+        if (targetId != builtin.id()) {
+            return;
+        }
+        if (!isPlatformAdmin(builtin, session)) {
+            throw forbidden("builtin permission system is platform-admin only");
+        }
+    }
+
+    /**
+     * 判断当前用户是否持有内置系统管理员角色（以判定服务装载的主体集合为准）。
+     *
+     * @param builtin 内置权限系统
+     * @param session 当前登录会话
+     * @return 持有系统管理员角色时返回 true
+     */
+    private boolean isPlatformAdmin(PermissionSystemView builtin, InternalAppSession session) {
+        List<String> subjects = session.getUserId() != null
+                ? evaluation.previewByUserId(builtin.id(), session.getUserId()).subjects()
+                : evaluation.preview(builtin.id(), session.getSub()).subjects();
+        String expected = PermissionSubjectCodec.format(new PermissionSubject(
+                builtin.code(), PermissionSubjectType.ROLE,
+                List.of(SystemApplicationConstant.PLATFORM_ADMIN_ROLE_CODE)));
+        return subjects != null && subjects.contains(expected);
+    }
+
+    /**
+     * 按会话身份判定功能操作：优先用户主键，会话未带主键时按登录主体标识兜底。
+     *
+     * @param builtin  内置权限系统
+     * @param session  当前登录会话
+     * @param function 功能 code
+     * @param operation 操作码
+     * @return 持有该操作时返回 true
+     */
+    private boolean hasOperation(PermissionSystemView builtin, InternalAppSession session,
+                                 String function, String operation) {
+        return session.getUserId() != null
+                ? evaluation.hasOperationByUserId(builtin.id(), session.getUserId(), function, operation)
+                : evaluation.hasOperation(builtin.id(), session.getSub(), function, operation);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, String> pathVariables(HttpServletRequest request) {
+        Object value = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
+        return value instanceof Map ? (Map<String, String>) value : Map.of();
+    }
+
+    private AuthorizationException forbidden(String detail) {
+        return new AuthorizationException(PermissionSystemErrors.ADMIN_FUNCTION_FORBIDDEN, detail);
+    }
+}

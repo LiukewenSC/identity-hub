@@ -34,7 +34,7 @@
             <template #default="{ row }">
               <div class="admin-primary-cell">
                 <span>{{ row.name }}</span>
-                <span class="admin-secondary-text">{{ row.applicationPluginInstanceKey }}</span>
+                <span class="admin-secondary-text">{{ row.applicationPluginInstanceId }}</span>
               </div>
             </template>
           </el-table-column>
@@ -56,10 +56,10 @@
             <div>
               <h3>{{ selectedApp.name }}</h3>
               <p class="admin-secondary-text">
-                {{ selectedApp.applicationPluginInstanceKey }} · {{ selectedApp.pluginDisplayName || selectedApp.applicationPluginId }}
+                {{ selectedApp.applicationPluginInstanceId }}
               </p>
             </div>
-            <el-button type="primary" @click="openAddDialog">新增准入</el-button>
+            <el-button v-if="hasOperation('application-access', 'create')" type="primary" @click="openAddDialog">新增准入</el-button>
           </div>
 
           <el-form label-width="110px" class="app-auth-binding">
@@ -73,7 +73,7 @@
                 />
               </el-select>
               <el-button
-                class="app-auth-binding-save"
+                v-if="hasOperation('application-instance', 'bind-system')" class="app-auth-binding-save"
                 :disabled="bindingDraft === (selectedApp.systemId ? String(selectedApp.systemId) : '')"
                 :loading="savingBinding"
                 @click="saveBinding"
@@ -111,7 +111,7 @@
             </el-table-column>
             <el-table-column label="操作" width="90" align="right">
               <template #default="{ row }">
-                <el-button link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
+                <el-button v-if="hasOperation('application-access', 'delete')" link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
               </template>
             </el-table-column>
             <template #empty>
@@ -151,6 +151,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../permissions.js'
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
@@ -163,11 +164,11 @@ import {
   deleteApplicationAccessGrant,
   errorMessage,
   listApplicationAccessGrants,
-  listApplicationPluginInstances,
-  listDepartments,
+  listApplicationOptions,
+  listDepartmentOptions,
   listPermissionSystems,
   listRoles,
-  listUsers,
+  listUserOptions,
   setApplicationPermissionSystem
 } from '../api.js'
 
@@ -219,14 +220,14 @@ async function loadAll() {
   error.value = ''
   try {
     const [appResponse, systemResponse, userResponse, deptResponse] = await Promise.all([
-      listApplicationPluginInstances(),
+      listApplicationOptions(),
       listPermissionSystems(),
-      listUsers({ size: 200 }),
-      listDepartments()
+      listUserOptions({ limit: 200 }),
+      listDepartmentOptions()
     ])
     apps.value = appResponse.data?.data || []
     systems.value = systemResponse.data?.data || []
-    users.value = userResponse.data?.data?.items || []
+    users.value = userResponse.data?.data || []
     departments.value = deptResponse.data?.data || []
     if (!ordinaryApps.value.some((app) => app.applicationPluginInstanceId === selectedAppId.value)) {
       selectedAppId.value = ordinaryApps.value[0]?.applicationPluginInstanceId || ''

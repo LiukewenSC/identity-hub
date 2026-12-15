@@ -54,7 +54,7 @@
               <h3>{{ selectedApp.name }}</h3>
               <p class="admin-secondary-text">{{ selectedApp.applicationPluginInstanceKey }} · 系统内置</p>
             </div>
-            <el-button v-if="isAdminApp" type="primary" @click="openAddDialog">新增准入角色</el-button>
+            <el-button v-if="isAdminApp && hasOperation('system-application-access', 'create')" type="primary" @click="openAddDialog">新增准入角色</el-button>
           </div>
 
           <template v-if="isAdminApp">
@@ -79,7 +79,7 @@
               </el-table-column>
               <el-table-column label="操作" width="90" align="right">
                 <template #default="{ row }">
-                  <el-button link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
+                  <el-button v-if="hasOperation('system-application-access', 'delete')" link type="danger" size="small" @click="removeGrant(row)">删除</el-button>
                 </template>
               </el-table-column>
               <template #empty>
@@ -131,6 +131,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../permissions.js'
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'

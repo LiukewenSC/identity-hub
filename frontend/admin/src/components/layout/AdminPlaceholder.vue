@@ -26,14 +26,14 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { Tools } from '@element-plus/icons-vue'
-import { findMenuByPath } from '../../menu.js'
+import { plannedInfoByPath } from '../../menu.js'
 
 const route = useRoute()
 
 const title = computed(() => route.meta.title || '规划中')
-const menu = computed(() => findMenuByPath(route.path)?.item || null)
-const description = computed(() => menu.value?.description || '该能力正在规划中。')
-const plannedFeatures = computed(() => menu.value?.plannedFeatures || [])
+const info = computed(() => plannedInfoByPath(route.path))
+const description = computed(() => info.value.description || '该能力正在规划中。')
+const plannedFeatures = computed(() => info.value.plannedFeatures || [])
 </script>
 
 <style scoped>

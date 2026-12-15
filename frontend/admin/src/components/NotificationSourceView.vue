@@ -34,7 +34,7 @@
             </p>
           </div>
           <div class="admin-group-actions">
-            <template v-if="supportsUser(group.plugin)">
+            <template v-if="supportsUser(group.plugin) && hasOperation('notification-source', 'default-update')">
               <button v-if="group.isUserDefault" class="admin-btn admin-btn-small" @click="clearUserDefault">
                 取消用户默认
               </button>
@@ -47,7 +47,7 @@
                 设为用户默认
               </button>
             </template>
-            <template v-if="supportsSystem(group.plugin)">
+            <template v-if="supportsSystem(group.plugin) && hasOperation('notification-source', 'default-update')">
               <button v-if="group.isSystemDefault" class="admin-btn admin-btn-small" @click="clearSystemDefault">
                 取消系统默认
               </button>
@@ -62,7 +62,7 @@
             </template>
             <button
               class="admin-btn admin-btn-small admin-btn-primary"
-              :disabled="group.plugin.schemaStatus !== 'OK'"
+              v-if="hasOperation('notification-source', 'create')" :disabled="group.plugin.schemaStatus !== 'OK'"
               @click="openCreate(group.plugin.notificationPluginId)"
             >
               新建配置
@@ -94,7 +94,7 @@
               <template #default="{ row }">
                 <el-switch
                   :model-value="row.enabled"
-                  :disabled="!row.enabled && !!group.enabledSource"
+                  :disabled="(!row.enabled && !!group.enabledSource) || !hasOperation('notification-source', 'enable')"
                   @change="toggle(row, group, $event)"
                 />
                 <div v-if="!row.enabled && group.enabledSource" class="admin-hint">
@@ -106,9 +106,9 @@
             <el-table-column label="操作" width="180" fixed="right" align="right">
               <template #default="{ row }">
                 <div class="admin-actions">
-                  <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-                  <el-button link size="small" @click="openTest(row)">测试</el-button>
-                  <el-button link type="danger" size="small" @click="remove(row)">删除</el-button>
+                  <el-button v-if="hasOperation('notification-source', 'update')" link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+                  <el-button v-if="hasOperation('notification-source', 'test')" link size="small" @click="openTest(row)">测试</el-button>
+                  <el-button v-if="hasOperation('notification-source', 'delete')" link type="danger" size="small" @click="remove(row)">删除</el-button>
                 </div>
               </template>
             </el-table-column>
@@ -221,6 +221,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../permissions.js'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import NotificationSourceForm from './NotificationSourceForm.vue'

@@ -94,8 +94,9 @@ class ApplicationSeedTest {
                     .query(String.class).list())
                     .containsExactly("identity-hub-oidc-demo", "identity-hub-oauth2-demo",
                             "identity-hub-saml-demo");
+            // 含内置 RBAC 种子的四条管理端准入行（hr/audit/plugin/permission-admin）。
             assertThat(jdbcClient.sql("SELECT COUNT(*) FROM application_access_grant")
-                    .query(Integer.class).single()).isEqualTo(7);
+                    .query(Integer.class).single()).isEqualTo(11);
         }
     }
 

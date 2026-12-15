@@ -9,7 +9,7 @@
           <el-icon><Refresh /></el-icon>
           <span>刷新</span>
         </el-button>
-        <el-button type="primary" @click="openCreate">
+        <el-button v-if="hasOperation('authz-permission-system', 'create')" type="primary" @click="openCreate">
           <el-icon><Plus /></el-icon>
           <span>新建权限系统</span>
         </el-button>
@@ -63,11 +63,11 @@
               <el-button link type="primary" size="small" @click="enterSystem(row)">
                 进入管理
               </el-button>
-              <el-button link size="small" @click="openEdit(row)">编辑</el-button>
-              <el-button v-if="!row.builtin" link size="small" @click="toggle(row)">
+              <el-button v-if="hasOperation('authz-permission-system', 'update')" link size="small" @click="openEdit(row)">编辑</el-button>
+              <el-button v-if="!row.builtin && hasOperation('authz-permission-system', 'enable')" link size="small" @click="toggle(row)">
                 {{ row.enabled ? '禁用' : '启用' }}
               </el-button>
-              <el-button v-if="!row.builtin" link type="danger" size="small" @click="remove(row)">
+              <el-button v-if="!row.builtin && hasOperation('authz-permission-system', 'delete')" link type="danger" size="small" @click="remove(row)">
                 删除
               </el-button>
             </div>
@@ -79,7 +79,7 @@
             title="还没有权限系统"
             description="内置权限系统 identity-hub 由宿主使用；外部应用接入时创建独立权限系统。"
           >
-            <el-button type="primary" @click="openCreate">新建权限系统</el-button>
+            <el-button v-if="hasOperation('authz-permission-system', 'create')" type="primary" @click="openCreate">新建权限系统</el-button>
           </EmptyState>
         </template>
       </el-table>
@@ -117,6 +117,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../permissions.js'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

@@ -46,6 +46,9 @@ public class DefaultGrantService implements GrantService {
     /** 操作目录编解码器。 */
     private final OperationCatalogCodec operationCodec;
 
+    /** 内置系统管理员保护校验点（种子通配授权不可删/不可整表替换）。 */
+    private final PlatformAdminProtection platformAdminProtection;
+
     public DefaultGrantService(AuthzRepository repository,
                                   UserDirectory userDirectory,
                                   OrganizationDirectory organizationDirectory,
@@ -54,6 +57,7 @@ public class DefaultGrantService implements GrantService {
         this.userDirectory = userDirectory;
         this.organizationDirectory = organizationDirectory;
         this.operationCodec = operationCodec;
+        this.platformAdminProtection = new PlatformAdminProtection(repository, userDirectory);
     }
 
     @Override
@@ -82,10 +86,11 @@ public class DefaultGrantService implements GrantService {
 
     @Override
     public void delete(long systemId, long grantId) {
-        requireSystem(systemId);
-        repository.findGrant(systemId, grantId)
+        PermissionSystemView system = requireSystem(systemId);
+        GrantView grant = repository.findGrant(systemId, grantId)
                 .orElseThrow(() -> new PermissionException(PermissionSystemErrors.GRANT_NOT_FOUND,
                         "grantId", "grantId: NOT_FOUND"));
+        platformAdminProtection.assertGrantDeletable(system, grant);
         repository.deleteGrant(systemId, grantId);
     }
 
@@ -96,6 +101,7 @@ public class DefaultGrantService implements GrantService {
         RoleView role = repository.findRole(systemId, roleId)
                 .orElseThrow(() -> new PermissionException(PermissionSystemErrors.ROLE_NOT_FOUND,
                         "roleId", "roleId: NOT_FOUND"));
+        platformAdminProtection.assertRoleGrantsReplaceable(system, role);
         if (!role.enabled()) {
             throw new PermissionException(PermissionSystemErrors.SUBJECT_UNAVAILABLE,
                     "roleId", "roleId: DISABLED");

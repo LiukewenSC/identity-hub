@@ -9,7 +9,7 @@
           <el-icon><Refresh /></el-icon>
           <span>刷新</span>
         </el-button>
-        <el-button type="primary" @click="openCreate">
+        <el-button v-if="hasOperation('application-instance', 'create')" type="primary" @click="openCreate">
           <el-icon><Plus /></el-icon>
           <span>新建应用</span>
         </el-button>
@@ -63,11 +63,11 @@
         <el-table-column label="操作" width="200" fixed="right" align="right">
           <template #default="{ row }">
             <div class="admin-actions">
-              <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-              <el-button link size="small" @click="toggle(row)">
+              <el-button v-if="hasOperation('application-instance', 'update')" link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
+              <el-button v-if="hasOperation('application-instance', 'enable')" link size="small" @click="toggle(row)">
                 {{ row.enabled ? '禁用' : '启用' }}
               </el-button>
-              <el-button link type="danger" size="small" @click="remove(row)">删除</el-button>
+              <el-button v-if="hasOperation('application-instance', 'delete')" link type="danger" size="small" @click="remove(row)">删除</el-button>
             </div>
           </template>
         </el-table-column>
@@ -77,7 +77,7 @@
             title="还没有可管理的应用实例"
             description="创建第一个普通应用实例后，SP 才能通过对应协议发起登录。"
           >
-            <el-button type="primary" @click="openCreate">新建应用</el-button>
+            <el-button v-if="hasOperation('application-instance', 'create')" type="primary" @click="openCreate">新建应用</el-button>
           </EmptyState>
         </template>
       </el-table>
@@ -104,6 +104,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../permissions.js'
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'

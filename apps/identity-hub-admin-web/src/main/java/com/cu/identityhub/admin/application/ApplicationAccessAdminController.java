@@ -5,6 +5,7 @@ import com.cu.identityhub.admin.application.dto.ApplicationAccessGrantResp;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.audit.Audited;
 import java.util.List;
+import com.cu.identityhub.admin.security.AdminFunction;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,6 +35,7 @@ public class ApplicationAccessAdminController {
 
     /** 准入行列表：含展示名与主体类型。 */
     @GetMapping
+    @AdminFunction(function = "application-access", operation = "read")
     public ApiResult<List<ApplicationAccessGrantResp>> list(@PathVariable String instanceId) {
         return ApiResult.ok(adminService.list(instanceId));
     }
@@ -42,6 +44,7 @@ public class ApplicationAccessAdminController {
     @PostMapping
     @Audited(action = "admin.application_access.added", targetType = "APPLICATION_ACCESS",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "application-access", operation = "create")
     public ApiResult<ApplicationAccessGrantResp> add(@PathVariable String instanceId,
                                                      @RequestBody AddApplicationAccessGrantReq request) {
         return ApiResult.ok(adminService.add(instanceId, request));
@@ -51,6 +54,7 @@ public class ApplicationAccessAdminController {
     @DeleteMapping("/{grantId}")
     @Audited(action = "admin.application_access.deleted", targetType = "APPLICATION_ACCESS",
             targetIdParam = "grantId")
+    @AdminFunction(function = "application-access", operation = "delete")
     public ApiResult<Void> delete(@PathVariable String instanceId,
                                   @PathVariable long grantId) {
         adminService.delete(instanceId, grantId);
