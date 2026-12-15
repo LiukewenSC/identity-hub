@@ -79,6 +79,8 @@ GET /application/saml/authorize?sp=<SP entityID>&RelayState=<optional>
 
 插件按 `sp` 找到已启用应用，使用其 `acsUrl` 作为回跳目标。登录完成后生成不含 `InResponseTo` 的未请求 SAMLResponse。没有 `SAMLRequest` 也没有 `sp` 时拒绝请求。
 
+用户门户的 SAML 应用磁贴直接使用这个入口：门户服务端按实例键（SP entityID）拼出该地址并整页跳转，故 SP 必须接受 IdP 发起的未请求响应；门户不携带 RelayState 深链，登录后落点由 SP 决定。
+
 ## Response 字段与签名
 
 - `Issuer`：`{baseUrl}/application/saml/metadata`

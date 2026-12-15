@@ -26,11 +26,14 @@ application_plugin_attributes =
 {
   "clientSecret": "identity-hub-oidc-secret",
   "redirectUris": ["http://localhost:8081/login/oauth2/code/identity-hub-oidc"],
-  "scopes": ["openid", "profile", "email"]
+  "scopes": ["openid", "profile", "email"],
+  "signInUrl": "http://localhost:8081/oauth2/authorization/identity-hub-oidc"
 }
 ```
 
 宿主只把 `application_plugin_instance_key` 当作不透明标识做等值查找；OIDC 插件负责把它当作 `client_id`，并校验 `redirect_uri`、`openid` scope、`nonce` 与客户端密钥。
+
+`signInUrl` 是可选的 SP 登录入口登记值，只用于用户门户启动跳转：门户磁贴点击后由门户启动端点整页跳转到该地址，由 SP 自己发起授权（state/nonce/PKCE 归 SP），再经本插件授权入口完成登录。OAuth2 应用的 `signInUrl` 语义相同。留空或填写非法值时门户不提供跳转该应用的入口，但不影响 SP 发起的授权、token 与 userinfo 流程。门户不会代拟 OIDC/OAuth2 授权请求。
 
 ## 联调 login-boot-sample
 

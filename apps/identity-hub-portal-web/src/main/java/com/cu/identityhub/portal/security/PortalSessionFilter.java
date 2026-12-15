@@ -10,6 +10,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Optional;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -31,6 +32,15 @@ public class PortalSessionFilter extends OncePerRequestFilter {
 
     /** 换码端点路径（豁免会话校验）。 */
     private static final String EXCHANGE_PATH = "/api/portal/v1/auth/exchange";
+
+    /** 门户应用启动端点路径前缀（整页导航，无会话时重定向门户前端而非返回 401 JSON）。 */
+    private static final String LAUNCH_PATH_PREFIX = "/api/portal/v1/applications/";
+
+    /** 门户应用启动端点路径后缀。 */
+    private static final String LAUNCH_PATH_SUFFIX = "/launch";
+
+    /** 门户前端首页路径（无会话发起启动时重定向到此，由前端既有登录流程接管）。 */
+    private static final String PORTAL_HOME_PATH = "/frontend/portal/";
 
     /** 内部应用登录客户端（会话校验）。 */
     private final InternalAppLoginClient loginClient;
@@ -58,10 +68,32 @@ public class PortalSessionFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String sessionId = InternalAppSessionCookies.read(request, InternalAppEnd.PORTAL);
-        InternalAppSession session = loginClient.validateSession(InternalAppEnd.PORTAL, sessionId)
-                .orElseThrow(() -> new AuthenticationException(
-                        InternalAppEnd.PORTAL.getSessionRequiredError()));
-        request.setAttribute(SESSION_ATTRIBUTE, session);
+        Optional<InternalAppSession> session = loginClient.validateSession(InternalAppEnd.PORTAL, sessionId);
+        if (session.isEmpty()) {
+            // 启动端点由磁贴整页导航进入：无会话时停在裸 401 JSON 上没有意义，
+            // 重定向到门户前端由其既有登录流程接管；其余接口仍统一返回 401。
+            if (isLaunchPath(request.getRequestURI())) {
+                response.sendRedirect(PORTAL_HOME_PATH);
+                return;
+            }
+            throw new AuthenticationException(InternalAppEnd.PORTAL.getSessionRequiredError());
+        }
+        request.setAttribute(SESSION_ATTRIBUTE, session.get());
         filterChain.doFilter(request, response);
+    }
+
+    /**
+     * 判断请求路径是否为应用启动端点：/api/portal/v1/applications/{id}/launch，id 不得为空或含斜杠。
+     *
+     * @param path 请求 URI
+     * @return 是否为启动端点路径
+     */
+    private boolean isLaunchPath(String path) {
+        if (path == null || !path.startsWith(LAUNCH_PATH_PREFIX) || !path.endsWith(LAUNCH_PATH_SUFFIX)) {
+            return false;
+        }
+        String instanceId = path.substring(
+                LAUNCH_PATH_PREFIX.length(), path.length() - LAUNCH_PATH_SUFFIX.length());
+        return !instanceId.isBlank() && !instanceId.contains("/");
     }
 }

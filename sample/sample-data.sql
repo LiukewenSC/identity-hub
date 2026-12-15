@@ -121,7 +121,7 @@ INSERT IGNORE INTO application_plugin_instance
    name, enabled, application_plugin_attributes, create_time, update_time)
 SELECT 100001, 'identity-hub-oidc-demo', 'oidc', 'identity-hub-oidc-demo',
   'OIDC应用示例', 1,
-  '{"clientSecret":"identity-hub-oidc-secret","redirectUris":["http://localhost:8081/login/oauth2/code/identity-hub-oidc"],"postLogoutRedirectUris":["/"],"scopes":["openid","profile","email"]}',
+  '{"clientSecret":"identity-hub-oidc-secret","redirectUris":["http://localhost:8081/login/oauth2/code/identity-hub-oidc"],"postLogoutRedirectUris":["/"],"scopes":["openid","profile","email"],"signInUrl":"http://localhost:8081/oauth2/authorization/identity-hub-oidc"}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'applications-sample-v1');
 
@@ -130,7 +130,7 @@ INSERT IGNORE INTO application_plugin_instance
    name, enabled, application_plugin_attributes, create_time, update_time)
 SELECT 100002, 'identity-hub-oauth2-demo', 'oauth2', 'identity-hub-oauth2-demo',
   'OAuth2应用示例', 1,
-  '{"clientSecret":"identity-hub-oauth2-secret","redirectUris":["http://localhost:8081/login/oauth2/code/identity-hub-oauth2"],"scopes":["read"]}',
+  '{"clientSecret":"identity-hub-oauth2-secret","redirectUris":["http://localhost:8081/login/oauth2/code/identity-hub-oauth2"],"scopes":["read"],"signInUrl":"http://localhost:8081/oauth2/authorization/identity-hub-oauth2"}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'applications-sample-v1');
 
@@ -146,6 +146,23 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'applications-sample
 INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
 SELECT 100003, 'applications-sample-v1', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'applications-sample-v1');
+
+-- 门户启动地址一次性回填：存量库的已插入演示实例补登记 signInUrl，新库 INSERT 已含同值、此处幂等。
+UPDATE application_plugin_instance
+SET application_plugin_attributes = JSON_SET(application_plugin_attributes, '$.signInUrl', 'http://localhost:8081/oauth2/authorization/identity-hub-oidc'),
+    update_time = UNIX_TIMESTAMP() * 1000
+WHERE application_plugin_instance_id = 'identity-hub-oidc-demo'
+  AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'applications-sample-v2');
+
+UPDATE application_plugin_instance
+SET application_plugin_attributes = JSON_SET(application_plugin_attributes, '$.signInUrl', 'http://localhost:8081/oauth2/authorization/identity-hub-oauth2'),
+    update_time = UNIX_TIMESTAMP() * 1000
+WHERE application_plugin_instance_id = 'identity-hub-oauth2-demo'
+  AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'applications-sample-v2');
+
+INSERT IGNORE INTO seed_state (id, seed_key, create_time, update_time)
+SELECT 100005, 'applications-sample-v2', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'applications-sample-v2');
 
 -- 演示应用准入：admin（E0001）与 user1（E0002）可访问三个演示应用。
 INSERT IGNORE INTO application_access_grant

@@ -16,7 +16,7 @@ identity-hub (聚合父工程, packaging=pom)
 │   └── identity-hub-sso-api/-impl     SSO 内核契约（登录服务等）与实现（登录编排、web 基础设施）
 ├── apps/                              应用端
 │   ├── identity-hub-admin-web         管理端 Web（管理接口与登录会话保护）
-│   ├── identity-hub-portal-web        用户端 Web（门户应用列表与登录会话保护）
+│   ├── identity-hub-portal-web        用户端 Web（门户应用列表、应用启动跳转与登录会话保护）
 │   └── identity-hub-starter           唯一可运行入口，唯一允许依赖全部 impl 的装配模块
 └── plugins/                           插件家族（可整组搬出，只依赖各自 *-plugin-core 与 core）
     ├── authentication-plugin-{core,oidc,password,saml,email-code,sms-code}

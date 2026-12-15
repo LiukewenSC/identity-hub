@@ -13,6 +13,8 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.ApplicationUserView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
 import com.cu.identityhub.plugin.application.core.model.KeyValue;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -82,6 +84,27 @@ public class SamlApplicationPlugin implements ApplicationPlugin {
             ApplicationRegistry registry, Map<String, String> parameters) {
         String issuer = authnRequestParser.resolveIssuer(parameters);
         return registry.findByApplicationPluginIdAndKey(PLUGIN_ID, issuer);
+    }
+
+    /**
+     * 门户启动目标即本插件的 IdP 发起入口：以实例键（SP entityID）为 sp 参数拼装同源相对地址。
+     * entityID 常为完整 URI，必须先编码再拼 query，否则其中的特殊字符会改变参数结构；
+     * 本插件不读私有配置，因此不存在启动配置非法情形，实例键缺失时返回空。
+     *
+     * @param application 目标 SAML 应用实例
+     * @return 形如 {@code /application/saml/authorize?sp=<encoded entityID>} 的相对地址；实例键为空时返回空
+     */
+    @Override
+    public Optional<String> portalLaunchUrl(ApplicationPluginInstanceView application) {
+        if (application == null) {
+            return Optional.empty();
+        }
+        String entityId = application.applicationPluginInstanceKey();
+        if (!hasText(entityId)) {
+            return Optional.empty();
+        }
+        return Optional.of(SamlRequestContext.AUTHORIZE_PATH + "?sp="
+                + URLEncoder.encode(entityId, StandardCharsets.UTF_8));
     }
 
     /**

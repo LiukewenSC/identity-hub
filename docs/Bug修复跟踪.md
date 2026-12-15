@@ -54,6 +54,8 @@
 | BUG-036 | 审计扫描 L19 | Low | 强制改密事件虚设，目录语义与实现不符 | 暂缓 |
 | BUG-037 | 审计扫描 L20 | Low | Pre-MVC 过滤器拒绝（401/403）无审计事件 | 暂缓 |
 | BUG-038 | 审计扫描 L21 | Low | 管理登出本地回退吊销会话无审计 | 暂缓 |
+| BUG-039 | 测试发现（portal-application-launch 全量校验） | Low | BUG-021 守卫报错文案变更后测试断言未同步，全量 verify 被阻断 | 已修复 |
+| BUG-040 | 测试发现（portal-application-launch 联调） | Low | SAML 应用 live-e2e 脚本仍调用已删除的 validate_password 端点 | 已修复 |
 
 ## 详情
 
@@ -309,3 +311,23 @@
 - 位置：`apps/identity-hub-admin-web/.../AdminAuthController.java`（本地回退分支）
 - 现象/根因：`redirectUri` 为空的本地回退直接吊销内部 admin 会话，无任何审计记录。
 - 暂缓原因：须确认该回退路径的事件语义（动作名/归属）并补记录点，与 BUG-037 同属管理端未覆盖路径，宜一并设计。再次处理触发：同 BUG-037。
+
+### 2026-12-15 门户应用启动变更全量校验发现（BUG-039）
+
+来源：`portal-application-launch` 变更全量 `mvn verify`（MySQL 测试实例）发现，与该变更功能无关，系存量测试断言漂移。
+
+#### BUG-039（Low，已修复）审计守卫测试断言未同步报错文案
+
+- 位置：`host/identity-hub-audit-impl/src/test/java/com/cu/identityhub/host/audit/AuditAutoConfigurationTest.java`、`host/identity-hub-audit-impl/.../internal/repository/AuditRepositoryGuard.java`
+- 现象/根因：BUG-021 修复给守卫报错追加了合法取值与“仅 MYSQL 已实现”说明，但 `rejectsUnimplementedProviderAtStartup` 仍按旧文案精确断言根因消息，稳定失败并阻断全量构建（该失败在审计代码扫描批次提交后即已存在）。
+- 修复：断言更新为守卫现行完整报错文案。
+- 验证：定向重跑 `AuditAutoConfigurationTest` 通过后，再以固定 MySQL 实例环境重跑全量 `mvn -q verify` 确认退出码为 0。
+
+### 2026-12-15 门户应用启动变更联调发现（BUG-040）
+
+#### BUG-040（Low，已修复）SAML live-e2e 脚本调用已删除端点
+
+- 位置：`scripts/saml-application-live-e2e.ps1`（Complete-IdentityHubLogin）
+- 现象/根因：2026-12-08 统一认证端点改造删除了 `POST /api/bff/v2.0/public/authenticate/password/validate_password`（现行入口为 `.../authenticate/{instanceId}/authenticate` + 统一 credential 结构并需 CSRF 参数），但该脚本未同步，实跑在密码校验步返回 404，SAML 应用联调脚本整体不可用。
+- 修复：改为调用现行统一凭据端点，body 提交 `{traceId, credential:{type:"password", values:{username,password}}}`，并在调用前读取 CSRF Cookie 拼 `__csrf_token` 参数。
+- 验证：对临时 Hub(9101)+sample SP(8081) 实跑 `saml-application-live-e2e.ps1`，SP 发起与 IdP 发起两条流程均通过、`/api/me` 返回 admin。

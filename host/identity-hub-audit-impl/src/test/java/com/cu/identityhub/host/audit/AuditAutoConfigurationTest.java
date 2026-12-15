@@ -75,7 +75,7 @@ class AuditAutoConfigurationTest {
                     .run(context -> {
                         assertThat(context).hasFailed();
                         assertThat(context.getStartupFailure())
-                                .hasRootCauseMessage("No audit repository implementation configured for provider: ELASTICSEARCH");
+                                .hasRootCauseMessage("No audit repository implementation configured for provider: ELASTICSEARCH; legal values: MYSQL, ELASTICSEARCH, SLS; only MYSQL is implemented");
                     });
         }
     }
