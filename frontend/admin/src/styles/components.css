@@ -58,6 +58,371 @@
   padding: 18px;
 }
 
+/* 通用卡片三段式：与组织与人员 org-content 分区同值，不再按页面重刻 */
+.admin-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.admin-card-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.admin-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  color: var(--admin-text-secondary);
+  font-size: 12px;
+}
+
+.admin-card-body--flush {
+  padding: 0 18px;
+}
+
+.admin-card-foot {
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--admin-border);
+}
+
+.admin-filter-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.admin-inline-form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.admin-inline-form-label {
+  flex: 0 0 96px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.admin-inline-form-row .el-select {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .admin-inline-form-row {
+    flex-wrap: wrap;
+  }
+
+  .admin-inline-form-label {
+    flex-basis: 100%;
+  }
+}
+
+/* 主-详布局：左选单 + 右详情，规范值取自组织与人员 org-grid */
+.admin-master-detail {
+  display: grid;
+  grid-template-columns: var(--admin-org-panel-width) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.admin-master-detail--tall {
+  min-height: 560px;
+  align-items: stretch;
+}
+
+@media (max-width: 1280px) {
+  .admin-master-detail {
+    grid-template-columns: 280px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1200px) {
+  .admin-master-detail {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 选单列表行：主-详工作台左栏共用 */
+.admin-select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+}
+
+.admin-select-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--admin-radius-sm);
+  background: transparent;
+  color: var(--admin-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin-select-row:hover {
+  background: var(--admin-surface-muted);
+}
+
+.admin-select-row.is-selected {
+  color: var(--admin-primary);
+  background: var(--admin-primary-soft);
+  font-weight: 600;
+}
+
+.admin-select-row.is-selected::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--admin-primary);
+}
+
+.admin-select-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-select-row-side {
+  flex: 0 0 auto;
+  color: var(--admin-text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* 实例卡片网格：认证源、应用实例列表共用 */
+.instance-list-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.instance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+.instance-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.instance-card:hover {
+  border-color: var(--admin-border-strong);
+  box-shadow: var(--admin-shadow-lg);
+}
+
+.instance-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px 10px;
+}
+
+.instance-card-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 9px;
+  background: var(--admin-primary-soft);
+  color: var(--admin-primary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.instance-card-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.instance-card-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 16px 12px;
+}
+
+.instance-card-fact {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.instance-card-fact-label {
+  flex: 0 0 76px;
+  color: var(--admin-text-tertiary);
+}
+
+.instance-card-fact-value {
+  min-width: 0;
+  color: var(--admin-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.instance-card-warning {
+  margin: 0 16px 12px;
+  padding: 7px 10px;
+  border-radius: var(--admin-radius-sm);
+  background: var(--admin-warning-soft);
+  color: var(--admin-warning);
+  font-size: 12px;
+}
+
+.instance-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding: 10px 16px;
+  border-top: 1px solid var(--admin-border);
+}
+
+/* 实例详情页：限宽内容区与概览事实网格 */
+.instance-detail-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 960px;
+}
+
+.instance-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 24px;
+}
+
+.instance-fact-label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--admin-text-tertiary);
+  font-size: 11px;
+}
+
+.instance-fact-value {
+  color: var(--admin-text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* 通知源：默认摘要与插件卡网格 */
+.notification-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.notification-summary-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 18px;
+}
+
+.notification-summary-label {
+  color: var(--admin-text-tertiary);
+  font-size: 12px;
+}
+
+.notification-summary-value {
+  margin-top: 2px;
+  font-weight: 600;
+}
+
+.notification-plugin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.notification-plugin-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.notification-config-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.notification-config-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--admin-border);
+}
+
+.notification-config-row:last-child {
+  border-bottom: 0;
+}
+
+.notification-config-main {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notification-config-main:hover .admin-primary-text {
+  color: var(--admin-primary);
+}
+
+.notification-plugin-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding: 12px 18px;
+  border-top: 1px solid var(--admin-border);
+}
+
 .admin-toolbar {
   display: flex;
   align-items: center;
@@ -492,13 +857,6 @@
   gap: 16px;
 }
 
-.org-grid {
-  display: grid;
-  grid-template-columns: var(--admin-org-panel-width) minmax(0, 1fr);
-  gap: 16px;
-  min-height: 560px;
-}
-
 .org-panel,
 .org-content {
   display: flex;
@@ -859,17 +1217,7 @@
   display: none;
 }
 
-@media (max-width: 1280px) {
-  .org-grid {
-    grid-template-columns: 280px minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 1200px) {
-  .org-grid {
-    grid-template-columns: 1fr;
-  }
-
   .org-panel {
     max-height: 340px;
   }

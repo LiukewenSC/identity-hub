@@ -16,7 +16,8 @@
       </template>
     </AdminPageHeader>
 
-    <div class="org-grid">
+    <MasterDetailLayout class="admin-master-detail--tall">
+      <template #left>
       <section class="admin-card org-panel">
         <OrgTreePanel
           :tree="tree"
@@ -35,7 +36,9 @@
           @refresh="refresh"
         />
       </section>
+      </template>
 
+      <template #right>
       <section class="admin-card org-content">
         <div class="org-content-header">
           <div class="org-breadcrumb">
@@ -147,7 +150,8 @@
           />
         </div>
       </section>
-    </div>
+      </template>
+    </MasterDetailLayout>
 
     <DepartmentDrawer
       :model-value="departmentDrawerVisible"
@@ -204,6 +208,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import AdminPageHeader from '../layout/AdminPageHeader.vue'
+import MasterDetailLayout from '../layout/MasterDetailLayout.vue'
 import OrgTreePanel from './OrgTreePanel.vue'
 import DepartmentDrawer from './DepartmentDrawer.vue'
 import MoveDepartmentDialog from './MoveDepartmentDialog.vue'

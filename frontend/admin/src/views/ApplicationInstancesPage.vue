@@ -25,113 +25,182 @@
       show-icon
     />
 
-    <div class="admin-card admin-table-card">
-      <el-table v-loading="loading" :data="instances" row-key="applicationPluginInstanceId">
-        <el-table-column label="名称" min-width="200">
-          <template #default="{ row }">
-            <div class="admin-primary-cell">
-              <span class="admin-primary-text">{{ row.name }}</span>
-              <span class="admin-secondary-text">{{ row.applicationPluginInstanceId }}</span>
-              <div class="admin-inline-tags">
-                <el-tag :type="row.enabled ? 'success' : 'info'" size="small" round>
-                  {{ row.enabled ? '启用' : '禁用' }}
-                </el-tag>
-                <el-tag v-if="row.requireSecondAuth" type="warning" size="small" round>
-                  要求第二步
-                </el-tag>
+    <div class="instance-list-toolbar">
+      <el-input
+        v-model="keyword"
+        clearable
+        placeholder="搜索名称 / 实例 ID / 应用标识"
+        style="width: 280px"
+      >
+        <template #prefix>
+          <el-icon><Search /></el-icon>
+        </template>
+      </el-input>
+      <el-select v-model="pluginFilter" placeholder="全部插件" style="width: 200px">
+        <el-option label="全部插件" value="all" />
+        <el-option
+          v-for="plugin in plugins"
+          :key="plugin.applicationPluginId"
+          :label="plugin.displayName || plugin.applicationPluginId"
+          :value="plugin.applicationPluginId"
+        />
+      </el-select>
+      <el-select v-model="statusFilter" placeholder="全部状态" style="width: 140px">
+        <el-option label="全部状态" value="all" />
+        <el-option label="启用" value="enabled" />
+        <el-option label="禁用" value="disabled" />
+      </el-select>
+      <span class="admin-secondary-text">共 {{ filteredInstances.length }} 个</span>
+      <span style="flex: 1" />
+      <el-segmented
+        :model-value="instanceViewMode"
+        :options="viewModeOptions"
+        @change="setInstanceViewMode"
+      />
+    </div>
+
+    <div v-loading="loading">
+      <div v-if="instanceViewMode === 'list' && filteredInstances.length" class="admin-card admin-table-card">
+        <el-table :data="filteredInstances" row-key="applicationPluginInstanceId">
+          <el-table-column label="名称" min-width="140">
+            <template #default="{ row }">
+              <div class="admin-primary-cell">
+                <span class="admin-primary-text">{{ row.name }}</span>
+                <span class="admin-secondary-text">{{ row.applicationPluginInstanceId }}</span>
+                <div v-if="row.requireSecondAuth" class="admin-inline-tags">
+                  <el-tag type="warning" size="small" round>要求第二步</el-tag>
+                </div>
               </div>
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="插件" min-width="150">
-          <template #default="{ row }">
-            <div>{{ row.pluginDisplayName || row.applicationPluginId }}</div>
-            <div class="admin-secondary-text">
-              {{ row.applicationPluginId }}
-              <span v-if="!row.pluginAvailable" class="admin-warning-inline">插件未加载</span>
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="应用标识" width="160">
-          <template #default="{ row }">
-            <code class="org-detail-code">{{ row.applicationPluginInstanceKey }}</code>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="操作" width="200" fixed="right" align="right">
-          <template #default="{ row }">
-            <div class="admin-actions">
-              <el-button link type="primary" size="small" @click="openEdit(row)">编辑</el-button>
-              <el-button link size="small" @click="toggle(row)">
-                {{ row.enabled ? '禁用' : '启用' }}
-              </el-button>
-              <el-button link type="danger" size="small" @click="remove(row)">删除</el-button>
-            </div>
-          </template>
-        </el-table-column>
-
-        <template #empty>
+            </template>
+          </el-table-column>
+          <el-table-column label="插件" min-width="130">
+            <template #default="{ row }">
+              <div>{{ row.pluginDisplayName || row.applicationPluginId }}</div>
+              <div class="admin-secondary-text">
+                {{ row.applicationPluginId }}
+                <span v-if="warningFor(row)" class="admin-warning-inline">{{ warningFor(row) }}</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="应用标识" width="120">
+            <template #default="{ row }">
+              <code class="org-detail-code">{{ row.applicationPluginInstanceKey }}</code>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="105">
+            <template #default="{ row }">
+              <el-switch :model-value="row.enabled" @change="(enabled) => toggle(row, enabled)" />
+              <span class="admin-secondary-text" style="margin-left: 8px">{{ row.enabled ? '启用' : '禁用' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="140" fixed="right" align="right">
+            <template #default="{ row }">
+              <div class="admin-actions">
+                <el-button link type="primary" size="small" @click="openDetail(row)">进入配置</el-button>
+                <el-dropdown trigger="click" @command="(command) => handleRowCommand(command, row)">
+                  <el-button link size="small">
+                    更多
+                    <el-icon><ArrowDown /></el-icon>
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="delete" divided>删除</el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+      <div v-else-if="filteredInstances.length" class="instance-grid">
+        <InstanceCard
+          v-for="row in filteredInstances"
+          :key="row.applicationPluginInstanceId"
+          :title="row.name"
+          :subtitle="row.applicationPluginInstanceId"
+          :plugin-label="row.pluginDisplayName || row.applicationPluginId"
+          :enabled="row.enabled"
+          :warning="warningFor(row)"
+          :facts="factsFor(row)"
+          @enter="openDetail(row)"
+          @toggle="(enabled) => toggle(row, enabled)"
+          @delete="remove(row)"
+        />
+      </div>
+      <div v-else class="admin-card">
+        <div class="admin-card-body">
           <EmptyState
+            v-if="instances.length === 0"
             title="还没有可管理的应用实例"
             description="创建第一个普通应用实例后，SP 才能通过对应协议发起登录。"
           >
             <el-button type="primary" @click="openCreate">新建应用</el-button>
           </EmptyState>
-        </template>
-      </el-table>
+          <EmptyState
+            v-else
+            title="没有匹配的应用实例"
+            description="换个关键字或清空筛选条件后再试。"
+          />
+        </div>
+      </div>
     </div>
-
-    <el-drawer
-      v-model="formVisible"
-      :title="mode === 'create' ? '新建应用' : '修改应用'"
-      size="720px"
-      destroy-on-close
-      @closed="closeForm"
-    >
-      <ApplicationPluginInstanceForm
-        :plugins="plugins"
-        :instance="editingInstance"
-        :mode="mode"
-        :saving="saving"
-        :error="formError"
-        @submit="save"
-        @cancel="closeForm"
-      />
-    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Refresh } from '@element-plus/icons-vue'
+import { ArrowDown, Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { instanceViewMode, setInstanceViewMode } from '../utils/instanceViewMode.js'
 import AdminPageHeader from '../components/layout/AdminPageHeader.vue'
 import EmptyState from '../components/common/EmptyState.vue'
-import ApplicationPluginInstanceForm from '../components/ApplicationPluginInstanceForm.vue'
+import InstanceCard from '../components/common/InstanceCard.vue'
 import {
-  createApplicationPluginInstance,
   deleteApplicationPluginInstance,
   errorMessage,
-  getApplicationPluginInstance,
   listApplicationPluginInstances,
   listApplicationPlugins,
-  setApplicationPluginInstanceEnabled,
-  updateApplicationPluginInstance
+  setApplicationPluginInstanceEnabled
 } from '../api.js'
 
+const router = useRouter()
 const plugins = ref([])
 const instances = ref([])
 const loading = ref(false)
 const error = ref('')
-const formVisible = ref(false)
-const mode = ref('create')
-const editingInstance = ref(null)
-const saving = ref(false)
-const formError = ref('')
+const keyword = ref('')
+const pluginFilter = ref('all')
+const statusFilter = ref('all')
+const viewModeOptions = [
+  { label: '列表', value: 'list' },
+  { label: '卡片', value: 'card' }
+]
+
+function handleRowCommand(command, row) {
+  if (command === 'delete') remove(row)
+}
 
 onMounted(loadAll)
+
+const filteredInstances = computed(() => {
+  const needle = keyword.value.trim().toLowerCase()
+  return instances.value.filter((row) => {
+    if (pluginFilter.value !== 'all' && row.applicationPluginId !== pluginFilter.value) return false
+    if (statusFilter.value === 'enabled' && !row.enabled) return false
+    if (statusFilter.value === 'disabled' && row.enabled) return false
+    if (!needle) return true
+    const haystack = [
+      row.name,
+      row.applicationPluginInstanceId,
+      row.applicationPluginInstanceKey,
+      row.pluginDisplayName,
+      row.applicationPluginId
+    ].filter(Boolean).join(' ').toLowerCase()
+    return haystack.includes(needle)
+  })
+})
 
 async function loadAll() {
   loading.value = true
@@ -157,20 +226,40 @@ function isAuthError(requestError) {
   return status === 401 || status === 503
 }
 
+function pluginOf(row) {
+  return plugins.value.find((plugin) => plugin.applicationPluginId === row.applicationPluginId) || null
+}
+
+function warningFor(row) {
+  if (!row.pluginAvailable) return '插件未加载'
+  if (pluginOf(row)?.schemaStatus && pluginOf(row).schemaStatus !== 'OK') return '插件配置描述不可用'
+  return ''
+}
+
+function factsFor(row) {
+  return [
+    { label: '应用标识', value: row.applicationPluginInstanceKey || '—' },
+    { label: '插件 ID', value: row.applicationPluginId || '—' },
+    { label: '要求第二步', value: row.requireSecondAuth ? '是' : '否' }
+  ]
+}
+
 function openCreate() {
-  mode.value = 'create'
-  editingInstance.value = null
-  formError.value = ''
-  formVisible.value = true
+  router.push({ name: 'application-instance-new' })
 }
 
-async function openEdit(instance) {
-  formError.value = ''
+function openDetail(row) {
+  router.push({
+    name: 'application-instance-detail',
+    params: { instanceId: row.applicationPluginInstanceId }
+  })
+}
+
+async function toggle(row, enabled) {
   try {
-    const response = await getApplicationPluginInstance(instance.applicationPluginInstanceId)
-    editingInstance.value = response.data.data
-    mode.value = 'edit'
-    formVisible.value = true
+    await setApplicationPluginInstanceEnabled(row.applicationPluginInstanceId, enabled)
+    row.enabled = enabled
+    ElMessage.success(enabled ? '应用已启用' : '应用已禁用')
   } catch (requestError) {
     if (!isAuthError(requestError)) {
       ElMessage.error(errorMessage(requestError))
@@ -178,51 +267,10 @@ async function openEdit(instance) {
   }
 }
 
-function closeForm() {
-  formVisible.value = false
-  editingInstance.value = null
-  formError.value = ''
-}
-
-async function save(payload) {
-  saving.value = true
-  formError.value = ''
-  try {
-    if (mode.value === 'create') {
-      await createApplicationPluginInstance(payload)
-    } else {
-      await updateApplicationPluginInstance(editingInstance.value.applicationPluginInstanceId, payload)
-    }
-    formVisible.value = false
-    ElMessage.success('应用实例已保存')
-    await loadAll()
-  } catch (requestError) {
-    if (isAuthError(requestError)) {
-      formVisible.value = false
-      return
-    }
-    formError.value = errorMessage(requestError)
-  } finally {
-    saving.value = false
-  }
-}
-
-async function toggle(instance) {
-  try {
-    await setApplicationPluginInstanceEnabled(instance.applicationPluginInstanceId, !instance.enabled)
-    ElMessage.success(instance.enabled ? '应用已禁用' : '应用已启用')
-    await loadAll()
-  } catch (requestError) {
-    if (!isAuthError(requestError)) {
-      ElMessage.error(errorMessage(requestError))
-    }
-  }
-}
-
-async function remove(instance) {
+async function remove(row) {
   try {
     await ElMessageBox.confirm(
-      `删除应用“${instance.name}”？该操作不可恢复。`,
+      `删除应用“${row.name}”？该操作不可恢复。`,
       '删除应用',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' }
     )
@@ -230,7 +278,7 @@ async function remove(instance) {
     return
   }
   try {
-    await deleteApplicationPluginInstance(instance.applicationPluginInstanceId)
+    await deleteApplicationPluginInstance(row.applicationPluginInstanceId)
     ElMessage.success('应用实例已删除')
     await loadAll()
   } catch (requestError) {
