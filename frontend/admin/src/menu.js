@@ -92,17 +92,13 @@ export const menuGroups = [
         key: 'audit-logins',
         title: '登录审计',
         path: '/audit/logins',
-        status: 'planned',
-        description: '登录轨迹、失败原因和会话记录将在后续版本提供。',
-        plannedFeatures: ['登录成功与失败记录', '认证轨迹查询', '会话管理']
+        status: 'ready'
       },
       {
         key: 'audit-operations',
         title: '操作日志',
         path: '/audit/operations',
-        status: 'planned',
-        description: '管理端操作日志和变更记录将在后续版本提供。',
-        plannedFeatures: ['管理操作记录', '变更前后对比', '日志导出']
+        status: 'ready'
       }
     ]
   },

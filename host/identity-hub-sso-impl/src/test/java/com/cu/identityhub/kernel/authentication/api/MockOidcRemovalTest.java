@@ -26,7 +26,8 @@ class MockOidcRemovalTest {
     void legacyMockCallbackIsNoLongerMapped() throws Exception {
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new AuthenticateController(
                 mock(PluginRegistry.class), mock(AuthenticationSourceQueryService.class),
-                new AuthenticationCompletionService(mock(AuthTraceStore.class), mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class)))).build();
+                new AuthenticationCompletionService(mock(AuthTraceStore.class), mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class)),
+                command -> { })).build();
 
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/mock_oidc/mock_oidc_login")
                         .contentType("application/json")

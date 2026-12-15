@@ -1,0 +1,193 @@
+package com.cu.identityhub.host.audit.internal.repository;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.cu.identityhub.host.audit.AuditActorType;
+import com.cu.identityhub.host.audit.AuditCategory;
+import com.cu.identityhub.host.audit.AuditEventView;
+import com.cu.identityhub.host.audit.AuditOutcome;
+import com.cu.identityhub.host.audit.AuditPage;
+import com.cu.identityhub.host.audit.AuditQuery;
+import com.cu.identityhub.host.audit.internal.config.AuditProperties;
+import com.cu.identityhub.host.audit.internal.entity.AuditEventEntity;
+import com.cu.identityhub.host.audit.internal.model.AuditEventPayload;
+import com.cu.identityhub.host.audit.internal.repository.mapper.AuditEventMapper;
+import org.springframework.dao.DuplicateKeyException;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * MySQL 审计仓储：MyBatis-Plus 负责单行写入、按主键读取、条件计数、受限列表与批量留存清理。
+ *
+ * <p>查询使用 LambdaQueryWrapper，不拼接用户输入；分页只追加经校验的整数限制。
+ * 详情 JSON 原样存取，不参与过滤。
+ * 事件 ID 是主键，重复写入按成功处理，保证 MQ 至少一次投递下的幂等。</p>
+ *
+ * @author kewen
+ * @since 2026-12-14
+ */
+public class MybatisAuditRepository implements AuditRepository {
+
+    /** 审计事件 Mapper。 */
+    private final AuditEventMapper mapper;
+
+    /** 审计配置。 */
+    private final AuditProperties properties;
+
+    /**
+     * 创建 MySQL 审计仓储。
+     *
+     * @param mapper     审计事件 Mapper
+     * @param properties 审计配置
+     */
+    public MybatisAuditRepository(AuditEventMapper mapper, AuditProperties properties) {
+        this.mapper = mapper;
+        this.properties = properties;
+    }
+
+    @Override
+    public void save(AuditEventPayload event) {
+        try {
+            mapper.insert(toEntity(event));
+        } catch (DuplicateKeyException e) {
+            // 同一事件因确认丢失或重放被再次消费：按成功处理，避免把幂等重投打进死信。
+        }
+    }
+
+    @Override
+    public AuditPage findPage(AuditQuery query) {
+        LambdaQueryWrapper<AuditEventEntity> wrapper = Wrappers.lambdaQuery();
+        if (query.occurredFrom() != null) {
+            wrapper.ge(AuditEventEntity::getOccurredAt, query.occurredFrom().toEpochMilli());
+        }
+        if (query.occurredTo() != null) {
+            wrapper.lt(AuditEventEntity::getOccurredAt, query.occurredTo().toEpochMilli());
+        }
+        wrapper.in(!query.categories().isEmpty(), AuditEventEntity::getCategory,
+                names(query.categories()));
+        wrapper.in(!query.actions().isEmpty(), AuditEventEntity::getAction, query.actions());
+        wrapper.in(!query.outcomes().isEmpty(), AuditEventEntity::getOutcome,
+                names(query.outcomes()));
+        wrapper.eq(query.actorType() != null, AuditEventEntity::getActorType,
+                query.actorType() == null ? null : query.actorType().name());
+        wrapper.eq(hasText(query.actorId()), AuditEventEntity::getActorId, query.actorId());
+        wrapper.eq(hasText(query.targetType()), AuditEventEntity::getTargetType, query.targetType());
+        wrapper.eq(hasText(query.targetId()), AuditEventEntity::getTargetId, query.targetId());
+        wrapper.eq(hasText(query.applicationInstanceId()), AuditEventEntity::getApplicationInstanceId,
+                query.applicationInstanceId());
+        wrapper.eq(hasText(query.authnSourceInstanceId()), AuditEventEntity::getAuthnSourceInstanceId,
+                query.authnSourceInstanceId());
+        wrapper.eq(hasText(query.loginStateId()), AuditEventEntity::getLoginStateId,
+                query.loginStateId());
+        wrapper.eq(hasText(query.traceId()), AuditEventEntity::getTraceId, query.traceId());
+        wrapper.eq(hasText(query.ip()), AuditEventEntity::getIp, query.ip());
+        wrapper.eq(hasText(query.resultCode()), AuditEventEntity::getResultCode, query.resultCode());
+        wrapper.orderByDesc(AuditEventEntity::getOccurredAt, AuditEventEntity::getId);
+
+        // 分页参数已由查询服务限制为有限的正整数；MP 分页插件未在项目中装配，
+        // 因此计数与受限列表都经同一条件构造器生成，LIMIT/OFFSET 只拼接校验后的整数。
+        long total = mapper.selectCount(wrapper);
+        List<AuditEventEntity> entities = mapper.selectList(
+                wrapper.last("LIMIT " + query.size() + " OFFSET " + query.offset()));
+        List<AuditEventView> items = entities.stream().map(this::toView).toList();
+        return new AuditPage(items, total, query.page(), query.size());
+    }
+
+    @Override
+    public Optional<AuditEventView> findById(long eventId) {
+        return Optional.ofNullable(mapper.selectById(eventId)).map(this::toView);
+    }
+
+    @Override
+    public long purgeBefore(Instant cutoff) {
+        if (cutoff == null) {
+            throw new IllegalArgumentException("cutoff is required");
+        }
+        int batchSize = properties.getRetention().getBatchSize();
+        int maxBatches = properties.getRetention().getMaxBatchesPerRun();
+        long deletedTotal = 0;
+        for (int batch = 0; batch < maxBatches; batch++) {
+            LambdaQueryWrapper<AuditEventEntity> wrapper = Wrappers.lambdaQuery();
+            wrapper.lt(AuditEventEntity::getOccurredAt, cutoff.toEpochMilli())
+                    .orderByAsc(AuditEventEntity::getOccurredAt)
+                    .last("LIMIT " + batchSize);
+            int deleted = mapper.delete(wrapper);
+            deletedTotal += deleted;
+            if (deleted < batchSize) {
+                break;
+            }
+        }
+        return deletedTotal;
+    }
+
+    private AuditEventEntity toEntity(AuditEventPayload event) {
+        AuditEventEntity entity = new AuditEventEntity();
+        entity.setId(event.eventId());
+        entity.setOccurredAt(event.occurredAt());
+        entity.setCategory(event.category().name());
+        entity.setAction(event.action());
+        entity.setOutcome(event.outcome().name());
+        entity.setActorType(event.actorType().name());
+        entity.setActorId(event.actorId());
+        entity.setActorName(event.actorName());
+        entity.setTargetType(event.targetType());
+        entity.setTargetId(event.targetId());
+        entity.setTargetName(event.targetName());
+        entity.setApplicationInstanceId(event.applicationInstanceId());
+        entity.setAuthnSourceInstanceId(event.authnSourceInstanceId());
+        entity.setLoginStateId(event.loginStateId());
+        entity.setTraceId(event.traceId());
+        entity.setIp(event.ip());
+        entity.setUserAgent(event.userAgent());
+        entity.setRequestPath(event.requestPath());
+        entity.setResultCode(event.resultCode());
+        entity.setDetailJson(event.detailJson());
+        entity.setCreateTime(event.occurredAt());
+        entity.setUpdateTime(event.occurredAt());
+        return entity;
+    }
+
+    private AuditEventView toView(AuditEventEntity entity) {
+        return new AuditEventView(
+                entity.getId(),
+                Instant.ofEpochMilli(entity.getOccurredAt()),
+                AuditCategory.valueOf(entity.getCategory()),
+                entity.getAction(),
+                AuditOutcome.valueOf(entity.getOutcome()),
+                AuditActorType.valueOf(entity.getActorType()),
+                entity.getActorId(),
+                entity.getActorName(),
+                entity.getTargetType(),
+                entity.getTargetId(),
+                entity.getTargetName(),
+                entity.getApplicationInstanceId(),
+                entity.getAuthnSourceInstanceId(),
+                entity.getLoginStateId(),
+                entity.getTraceId(),
+                entity.getIp(),
+                entity.getUserAgent(),
+                entity.getRequestPath(),
+                entity.getResultCode(),
+                entity.getDetailJson());
+    }
+
+    private List<String> names(java.util.Collection<? extends Enum<?>> values) {
+        if (values == null || values.isEmpty()) {
+            return List.of();
+        }
+        List<String> names = new ArrayList<>();
+        for (Enum<?> value : values) {
+            if (value != null) {
+                names.add(value.name());
+            }
+        }
+        return names;
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+}

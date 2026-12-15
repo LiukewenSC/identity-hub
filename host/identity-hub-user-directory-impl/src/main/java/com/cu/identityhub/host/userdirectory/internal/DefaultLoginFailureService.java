@@ -54,34 +54,35 @@ public final class DefaultLoginFailureService implements LoginFailureService {
     }
 
     @Override
-    public void recordFailure(long userId) {
+    public boolean recordFailure(long userId) {
         UserPolicy policy = userPolicyService.getPolicy();
         if (policy.lockMaxFailures() <= 0 || policy.lockWindowMinutes() <= 0
                 || policy.lockDurationMinutes() <= 0) {
-            return;
+            return false;
         }
         if (failureCache == null) {
             // 未装配缓存时计数无处安放：停用计数，锁定判定仍可由截止时间回答。
-            return;
+            return false;
         }
         // 已锁定期内继续失败不得累计或延长截止时间，否则攻击者可无限续锁合法用户。
         if (isTemporarilyLocked(userId)) {
-            return;
+            return false;
         }
         Instant now = Instant.now();
         long count = failureCache.increment(String.valueOf(userId), 1,
                 now.plusSeconds(policy.lockWindowMinutes() * SECONDS_PER_MINUTE));
         if (count < policy.lockMaxFailures()) {
-            return;
+            return false;
         }
         failureCache.delete(String.valueOf(userId));
         // 最后持有者守卫：自动锁定路径必须与管理员手动锁定同守卫，避免唯一管理员被锁死。
         if (roleService != null && roleService.isLastPlatformAdminHolder(userId)) {
-            return;
+            return false;
         }
         ensureCredentialRow(userId);
         credentialRepository.updateAccountLockedDeadline(userId,
                 now.plusSeconds(policy.lockDurationMinutes() * SECONDS_PER_MINUTE).getEpochSecond());
+        return true;
     }
 
     @Override

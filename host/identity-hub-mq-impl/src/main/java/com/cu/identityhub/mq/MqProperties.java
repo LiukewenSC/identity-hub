@@ -152,6 +152,13 @@ public class MqProperties {
         @Min(1)
         private int maxConcurrency = 4;
 
+        /** 是否启用死信队列深度日志监控。 */
+        private boolean dlqMonitorEnabled = true;
+
+        /** 死信队列深度检查间隔。 */
+        @NotNull
+        private Duration dlqMonitorInterval = Duration.ofSeconds(60);
+
         public Retry getRetry() {
             return retry;
         }
@@ -178,6 +185,22 @@ public class MqProperties {
 
         public void setMaxConcurrency(int maxConcurrency) {
             this.maxConcurrency = maxConcurrency;
+        }
+
+        public boolean isDlqMonitorEnabled() {
+            return dlqMonitorEnabled;
+        }
+
+        public void setDlqMonitorEnabled(boolean dlqMonitorEnabled) {
+            this.dlqMonitorEnabled = dlqMonitorEnabled;
+        }
+
+        public Duration getDlqMonitorInterval() {
+            return dlqMonitorInterval;
+        }
+
+        public void setDlqMonitorInterval(Duration dlqMonitorInterval) {
+            this.dlqMonitorInterval = dlqMonitorInterval;
         }
     }
 

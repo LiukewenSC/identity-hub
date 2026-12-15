@@ -36,4 +36,13 @@ final class RabbitTopicRegistry {
     boolean isRegistered(String topic) {
         return topics.contains(topic);
     }
+
+    /**
+     * 返回本实例已声明的主题快照。
+     *
+     * @return 主题集合
+     */
+    Set<String> topics() {
+        return Set.copyOf(topics);
+    }
 }

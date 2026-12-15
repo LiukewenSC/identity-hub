@@ -8,6 +8,7 @@ import com.cu.identityhub.admin.application.dto.EnableApplicationPluginInstanceR
 import com.cu.identityhub.admin.application.dto.SetApplicationPermissionSystemReq;
 import com.cu.identityhub.admin.application.dto.UpdateApplicationPluginInstanceReq;
 import com.cu.identityhub.core.web.ApiResult;
+import com.cu.identityhub.host.audit.Audited;
 import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -55,6 +56,7 @@ public class ApplicationPluginInstanceAdminController {
 
     /** 创建应用实例：宿主字段 + schema 驱动的 configValues。 */
     @PostMapping("/application-plugin-instances")
+    @Audited(action = "admin.application_instance.created", targetType = "APPLICATION_INSTANCE")
     public ApiResult<ApplicationPluginInstanceDetailResp> create(
             @RequestBody CreateApplicationPluginInstanceReq request) {
         return ApiResult.ok(adminService.create(request));
@@ -68,6 +70,8 @@ public class ApplicationPluginInstanceAdminController {
 
     /** 修改应用实例：实例标识/插件标识/实例键不可变，启停走独立端点。 */
     @PutMapping("/application-plugin-instances/{instanceId}")
+    @Audited(action = "admin.application_instance.updated", targetType = "APPLICATION_INSTANCE",
+            targetIdParam = "instanceId")
     public ApiResult<ApplicationPluginInstanceDetailResp> update(
             @PathVariable String instanceId,
             @RequestBody UpdateApplicationPluginInstanceReq request) {
@@ -76,6 +80,8 @@ public class ApplicationPluginInstanceAdminController {
 
     /** 启用/禁用：只切换 enabled，不触碰插件配置。 */
     @PatchMapping("/application-plugin-instances/{instanceId}/enabled")
+    @Audited(action = "admin.application_instance.enabled", targetType = "APPLICATION_INSTANCE",
+            targetIdParam = "instanceId")
     public ApiResult<ApplicationPluginInstanceSummaryResp> setEnabled(
             @PathVariable String instanceId,
             @RequestBody EnableApplicationPluginInstanceReq request) {
@@ -84,6 +90,8 @@ public class ApplicationPluginInstanceAdminController {
 
     /** 设置或清除权限系统绑定。 */
     @PatchMapping("/application-plugin-instances/{instanceId}/system")
+    @Audited(action = "admin.application_instance.system_binding_changed",
+            targetType = "APPLICATION_INSTANCE", targetIdParam = "instanceId")
     public ApiResult<ApplicationPluginInstanceSummaryResp> setSystem(
             @PathVariable String instanceId,
             @RequestBody SetApplicationPermissionSystemReq request) {
@@ -92,6 +100,8 @@ public class ApplicationPluginInstanceAdminController {
 
     /** 永久删除应用实例。 */
     @DeleteMapping("/application-plugin-instances/{instanceId}")
+    @Audited(action = "admin.application_instance.deleted", targetType = "APPLICATION_INSTANCE",
+            targetIdParam = "instanceId")
     public ApiResult<Void> delete(@PathVariable String instanceId) {
         adminService.delete(instanceId);
         return ApiResult.ok();

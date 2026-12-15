@@ -60,6 +60,12 @@
 
         <dependency>
             <groupId>com.cu</groupId>
+            <artifactId>identity-hub-audit-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
             <artifactId>application-plugin-core</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -147,6 +153,21 @@
         <dependency>
             <groupId>com.cu</groupId>
             <artifactId>identity-hub-test-support</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- 测试按真实装配加载审计与 inmemory 消息实现 -->
+        <dependency>
+            <groupId>com.cu</groupId>
+            <artifactId>identity-hub-audit-impl</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
+            <artifactId>identity-hub-mq-impl</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

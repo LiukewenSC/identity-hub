@@ -96,7 +96,7 @@ class AuthenticationSourceServicesTest {
     void failureRecorderAdapterForwardsAndSwallowsExceptions() {
         com.cu.identityhub.host.userdirectory.LoginFailureService failureService =
                 mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class);
-        AuthenticationFailureRecorderAdapter adapter = new AuthenticationFailureRecorderAdapter(failureService);
+        AuthenticationFailureRecorderAdapter adapter = new AuthenticationFailureRecorderAdapter(failureService, null);
 
         adapter.recordFailure(42L);
         org.mockito.Mockito.verify(failureService).recordFailure(42L);

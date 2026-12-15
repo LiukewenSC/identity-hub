@@ -81,7 +81,8 @@ class AuthenticateControllerUnifiedEndpointTest {
 
         mockMvc = MockMvcBuilders.standaloneSetup(new AuthenticateController(
                         pluginRegistry, instanceRepository,
-                        new AuthenticationCompletionService(traceStore, mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class))))
+                        new AuthenticationCompletionService(traceStore, mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class)),
+                        command -> { }))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

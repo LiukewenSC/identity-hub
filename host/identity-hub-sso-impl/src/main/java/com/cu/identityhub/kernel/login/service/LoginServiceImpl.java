@@ -2,6 +2,13 @@ package com.cu.identityhub.kernel.login.service;
 
 import com.cu.identityhub.kernel.web.security.SessionCookieManager;
 
+import com.cu.identityhub.host.audit.AuditActions;
+import com.cu.identityhub.host.audit.AuditActorType;
+import com.cu.identityhub.host.audit.AuditCategory;
+import com.cu.identityhub.host.audit.AuditEventCommand;
+import com.cu.identityhub.host.audit.AuditOutcome;
+import com.cu.identityhub.host.audit.AuditRecorder;
+import com.cu.identityhub.kernel.audit.AuditRequestContexts;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationPluginErrors;
 import com.cu.identityhub.host.userdirectory.UserErrors;
 import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
@@ -133,6 +140,9 @@ public class LoginServiceImpl implements LoginService {
     /** 登录失败服务，提供临时锁定兜底判定。 */
     private final LoginFailureService loginFailureService;
 
+    /** 审计记录入口；记录失败不影响登录流程。 */
+    private final AuditRecorder auditRecorder;
+
     public LoginServiceImpl(LoginStateStore loginStateStore,
                             AuthTraceStore authTraceStore,
                             LoginSessionStore loginSessionStore,
@@ -149,7 +159,8 @@ public class LoginServiceImpl implements LoginService {
                             AppProperties appProperties,
                             ApplicationAccessDecisionService accessDecisionService,
                             ApplicationInstanceQueryService applicationInstanceQueryService,
-                            LoginFailureService loginFailureService) {
+                            LoginFailureService loginFailureService,
+                            AuditRecorder auditRecorder) {
         this.loginStateStore = loginStateStore;
         this.authTraceStore = authTraceStore;
         this.loginSessionStore = loginSessionStore;
@@ -167,6 +178,7 @@ public class LoginServiceImpl implements LoginService {
         this.accessDecisionService = accessDecisionService;
         this.applicationInstanceQueryService = applicationInstanceQueryService;
         this.loginFailureService = loginFailureService;
+        this.auditRecorder = auditRecorder;
     }
 
     /**
@@ -233,12 +245,14 @@ public class LoginServiceImpl implements LoginService {
         loginState.setExpiresAt(now + appProperties.getLoginStateTtlSeconds());
 
         String sessionIdToWrite = null;
+        LoginSession reusedSession = null;
         // 检查已有会话（SSO 复用）：只有 cookie 中的会话仍存在且未被撤销时，才绑定到该会话。
         String existingSessionId = sessionCookieManager.readSessionId(request);
         if (existingSessionId != null) {
             Optional<LoginSession> sessionOpt = loginSessionStore.findById(existingSessionId);
             if (sessionOpt.isPresent()) {
                 LoginSession existingSession = sessionOpt.get();
+                reusedSession = existingSession;
                 loginState.setBindSessionId(existingSessionId);
                 loginState.setUserId(existingSession.getUserId());
 
@@ -257,6 +271,10 @@ public class LoginServiceImpl implements LoginService {
         if (sessionIdToWrite != null) {
             sessionCookieManager.writeSessionCookie(response, sessionIdToWrite);
         }
+        if (reusedSession != null) {
+            recordAuthnEvent(AuditActions.AUTHN_SESSION_REUSED, AuditOutcome.SUCCESS,
+                    loginState, reusedSession.getUserId(), null, null, request);
+        }
         return new LoginInitResult(loginState.getLoginStateId(), LoginSteps.fromLoginState(loginState));
     }
 
@@ -274,6 +292,7 @@ public class LoginServiceImpl implements LoginService {
         if (loginState.getStage() != LoginStage.WAIT_STEP2_AUTHN) {
             throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "Can only undo from WAIT_STEP2_AUTHN");
         }
+        Long previousUserId = loginState.getUserId();
         loginState.setStage(LoginStage.WAIT_STEP1_AUTHN);
         // 清除第一步与第二步认证结果、用户身份以及相关标记，防止后续流程误用旧结果。
         loginState.setStep1AuthnSourceId(null);
@@ -294,6 +313,8 @@ public class LoginServiceImpl implements LoginService {
         if (!loginStateStore.replace(loginState, context.revision())) {
             throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
         }
+        recordAuthnEvent(AuditActions.AUTHN_STEP1_UNDONE, AuditOutcome.SUCCESS,
+                loginState, previousUserId, null, null, null);
         return LoginSteps.fromLoginState(loginState);
     }
 
@@ -413,6 +434,23 @@ public class LoginServiceImpl implements LoginService {
     @Override
     public FinishAuthResult finishFirstAuth(LoginStateContext context, String traceId,
                                             HttpServletRequest request, HttpServletResponse response) {
+        try {
+            return doFinishFirstAuth(context, traceId, request, response);
+        } catch (BusinessException e) {
+            recordAuthnEvent(AuditActions.AUTHN_FIRST_FACTOR_FAILED, AuditOutcome.FAILURE,
+                    context.state(), null, traceId, e.getCode(), request);
+            recordAccountRejected(context.state(), e.getCode(), request);
+            throw e;
+        } catch (RuntimeException e) {
+            recordAuthnEvent(AuditActions.AUTHN_FIRST_FACTOR_FAILED, AuditOutcome.FAILURE,
+                    context.state(), null, traceId, "INTERNAL_ERROR", request);
+            throw e;
+        }
+    }
+
+    /** 第一步认证完成的实际流程；成功记录由调用边界统一补齐。 */
+    private FinishAuthResult doFinishFirstAuth(LoginStateContext context, String traceId,
+                                               HttpServletRequest request, HttpServletResponse response) {
         LoginState loginState = context.state();
         if (loginState.getStage() != LoginStage.WAIT_STEP1_AUTHN) {
             throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "finish_first_auth requires WAIT_STEP1_AUTHN");
@@ -499,6 +537,17 @@ public class LoginServiceImpl implements LoginService {
         String sessionId = engine.getSessionIdToWrite();
         if (sessionId != null) {
             sessionCookieManager.writeSessionCookie(response, sessionId);
+        }
+
+        recordAuthnEvent(AuditActions.AUTHN_FIRST_FACTOR_SUCCEEDED, AuditOutcome.SUCCESS,
+                loginState, account.getId(), traceId, null, request);
+        if (newStage == LoginStage.WAIT_CHANGE_PASSWORD) {
+            recordAuthnEvent(AuditActions.AUTHN_PASSWORD_CHANGE_REQUIRED, AuditOutcome.SUCCESS,
+                    loginState, account.getId(), traceId, null, request);
+        }
+        if (sessionId != null) {
+            recordAuthnEvent(AuditActions.AUTHN_LOGIN_COMPLETED, AuditOutcome.SUCCESS,
+                    loginState, account.getId(), traceId, null, request);
         }
 
         // needBind、needComplement、redirectUri 当前未启用，固定返回 false、false、null。
@@ -660,6 +709,23 @@ public class LoginServiceImpl implements LoginService {
     @Override
     public FinishAuthResult finishSecondAuth(LoginStateContext context, String traceId,
                                              HttpServletRequest request, HttpServletResponse response) {
+        try {
+            return doFinishSecondAuth(context, traceId, request, response);
+        } catch (BusinessException e) {
+            recordAuthnEvent(AuditActions.AUTHN_SECOND_FACTOR_FAILED, AuditOutcome.FAILURE,
+                    context.state(), context.state().getUserId(), traceId, e.getCode(), request);
+            recordAccountRejected(context.state(), e.getCode(), request);
+            throw e;
+        } catch (RuntimeException e) {
+            recordAuthnEvent(AuditActions.AUTHN_SECOND_FACTOR_FAILED, AuditOutcome.FAILURE,
+                    context.state(), context.state().getUserId(), traceId, "INTERNAL_ERROR", request);
+            throw e;
+        }
+    }
+
+    /** 第二步认证完成的实际流程；成功记录由调用边界统一补齐。 */
+    private FinishAuthResult doFinishSecondAuth(LoginStateContext context, String traceId,
+                                                HttpServletRequest request, HttpServletResponse response) {
         LoginState loginState = context.state();
         if (loginState.getStage() != LoginStage.WAIT_STEP2_AUTHN) {
             throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED, "finish_second_auth requires WAIT_STEP2_AUTHN");
@@ -736,6 +802,17 @@ public class LoginServiceImpl implements LoginService {
             sessionCookieManager.writeSessionCookie(response, sessionId);
         }
 
+        recordAuthnEvent(AuditActions.AUTHN_SECOND_FACTOR_SUCCEEDED, AuditOutcome.SUCCESS,
+                loginState, loginState.getUserId(), traceId, null, request);
+        if (newStage == LoginStage.WAIT_CHANGE_PASSWORD) {
+            recordAuthnEvent(AuditActions.AUTHN_PASSWORD_CHANGE_REQUIRED, AuditOutcome.SUCCESS,
+                    loginState, loginState.getUserId(), traceId, null, request);
+        }
+        if (sessionId != null) {
+            recordAuthnEvent(AuditActions.AUTHN_LOGIN_COMPLETED, AuditOutcome.SUCCESS,
+                    loginState, loginState.getUserId(), traceId, null, request);
+        }
+
         return new FinishAuthResult(LoginSteps.fromLoginState(loginState), false, false, null);
     }
 
@@ -760,6 +837,9 @@ public class LoginServiceImpl implements LoginService {
         ApplicationSessionView sessionView = sessionViewFactory.from(loginState, application);
         // 准入判定须在签发之前：身份已在认证后确定，未命中拒绝且不结束登录态、不签发凭据。
         if (!accessDecisionService.canAccess(application.applicationPluginInstanceId(), sessionView.employeeNo())) {
+            recordAuthnEvent(AuditActions.APP_ACCESS_DENIED, AuditOutcome.DENIED,
+                    loginState, sessionView.userId(), null,
+                    ApplicationInstanceErrors.APP_ACCESS_DENIED.code(), request);
             throw new BusinessException(ApplicationInstanceErrors.APP_ACCESS_DENIED,
                     "applicationPluginInstanceId: ACCESS_DENIED");
         }
@@ -772,6 +852,9 @@ public class LoginServiceImpl implements LoginService {
         }
         loginStateBindingService.clear(loginState, response);
 
+        recordAuthnEvent(AuditActions.APP_AUTHORIZATION_ISSUED, AuditOutcome.SUCCESS,
+                loginState, sessionView.userId(), null, null, request);
+
         return new FetchResultResp(csrd);
     }
 
@@ -780,12 +863,75 @@ public class LoginServiceImpl implements LoginService {
     public LogoutResp logout(HttpServletRequest request, HttpServletResponse response) {
         // 没有会话 cookie 时无需删除缓存记录，但仍需清理浏览器可能残留的其他 cookie。
         String sessionId = sessionCookieManager.readSessionId(request);
+        Long logoutUserId = null;
         if (sessionId != null) {
+            logoutUserId = loginSessionStore.findById(sessionId)
+                    .map(LoginSession::getUserId)
+                    .orElse(null);
             loginSessionStore.deleteById(sessionId);
         }
+        recordLogout(logoutUserId, request);
         sessionCookieManager.clearAllCookies(response);
         loginStateBindingService.clear(response);
         return new LogoutResp("/sp/index.html", List.of());
+    }
+
+    /** 记录认证/会话/准入事件；审计实现保证不抛出、不阻塞。 */
+    private void recordAuthnEvent(String action, AuditOutcome outcome, LoginState state,
+                                  Long userId, String traceId, String resultCode,
+                                  HttpServletRequest request) {
+        if (auditRecorder == null) {
+            return;
+        }
+        AuditCategory category = action.startsWith("session.") ? AuditCategory.SESSION
+                : action.startsWith("app.") ? AuditCategory.APP_ACCESS
+                : AuditCategory.AUTHN;
+        AuditActorType actorType = userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER;
+        String userIdText = userId == null ? null : String.valueOf(userId);
+        AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                .category(category)
+                .action(action)
+                .outcome(outcome)
+                .actor(actorType, userIdText, null)
+                .target("USER", userIdText, null)
+                .applicationInstanceId(state == null ? null : state.getApplicationPluginInstanceId())
+                .loginStateId(state == null ? null : state.getLoginStateId())
+                .traceId(traceId)
+                .resultCode(resultCode);
+        AuditRequestContexts.apply(builder, request);
+        auditRecorder.record(builder.build());
+    }
+
+    /** 账号状态拒绝额外记一条 SESSION 事件，便于按账号维度审计。 */
+    private void recordAccountRejected(LoginState state, String resultCode,
+                                       HttpServletRequest request) {
+        if (state == null || resultCode == null) {
+            return;
+        }
+        boolean rejected = UserErrors.USER_IS_NOT_ENABLED.code().equals(resultCode)
+                || UserErrors.USER_IS_LOCKED.code().equals(resultCode)
+                || UserErrors.USER_IS_ARCHIVED.code().equals(resultCode);
+        if (!rejected) {
+            return;
+        }
+        recordAuthnEvent(AuditActions.SESSION_ACCOUNT_REJECTED, AuditOutcome.DENIED,
+                state, state.getUserId(), null, resultCode, request);
+    }
+
+    /** 记录登出；没有可用会话时只记匿名事件。 */
+    private void recordLogout(Long userId, HttpServletRequest request) {
+        if (auditRecorder == null) {
+            return;
+        }
+        String userIdText = userId == null ? null : String.valueOf(userId);
+        AuditEventCommand.Builder builder = AuditEventCommand.builder()
+                .category(AuditCategory.AUTHN)
+                .action(AuditActions.AUTHN_LOGOUT)
+                .outcome(AuditOutcome.SUCCESS)
+                .actor(userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER, userIdText, null)
+                .target("USER", userIdText, null);
+        AuditRequestContexts.apply(builder, request);
+        auditRecorder.record(builder.build());
     }
 
     /** 序列化为 JSON；失败抛出 RuntimeException。 */

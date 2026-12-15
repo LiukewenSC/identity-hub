@@ -11,6 +11,7 @@ import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.core.exception.CommonErrors;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.userdirectory.UserDirectoryException;
+import com.cu.identityhub.host.audit.AuditRequestAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +44,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResult<Void>> handleAuthentication(AuthenticationException e,
                                                                  HttpServletRequest request) {
         logByCategory(e.getCategory(), request, e.getCode(), e);
+        markAuditResult(request, e.getCode());
         return response(e.getCategory(), e.getCode(), e.getPublicMessage());
     }
 
@@ -53,6 +55,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResult<Void>> handleNotification(NotificationPluginException e,
                                                                HttpServletRequest request) {
         logByCategory(e.getCategory(), request, e.getCode(), e);
+        markAuditResult(request, e.getCode());
         return response(e.getCategory(), e.getCode(), e.getPublicMessage());
     }
 
@@ -63,6 +66,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResult<Void>> handleUserDirectory(UserDirectoryException e,
                                                                 HttpServletRequest request) {
         log.warn("[BUSINESS] {} {} - {}", request.getMethod(), request.getRequestURI(), e.getCode());
+        markAuditResult(request, e.getCode());
         return response(ErrorCategory.BUSINESS, e.getCode(), e.getMessage());
     }
 
@@ -73,6 +77,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResult<Void>> handlePermission(PermissionException e,
                                                             HttpServletRequest request) {
         log.warn("[BUSINESS] {} {} - {}", request.getMethod(), request.getRequestURI(), e.getCode());
+        markAuditResult(request, e.getCode());
         return response(ErrorCategory.BUSINESS, e.getCode(), e.getMessage());
     }
 
@@ -82,6 +87,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResult<Void>> handleBusiness(BusinessException e, HttpServletRequest request) {
         logByCategory(e.getCategory(), request, e.getCode(), e);
+        markAuditResult(request, e.getCode());
         return response(e.getCategory(), e.getCode(), e.getMessage());
     }
 
@@ -92,6 +98,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResult<Void>> handleAuthorization(AuthorizationException e,
                                                                 HttpServletRequest request) {
         log.warn("[AUTHORIZATION] {} {} - {}", request.getMethod(), request.getRequestURI(), e.getCode());
+        markAuditResult(request, e.getCode());
         return response(ErrorCategory.AUTHORIZATION, e.getCode(), e.getMessage());
     }
 
@@ -102,6 +109,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResult<Void>> handleIdentityHub(IdentityHubException e,
                                                               HttpServletRequest request) {
         logByCategory(e.getCategory(), request, e.getCode(), e);
+        markAuditResult(request, e.getCode());
         return response(e.getCategory(), e.getCode(), e.getPublicMessage());
     }
 
@@ -112,6 +120,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResult<Void>> handleApplicationPluginException(ApplicationPluginException e,
                                                                              HttpServletRequest request) {
         log.warn("[PROTOCOL] {} {} - {}", request.getMethod(), request.getRequestURI(), e.getWireCode());
+        markAuditResult(request, e.getWireCode());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ApiResult.error(e.getWireCode(), e.getMessage()));
     }
@@ -124,6 +133,7 @@ public class GlobalExceptionHandler {
                                                                   HttpServletRequest request) {
         log.warn("[VALIDATION] {} {} - {}", request.getMethod(), request.getRequestURI(),
                 CommonErrors.BAD_REQUEST.code());
+        markAuditResult(request, CommonErrors.BAD_REQUEST.code());
         return response(ErrorCategory.VALIDATION, CommonErrors.BAD_REQUEST.code(),
                 CommonErrors.BAD_REQUEST.resolveMessage(ErrorCategory.VALIDATION));
     }
@@ -134,6 +144,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
     public ResponseEntity<ApiResult<Void>> handleNotFound(Exception e, HttpServletRequest request) {
         log.warn("[NOT_FOUND] {} {} - not found", request.getMethod(), request.getRequestURI());
+        markAuditResult(request, CommonErrors.NOT_FOUND.code());
         return response(ErrorCategory.NOT_FOUND, CommonErrors.NOT_FOUND.code(),
                 CommonErrors.NOT_FOUND.resolveMessage(ErrorCategory.NOT_FOUND));
     }
@@ -146,6 +157,7 @@ public class GlobalExceptionHandler {
                                                              HttpServletRequest request) {
         log.error("[DATABASE] {} {} - database access failed", request.getMethod(),
                 request.getRequestURI(), e);
+        markAuditResult(request, CommonErrors.INTERNAL_ERROR.code());
         return response(ErrorCategory.DATABASE, CommonErrors.INTERNAL_ERROR.code(),
                 CommonErrors.INTERNAL_ERROR.resolveMessage(ErrorCategory.DATABASE));
     }
@@ -156,8 +168,14 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResult<Void>> handleGenericException(Exception e, HttpServletRequest request) {
         log.error("[SYSTEM] {} {} - unexpected error", request.getMethod(), request.getRequestURI(), e);
+        markAuditResult(request, CommonErrors.INTERNAL_ERROR.code());
         return response(ErrorCategory.SYSTEM, CommonErrors.INTERNAL_ERROR.code(),
                 CommonErrors.INTERNAL_ERROR.resolveMessage(ErrorCategory.SYSTEM));
+    }
+
+    /** 供管理操作审计拦截器读取稳定错误码；成功路径不设置该属性。 */
+    private void markAuditResult(HttpServletRequest request, String code) {
+        request.setAttribute(AuditRequestAttributes.RESULT_CODE, code);
     }
 
     private ResponseEntity<ApiResult<Void>> response(ErrorCategory category, String code, String message) {

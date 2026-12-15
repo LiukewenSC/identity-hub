@@ -47,6 +47,7 @@ import com.cu.identityhub.admin.permission.dto.UpdateMenuReq;
 import com.cu.identityhub.admin.permission.dto.UpdatePermissionSystemReq;
 import com.cu.identityhub.admin.permission.dto.UpdateRoleReq;
 import com.cu.identityhub.core.web.ApiResult;
+import com.cu.identityhub.host.audit.Audited;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -111,6 +112,7 @@ public class PermissionSystemAdminController {
 
     /** 创建权限系统。 */
     @PostMapping
+    @Audited(action = "admin.permission_system.created", targetType = "PERMISSION_SYSTEM")
     public ApiResult<PermissionSystemResp> create(@RequestBody CreatePermissionSystemReq request) {
         return ApiResult.ok(systemService.create(request));
     }
@@ -123,6 +125,8 @@ public class PermissionSystemAdminController {
 
     /** 修改权限系统名称和描述。 */
     @PutMapping("/{systemId}")
+    @Audited(action = "admin.permission_system.updated", targetType = "PERMISSION_SYSTEM",
+            targetIdParam = "systemId")
     public ApiResult<PermissionSystemResp> update(@PathVariable long systemId,
                                                   @RequestBody UpdatePermissionSystemReq request) {
         return ApiResult.ok(systemService.update(systemId, request));
@@ -130,6 +134,8 @@ public class PermissionSystemAdminController {
 
     /** 启用或禁用权限系统。 */
     @PatchMapping("/{systemId}/enabled")
+    @Audited(action = "admin.permission_system.enabled", targetType = "PERMISSION_SYSTEM",
+            targetIdParam = "systemId")
     public ApiResult<PermissionSystemResp> setEnabled(@PathVariable long systemId,
                                                       @RequestBody SetEnabledReq request) {
         return ApiResult.ok(systemService.setEnabled(systemId, requireEnabled(request)));
@@ -137,6 +143,8 @@ public class PermissionSystemAdminController {
 
     /** 删除权限系统；仍被应用或授权数据引用时拒绝。 */
     @DeleteMapping("/{systemId}")
+    @Audited(action = "admin.permission_system.deleted", targetType = "PERMISSION_SYSTEM",
+            targetIdParam = "systemId")
     public ApiResult<Void> delete(@PathVariable long systemId) {
         systemService.delete(systemId);
         return ApiResult.ok();
@@ -151,6 +159,7 @@ public class PermissionSystemAdminController {
 
     /** 创建角色。 */
     @PostMapping("/{systemId}/roles")
+    @Audited(action = "admin.role.created", targetType = "ROLE", targetIdParam = "systemId")
     public ApiResult<RoleResp> createRole(@PathVariable long systemId,
                                           @RequestBody CreateRoleReq request) {
         return ApiResult.ok(toRoleResp(roleService.create(systemId, toCreateRoleCommand(request))));
@@ -164,6 +173,7 @@ public class PermissionSystemAdminController {
 
     /** 修改角色名称和描述。 */
     @PutMapping("/{systemId}/roles/{roleId}")
+    @Audited(action = "admin.role.updated", targetType = "ROLE", targetIdParam = "roleId")
     public ApiResult<RoleResp> updateRole(@PathVariable long systemId, @PathVariable long roleId,
                                           @RequestBody UpdateRoleReq request) {
         return ApiResult.ok(toRoleResp(roleService.update(systemId, roleId, toUpdateRoleCommand(request))));
@@ -171,6 +181,7 @@ public class PermissionSystemAdminController {
 
     /** 启用或禁用角色。 */
     @PatchMapping("/{systemId}/roles/{roleId}/enabled")
+    @Audited(action = "admin.role.enabled", targetType = "ROLE", targetIdParam = "roleId")
     public ApiResult<RoleResp> setRoleEnabled(@PathVariable long systemId, @PathVariable long roleId,
                                               @RequestBody SetEnabledReq request) {
         return ApiResult.ok(toRoleResp(roleService.setEnabled(systemId, roleId, requireEnabled(request))));
@@ -178,6 +189,7 @@ public class PermissionSystemAdminController {
 
     /** 删除角色；仍被授权引用时拒绝。 */
     @DeleteMapping("/{systemId}/roles/{roleId}")
+    @Audited(action = "admin.role.deleted", targetType = "ROLE", targetIdParam = "roleId")
     public ApiResult<Void> deleteRole(@PathVariable long systemId, @PathVariable long roleId) {
         roleService.delete(systemId, roleId);
         return ApiResult.ok();
@@ -192,6 +204,7 @@ public class PermissionSystemAdminController {
 
     /** 批量替换用户在权限系统下的角色。 */
     @PutMapping("/{systemId}/users/{userId}/roles")
+    @Audited(action = "admin.user_roles.replaced", targetType = "USER", targetIdParam = "userId")
     public ApiResult<List<RoleResp>> replaceUserRoles(@PathVariable long systemId, @PathVariable long userId,
                                                       @RequestBody ReplaceUserRolesReq request) {
         return ApiResult.ok(roleService.replaceUserRoles(systemId, userId,
@@ -209,6 +222,7 @@ public class PermissionSystemAdminController {
 
     /** 创建功能资源。 */
     @PostMapping("/{systemId}/functions")
+    @Audited(action = "admin.function.created", targetType = "FUNCTION", targetIdParam = "systemId")
     public ApiResult<FunctionResp> createFunction(@PathVariable long systemId,
                                                   @RequestBody CreateFunctionReq request) {
         return ApiResult.ok(toFunctionResp(functionService.create(systemId, toCreateFunctionCommand(request))));
@@ -222,6 +236,7 @@ public class PermissionSystemAdminController {
 
     /** 修改功能名称、描述和操作目录。 */
     @PutMapping("/{systemId}/functions/{functionId}")
+    @Audited(action = "admin.function.updated", targetType = "FUNCTION", targetIdParam = "functionId")
     public ApiResult<FunctionResp> updateFunction(@PathVariable long systemId, @PathVariable long functionId,
                                                   @RequestBody UpdateFunctionReq request) {
         return ApiResult.ok(toFunctionResp(functionService.update(systemId, functionId,
@@ -230,6 +245,7 @@ public class PermissionSystemAdminController {
 
     /** 启用或禁用功能。 */
     @PatchMapping("/{systemId}/functions/{functionId}/enabled")
+    @Audited(action = "admin.function.enabled", targetType = "FUNCTION", targetIdParam = "functionId")
     public ApiResult<FunctionResp> setFunctionEnabled(@PathVariable long systemId, @PathVariable long functionId,
                                                       @RequestBody SetEnabledReq request) {
         return ApiResult.ok(toFunctionResp(functionService.setEnabled(systemId, functionId,
@@ -238,6 +254,7 @@ public class PermissionSystemAdminController {
 
     /** 软删除功能。 */
     @DeleteMapping("/{systemId}/functions/{functionId}")
+    @Audited(action = "admin.function.deleted", targetType = "FUNCTION", targetIdParam = "functionId")
     public ApiResult<Void> deleteFunction(@PathVariable long systemId, @PathVariable long functionId) {
         functionService.delete(systemId, functionId);
         return ApiResult.ok();
@@ -254,6 +271,7 @@ public class PermissionSystemAdminController {
 
     /** 新增一条授权。 */
     @PostMapping("/{systemId}/grants")
+    @Audited(action = "admin.grant.added", targetType = "GRANT", targetIdParam = "systemId")
     public ApiResult<GrantResp> addGrant(@PathVariable long systemId,
                                          @RequestBody AddGrantReq request) {
         return ApiResult.ok(toGrantResp(grantService.add(systemId, toAddGrantCommand(request))));
@@ -261,6 +279,7 @@ public class PermissionSystemAdminController {
 
     /** 删除一条授权。 */
     @DeleteMapping("/{systemId}/grants/{grantId}")
+    @Audited(action = "admin.grant.deleted", targetType = "GRANT", targetIdParam = "grantId")
     public ApiResult<Void> deleteGrant(@PathVariable long systemId, @PathVariable long grantId) {
         grantService.delete(systemId, grantId);
         return ApiResult.ok();
@@ -268,6 +287,7 @@ public class PermissionSystemAdminController {
 
     /** 以传入集合替换某角色的全部授权。 */
     @PutMapping("/{systemId}/roles/{roleId}/grants")
+    @Audited(action = "admin.role_grants.replaced", targetType = "ROLE", targetIdParam = "roleId")
     public ApiResult<List<GrantResp>> replaceRoleGrants(@PathVariable long systemId, @PathVariable long roleId,
                                                         @RequestBody ReplaceRoleGrantsReq request) {
         List<GrantItem> grants = request == null || request.grants() == null
@@ -295,6 +315,7 @@ public class PermissionSystemAdminController {
 
     /** 创建菜单。 */
     @PostMapping("/{systemId}/menus")
+    @Audited(action = "admin.menu.created", targetType = "MENU", targetIdParam = "systemId")
     public ApiResult<MenuResp> createMenu(@PathVariable long systemId,
                                           @RequestBody CreateMenuReq request) {
         return ApiResult.ok(toMenuResp(menuService.create(systemId, toCreateMenuCommand(request))));
@@ -308,6 +329,7 @@ public class PermissionSystemAdminController {
 
     /** 修改菜单。 */
     @PutMapping("/{systemId}/menus/{menuId}")
+    @Audited(action = "admin.menu.updated", targetType = "MENU", targetIdParam = "menuId")
     public ApiResult<MenuResp> updateMenu(@PathVariable long systemId, @PathVariable long menuId,
                                           @RequestBody UpdateMenuReq request) {
         return ApiResult.ok(toMenuResp(menuService.update(systemId, menuId, toUpdateMenuCommand(request))));
@@ -315,6 +337,7 @@ public class PermissionSystemAdminController {
 
     /** 软删除菜单；存在子节点时拒绝。 */
     @DeleteMapping("/{systemId}/menus/{menuId}")
+    @Audited(action = "admin.menu.deleted", targetType = "MENU", targetIdParam = "menuId")
     public ApiResult<Void> deleteMenu(@PathVariable long systemId, @PathVariable long menuId) {
         menuService.delete(systemId, menuId);
         return ApiResult.ok();

@@ -289,3 +289,36 @@ CREATE TABLE IF NOT EXISTS application_access_grant (
     (application_plugin_instance_id, subject),
   KEY idx_application_access_grant_instance (application_plugin_instance_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 18. 审计事件：append-only；id 为发布前雪花事件 ID，detail_json 为净化后的不透明 JSON
+CREATE TABLE IF NOT EXISTS audit_event (
+  id                          BIGINT       NOT NULL,
+  occurred_at                 BIGINT       NOT NULL,
+  category                    VARCHAR(32)  NOT NULL,
+  action                      VARCHAR(128) NOT NULL,
+  outcome                     VARCHAR(16)  NOT NULL,
+  actor_type                  VARCHAR(16)  NOT NULL,
+  actor_id                    VARCHAR(128) NULL,
+  actor_name                  VARCHAR(256) NULL,
+  target_type                 VARCHAR(128) NULL,
+  target_id                   VARCHAR(128) NULL,
+  target_name                 VARCHAR(256) NULL,
+  application_instance_id     VARCHAR(128) NULL,
+  authn_source_instance_id    VARCHAR(128) NULL,
+  login_state_id              VARCHAR(128) NULL,
+  trace_id                    VARCHAR(128) NULL,
+  ip                          VARCHAR(64)  NULL,
+  user_agent                  VARCHAR(512) NULL,
+  request_path                VARCHAR(256) NULL,
+  result_code                 VARCHAR(128) NULL,
+  detail_json                 TEXT         NOT NULL,
+  create_time                 BIGINT       NOT NULL,
+  update_time                 BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_audit_event_occurred (occurred_at),
+  KEY idx_audit_event_category (category, occurred_at),
+  KEY idx_audit_event_actor (actor_id, occurred_at),
+  KEY idx_audit_event_target (target_type, target_id, occurred_at),
+  KEY idx_audit_event_login_state (login_state_id),
+  KEY idx_audit_event_trace (trace_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

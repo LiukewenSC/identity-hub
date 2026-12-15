@@ -6,6 +6,7 @@ import com.cu.identityhub.admin.department.dto.DepartmentNodeResp;
 import com.cu.identityhub.admin.department.dto.DepartmentSummaryResp;
 import com.cu.identityhub.admin.department.dto.UpdateDepartmentReq;
 import com.cu.identityhub.core.web.ApiResult;
+import com.cu.identityhub.host.audit.Audited;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -57,12 +58,14 @@ public class DepartmentAdminController {
 
     /** 创建部门；未指定父部门时挂在根部门下。 */
     @PostMapping("/departments")
+    @Audited(action = "admin.department.created", targetType = "DEPARTMENT")
     public ApiResult<DepartmentDetailResp> create(@RequestBody CreateDepartmentReq request) {
         return ApiResult.ok(adminService.create(request));
     }
 
     /** 修改部门名称、父部门或排序；部门编码不可修改。 */
     @PutMapping("/departments/{id}")
+    @Audited(action = "admin.department.updated", targetType = "DEPARTMENT")
     public ApiResult<DepartmentDetailResp> update(@PathVariable long id,
                                               @RequestBody UpdateDepartmentReq request) {
         return ApiResult.ok(adminService.update(id, request));
@@ -70,6 +73,7 @@ public class DepartmentAdminController {
 
     /** 归档部门；不是物理删除。存在子部门或关联用户时拒绝。 */
     @DeleteMapping("/departments/{id}")
+    @Audited(action = "admin.department.archived", targetType = "DEPARTMENT")
     public ApiResult<DepartmentDetailResp> archive(@PathVariable long id) {
         return ApiResult.ok(adminService.archive(id));
     }
