@@ -1,7 +1,5 @@
 package com.cu.identityhub.host.audit.internal.repository;
 
-import com.cu.identityhub.host.audit.internal.config.AuditProperties;
-import com.cu.identityhub.host.audit.internal.config.AuditRepositoryProvider;
 import com.cu.identityhub.host.audit.internal.repository.mapper.AuditEventMapper;
 import com.cu.identityhub.test.support.MybatisTestSupport;
 import org.junit.jupiter.api.BeforeAll;
@@ -23,11 +21,7 @@ class MybatisAuditRepositoryContractTest extends AuditRepositoryContractTest {
     @BeforeAll
     static void setUp() {
         context = MybatisTestSupport.mysql(AuditEventMapper.class);
-        AuditProperties properties = new AuditProperties();
-        properties.setRepository(AuditRepositoryProvider.MYSQL);
-        properties.getRetention().setBatchSize(2);
-        properties.getRetention().setMaxBatchesPerRun(10);
-        repository = new MybatisAuditRepository(context.mapper(AuditEventMapper.class), properties);
+        repository = new MybatisAuditRepository(context.mapper(AuditEventMapper.class));
     }
 
     @Override

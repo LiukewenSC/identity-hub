@@ -5,6 +5,7 @@ import com.cu.identityhub.core.exception.IdentityHubException;
 import com.cu.identityhub.host.audit.AuditActor;
 import com.cu.identityhub.host.audit.AuditActorType;
 import com.cu.identityhub.host.audit.AuditCategory;
+import com.cu.identityhub.host.audit.AuditClientIp;
 import com.cu.identityhub.host.audit.AuditEventCommand;
 import com.cu.identityhub.host.audit.AuditOutcome;
 import com.cu.identityhub.host.audit.AuditRecorder;
@@ -86,7 +87,9 @@ public class AuditWebInterceptor implements AsyncHandlerInterceptor {
         }
         request.removeAttribute(PENDING_ATTRIBUTE);
 
-        String resultCode = (String) request.getAttribute(AuditRequestAttributes.RESULT_CODE);
+        String resultCode = request.getAttribute(AuditRequestAttributes.RESULT_CODE) instanceof String code
+                ? code
+                : null;
         AuditOutcome outcome = AuditOutcome.SUCCESS;
         if (resultCode != null) {
             outcome = AuditOutcome.FAILURE;
@@ -129,9 +132,10 @@ public class AuditWebInterceptor implements AsyncHandlerInterceptor {
     }
 
     private String targetId(HttpServletRequest request, String configuredParameter) {
-        String parameter = configuredParameter == null || configuredParameter.isBlank()
-                ? "id"
-                : configuredParameter;
+        if (configuredParameter == null || configuredParameter.isBlank()) {
+            return null;
+        }
+        String parameter = configuredParameter;
         Object value = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
         if (value instanceof Map<?, ?> variables) {
             Object targetId = variables.get(parameter);
@@ -139,15 +143,11 @@ public class AuditWebInterceptor implements AsyncHandlerInterceptor {
                 return String.valueOf(targetId);
             }
         }
-        return request.getParameter(parameter);
+        return null;
     }
 
     private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+        return AuditClientIp.resolve(request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
     }
 
     /**

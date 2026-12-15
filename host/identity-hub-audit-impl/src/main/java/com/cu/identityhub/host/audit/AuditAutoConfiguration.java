@@ -4,6 +4,7 @@ import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.core.mq.MessagePublisher;
 import com.cu.identityhub.host.audit.internal.DefaultAuditRecorder;
 import com.cu.identityhub.host.audit.internal.config.AuditProperties;
+import com.cu.identityhub.host.audit.internal.web.AuditResultCodeExceptionResolver;
 import com.cu.identityhub.host.audit.internal.web.AuditWebInterceptor;
 import com.cu.identityhub.host.audit.internal.web.AuditWebMvcConfiguration;
 import com.cu.identityhub.host.audit.internal.consume.AuditEventListener;
@@ -14,7 +15,6 @@ import com.cu.identityhub.host.audit.internal.sanitize.AuditSanitizer;
 import com.cu.identityhub.host.audit.internal.repository.AuditPersistenceConfiguration;
 import com.cu.identityhub.host.audit.internal.repository.AuditRepository;
 import com.cu.identityhub.host.audit.internal.repository.AuditRepositoryGuard;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -42,21 +42,6 @@ import tools.jackson.databind.ObjectMapper;
 @EnableScheduling
 @Import({AuditPersistenceConfiguration.class, AuditWebMvcConfiguration.class})
 public class AuditAutoConfiguration {
-
-    /**
-     * 创建审计事件 ID 生成器；多实例部署必须使用与宿主一致的 worker/datacenter 配置。
-     *
-     * @param workerId     worker 标识
-     * @param datacenterId 数据中心标识
-     * @return 雪花 ID 生成器
-     */
-    @Bean
-    @ConditionalOnMissingBean(SnowflakeIdGenerator.class)
-    public SnowflakeIdGenerator auditSnowflakeIdGenerator(
-            @Value("${identity-hub.persistence.worker-id:1}") long workerId,
-            @Value("${identity-hub.persistence.datacenter-id:1}") long datacenterId) {
-        return new SnowflakeIdGenerator(workerId, datacenterId);
-    }
 
     /**
      * 创建审计净化器。
@@ -157,5 +142,16 @@ public class AuditAutoConfiguration {
     @ConditionalOnMissingBean(AuditWebInterceptor.class)
     public AuditWebInterceptor auditWebInterceptor(AuditRecorder recorder) {
         return new AuditWebInterceptor(recorder);
+    }
+
+    /**
+     * 创建审计结果码异常解析器：只写请求属性并放行解析器链，不产生响应。
+     *
+     * @return 结果码异常解析器
+     */
+    @Bean
+    @ConditionalOnMissingBean(AuditResultCodeExceptionResolver.class)
+    public AuditResultCodeExceptionResolver auditResultCodeExceptionResolver() {
+        return new AuditResultCodeExceptionResolver();
     }
 }

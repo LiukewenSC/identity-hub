@@ -272,7 +272,7 @@ public class LoginServiceImpl implements LoginService {
             sessionCookieManager.writeSessionCookie(response, sessionIdToWrite);
         }
         if (reusedSession != null) {
-            recordAuthnEvent(AuditActions.AUTHN_SESSION_REUSED, AuditOutcome.SUCCESS,
+            recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_SESSION_REUSED, AuditOutcome.SUCCESS,
                     loginState, reusedSession.getUserId(), null, null, request);
         }
         return new LoginInitResult(loginState.getLoginStateId(), LoginSteps.fromLoginState(loginState));
@@ -313,7 +313,7 @@ public class LoginServiceImpl implements LoginService {
         if (!loginStateStore.replace(loginState, context.revision())) {
             throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED);
         }
-        recordAuthnEvent(AuditActions.AUTHN_STEP1_UNDONE, AuditOutcome.SUCCESS,
+        recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_STEP1_UNDONE, AuditOutcome.SUCCESS,
                 loginState, previousUserId, null, null, null);
         return LoginSteps.fromLoginState(loginState);
     }
@@ -437,12 +437,12 @@ public class LoginServiceImpl implements LoginService {
         try {
             return doFinishFirstAuth(context, traceId, request, response);
         } catch (BusinessException e) {
-            recordAuthnEvent(AuditActions.AUTHN_FIRST_FACTOR_FAILED, AuditOutcome.FAILURE,
+            recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_FIRST_FACTOR_FAILED, AuditOutcome.FAILURE,
                     context.state(), null, traceId, e.getCode(), request);
             recordAccountRejected(context.state(), e.getCode(), request);
             throw e;
         } catch (RuntimeException e) {
-            recordAuthnEvent(AuditActions.AUTHN_FIRST_FACTOR_FAILED, AuditOutcome.FAILURE,
+            recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_FIRST_FACTOR_FAILED, AuditOutcome.FAILURE,
                     context.state(), null, traceId, "INTERNAL_ERROR", request);
             throw e;
         }
@@ -539,14 +539,14 @@ public class LoginServiceImpl implements LoginService {
             sessionCookieManager.writeSessionCookie(response, sessionId);
         }
 
-        recordAuthnEvent(AuditActions.AUTHN_FIRST_FACTOR_SUCCEEDED, AuditOutcome.SUCCESS,
+        recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_FIRST_FACTOR_SUCCEEDED, AuditOutcome.SUCCESS,
                 loginState, account.getId(), traceId, null, request);
         if (newStage == LoginStage.WAIT_CHANGE_PASSWORD) {
-            recordAuthnEvent(AuditActions.AUTHN_PASSWORD_CHANGE_REQUIRED, AuditOutcome.SUCCESS,
+            recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_PASSWORD_CHANGE_REQUIRED, AuditOutcome.SUCCESS,
                     loginState, account.getId(), traceId, null, request);
         }
         if (sessionId != null) {
-            recordAuthnEvent(AuditActions.AUTHN_LOGIN_COMPLETED, AuditOutcome.SUCCESS,
+            recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_LOGIN_COMPLETED, AuditOutcome.SUCCESS,
                     loginState, account.getId(), traceId, null, request);
         }
 
@@ -712,12 +712,12 @@ public class LoginServiceImpl implements LoginService {
         try {
             return doFinishSecondAuth(context, traceId, request, response);
         } catch (BusinessException e) {
-            recordAuthnEvent(AuditActions.AUTHN_SECOND_FACTOR_FAILED, AuditOutcome.FAILURE,
+            recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_SECOND_FACTOR_FAILED, AuditOutcome.FAILURE,
                     context.state(), context.state().getUserId(), traceId, e.getCode(), request);
             recordAccountRejected(context.state(), e.getCode(), request);
             throw e;
         } catch (RuntimeException e) {
-            recordAuthnEvent(AuditActions.AUTHN_SECOND_FACTOR_FAILED, AuditOutcome.FAILURE,
+            recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_SECOND_FACTOR_FAILED, AuditOutcome.FAILURE,
                     context.state(), context.state().getUserId(), traceId, "INTERNAL_ERROR", request);
             throw e;
         }
@@ -802,14 +802,14 @@ public class LoginServiceImpl implements LoginService {
             sessionCookieManager.writeSessionCookie(response, sessionId);
         }
 
-        recordAuthnEvent(AuditActions.AUTHN_SECOND_FACTOR_SUCCEEDED, AuditOutcome.SUCCESS,
+        recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_SECOND_FACTOR_SUCCEEDED, AuditOutcome.SUCCESS,
                 loginState, loginState.getUserId(), traceId, null, request);
         if (newStage == LoginStage.WAIT_CHANGE_PASSWORD) {
-            recordAuthnEvent(AuditActions.AUTHN_PASSWORD_CHANGE_REQUIRED, AuditOutcome.SUCCESS,
+            recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_PASSWORD_CHANGE_REQUIRED, AuditOutcome.SUCCESS,
                     loginState, loginState.getUserId(), traceId, null, request);
         }
         if (sessionId != null) {
-            recordAuthnEvent(AuditActions.AUTHN_LOGIN_COMPLETED, AuditOutcome.SUCCESS,
+            recordAuthnEvent(AuditCategory.AUTHN, AuditActions.AUTHN_LOGIN_COMPLETED, AuditOutcome.SUCCESS,
                     loginState, loginState.getUserId(), traceId, null, request);
         }
 
@@ -837,7 +837,7 @@ public class LoginServiceImpl implements LoginService {
         ApplicationSessionView sessionView = sessionViewFactory.from(loginState, application);
         // 准入判定须在签发之前：身份已在认证后确定，未命中拒绝且不结束登录态、不签发凭据。
         if (!accessDecisionService.canAccess(application.applicationPluginInstanceId(), sessionView.employeeNo())) {
-            recordAuthnEvent(AuditActions.APP_ACCESS_DENIED, AuditOutcome.DENIED,
+            recordAuthnEvent(AuditCategory.APP_ACCESS, AuditActions.APP_ACCESS_DENIED, AuditOutcome.DENIED,
                     loginState, sessionView.userId(), null,
                     ApplicationInstanceErrors.APP_ACCESS_DENIED.code(), request);
             throw new BusinessException(ApplicationInstanceErrors.APP_ACCESS_DENIED,
@@ -852,7 +852,7 @@ public class LoginServiceImpl implements LoginService {
         }
         loginStateBindingService.clear(loginState, response);
 
-        recordAuthnEvent(AuditActions.APP_AUTHORIZATION_ISSUED, AuditOutcome.SUCCESS,
+        recordAuthnEvent(AuditCategory.APP_ACCESS, AuditActions.APP_AUTHORIZATION_ISSUED, AuditOutcome.SUCCESS,
                 loginState, sessionView.userId(), null, null, request);
 
         return new FetchResultResp(csrd);
@@ -877,15 +877,12 @@ public class LoginServiceImpl implements LoginService {
     }
 
     /** 记录认证/会话/准入事件；审计实现保证不抛出、不阻塞。 */
-    private void recordAuthnEvent(String action, AuditOutcome outcome, LoginState state,
-                                  Long userId, String traceId, String resultCode,
+    private void recordAuthnEvent(AuditCategory category, String action, AuditOutcome outcome,
+                                  LoginState state, Long userId, String traceId, String resultCode,
                                   HttpServletRequest request) {
         if (auditRecorder == null) {
             return;
         }
-        AuditCategory category = action.startsWith("session.") ? AuditCategory.SESSION
-                : action.startsWith("app.") ? AuditCategory.APP_ACCESS
-                : AuditCategory.AUTHN;
         AuditActorType actorType = userId == null ? AuditActorType.ANONYMOUS : AuditActorType.USER;
         String userIdText = userId == null ? null : String.valueOf(userId);
         AuditEventCommand.Builder builder = AuditEventCommand.builder()
@@ -914,7 +911,7 @@ public class LoginServiceImpl implements LoginService {
         if (!rejected) {
             return;
         }
-        recordAuthnEvent(AuditActions.SESSION_ACCOUNT_REJECTED, AuditOutcome.DENIED,
+        recordAuthnEvent(AuditCategory.SESSION, AuditActions.SESSION_ACCOUNT_REJECTED, AuditOutcome.DENIED,
                 state, state.getUserId(), null, resultCode, request);
     }
 

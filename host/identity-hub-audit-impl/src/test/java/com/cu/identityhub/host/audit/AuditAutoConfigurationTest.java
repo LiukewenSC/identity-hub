@@ -1,6 +1,7 @@
 package com.cu.identityhub.host.audit;
 
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.core.mq.MessagePublisher;
 import com.cu.identityhub.core.mq.OutboundMessage;
 import com.cu.identityhub.core.mq.PublishReceipt;
@@ -37,6 +38,7 @@ class AuditAutoConfigurationTest {
                     .withBean(DataSource.class, () -> dataSource)
                     .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
                     .withBean(ObjectMapper.class, ObjectMapper::new)
+                    .withBean(SnowflakeIdGenerator.class, () -> new SnowflakeIdGenerator(1, 1))
                     .withBean(MessagePublisher.class, RecordingPublisher::new)
                     .withPropertyValues(
                             "identity-hub.audit.repository=mysql",
@@ -62,6 +64,7 @@ class AuditAutoConfigurationTest {
                     .withBean(DataSource.class, () -> dataSource)
                     .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
                     .withBean(ObjectMapper.class, ObjectMapper::new)
+                    .withBean(SnowflakeIdGenerator.class, () -> new SnowflakeIdGenerator(1, 1))
                     .withBean(MessagePublisher.class, RecordingPublisher::new)
                     .withPropertyValues(
                             "identity-hub.audit.repository=elasticsearch",

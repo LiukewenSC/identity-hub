@@ -1,7 +1,6 @@
 package com.cu.identityhub.host.audit.internal.repository;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.cu.identityhub.host.audit.internal.config.AuditProperties;
 import com.cu.identityhub.host.audit.internal.repository.mapper.AuditEventMapper;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -23,12 +22,11 @@ public class AuditPersistenceConfiguration {
     /**
      * 创建 MySQL 审计仓储。
      *
-     * @param mapper     审计事件 Mapper
-     * @param properties 审计配置
+     * @param mapper 审计事件 Mapper
      * @return 审计仓储
      */
     @Bean
-    public AuditRepository auditRepository(AuditEventMapper mapper, AuditProperties properties) {
-        return new MybatisAuditRepository(mapper, properties);
+    public AuditRepository auditRepository(AuditEventMapper mapper) {
+        return new MybatisAuditRepository(mapper);
     }
 }

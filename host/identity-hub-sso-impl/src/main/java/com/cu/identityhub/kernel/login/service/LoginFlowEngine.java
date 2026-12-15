@@ -4,6 +4,7 @@ import com.cu.identityhub.kernel.login.domain.LoginSession;
 import com.cu.identityhub.kernel.login.domain.LoginStage;
 import com.cu.identityhub.kernel.login.domain.LoginState;
 import com.cu.identityhub.kernel.login.store.LoginSessionStore;
+import com.cu.identityhub.host.audit.AuditClientIp;
 import com.cu.identityhub.host.userdirectory.UserView;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import jakarta.servlet.http.HttpServletRequest;
@@ -230,11 +231,6 @@ public class LoginFlowEngine {
 
     /** 取客户端 IP：优先 X-Forwarded-For 首个地址，否则回退 remoteAddr。 */
     private String getClientIp() {
-        String xff = request.getHeader("X-Forwarded-For");
-        if (xff != null && !xff.isBlank()) {
-            // 反向代理通常把原始客户端写在第一个地址，后面才是各级代理。
-            return xff.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+        return AuditClientIp.resolve(request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
     }
 }

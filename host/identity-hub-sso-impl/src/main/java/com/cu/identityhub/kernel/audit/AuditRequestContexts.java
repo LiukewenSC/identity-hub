@@ -1,5 +1,6 @@
 package com.cu.identityhub.kernel.audit;
 
+import com.cu.identityhub.host.audit.AuditClientIp;
 import com.cu.identityhub.host.audit.AuditEventCommand;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -40,10 +41,6 @@ public final class AuditRequestContexts {
      * @return 客户端 IP
      */
     public static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
+        return AuditClientIp.resolve(request.getHeader("X-Forwarded-For"), request.getRemoteAddr());
     }
 }

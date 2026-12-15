@@ -8,7 +8,6 @@ import com.cu.identityhub.host.audit.AuditEventView;
 import com.cu.identityhub.host.audit.AuditOutcome;
 import com.cu.identityhub.host.audit.AuditPage;
 import com.cu.identityhub.host.audit.AuditQuery;
-import com.cu.identityhub.host.audit.internal.config.AuditProperties;
 import com.cu.identityhub.host.audit.internal.entity.AuditEventEntity;
 import com.cu.identityhub.host.audit.internal.model.AuditEventPayload;
 import com.cu.identityhub.host.audit.internal.repository.mapper.AuditEventMapper;
@@ -34,18 +33,13 @@ public class MybatisAuditRepository implements AuditRepository {
     /** 审计事件 Mapper。 */
     private final AuditEventMapper mapper;
 
-    /** 审计配置。 */
-    private final AuditProperties properties;
-
     /**
      * 创建 MySQL 审计仓储。
      *
-     * @param mapper     审计事件 Mapper
-     * @param properties 审计配置
+     * @param mapper 审计事件 Mapper
      */
-    public MybatisAuditRepository(AuditEventMapper mapper, AuditProperties properties) {
+    public MybatisAuditRepository(AuditEventMapper mapper) {
         this.mapper = mapper;
-        this.properties = properties;
     }
 
     @Override
@@ -102,12 +96,13 @@ public class MybatisAuditRepository implements AuditRepository {
     }
 
     @Override
-    public long purgeBefore(Instant cutoff) {
+    public long purgeBefore(Instant cutoff, int batchSize, int maxBatches) {
         if (cutoff == null) {
             throw new IllegalArgumentException("cutoff is required");
         }
-        int batchSize = properties.getRetention().getBatchSize();
-        int maxBatches = properties.getRetention().getMaxBatchesPerRun();
+        if (batchSize < 1 || maxBatches < 1) {
+            throw new IllegalArgumentException("batchSize and maxBatchesPerRun must be positive");
+        }
         long deletedTotal = 0;
         for (int batch = 0; batch < maxBatches; batch++) {
             LambdaQueryWrapper<AuditEventEntity> wrapper = Wrappers.lambdaQuery();

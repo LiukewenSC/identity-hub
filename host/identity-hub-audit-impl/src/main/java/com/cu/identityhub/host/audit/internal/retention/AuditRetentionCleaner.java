@@ -42,7 +42,9 @@ public class AuditRetentionCleaner {
     public void purgeExpired() {
         Instant cutoff = Instant.now().minus(properties.getRetention().getDays(), ChronoUnit.DAYS);
         try {
-            long deleted = repository.purgeBefore(cutoff);
+            long deleted = repository.purgeBefore(cutoff,
+                    properties.getRetention().getBatchSize(),
+                    properties.getRetention().getMaxBatchesPerRun());
             log.info("Audit retention purge finished: deleted={}", deleted);
         } catch (RuntimeException e) {
             log.warn("Audit retention purge failed: exception={}", e.getClass().getSimpleName());

@@ -105,7 +105,7 @@ abstract class AuditRepositoryContractTest {
         repository().save(payload(4002L, now, AuditCategory.AUTHN,
                 AuditOutcome.SUCCESS, "7", "42"));
 
-        long deleted = repository().purgeBefore(Instant.now().minus(180, ChronoUnit.DAYS));
+        long deleted = repository().purgeBefore(Instant.now().minus(180, ChronoUnit.DAYS), 1000, 100);
 
         assertThat(deleted).isEqualTo(1);
         assertThat(repository().findById(4001L)).isEmpty();
