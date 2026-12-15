@@ -88,7 +88,7 @@ class DefaultAuditQueryServiceTest {
         }
 
         @Override
-        public long purgeBefore(Instant cutoff) {
+        public long purgeBefore(Instant cutoff, int batchSize, int maxBatchesPerRun) {
             return 0;
         }
     }

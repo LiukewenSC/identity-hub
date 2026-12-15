@@ -104,6 +104,49 @@ class AuditWebInterceptorTest {
     }
 
     @Test
+    void queryParameterDoesNotPolluteTargetId() throws Exception {
+        MockHttpServletRequest request = request();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        request.addParameter("id", "999");
+        HandlerMethod handler = handler("lock");
+
+        interceptor.preHandle(request, response, handler);
+        interceptor.afterCompletion(request, response, handler, null);
+
+        assertThat(recorder.commands).hasSize(1);
+        assertThat(recorder.commands.get(0).targetId()).isNull();
+    }
+
+    @Test
+    void nonStringResultCodeAttributeIsIgnored() throws Exception {
+        MockHttpServletRequest request = request();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        request.setAttribute(AuditRequestAttributes.RESULT_CODE, 123);
+        HandlerMethod handler = handler("lock");
+
+        interceptor.preHandle(request, response, handler);
+        interceptor.afterCompletion(request, response, handler, null);
+
+        assertThat(recorder.commands).hasSize(1);
+        assertThat(recorder.commands.get(0).outcome()).isEqualTo(AuditOutcome.SUCCESS);
+        assertThat(recorder.commands.get(0).resultCode()).isNull();
+    }
+
+    @Test
+    void explicitEmptyTargetIdParamMeansNoTarget() throws Exception {
+        MockHttpServletRequest request = request();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        request.setAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, Map.of("id", "42"));
+        HandlerMethod handler = handler("create");
+
+        interceptor.preHandle(request, response, handler);
+        interceptor.afterCompletion(request, response, handler, null);
+
+        assertThat(recorder.commands).hasSize(1);
+        assertThat(recorder.commands.get(0).targetId()).isNull();
+    }
+
+    @Test
     void ignoresMethodsWithoutAnnotation() throws Exception {
         MockHttpServletRequest request = request();
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -178,6 +221,17 @@ class AuditWebInterceptorTest {
          */
         @Audited(action = "admin.user.lock", targetType = "USER")
         public String lock(long id) {
+            return "ok";
+        }
+
+        /**
+         * 显式无目标样例方法。
+         *
+         * @param id 路径标识（不应被当作目标）
+         * @return 固定结果
+         */
+        @Audited(action = "admin.user.created", targetType = "USER", targetIdParam = "")
+        public String create(long id) {
             return "ok";
         }
 

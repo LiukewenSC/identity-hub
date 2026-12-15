@@ -42,8 +42,10 @@ public interface AuditRepository {
     /**
      * 删除早于截止时间的事件。
      *
-     * @param cutoff 截止时间（不含）
+     * @param cutoff            截止时间（不含）
+     * @param batchSize         单批删除行数
+     * @param maxBatchesPerRun  单次清理最多执行的批数
      * @return 删除数量
      */
-    long purgeBefore(Instant cutoff);
+    long purgeBefore(Instant cutoff, int batchSize, int maxBatchesPerRun);
 }

@@ -55,8 +55,7 @@ public class SigningKeyAdminController {
      * @return 新密钥视图
      */
     @PostMapping("/signing-keys/{pluginId}/rotate")
-    @Audited(action = "admin.signing_key.rotate", targetType = "SIGNING_KEY",
-            targetIdParam = "pluginId")
+    @Audited(action = "admin.signing_key.rotate", targetType = "SIGNING_KEY")
     public ApiResult<SigningKeyResp> rotate(@PathVariable String pluginId) {
         return ApiResult.ok(adminService.rotate(pluginId));
     }
@@ -114,8 +113,7 @@ public class SigningKeyAdminController {
      * @return 新 ACTIVE 密钥视图
      */
     @PostMapping("/signing-keys/{pluginId}/emergency-rotate")
-    @Audited(action = "admin.signing_key.emergency_rotate", targetType = "SIGNING_KEY",
-            targetIdParam = "pluginId")
+    @Audited(action = "admin.signing_key.emergency_rotate", targetType = "SIGNING_KEY")
     public ApiResult<SigningKeyResp> emergencyRotate(@PathVariable String pluginId,
                                                      @RequestBody EmergencyRotateReq request) {
         return ApiResult.ok(adminService.emergencyRotate(pluginId,

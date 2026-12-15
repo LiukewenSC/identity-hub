@@ -159,7 +159,7 @@ public class PermissionSystemAdminController {
 
     /** 创建角色。 */
     @PostMapping("/{systemId}/roles")
-    @Audited(action = "admin.role.created", targetType = "ROLE", targetIdParam = "systemId")
+    @Audited(action = "admin.role.created", targetType = "ROLE")
     public ApiResult<RoleResp> createRole(@PathVariable long systemId,
                                           @RequestBody CreateRoleReq request) {
         return ApiResult.ok(toRoleResp(roleService.create(systemId, toCreateRoleCommand(request))));
@@ -222,7 +222,7 @@ public class PermissionSystemAdminController {
 
     /** 创建功能资源。 */
     @PostMapping("/{systemId}/functions")
-    @Audited(action = "admin.function.created", targetType = "FUNCTION", targetIdParam = "systemId")
+    @Audited(action = "admin.function.created", targetType = "FUNCTION")
     public ApiResult<FunctionResp> createFunction(@PathVariable long systemId,
                                                   @RequestBody CreateFunctionReq request) {
         return ApiResult.ok(toFunctionResp(functionService.create(systemId, toCreateFunctionCommand(request))));
@@ -271,7 +271,7 @@ public class PermissionSystemAdminController {
 
     /** 新增一条授权。 */
     @PostMapping("/{systemId}/grants")
-    @Audited(action = "admin.grant.added", targetType = "GRANT", targetIdParam = "systemId")
+    @Audited(action = "admin.grant.added", targetType = "GRANT")
     public ApiResult<GrantResp> addGrant(@PathVariable long systemId,
                                          @RequestBody AddGrantReq request) {
         return ApiResult.ok(toGrantResp(grantService.add(systemId, toAddGrantCommand(request))));
@@ -315,7 +315,7 @@ public class PermissionSystemAdminController {
 
     /** 创建菜单。 */
     @PostMapping("/{systemId}/menus")
-    @Audited(action = "admin.menu.created", targetType = "MENU", targetIdParam = "systemId")
+    @Audited(action = "admin.menu.created", targetType = "MENU")
     public ApiResult<MenuResp> createMenu(@PathVariable long systemId,
                                           @RequestBody CreateMenuReq request) {
         return ApiResult.ok(toMenuResp(menuService.create(systemId, toCreateMenuCommand(request))));

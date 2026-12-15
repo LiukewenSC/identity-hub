@@ -1,6 +1,8 @@
 package com.cu.identityhub.starter;
 
 import com.cu.identityhub.admin.user.UserAdminController;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
+import com.cu.identityhub.host.audit.AuditRecorder;
 import com.cu.identityhub.kernel.login.service.LoginService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +29,12 @@ class IdentityHubStarterContextTest {
     void coreAndAdminBeansArePresentInSingleContext() {
         assertThat(applicationContext.getBean(LoginService.class)).isNotNull();
         assertThat(applicationContext.getBean(UserAdminController.class)).isNotNull();
+    }
+
+    @Test
+    void exactlyOneSharedSnowflakeGeneratorIsPresent() {
+        assertThat(applicationContext.getBeansOfType(SnowflakeIdGenerator.class)).hasSize(1);
+        assertThat(applicationContext.getBean(AuditRecorder.class)).isNotNull();
     }
 
     @Test

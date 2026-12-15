@@ -29,11 +29,14 @@ class AuditRetentionCleanerTest {
     @Test
     void purgesWithConfiguredRetentionWindow() {
         AtomicReference<Instant> cutoff = new AtomicReference<>();
+        int[] batch = new int[2];
         AuditProperties properties = properties();
         AuditRetentionCleaner cleaner = new AuditRetentionCleaner(new NoopRepository() {
             @Override
-            public long purgeBefore(Instant value) {
+            public long purgeBefore(Instant value, int batchSize, int maxBatchesPerRun) {
                 cutoff.set(value);
+                batch[0] = batchSize;
+                batch[1] = maxBatchesPerRun;
                 return 5;
             }
         }, properties);
@@ -43,13 +46,16 @@ class AuditRetentionCleanerTest {
         assertThat(cutoff.get()).isBetween(
                 Instant.now().minus(181, ChronoUnit.DAYS),
                 Instant.now().minus(179, ChronoUnit.DAYS));
+        assertThat(batch).containsExactly(
+                properties.getRetention().getBatchSize(),
+                properties.getRetention().getMaxBatchesPerRun());
     }
 
     @Test
     void swallowsRepositoryFailure() {
         AuditRetentionCleaner cleaner = new AuditRetentionCleaner(new NoopRepository() {
             @Override
-            public long purgeBefore(Instant cutoff) {
+            public long purgeBefore(Instant cutoff, int batchSize, int maxBatchesPerRun) {
                 throw new IllegalStateException("db down");
             }
         }, properties());
@@ -87,7 +93,7 @@ class AuditRetentionCleanerTest {
         }
 
         @Override
-        public long purgeBefore(Instant cutoff) {
+        public long purgeBefore(Instant cutoff, int batchSize, int maxBatchesPerRun) {
             return 0;
         }
     }

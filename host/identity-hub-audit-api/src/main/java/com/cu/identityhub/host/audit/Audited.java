@@ -42,9 +42,12 @@ public @interface Audited {
     AuditCategory category() default AuditCategory.ADMIN_OP;
 
     /**
-     * 目标标识所在的路径变量或请求参数名；为空时使用 {@code id}。
+     * 目标标识所在的路径变量名，默认 {@code id}（多数管理端路径以 id 标识操作对象）。
+     * 只能指向被操作对象自身的路径变量，MUST NOT 指向父级容器变量（如所属权限系统的
+     * {@code systemId}）；显式写为空字符串表示本次操作无目标标识，如创建类操作在注解
+     * 阶段尚不知道新对象标识。路径变量表无对应名时目标标识也为空。
      *
      * @return 参数名
      */
-    String targetIdParam() default "";
+    String targetIdParam() default "id";
 }

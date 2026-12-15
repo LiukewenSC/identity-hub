@@ -1,6 +1,7 @@
 package com.cu.identityhub.host.audit;
 
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.mq.MqConfiguration;
 import com.cu.identityhub.test.support.MySqlTestSchema;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ class AuditEndToEndTest {
                     .withBean(DataSource.class, () -> dataSource)
                     .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
                     .withBean(ObjectMapper.class, ObjectMapper::new)
+                    .withBean(SnowflakeIdGenerator.class, () -> new SnowflakeIdGenerator(1, 1))
                     .withPropertyValues(
                             "identity-hub.mq.provider=inmemory",
                             "identity-hub.audit.repository=mysql",

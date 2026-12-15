@@ -92,15 +92,6 @@ public class AuditDispatcher implements InitializingBean, DisposableBean {
     }
 
     /**
-     * 返回当前待发送数量。
-     *
-     * @return 队列长度
-     */
-    public int pending() {
-        return queue.size();
-    }
-
-    /**
      * 返回累计丢弃数量。
      *
      * @return 丢弃数量
