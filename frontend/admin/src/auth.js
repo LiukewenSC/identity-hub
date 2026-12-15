@@ -10,11 +10,9 @@ function randomHex(byteLength) {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
-// 回调地址须与登记值完全一致：生产同源用相对值，Vite dev（5174）用绝对值。
+// 回调地址须与登记值完全一致：统一用同源相对值（dev 经 Vite 代理 /application 到后端，
+// 相对重定向按浏览器当前源解析，5174 与生产同源一致）。
 export function callbackUri() {
-  if (window.location.port === '5174') {
-    return 'http://localhost:5174/frontend/admin/#/oidc/callback'
-  }
   return '/frontend/admin/#/oidc/callback'
 }
 

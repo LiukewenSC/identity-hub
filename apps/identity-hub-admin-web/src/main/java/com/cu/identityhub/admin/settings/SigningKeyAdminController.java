@@ -6,6 +6,7 @@ import com.cu.identityhub.admin.settings.dto.SigningKeyResp;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.audit.Audited;
 import java.util.List;
+import com.cu.identityhub.admin.security.AdminFunction;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,6 +45,7 @@ public class SigningKeyAdminController {
      * @return 按插件分组的密钥视图
      */
     @GetMapping("/signing-keys")
+    @AdminFunction(function = "signing-key", operation = "read")
     public ApiResult<List<SigningKeyPluginResp>> listKeys() {
         return ApiResult.ok(adminService.listKeys());
     }
@@ -56,6 +58,7 @@ public class SigningKeyAdminController {
      */
     @PostMapping("/signing-keys/{pluginId}/rotate")
     @Audited(action = "admin.signing_key.rotate", targetType = "SIGNING_KEY")
+    @AdminFunction(function = "signing-key", operation = "rotate")
     public ApiResult<SigningKeyResp> rotate(@PathVariable String pluginId) {
         return ApiResult.ok(adminService.rotate(pluginId));
     }
@@ -70,6 +73,7 @@ public class SigningKeyAdminController {
     @PostMapping("/signing-keys/{pluginId}/{keyId}/activate")
     @Audited(action = "admin.signing_key.activate", targetType = "SIGNING_KEY",
             targetIdParam = "keyId")
+    @AdminFunction(function = "signing-key", operation = "activate")
     public ApiResult<SigningKeyResp> activate(@PathVariable String pluginId,
                                               @PathVariable String keyId) {
         return ApiResult.ok(adminService.activate(pluginId, keyId));
@@ -85,6 +89,7 @@ public class SigningKeyAdminController {
     @PostMapping("/signing-keys/{pluginId}/{keyId}/disable")
     @Audited(action = "admin.signing_key.disable", targetType = "SIGNING_KEY",
             targetIdParam = "keyId")
+    @AdminFunction(function = "signing-key", operation = "disable")
     public ApiResult<SigningKeyResp> disable(@PathVariable String pluginId,
                                              @PathVariable String keyId) {
         return ApiResult.ok(adminService.disable(pluginId, keyId));
@@ -100,6 +105,7 @@ public class SigningKeyAdminController {
     @DeleteMapping("/signing-keys/{pluginId}/{keyId}")
     @Audited(action = "admin.signing_key.destroy", targetType = "SIGNING_KEY",
             targetIdParam = "keyId")
+    @AdminFunction(function = "signing-key", operation = "destroy")
     public ApiResult<SigningKeyResp> destroy(@PathVariable String pluginId,
                                              @PathVariable String keyId) {
         return ApiResult.ok(adminService.destroy(pluginId, keyId));
@@ -114,6 +120,7 @@ public class SigningKeyAdminController {
      */
     @PostMapping("/signing-keys/{pluginId}/emergency-rotate")
     @Audited(action = "admin.signing_key.emergency_rotate", targetType = "SIGNING_KEY")
+    @AdminFunction(function = "signing-key", operation = "emergency-rotate")
     public ApiResult<SigningKeyResp> emergencyRotate(@PathVariable String pluginId,
                                                      @RequestBody EmergencyRotateReq request) {
         return ApiResult.ok(adminService.emergencyRotate(pluginId,

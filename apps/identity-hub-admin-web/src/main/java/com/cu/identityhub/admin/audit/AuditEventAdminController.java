@@ -7,6 +7,7 @@ import com.cu.identityhub.host.audit.AuditActorType;
 import com.cu.identityhub.host.audit.AuditCategory;
 import com.cu.identityhub.host.audit.AuditOutcome;
 import com.cu.identityhub.host.audit.AuditQuery;
+import com.cu.identityhub.admin.security.AdminFunction;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -66,6 +67,7 @@ public class AuditEventAdminController {
      * @return 分页响应
      */
     @GetMapping("/events")
+    @AdminFunction(function = "audit", operation = "read")
     public ApiResult<AuditEventPageResp> events(
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant occurredFrom,
@@ -112,6 +114,7 @@ public class AuditEventAdminController {
      * @return 详情响应
      */
     @GetMapping("/events/{id}")
+    @AdminFunction(function = "audit", operation = "read")
     public ApiResult<AuditEventDetailResp> detail(@PathVariable long id) {
         return ApiResult.ok(adminService.get(id));
     }

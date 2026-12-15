@@ -1,151 +1,19 @@
-import { Document, Grid, Key, Lock, Setting, User } from '@element-plus/icons-vue'
-
 /**
- * 管理端 5A 侧栏菜单：ready 为已实现页面，planned 为占位页面。
- * 菜单顺序固定为账号、认证、授权、应用、审计、设置。
+ * 规划中页面说明：侧栏结构与可见性改由服务端菜单树驱动（见 permissions.js），
+ * 本文件只保留两个尚未实装页面的占位文案，按前端路由路径索引。
  */
-export const menuGroups = [
-  {
-    key: 'accounts',
-    title: '账号管理',
-    icon: User,
-    children: [
-      {
-        key: 'accounts-org-users',
-        title: '组织与人员',
-        path: '/accounts/org-users',
-        status: 'ready'
-      },
-      {
-        key: 'accounts-policy',
-        title: '账号策略',
-        path: '/accounts/policy',
-        status: 'ready'
-      }
-    ]
+export const plannedPageInfo = {
+  '/authentication/policy': {
+    description: '认证链、多因素认证和风险控制将在后续版本提供。',
+    plannedFeatures: ['认证源编排与优先级', '多因素认证', '基于风险的登录拦截']
   },
-  {
-    key: 'authentication',
-    title: '认证管理',
-    icon: Key,
-    children: [
-      {
-        key: 'authentication-sources',
-        title: '认证源',
-        path: '/authentication/sources',
-        status: 'ready'
-      },
-      {
-        key: 'authentication-policy',
-        title: '登录策略',
-        path: '/authentication/policy',
-        status: 'planned',
-        description: '认证链、多因素认证和风险控制将在后续版本提供。',
-        plannedFeatures: ['认证源编排与优先级', '多因素认证', '基于风险的登录拦截']
-      }
-    ]
-  },
-  {
-    key: 'authorization',
-    title: '授权管理',
-    icon: Lock,
-    children: [
-      {
-        key: 'authorization-permission-systems',
-        title: '权限系统',
-        path: '/authorization/permission-systems',
-        status: 'ready'
-      },
-      {
-        key: 'authorization-apps',
-        title: '应用授权',
-        path: '/authorization/apps',
-        status: 'ready'
-      },
-      {
-        key: 'authorization-system-apps',
-        title: '系统应用授权',
-        path: '/authorization/system-apps',
-        status: 'ready'
-      }
-    ]
-  },
-  {
-    key: 'applications',
-    title: '应用管理',
-    icon: Grid,
-    children: [
-      {
-        key: 'application-instances',
-        title: '应用实例',
-        path: '/applications/instances',
-        status: 'ready'
-      }
-    ]
-  },
-  {
-    key: 'audit',
-    title: '审计管理',
-    icon: Document,
-    children: [
-      {
-        key: 'audit-logins',
-        title: '登录审计',
-        path: '/audit/logins',
-        status: 'ready'
-      },
-      {
-        key: 'audit-operations',
-        title: '操作日志',
-        path: '/audit/operations',
-        status: 'ready'
-      }
-    ]
-  },
-  {
-    key: 'settings',
-    title: '设置',
-    icon: Setting,
-    children: [
-      {
-        key: 'settings-notifications',
-        title: '通知源',
-        path: '/settings/notifications',
-        status: 'ready'
-      },
-      {
-        key: 'settings-keys',
-        title: '密钥管理',
-        path: '/settings/keys',
-        status: 'ready'
-      },
-      {
-        key: 'settings-system',
-        title: '系统设置',
-        path: '/settings/system',
-        status: 'planned',
-        description: '管理员令牌、安全设置和租户设置将在后续版本提供。',
-        plannedFeatures: ['管理员令牌轮换', '安全设置', '租户管理']
-      }
-    ]
+  '/settings/system': {
+    description: '管理员令牌、安全设置和租户设置将在后续版本提供。',
+    plannedFeatures: ['管理员令牌轮换', '安全设置', '租户管理']
   }
-]
-
-/**
- * 根据路由路径查找所属分组和菜单项。
- *
- * @param {string} path 路由路径
- * @returns {{group: object, item: object}|null} 匹配结果
- */
-export function findMenuByPath(path) {
-  for (const group of menuGroups) {
-    const item = group.children.find((child) => child.path === path)
-    if (item) {
-      return { group, item }
-    }
-  }
-  return null
 }
 
-/** 所有菜单路径，用于占位页与路由校验。 */
-export const allMenuPaths = menuGroups.flatMap((group) => group.children.map((item) => item.path))
+/** 按路由路径取规划页面说明，未登记页面返回空对象。 */
+export function plannedInfoByPath(path) {
+  return plannedPageInfo[path] || {}
+}

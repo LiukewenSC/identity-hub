@@ -15,6 +15,8 @@ import PermissionSystemsPage from '../views/PermissionSystemsPage.vue'
 import AccountPolicyView from '../views/AccountPolicyView.vue'
 import AuditEventsPage from '../views/AuditEventsPage.vue'
 import OidcCallbackPage from '../views/OidcCallbackPage.vue'
+import NoAccessPage from '../views/NoAccessPage.vue'
+import { firstVisibleMenuPath, isPathVisible, permissionState } from '../permissions.js'
 
 /**
  * 管理端路由：hash 模式避免静态部署时需要 SPA fallback；
@@ -24,6 +26,12 @@ const routes = [
   {
     path: '/',
     redirect: '/accounts/org-users'
+  },
+  {
+    path: '/no-access',
+    name: 'no-access',
+    component: NoAccessPage,
+    meta: { title: '暂无可用菜单' }
   },
   {
     path: '/oidc/callback',
@@ -226,13 +234,29 @@ const routes = [
   },
   {
     path: '/:pathMatch(.*)*',
-    redirect: '/accounts/org-users'
+    redirect: '/'
   }
 ]
 
 const router = createRouter({
   history: createWebHashHistory(),
   routes
+})
+
+// 路由守卫：权限未加载完成前由外壳的登录校验接管（业务页只在壳层内渲染）；
+// 加载完成后不可见路径重定向到首个可见菜单，无任何可见菜单时落到空状态页。
+router.beforeEach((to) => {
+  if (to.path === '/oidc/callback' || !permissionState.loaded) {
+    return true
+  }
+  const first = firstVisibleMenuPath()
+  if (!first) {
+    return to.path === '/no-access' ? true : '/no-access'
+  }
+  if (to.path === '/no-access' || to.path === '/') {
+    return first
+  }
+  return isPathVisible(to.path) ? true : first
 })
 
 export default router

@@ -17,14 +17,14 @@
         router
         @select="$emit('navigate')"
       >
-        <el-sub-menu v-for="group in menuGroups" :key="group.key" :index="group.key">
+        <el-sub-menu v-for="group in groups" :key="group.id" :index="String(group.id)">
           <template #title>
-            <el-icon><component :is="group.icon" /></el-icon>
-            <span>{{ group.title }}</span>
+            <el-icon><component :is="iconFor(group)" /></el-icon>
+            <span>{{ group.name }}</span>
           </template>
-          <el-menu-item v-for="item in group.children" :key="item.key" :index="item.path">
-            <span>{{ item.title }}</span>
-            <span v-if="item.status === 'planned'" class="admin-menu-badge">规划中</span>
+          <el-menu-item v-for="item in group.children" :key="item.id" :index="item.path">
+            <span>{{ item.name }}</span>
+            <span v-if="isPlanned(item)" class="admin-menu-badge">规划中</span>
           </el-menu-item>
         </el-sub-menu>
       </el-menu>
@@ -43,7 +43,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { menuGroups } from '../../menu.js'
+import { Document, Grid, Key, Lock, Menu as MenuIcon, Setting, User } from '@element-plus/icons-vue'
+import { parseMenuMeta, permissionState } from '../../permissions.js'
 
 defineProps({
   collapsed: { type: Boolean, default: false }
@@ -52,11 +53,32 @@ defineProps({
 defineEmits(['navigate'])
 
 const route = useRoute()
-const groupKeys = menuGroups.map((group) => group.key)
+
+// 种子 icon 名到图标组件的注册表；未登记的图标名回退默认图标，不因数据问题整树消失。
+const ICONS = { User, Key, Lock, Grid, Document, Setting }
+
+function iconFor(node) {
+  return ICONS[node.icon] || MenuIcon
+}
+
+function isPlanned(node) {
+  return parseMenuMeta(node).planned === true
+}
+
+// 侧栏只渲染目录下的页面项（BUTTON 仅供页内控制，不进导航）；空分组随之消失。
+const groups = computed(() => (permissionState.menus || [])
+  .filter((node) => node.type === 'DIRECTORY')
+  .map((node) => ({
+    ...node,
+    children: (node.children || []).filter((item) => item.type === 'MENU' && !item.hidden && item.path)
+  }))
+  .filter((node) => node.children.length > 0))
+
+const groupKeys = computed(() => groups.value.map((group) => String(group.id)))
 
 // 子页面（如权限系统详情）不在菜单中，按最长匹配的菜单路径高亮所属分组项。
 const activePath = computed(() => {
-  const items = menuGroups.flatMap((group) => group.children)
+  const items = groups.value.flatMap((group) => group.children)
   const exact = items.find((item) => item.path === route.path)
   if (exact) return exact.path
   const parent = items

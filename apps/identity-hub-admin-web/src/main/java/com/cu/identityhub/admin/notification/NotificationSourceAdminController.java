@@ -13,6 +13,7 @@ import com.cu.identityhub.admin.notification.dto.UpdateNotificationSourceReq;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.audit.Audited;
 import com.cu.identityhub.admin.notification.dto.NotificationSendResp;
+import com.cu.identityhub.admin.security.AdminFunction;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -48,6 +49,7 @@ public class NotificationSourceAdminController {
      * @return 插件目录
      */
     @GetMapping("/notification-plugins")
+    @AdminFunction(function = "notification-source", operation = "read")
     public ApiResult<List<NotificationPluginCatalogItemResp>> listPlugins() {
         return ApiResult.ok(adminService.listPlugins());
     }
@@ -58,6 +60,7 @@ public class NotificationSourceAdminController {
      * @return 通知源列表
      */
     @GetMapping("/notification-sources")
+    @AdminFunction(function = "notification-source", operation = "read")
     public ApiResult<List<NotificationSourceSummaryResp>> listSources() {
         return ApiResult.ok(adminService.listSources());
     }
@@ -70,6 +73,7 @@ public class NotificationSourceAdminController {
      */
     @PostMapping("/notification-sources")
     @Audited(action = "admin.notification_source.created", targetType = "NOTIFICATION_SOURCE")
+    @AdminFunction(function = "notification-source", operation = "create")
     public ApiResult<NotificationSourceDetailResp> create(@RequestBody CreateNotificationSourceReq request) {
         return ApiResult.ok(adminService.create(request));
     }
@@ -81,6 +85,7 @@ public class NotificationSourceAdminController {
      * @return 字段级配置视图
      */
     @GetMapping("/notification-sources/{instanceId}")
+    @AdminFunction(function = "notification-source", operation = "read")
     public ApiResult<NotificationSourceDetailResp> get(@PathVariable String instanceId) {
         return ApiResult.ok(adminService.getSource(instanceId));
     }
@@ -95,6 +100,7 @@ public class NotificationSourceAdminController {
     @PutMapping("/notification-sources/{instanceId}")
     @Audited(action = "admin.notification_source.updated", targetType = "NOTIFICATION_SOURCE",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "notification-source", operation = "update")
     public ApiResult<NotificationSourceDetailResp> update(
             @PathVariable String instanceId,
             @RequestBody UpdateNotificationSourceReq request) {
@@ -111,6 +117,7 @@ public class NotificationSourceAdminController {
     @PatchMapping("/notification-sources/{instanceId}/enabled")
     @Audited(action = "admin.notification_source.enabled", targetType = "NOTIFICATION_SOURCE",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "notification-source", operation = "enable")
     public ApiResult<NotificationSourceSummaryResp> setEnabled(
             @PathVariable String instanceId,
             @RequestBody EnableNotificationSourceReq request) {
@@ -126,6 +133,7 @@ public class NotificationSourceAdminController {
     @DeleteMapping("/notification-sources/{instanceId}")
     @Audited(action = "admin.notification_source.deleted", targetType = "NOTIFICATION_SOURCE",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "notification-source", operation = "delete")
     public ApiResult<Void> delete(@PathVariable String instanceId) {
         adminService.delete(instanceId);
         return ApiResult.ok();
@@ -137,6 +145,7 @@ public class NotificationSourceAdminController {
      * @return 默认通知插件设置
      */
     @GetMapping("/notification-settings")
+    @AdminFunction(function = "notification-source", operation = "read")
     public ApiResult<NotificationSettingsResp> getSettings() {
         return ApiResult.ok(adminService.getSettings());
     }
@@ -150,6 +159,7 @@ public class NotificationSourceAdminController {
     @PutMapping("/notification-settings/default-user-plugin")
     @Audited(action = "admin.notification_setting.default_user_plugin_set",
             targetType = "NOTIFICATION_SETTING")
+    @AdminFunction(function = "notification-source", operation = "default-update")
     public ApiResult<NotificationSettingsResp> setDefaultUserPlugin(
             @RequestBody SetDefaultUserNotificationPluginReq request) {
         return ApiResult.ok(adminService.setDefaultUserPlugin(request));
@@ -164,6 +174,7 @@ public class NotificationSourceAdminController {
     @PutMapping("/notification-settings/default-system-plugin")
     @Audited(action = "admin.notification_setting.default_system_plugin_set",
             targetType = "NOTIFICATION_SETTING")
+    @AdminFunction(function = "notification-source", operation = "default-update")
     public ApiResult<NotificationSettingsResp> setDefaultSystemPlugin(
             @RequestBody SetDefaultSystemNotificationPluginReq request) {
         return ApiResult.ok(adminService.setDefaultSystemPlugin(request));
@@ -179,6 +190,7 @@ public class NotificationSourceAdminController {
     @PostMapping("/notification-sources/{instanceId}/test")
     @Audited(action = "admin.notification_source.test_sent", targetType = "NOTIFICATION_SOURCE",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "notification-source", operation = "test")
     public ApiResult<NotificationSendResp> testSend(
             @PathVariable String instanceId,
             @RequestBody TestNotificationReq request) {

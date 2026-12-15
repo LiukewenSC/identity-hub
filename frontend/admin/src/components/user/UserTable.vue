@@ -57,7 +57,7 @@
       <el-table-column label="操作" width="124" fixed="right" align="right">
         <template #default="{ row }">
           <div class="admin-actions" @click.stop>
-            <el-button link type="primary" size="small" @click="$emit('edit', row)">
+            <el-button v-if="hasOperation('user', 'update')" link type="primary" size="small" @click="$emit('edit', row)">
               编辑
             </el-button>
             <el-dropdown trigger="click" @command="(command) => handleCommand(command, row)">
@@ -67,16 +67,16 @@
               </el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item command="toggle-enabled">
+                  <el-dropdown-item v-if="hasOperation('user', 'enable')" command="toggle-enabled">
                     {{ row.enabled ? '禁用账号' : '启用账号' }}
                   </el-dropdown-item>
-                  <el-dropdown-item command="toggle-locked">
+                  <el-dropdown-item v-if="hasOperation('user', 'lock')" command="toggle-locked">
                     {{ row.locked ? '解锁账号' : '锁定账号' }}
                   </el-dropdown-item>
-                  <el-dropdown-item command="reset-password">重置密码</el-dropdown-item>
-                  <el-dropdown-item command="unlock-auto-lock">解除自动锁定</el-dropdown-item>
-                  <el-dropdown-item command="toggle-credential">切换密码凭据</el-dropdown-item>
-                  <el-dropdown-item command="toggle-archived" divided>
+                  <el-dropdown-item v-if="hasOperation('user', 'reset-password')" command="reset-password">重置密码</el-dropdown-item>
+                  <el-dropdown-item v-if="hasOperation('user', 'unlock')" command="unlock-auto-lock">解除自动锁定</el-dropdown-item>
+                  <el-dropdown-item v-if="hasOperation('user', 'credential-enable')" command="toggle-credential">切换密码凭据</el-dropdown-item>
+                  <el-dropdown-item v-if="hasOperation('user', 'archive')" command="toggle-archived" divided>
                     {{ row.archived ? '恢复用户' : '归档用户' }}
                   </el-dropdown-item>
                 </el-dropdown-menu>
@@ -88,7 +88,7 @@
 
       <template #empty>
         <EmptyState :title="emptyTitle" :description="emptyDescription">
-          <el-button v-if="!loading" type="primary" @click="$emit('create-user')">
+          <el-button v-if="!loading && hasOperation('user', 'create')" type="primary" @click="$emit('create-user')">
             新建用户
           </el-button>
         </EmptyState>
@@ -111,6 +111,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../../permissions.js'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { userAvatarUrl } from '../../api.js'
 import EmptyState from '../common/EmptyState.vue'

@@ -9,7 +9,7 @@
           <el-icon><Refresh /></el-icon>
           <span>刷新</span>
         </el-button>
-        <el-button type="primary" @click="openCreate">
+        <el-button v-if="hasOperation('authentication-source', 'create')" type="primary" @click="openCreate">
           <el-icon><Plus /></el-icon>
           <span>新建认证源</span>
         </el-button>
@@ -86,7 +86,7 @@
           </el-table-column>
           <el-table-column label="状态" width="105">
             <template #default="{ row }">
-              <el-switch :model-value="row.enabled" @change="(enabled) => toggle(row, enabled)" />
+              <el-switch :model-value="row.enabled" :disabled="!hasOperation('authentication-source', 'enable')" @change="(enabled) => toggle(row, enabled)" />
               <span class="admin-secondary-text" style="margin-left: 8px">{{ row.enabled ? '启用' : '禁用' }}</span>
             </template>
           </el-table-column>
@@ -101,7 +101,7 @@
                   </el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
-                      <el-dropdown-item command="delete" divided>删除</el-dropdown-item>
+                      <el-dropdown-item v-if="hasOperation('authentication-source', 'delete')" command="delete" divided>删除</el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
@@ -118,6 +118,8 @@
           :subtitle="row.authenticationPluginInstanceId"
           :plugin-label="row.pluginDisplayName || row.authenticationPluginId"
           :enabled="row.enabled"
+          :can-toggle="hasOperation('authentication-source', 'enable')"
+          :can-delete="hasOperation('authentication-source', 'delete')"
           :warning="warningFor(row)"
           :facts="factsFor(row)"
           @enter="openDetail(row)"
@@ -132,7 +134,7 @@
             title="还没有认证源"
             description="创建第一个认证源后，登录页会按排序展示可选认证方式。"
           >
-            <el-button type="primary" @click="openCreate">新建认证源</el-button>
+            <el-button v-if="hasOperation('authentication-source', 'create')" type="primary" @click="openCreate">新建认证源</el-button>
           </EmptyState>
           <EmptyState
             v-else
@@ -148,6 +150,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { hasOperation } from '../permissions.js'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import { instanceViewMode, setInstanceViewMode } from '../utils/instanceViewMode.js'

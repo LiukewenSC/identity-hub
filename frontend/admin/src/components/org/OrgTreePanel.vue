@@ -22,7 +22,7 @@
           </el-button>
         </el-tooltip>
         <el-tooltip content="新建根部门" placement="top" :show-after="450">
-          <el-button type="primary" circle size="small" aria-label="新建根部门" @click="$emit('create-root')">
+          <el-button v-if="hasOperation('department', 'create')" type="primary" circle size="small" aria-label="新建根部门" @click="$emit('create-root')">
             <el-icon><Plus /></el-icon>
           </el-button>
         </el-tooltip>
@@ -87,6 +87,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../../permissions.js'
 import { computed, ref, watch } from 'vue'
 import { Expand, Fold, Plus, Refresh, Search, UserFilled } from '@element-plus/icons-vue'
 import OrgTreeNode from './OrgTreeNode.vue'

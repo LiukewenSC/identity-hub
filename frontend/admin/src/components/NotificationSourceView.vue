@@ -9,7 +9,7 @@
           <el-icon><Refresh /></el-icon>
           <span>刷新</span>
         </el-button>
-        <el-button type="primary" @click="openCreate()">
+        <el-button v-if="hasOperation('notification-source', 'create')" type="primary" @click="openCreate()">
           <el-icon><Plus /></el-icon>
           <span>新建配置</span>
         </el-button>
@@ -91,10 +91,10 @@
               </el-tag>
               <el-switch
                 :model-value="row.enabled"
-                :disabled="!row.enabled && !!group.enabledSource"
+                :disabled="(!row.enabled && !!group.enabledSource) || !hasOperation('notification-source', 'enable')"
                 @change="toggle(row, group, $event)"
               />
-              <el-button link size="small" @click="openTest(row)">测试</el-button>
+              <el-button v-if="hasOperation('notification-source', 'test')" link size="small" @click="openTest(row)">测试</el-button>
               <el-dropdown trigger="click" @command="(command) => handleRowCommand(command, row)">
                 <el-button link size="small">
                   更多
@@ -103,7 +103,7 @@
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="detail">进入配置</el-dropdown-item>
-                    <el-dropdown-item command="delete" divided>删除</el-dropdown-item>
+                    <el-dropdown-item v-if="hasOperation('notification-source', 'delete')" command="delete" divided>删除</el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
@@ -111,7 +111,7 @@
           </div>
 
           <div class="notification-plugin-foot">
-            <template v-if="supportsUser(group.plugin)">
+            <template v-if="supportsUser(group.plugin) && hasOperation('notification-source', 'default-update')">
               <el-button v-if="group.isUserDefault" size="small" @click="clearUserDefault">取消用户默认</el-button>
               <el-button
                 v-else
@@ -122,7 +122,7 @@
                 设为用户默认
               </el-button>
             </template>
-            <template v-if="supportsSystem(group.plugin)">
+            <template v-if="supportsSystem(group.plugin) && hasOperation('notification-source', 'default-update')">
               <el-button v-if="group.isSystemDefault" size="small" @click="clearSystemDefault">取消系统默认</el-button>
               <el-button
                 v-else
@@ -137,7 +137,7 @@
             <el-button
               type="primary"
               size="small"
-              :disabled="group.plugin.schemaStatus !== 'OK'"
+              v-if="hasOperation('notification-source', 'create')" :disabled="group.plugin.schemaStatus !== 'OK'"
               @click="openCreate(group.plugin.notificationPluginId)"
             >
               新建配置
@@ -238,6 +238,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../permissions.js'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

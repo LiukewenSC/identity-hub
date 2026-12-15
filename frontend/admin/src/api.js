@@ -59,6 +59,11 @@ export function getMe() {
   return http.get('/auth/me')
 }
 
+/** 查询当前登录人在内置系统的允许操作集与可见菜单树（无授权时为空集）。 */
+export function getMyPermissions() {
+  return http.get('/auth/my-permissions')
+}
+
 /** 以授权码换取管理端会话。 */
 export function exchangeCode(payload) {
   return http.post('/auth/exchange', payload)
@@ -388,6 +393,32 @@ export function listUserRoles(systemId, userId) {
 
 export function replaceUserRoles(systemId, userId, roleIds) {
   return http.put(`/permission-systems/${systemId}/users/${userId}/roles`, { roleIds })
+}
+
+export function replaceRoleGrants(systemId, roleId, grants) {
+  return http.put(`/permission-systems/${systemId}/roles/${roleId}/grants`, { grants })
+}
+
+// ── 选择器最小投影（按消费页面功能判定，不走各域完整列表）─────────────────
+
+export function listUserOptions(params = {}) {
+  return http.get('/application-access/user-options', { params })
+}
+
+export function listDepartmentOptions(params = {}) {
+  return http.get('/application-access/department-options', { params })
+}
+
+export function listApplicationOptions(params = {}) {
+  return http.get('/application-access/application-options', { params })
+}
+
+export function listPermissionUserOptions(systemId, params = {}) {
+  return http.get(`/permission-systems/${systemId}/selection/users`, { params })
+}
+
+export function listPermissionDepartmentOptions(systemId, params = {}) {
+  return http.get(`/permission-systems/${systemId}/selection/departments`, { params })
 }
 
 // ── 功能资源与功能授权 ──────────────────────────────────────────

@@ -9,7 +9,7 @@
           <el-icon><Refresh /></el-icon>
           <span>刷新</span>
         </el-button>
-        <el-button type="primary" @click="openCreateUser">
+        <el-button v-if="hasOperation('user', 'create')" type="primary" @click="openCreateUser">
           <el-icon><Plus /></el-icon>
           <span>新建用户</span>
         </el-button>
@@ -71,28 +71,28 @@
             </div>
             <div class="org-detail-actions">
               <el-button
-                v-if="!selectedDept.archived"
+                v-if="!selectedDept.archived && hasOperation('department', 'create')"
                 size="small"
                 @click="openCreateChild(selectedDept)"
               >
                 新建子部门
               </el-button>
               <el-button
-                v-if="!selectedDept.archived"
+                v-if="!selectedDept.archived && hasOperation('department', 'update')"
                 size="small"
                 @click="openEditDepartment(selectedDept)"
               >
                 编辑
               </el-button>
               <el-button
-                v-if="!isRootSelected && !selectedDept.archived"
+                v-if="!isRootSelected && !selectedDept.archived && hasOperation('department', 'update')"
                 size="small"
                 @click="openMoveDepartment(selectedDept)"
               >
                 移动
               </el-button>
               <el-button
-                v-if="!isRootSelected && !selectedDept.archived"
+                v-if="!isRootSelected && !selectedDept.archived && hasOperation('department', 'archive')"
                 size="small"
                 type="danger"
                 plain
@@ -204,6 +204,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../../permissions.js'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

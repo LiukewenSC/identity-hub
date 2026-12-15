@@ -128,6 +128,25 @@ class DefaultPermissionEvaluationServiceTest {
     }
 
     @Test
+    void checksOperationByUserIdConsistentlyWithEmployeeNo() {
+        stubSystemAndUser();
+        when(userDirectory.findById(10L)).thenReturn(Optional.of(user));
+        when(repository.listUserRoles(1L, 10L)).thenReturn(List.of(admin));
+        when(organizationDirectory.listUserDepartments(10L)).thenReturn(List.of(dept));
+        when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
+        when(repository.findFunctionByCode(1L, "user")).thenReturn(Optional.of(function));
+        when(repository.listGrants(1L, 30L, null)).thenReturn(List.of(grant(40L, "read", "ROLE:hr:admin")));
+
+        assertThat(evaluation.hasOperationByUserId(1L, 10L, "user", "read")).isTrue();
+        assertThat(evaluation.hasOperationByUserId(1L, 10L, "user", "create")).isFalse();
+        assertThat(evaluation.hasOperationByUserId(1L, 999L, "user", "read")).isFalse();
+
+        UserView archived = new UserView(10L, "E0001", "user1", "User One", null, null, true, false, true, null);
+        when(userDirectory.findById(10L)).thenReturn(Optional.of(archived));
+        assertThat(evaluation.hasOperationByUserId(1L, 10L, "user", "read")).isFalse();
+    }
+
+    @Test
     void filtersMenusByFunctionOperationAndKeepsHiddenAuthorizedNodes() {
         stubSystemAndUser();
         when(repository.listUserRoles(1L, 10L)).thenReturn(List.of(admin));

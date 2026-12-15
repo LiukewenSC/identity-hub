@@ -8,6 +8,7 @@ import com.cu.identityhub.admin.authentication.dto.PluginCatalogItemResp;
 import com.cu.identityhub.admin.authentication.dto.UpdateAuthenticationSourceReq;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.audit.Audited;
+import com.cu.identityhub.admin.security.AdminFunction;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -39,12 +40,14 @@ public class AuthenticationSourceAdminController {
 
     /** 插件目录：返回已加载插件及其 schema 状态。 */
     @GetMapping("/authentication-plugins")
+    @AdminFunction(function = "authentication-source", operation = "read")
     public ApiResult<List<PluginCatalogItemResp>> listPlugins() {
         return ApiResult.ok(adminService.listPlugins());
     }
 
     /** 管理列表：包含禁用实例，不返回配置值。 */
     @GetMapping("/authentication-sources")
+    @AdminFunction(function = "authentication-source", operation = "read")
     public ApiResult<List<AuthenticationSourceSummaryResp>> listSources() {
         return ApiResult.ok(adminService.listSources());
     }
@@ -52,12 +55,14 @@ public class AuthenticationSourceAdminController {
     /** 创建认证源：宿主字段 + schema 驱动的 configValues。 */
     @PostMapping("/authentication-sources")
     @Audited(action = "admin.auth_source.created", targetType = "AUTH_SOURCE")
+    @AdminFunction(function = "authentication-source", operation = "create")
     public ApiResult<AuthenticationSourceDetailResp> create(@RequestBody CreateAuthenticationSourceReq request) {
         return ApiResult.ok(adminService.create(request));
     }
 
     /** 详情：只返回 schema 声明的非密钥字段值和密钥 configured 状态。 */
     @GetMapping("/authentication-sources/{instanceId}")
+    @AdminFunction(function = "authentication-source", operation = "read")
     public ApiResult<AuthenticationSourceDetailResp> get(@PathVariable String instanceId) {
         return ApiResult.ok(adminService.getSource(instanceId));
     }
@@ -66,6 +71,7 @@ public class AuthenticationSourceAdminController {
     @PutMapping("/authentication-sources/{instanceId}")
     @Audited(action = "admin.auth_source.updated", targetType = "AUTH_SOURCE",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "authentication-source", operation = "update")
     public ApiResult<AuthenticationSourceDetailResp> update(@PathVariable String instanceId,
                                                         @RequestBody UpdateAuthenticationSourceReq request) {
         return ApiResult.ok(adminService.update(instanceId, request));
@@ -75,6 +81,7 @@ public class AuthenticationSourceAdminController {
     @PatchMapping("/authentication-sources/{instanceId}/enabled")
     @Audited(action = "admin.auth_source.enabled", targetType = "AUTH_SOURCE",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "authentication-source", operation = "enable")
     public ApiResult<AuthenticationSourceSummaryResp> setEnabled(@PathVariable String instanceId,
                                                              @RequestBody EnableAuthenticationSourceReq request) {
         return ApiResult.ok(adminService.setEnabled(instanceId, request.enabled()));
@@ -84,6 +91,7 @@ public class AuthenticationSourceAdminController {
     @DeleteMapping("/authentication-sources/{instanceId}")
     @Audited(action = "admin.auth_source.deleted", targetType = "AUTH_SOURCE",
             targetIdParam = "instanceId")
+    @AdminFunction(function = "authentication-source", operation = "delete")
     public ApiResult<Void> delete(@PathVariable String instanceId) {
         adminService.delete(instanceId);
         return ApiResult.ok();

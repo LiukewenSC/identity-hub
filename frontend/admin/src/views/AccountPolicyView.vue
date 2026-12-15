@@ -5,7 +5,7 @@
       description="全局密码强度、有效期与登录失败锁定策略；数值段填 0 表示关闭该段。"
     >
       <template #actions>
-        <el-button type="primary" :loading="saving" @click="handleSave">保存策略</el-button>
+        <el-button v-if="hasOperation('user-policy', 'update')" type="primary" :loading="saving" @click="handleSave">保存策略</el-button>
       </template>
     </AdminPageHeader>
     <el-alert
@@ -76,6 +76,7 @@
 </template>
 
 <script setup>
+import { hasOperation } from '../permissions.js'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import AdminPageHeader from '../components/layout/AdminPageHeader.vue'

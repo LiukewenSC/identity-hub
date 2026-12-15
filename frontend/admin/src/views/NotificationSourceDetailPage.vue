@@ -5,9 +5,9 @@
     back-text="返回通知源"
     :facts="overviewFacts"
     :enabled="isCreate ? undefined : source?.enabled"
-    :enabled-disabled="enabledSwitchDisabled"
+    :enabled-disabled="enabledSwitchDisabled || !hasOperation('notification-source', 'enable')"
     :enabled-hint="enabledSwitchHint"
-    :deletable="!isCreate"
+    :deletable="!isCreate && hasOperation('notification-source', 'delete')"
     :refreshable="!isCreate"
     :loading="loading"
     :error="error"
@@ -37,6 +37,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { hasOperation } from '../permissions.js'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import InstanceDetailShell from '../components/common/InstanceDetailShell.vue'
 import NotificationSourceForm from '../components/NotificationSourceForm.vue'

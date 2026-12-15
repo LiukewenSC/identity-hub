@@ -17,6 +17,7 @@ import com.cu.identityhub.admin.file.ImageFileResponses;
 import com.cu.identityhub.admin.security.AdminSessionFilter;
 import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.host.userdirectory.UserQuery;
+import com.cu.identityhub.admin.security.AdminFunction;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
@@ -52,6 +53,7 @@ public class UserAdminController {
 
     /** 分页查询用户；默认排除已归档用户。 */
     @GetMapping("/users")
+    @AdminFunction(function = "user", operation = "read")
     public ApiResult<UserPageResp> list(@RequestParam(required = false) String keyword,
                                     @RequestParam(required = false) Long deptId,
                                     @RequestParam(defaultValue = "true") boolean includeDescendants,
@@ -67,6 +69,7 @@ public class UserAdminController {
 
     /** 查询用户详情，包含部门关系和凭据状态。 */
     @GetMapping("/users/{id}")
+    @AdminFunction(function = "user", operation = "read")
     public ApiResult<UserDetailResp> get(@PathVariable long id) {
         return ApiResult.ok(adminService.get(id));
     }
@@ -74,6 +77,7 @@ public class UserAdminController {
     /** 创建用户；初始密码可选。 */
     @PostMapping("/users")
     @Audited(action = "admin.user.created", targetType = "USER")
+    @AdminFunction(function = "user", operation = "create")
     public ApiResult<UserDetailResp> create(@RequestBody CreateUserReq request) {
         return ApiResult.ok(adminService.create(request));
     }
@@ -81,6 +85,7 @@ public class UserAdminController {
     /** 修改用户资料和部门关系；工号不可修改。 */
     @PutMapping("/users/{id}")
     @Audited(action = "admin.user.updated", targetType = "USER")
+    @AdminFunction(function = "user", operation = "update")
     public ApiResult<UserDetailResp> update(@PathVariable long id, @RequestBody UpdateUserReq request) {
         return ApiResult.ok(adminService.update(id, request));
     }
@@ -88,6 +93,7 @@ public class UserAdminController {
     /** 启用或禁用用户；禁用会立即删除已有登录会话。 */
     @PatchMapping("/users/{id}/enabled")
     @Audited(action = "admin.user.enabled", targetType = "USER")
+    @AdminFunction(function = "user", operation = "enable")
     public ApiResult<UserDetailResp> setEnabled(@PathVariable long id, @RequestBody EnableUserReq request) {
         return ApiResult.ok(adminService.setEnabled(id, request.enabled()));
     }
@@ -95,6 +101,7 @@ public class UserAdminController {
     /** 锁定或解锁用户；锁定会立即删除已有登录会话。 */
     @PatchMapping("/users/{id}/locked")
     @Audited(action = "admin.user.locked", targetType = "USER")
+    @AdminFunction(function = "user", operation = "lock")
     public ApiResult<UserDetailResp> setLocked(@PathVariable long id, @RequestBody LockUserReq request) {
         return ApiResult.ok(adminService.setLocked(id, request.locked()));
     }
@@ -102,6 +109,7 @@ public class UserAdminController {
     /** 归档或恢复用户；归档会立即删除已有登录会话。 */
     @PatchMapping("/users/{id}/archived")
     @Audited(action = "admin.user.archived", targetType = "USER")
+    @AdminFunction(function = "user", operation = "archive")
     public ApiResult<UserDetailResp> setArchived(@PathVariable long id, @RequestBody ArchiveUserReq request) {
         return ApiResult.ok(adminService.setArchived(id, request.archived()));
     }
@@ -109,6 +117,7 @@ public class UserAdminController {
     /** 重置密码；只保存哈希，不回显密码。 */
     @PutMapping("/users/{id}/password")
     @Audited(action = "admin.user.password_reset", targetType = "USER")
+    @AdminFunction(function = "user", operation = "reset-password")
     public ApiResult<Void> resetPassword(@PathVariable long id, @RequestBody ResetPasswordReq request) {
         adminService.resetPassword(id, request.password());
         return ApiResult.ok();
@@ -118,6 +127,7 @@ public class UserAdminController {
     @PatchMapping("/users/{id}/auto-lock/unlock")
     @Audited(action = AuditActions.SESSION_UNLOCKED, targetType = "USER",
             category = AuditCategory.SESSION)
+    @AdminFunction(function = "user", operation = "unlock")
     public ApiResult<UserDetailResp> unlockAutoLock(@PathVariable long id) {
         return ApiResult.ok(adminService.unlockAutoLock(id));
     }
@@ -127,6 +137,7 @@ public class UserAdminController {
      */
     @PostMapping(value = "/users/{id}/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Audited(action = "admin.user.avatar_updated", targetType = "USER")
+    @AdminFunction(function = "user", operation = "update")
     public ApiResult<UserDetailResp> uploadAvatar(@PathVariable long id,
                                                   @RequestParam("file") MultipartFile file,
                                                   HttpServletRequest request) {
@@ -138,6 +149,7 @@ public class UserAdminController {
 
     /** 取回用户头像图片（位图内联，支持 ETag 条件请求）。 */
     @GetMapping("/users/{id}/avatar")
+    @AdminFunction(function = "user", operation = "read")
     public ResponseEntity<StreamingResponseBody> avatar(@PathVariable long id, HttpServletRequest request) {
         StoredFileView metadata = adminService.avatarMetadata(id);
         return ImageFileResponses.imageResponse(metadata, outputStream -> {
@@ -149,6 +161,7 @@ public class UserAdminController {
     /** 启用或停用密码凭据；不影响邮箱、短信和外部认证。 */
     @PatchMapping("/users/{id}/credential-enabled")
     @Audited(action = "admin.user.credential_enabled", targetType = "USER")
+    @AdminFunction(function = "user", operation = "credential-enable")
     public ApiResult<Void> setCredentialEnabled(@PathVariable long id,
                                                 @RequestBody CredentialEnabledReq request) {
         adminService.setCredentialEnabled(id, request.enabled());

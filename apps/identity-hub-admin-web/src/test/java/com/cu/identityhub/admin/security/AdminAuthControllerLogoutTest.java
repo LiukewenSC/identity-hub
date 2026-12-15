@@ -9,6 +9,8 @@ import static org.mockito.Mockito.when;
 
 import com.cu.identityhub.admin.security.dto.AdminLogoutResp;
 import com.cu.identityhub.core.web.ApiResult;
+import com.cu.identityhub.host.permission.PermissionEvaluationService;
+import com.cu.identityhub.host.permission.PermissionSystemService;
 import com.cu.identityhub.kernel.internalclient.InternalAppEnd;
 import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
 import jakarta.servlet.http.Cookie;
@@ -33,7 +35,8 @@ class AdminAuthControllerLogoutTest {
                 + "?id_token_hint=hint-value&client_id=identity-hub-admin&post_logout_redirect_uri=%2F&state=abc";
         when(loginClient.logoutRedirectUrl(InternalAppEnd.ADMIN, "IAS_admin-session"))
                 .thenReturn(Optional.of(expectedUrl));
-        AdminAuthController controller = new AdminAuthController(loginClient);
+        AdminAuthController controller = new AdminAuthController(loginClient,
+                mock(PermissionSystemService.class), mock(PermissionEvaluationService.class));
 
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/admin/v1/auth/logout");
         request.setCookies(new Cookie("ih_admin_session", "IAS_admin-session"));
@@ -56,7 +59,8 @@ class AdminAuthControllerLogoutTest {
         InternalAppLoginClient loginClient = mock(InternalAppLoginClient.class);
         when(loginClient.logoutRedirectUrl(InternalAppEnd.ADMIN, "IAS_admin-session"))
                 .thenReturn(Optional.empty());
-        AdminAuthController controller = new AdminAuthController(loginClient);
+        AdminAuthController controller = new AdminAuthController(loginClient,
+                mock(PermissionSystemService.class), mock(PermissionEvaluationService.class));
 
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/admin/v1/auth/logout");
         request.setCookies(new Cookie("ih_admin_session", "IAS_admin-session"));

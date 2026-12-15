@@ -5,7 +5,8 @@
     back-text="返回应用实例"
     :facts="overviewFacts"
     :enabled="isCreate ? undefined : instance?.enabled"
-    :deletable="!isCreate"
+    :enabled-disabled="!hasOperation('application-instance', 'enable')"
+    :deletable="!isCreate && hasOperation('application-instance', 'delete')"
     :refreshable="!isCreate"
     :loading="loading"
     :error="error"
@@ -45,6 +46,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { hasOperation } from '../permissions.js'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import InstanceDetailShell from '../components/common/InstanceDetailShell.vue'
 import ApplicationPluginInstanceForm from '../components/ApplicationPluginInstanceForm.vue'

@@ -96,6 +96,17 @@ public final class DefaultPermissionEvaluationService implements PermissionEvalu
     }
 
     @Override
+    public boolean hasOperationByUserId(long systemId, long userId, String functionCode, String operationCode) {
+        // 先按主键解析工号再复用按工号判定，保证两种入口语义永远一致；
+        // 主键命中的用户不可用时直接失败关闭，不再按工号重新装载（避免两次装载状态不一致）。
+        UserView user = userDirectory.findById(userId).orElse(null);
+        if (user == null || user.isArchived() || !user.isEnabled() || user.isLocked()) {
+            return false;
+        }
+        return hasOperation(systemId, user.getEmployeeNo(), functionCode, operationCode);
+    }
+
+    @Override
     public List<AllowedOperation> listAllowedOperations(long systemId, String employeeNo) {
         PermissionSystemView system = repository.findPermissionSystem(systemId).orElse(null);
         if (system == null || !system.enabled()) {

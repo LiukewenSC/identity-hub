@@ -1,8 +1,16 @@
 package com.cu.identityhub.admin.security;
 
+import com.cu.identityhub.admin.permission.dto.AllowedOperationResp;
+import com.cu.identityhub.admin.permission.dto.MenuTreeResp;
 import com.cu.identityhub.admin.security.dto.AdminExchangeReq;
 import com.cu.identityhub.admin.security.dto.AdminLogoutResp;
 import com.cu.identityhub.admin.security.dto.AdminMeResp;
+import com.cu.identityhub.admin.security.dto.AdminMyPermissionsResp;
+import com.cu.identityhub.host.permission.MenuNode;
+import com.cu.identityhub.host.permission.PermissionEvaluationService;
+import com.cu.identityhub.host.permission.PermissionPreview;
+import com.cu.identityhub.host.permission.PermissionSystemService;
+import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.kernel.internalclient.ExchangeResult;
 import com.cu.identityhub.kernel.internalclient.InternalAppEnd;
 import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
@@ -11,6 +19,7 @@ import com.cu.identityhub.kernel.internalclient.InternalAppSessionCookies;
 import com.cu.identityhub.core.web.ApiResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,13 +40,25 @@ public class AdminAuthController {
     /** 内部应用登录客户端。 */
     private final InternalAppLoginClient loginClient;
 
+    /** 权限系统服务（内置系统解析）。 */
+    private final PermissionSystemService systemService;
+
+    /** 权限判定服务（当前用户操作集与菜单树）。 */
+    private final PermissionEvaluationService evaluation;
+
     /**
      * 构造鉴权控制器。
      *
-     * @param loginClient 内部应用登录客户端
+     * @param loginClient   内部应用登录客户端
+     * @param systemService 权限系统服务
+     * @param evaluation    权限判定服务
      */
-    public AdminAuthController(InternalAppLoginClient loginClient) {
+    public AdminAuthController(InternalAppLoginClient loginClient,
+                               PermissionSystemService systemService,
+                               PermissionEvaluationService evaluation) {
         this.loginClient = loginClient;
+        this.systemService = systemService;
+        this.evaluation = evaluation;
     }
 
     /**
@@ -71,6 +92,23 @@ public class AdminAuthController {
     }
 
     /**
+     * 查询当前登录人在内置权限系统下的允许操作与可见菜单树（无任何授权时返回空集，不拒绝）。
+     *
+     * @param request HTTP 请求（会话由过滤器校验并写入请求属性）
+     * @return 当前用户权限视图
+     */
+    @GetMapping("/my-permissions")
+    public ApiResult<AdminMyPermissionsResp> myPermissions(HttpServletRequest request) {
+        InternalAppSession session = (InternalAppSession) request.getAttribute(
+                AdminSessionFilter.SESSION_ATTRIBUTE);
+        PermissionSystemView builtin = systemService.findBuiltin();
+        PermissionPreview preview = session.getUserId() != null
+                ? evaluation.previewByUserId(builtin.id(), session.getUserId())
+                : evaluation.preview(builtin.id(), session.getSub());
+        return ApiResult.ok(toMyPermissionsResp(preview));
+    }
+
+    /**
      * 登出：先生成标准 RP 登出地址，再撤销管理端会话并清除其 Cookie。
      * 若只清管理端会话，前端再次进入管理端会被仍有效的 IdP 会话静默重新登录，退出看起来无效；
      * 因此浏览器随后整页跳 OP 登出端点终止 IdP 会话（见登录客户端的地址构造）。
@@ -90,5 +128,24 @@ public class AdminAuthController {
         loginClient.revoke(InternalAppEnd.ADMIN, sessionId);
         InternalAppSessionCookies.clear(response, InternalAppEnd.ADMIN);
         return ApiResult.ok(new AdminLogoutResp(redirectUri));
+    }
+
+    // 库读模型在此映射为宿主 Resp，与权限预览的线格式保持一致（菜单树同形）。
+    private static AdminMyPermissionsResp toMyPermissionsResp(PermissionPreview preview) {
+        List<AllowedOperationResp> operations = preview.operations() == null ? List.of()
+                : preview.operations().stream()
+                        .map(op -> new AllowedOperationResp(op.functionCode(), op.operationCode())).toList();
+        List<MenuTreeResp> menus = preview.menus() == null ? List.of()
+                : preview.menus().stream().map(AdminAuthController::toMenuTreeResp).toList();
+        return new AdminMyPermissionsResp(operations, menus);
+    }
+
+    private static MenuTreeResp toMenuTreeResp(MenuNode node) {
+        List<MenuTreeResp> children = node.children() == null ? List.of()
+                : node.children().stream().map(AdminAuthController::toMenuTreeResp).toList();
+        return new MenuTreeResp(node.id(), node.systemId(), node.parentId(), node.code(), node.name(), node.type(),
+                node.path(), node.redirect(), node.component(), node.icon(), node.sortOrder(), node.hidden(),
+                node.meta(), node.functionId(), node.operationCode(), node.description(), node.deleted(),
+                node.createdAt(), node.updatedAt(), children);
     }
 }
