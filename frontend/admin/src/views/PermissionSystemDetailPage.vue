@@ -233,7 +233,7 @@
             :row-class-name="({ row }) => `permission-menu-depth-${row._depth || 0}`"
             :tree-props="{ children: 'children' }"
           >
-            <el-table-column label="菜单" min-width="280">
+            <el-table-column label="菜单" min-width="340">
               <template #default="{ row }">
                 <div class="permission-menu-cell">
                   <div class="permission-name-row">
@@ -263,7 +263,7 @@
                 <span v-else class="admin-secondary-text">—</span>
               </template>
             </el-table-column>
-            <el-table-column label="隐藏" width="90">
+            <el-table-column label="隐藏" width="50">
               <template #default="{ row }">
                 <el-tag v-if="row.hidden" size="small" type="info">是</el-tag>
                 <span v-else class="admin-secondary-text">否</span>
