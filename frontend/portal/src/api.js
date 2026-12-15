@@ -70,7 +70,7 @@ export function setPortalPassword(payload) {
   return http.post('/api/bff/v2.0/public/portal/user/password', payload, { baseURL: '' })
 }
 
-/** 门户应用列表（本期只展示，不跳转）。 */
+/** 门户应用列表（含 launchable 可启动标记；启动目标由服务端解析，不在本端拼装）。 */
 export function listApplications() {
   return http.get('/applications')
 }

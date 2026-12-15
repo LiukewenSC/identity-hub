@@ -11,9 +11,11 @@ import com.cu.identityhub.plugin.application.core.model.KeyValue;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationConfig;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
+import com.cu.identityhub.plugin.application.oauth2.support.SignInUrlLaunchSupport;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -56,6 +58,18 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
     @Override
     public String displayName() {
         return "OAuth2";
+    }
+
+    /**
+     * 门户启动目标即实例登记的 SP 登录入口：OAuth2 没有 IdP 未请求响应模式，
+     * 必须让 SP 用自己的事务参数发起授权，故这里只回登记值、不代拟任何授权参数。
+     *
+     * @param application 目标 OAuth2 应用实例
+     * @return 登记的合法 signInUrl；未登记或非法时返回空
+     */
+    @Override
+    public Optional<String> portalLaunchUrl(ApplicationPluginInstanceView application) {
+        return SignInUrlLaunchSupport.resolveLaunchUrl(application, objectMapper);
     }
 
     /**

@@ -76,6 +76,21 @@ class SamlApplicationPluginTest {
     }
 
     @Test
+    void portalLaunchUrlPointsToIdpInitiatedEntryWithEncodedEntityId() {
+        ApplicationPluginInstanceView uriSp = SamlTestSupport.application(
+                "https://sp.example.com/metadata?x=1&y=2", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED);
+
+        assertThat(plugin.portalLaunchUrl(uriSp)).isPresent()
+                .get()
+                .isEqualTo("/application/saml/authorize?sp="
+                        + "https%3A%2F%2Fsp.example.com%2Fmetadata%3Fx%3D1%26y%3D2");
+        assertThat(plugin.portalLaunchUrl(application)).isPresent()
+                .get()
+                .isEqualTo("/application/saml/authorize?sp=sp-test");
+        assertThat(plugin.portalLaunchUrl(null)).isEmpty();
+    }
+
+    @Test
     void parsesSpInitiatedRequest() {
         ParsedAuthorizationRequest request = plugin.parseAuthorizationRequest(
                 application, requestParameters("state-1", null));

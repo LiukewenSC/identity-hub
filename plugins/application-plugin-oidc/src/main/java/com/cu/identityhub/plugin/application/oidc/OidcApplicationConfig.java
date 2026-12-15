@@ -37,6 +37,11 @@ public final class OidcApplicationConfig {
         return oauth2Config.getScopes();
     }
 
+    /** 返回登记的 SP 登录入口 URL；未登记时返回 null（与共享 OAuth2 配置同一登记值）。 */
+    public String getSignInUrl() {
+        return oauth2Config.getSignInUrl();
+    }
+
     /** 判断回调地址是否已登记。 */
     public boolean isRedirectUriRegistered(String redirectUri) {
         return oauth2Config.isRedirectUriRegistered(redirectUri);

@@ -25,6 +25,14 @@
       "required": false,
       "default": ["openid"],
       "itemPlaceholder": "openid"
+    },
+    {
+      "key": "signInUrl",
+      "label": "SP 登录入口 URL",
+      "type": "url",
+      "required": false,
+      "placeholder": "http://localhost:8081/oauth2/authorization/<registration-id>",
+      "help": "门户应用磁贴点击后的跳转目标：SP 自身的授权登录发起地址，由 SP 发起授权；留空则门户不提供跳转，不影响 SP 发起登录"
     }
   ]
 }

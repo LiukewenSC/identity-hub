@@ -75,6 +75,23 @@ public interface ApplicationPlugin {
     CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session);
 
     /**
+     * 解析用户门户中该应用的启动目标地址：插件按自身协议与配置决定点击后应跳转到哪里，
+     * 宿主与门户只整页跳转到返回值，不解释实例键含义，也不解析插件私有配置。
+     *
+     * <p>默认实现表示不支持门户启动。覆盖实现须在无法启动（未配置启动信息、配置非法）时
+     * 返回空，不得因此抛异常、不得回显私有配置原文；返回的目标若含查询参数，实现须自行完成
+     * 参数编码。返回值可是同源相对路径，也可以是绝对地址。宿主只按传输形状拒绝明显不安全
+     * 的目标（控制字符与反斜杠、非 http(s) 协议、缺少 host、含内嵌凭据、以 {@code //} 开头），
+     * 拒绝时按不支持启动处理；插件仍须自行校验自身目标的合法性，不得依赖宿主兜底。</p>
+     *
+     * @param application 目标应用实例视图（含插件私有配置原文，宿主不解释）
+     * @return 门户启动目标地址；不支持或不可用时返回空
+     */
+    default Optional<String> portalLaunchUrl(ApplicationPluginInstanceView application) {
+        return Optional.empty();
+    }
+
+    /**
      * 校验登出请求并返回处置结论：插件内部完成目标应用识别（如按 hint 的 aud 或
      * LogoutRequest 的 Issuer 查注册表）、协议参数校验与会话归属判定；会话的实际终止、
      * 确认页呈现与回跳写出由宿主执行，插件不得接触会话存储与 Cookie。

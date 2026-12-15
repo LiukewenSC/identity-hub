@@ -41,9 +41,10 @@ class ApplicationPluginInstanceAdminControllerTest {
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].applicationPluginId").value("oauth2"))
                 .andExpect(jsonPath("$.data[0].schemaStatus").value("OK"))
-                .andExpect(jsonPath("$.data[0].configSchema.fields.length()").value(3))
+                .andExpect(jsonPath("$.data[0].configSchema.fields.length()").value(4))
                 .andExpect(jsonPath("$.data[1].applicationPluginId").value("oidc"))
-                .andExpect(jsonPath("$.data[1].schemaStatus").value("OK"));
+                .andExpect(jsonPath("$.data[1].schemaStatus").value("OK"))
+                .andExpect(jsonPath("$.data[1].configSchema.fields.length()").value(5));
     }
 
     @Test

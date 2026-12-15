@@ -36,10 +36,13 @@ public class OAuth2ApplicationConfigParser {
             if (clientSecret == null || clientSecret.isBlank()) {
                 throw invalidConfig();
             }
+            // signInUrl 只如实带入配置模型：缺失/非字符串按未登记处理，
+            // 其语法合法性留给启动解析判定，不得让可选的门户字段影响本次整体配置口径。
             return new OAuth2ApplicationConfig(
                     clientSecret,
                     strings(root.get("redirectUris")),
-                    strings(root.get("scopes")));
+                    strings(root.get("scopes")),
+                    text(root, SignInUrlLaunchSupport.SIGN_IN_URL_FIELD));
         } catch (JacksonException e) {
             throw invalidConfig();
         }

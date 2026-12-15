@@ -117,12 +117,13 @@ function Complete-IdentityHubLogin {
     $traceId = $begin.data.traceId
     if (-not $traceId) { throw "begin_first_auth did not return traceId" }
 
-    $validate = Invoke-JsonPost "$IdentityHubBaseUrl/api/bff/v2.0/public/authenticate/password/validate_password" @{
+    $csrf = Get-CookieValue $Session $IdentityHubBaseUrl "idaas_csrf_token"
+    if (-not $csrf) { throw "identity-hub did not issue a CSRF cookie" }
+    $validate = Invoke-JsonPost "$IdentityHubBaseUrl/api/bff/v2.0/public/authenticate/password/authenticate?__csrf_token=$([uri]::EscapeDataString($csrf))" @{
         traceId = $traceId
-        username = $Username
-        password = $Password
+        credential = @{ type = "password"; values = @{ username = $Username; password = $Password } }
     } $Session
-    if ($validate.success -ne $true) { throw "password validation failed: $($validate.code)" }
+    if ($validate.success -ne $true) { throw "password authentication failed: $($validate.code)" }
 
     $csrf = Get-CookieValue $Session $IdentityHubBaseUrl "idaas_csrf_token"
     if (-not $csrf) { throw "identity-hub did not issue a CSRF cookie" }

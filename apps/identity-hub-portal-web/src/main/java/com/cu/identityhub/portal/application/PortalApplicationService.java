@@ -6,28 +6,37 @@ import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
 import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
+import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.host.file.FileErrors;
 import com.cu.identityhub.host.file.FileStorageService;
 import com.cu.identityhub.host.file.FileStreamConsumer;
 import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
 import com.cu.identityhub.plugin.application.core.ApplicationPluginRegistry;
+import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
 import com.cu.identityhub.portal.application.dto.PortalApplicationResp;
 import java.io.IOException;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * 门户应用列表服务：返回当前用户被准入授权的已启用普通应用（排除系统应用自身），
- * 本期只展示不跳转，跳转单点登录在 SAML IdP 发起能力完成后另行接入。
- * 列表过滤只是展示收敛，准入安全边界在 SSO 签发点。
+ * 门户应用服务：返回当前用户被准入授权的已启用普通应用（排除系统应用自身），
+ * 并负责门户启动目标的服务端解析。列表过滤只是展示收敛，准入安全边界在 SSO 签发点；
+ * 启动端点在点击时按同一规则复核准入，目标地址只由所属插件决定、永不下发前端。
  *
  * @author kewen
  * @since 2026-12-11
  */
 @Service
 public class PortalApplicationService {
+
+    /** 诊断日志；启动解析失败只记异常类，不记录任何配置内容。 */
+    private static final Logger log = LoggerFactory.getLogger(PortalApplicationService.class);
 
     /** 应用实例公开查询服务。 */
     private final ApplicationInstanceQueryService instanceQueryService;
@@ -67,14 +76,18 @@ public class PortalApplicationService {
      */
     public List<PortalApplicationResp> listApplications(String employeeNo) {
         return allowedInstances(employeeNo).stream()
-                .map(instance -> new PortalApplicationResp(
-                        instance.getApplicationPluginInstanceId(),
-                        instance.getName(),
-                        instance.getApplicationPluginId(),
-                        pluginRegistry.findByApplicationPluginId(instance.getApplicationPluginId())
-                                .map(plugin -> plugin.displayName())
-                                .orElse(null),
-                        instance.getIconFileId()))
+                .map(instance -> {
+                    // 同一应用只查一次注册表：展示名与启动判定共用该插件实例。
+                    Optional<ApplicationPlugin> plugin = pluginRegistry
+                            .findByApplicationPluginId(instance.getApplicationPluginId());
+                    return new PortalApplicationResp(
+                            instance.getApplicationPluginInstanceId(),
+                            instance.getName(),
+                            instance.getApplicationPluginId(),
+                            plugin.map(ApplicationPlugin::displayName).orElse(null),
+                            instance.getIconFileId(),
+                            resolveLaunchTarget(toView(instance), plugin).isPresent());
+                })
                 .toList();
     }
 
@@ -132,5 +145,105 @@ public class PortalApplicationService {
                 .filter(instance -> Boolean.TRUE.equals(
                         allowed.get(instance.getApplicationPluginInstanceId())))
                 .toList();
+    }
+
+    /**
+     * 解析一次门户启动的目标地址：只接受已启用、非系统应用且当前用户准入命中的实例，
+     * 其余情况抛归一化业务异常；启动可用性由插件决定，插件不给出目标时返回空。
+     * 本方法不读取请求参数，调用方传入的任何目标类参数都不会影响结果（防开放重定向）。
+     *
+     * @param applicationPluginInstanceId 目标应用实例业务标识
+     * @param employeeNo 当前登录人工号（门户会话 sub）
+     * @return 插件给出的启动目标；插件不支持门户启动时返回空
+     * @throws BusinessException 实例不存在/已停用/为系统应用（APP_NOT_FOUND），或当前用户未命中准入（APP_ACCESS_DENIED）
+     */
+    public Optional<String> resolveLaunchUrl(String applicationPluginInstanceId, String employeeNo) {
+        ApplicationPluginInstanceBo instance = instanceQueryService
+                .findEnabledByInstanceId(applicationPluginInstanceId)
+                .filter(candidate -> !SystemApplicationConstant.isSystem(
+                        candidate.getApplicationPluginInstanceId()))
+                .orElseThrow(() -> new BusinessException(
+                        ApplicationInstanceErrors.APP_NOT_FOUND, "Application not found"));
+        if (!accessDecisionService.canAccess(applicationPluginInstanceId, employeeNo)) {
+            throw new BusinessException(
+                    ApplicationInstanceErrors.APP_ACCESS_DENIED, "Application access denied");
+        }
+        return resolveLaunchTarget(toView(instance),
+                pluginRegistry.findByApplicationPluginId(instance.getApplicationPluginId()));
+    }
+
+    /**
+     * 向所属插件解析启动目标：插件未加载、返回空或抛运行时异常时一律视为不支持启动。
+     * 单个插件的解析失败不得拖垮列表渲染或其他应用的启动，故此处收敛异常（只记异常类）。
+     *
+     * @param application 目标应用实例视图
+     * @param plugin 已按插件标识解析的插件实例（由调用方查注册表后传入，避免重复查找）
+     * @return 插件给出且通过宿主形状校验的启动目标；不可用时返回空
+     */
+    private Optional<String> resolveLaunchTarget(ApplicationPluginInstanceView application,
+                                                  Optional<ApplicationPlugin> plugin) {
+        if (plugin == null || plugin.isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            Optional<String> target = plugin.get().portalLaunchUrl(application);
+            return target == null ? Optional.empty() : validateLaunchTarget(target.orElse(null));
+        } catch (RuntimeException e) {
+            log.warn("Portal launch resolution ignored: exception={}", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * 校验插件返回的启动目标形状：宿主只做传输层安全把关，不解释任何协议语义。
+     * 插件是受信代码、其配置也已由插件自校验，但未来插件若返回危险协议、协议相对地址
+     * 或含 CR/LF 的值，将直达响应的 Location 头，故宿主统一拒绝下列不安全形状：
+     * 首尾空白裁剪后仍含控制字符/空格/反斜杠、非 http(s) 绝对地址、缺少 host 的绝对地址、
+     * 含内嵌凭据（userinfo）的地址，以及以 {@code //} 开头的协议相对地址。
+     *
+     * @param raw 插件返回的原始目标，可为空
+     * @return 校验通过时返回去空白后的原值，否则返回空
+     */
+    private Optional<String> validateLaunchTarget(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return Optional.empty();
+        }
+        String value = raw.trim();
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c <= ' ' || c == 0x7F || c == '\\') {
+                return Optional.empty();
+            }
+        }
+        if (value.startsWith("/")) {
+            return value.startsWith("//") ? Optional.empty() : Optional.of(value);
+        }
+        final URI uri;
+        try {
+            uri = URI.create(value);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))
+                || uri.getHost() == null || uri.getUserInfo() != null) {
+            return Optional.empty();
+        }
+        return Optional.of(value);
+    }
+
+    /**
+     * 把库读模型转为插件契约视图：只搬运通用字段，私有配置原文由插件自行解释，门户不解析。
+     *
+     * @param instance 库读模型
+     * @return 插件契约实例视图
+     */
+    private ApplicationPluginInstanceView toView(ApplicationPluginInstanceBo instance) {
+        return new ApplicationPluginInstanceView(
+                instance.getApplicationPluginInstanceId(),
+                instance.getApplicationPluginInstanceKey(),
+                instance.getApplicationPluginId(),
+                instance.getName(),
+                instance.getApplicationPluginAttributes());
     }
 }

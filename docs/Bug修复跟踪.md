@@ -54,7 +54,7 @@
 | BUG-036 | 审计扫描 L19 | Low | 强制改密事件虚设，目录语义与实现不符 | 暂缓 |
 | BUG-037 | 审计扫描 L20 | Low | Pre-MVC 过滤器拒绝（401/403）无审计事件 | 暂缓 |
 | BUG-038 | 审计扫描 L21 | Low | 管理登出本地回退吊销会话无审计 | 暂缓 |
-| BUG-039 | RBAC 扫描 H1 | High | 菜单授权全量替换静默丢失未表示授权与半选 read | 已修复 |
+<| BUG-039 | RBAC 扫描 H1 | High | 菜单授权全量替换静默丢失未表示授权与半选 read | 已修复 |
 | BUG-040 | RBAC 扫描 H2 | High | 非平台管理员可重置 platform-admin 持有者口令接管平台 | 已修复 |
 | BUG-041 | RBAC 扫描 M1 | Medium | 系统应用实例详情读绕过分工、非密钥配置可直读 | 已修复 |
 | BUG-042 | RBAC 扫描 M2 | Medium | 未绑定功能菜单对零授权用户可见、与空集承诺不符 | 已修复 |
@@ -65,6 +65,7 @@
 | BUG-047 | RBAC 扫描 L4 | Low | handler 方法 Javadoc 缺 param/return 与成文规范不符 | 暂缓 |
 | BUG-048 | RBAC 扫描 L5 | Low | 侧栏只认两级结构、与路由守卫扁平口径不一致 | 已修复 |
 | BUG-049 | RBAC 扫描 L6 | Low | RBAC 验收脚本只打印不断言、种子不可重跑、清空无恢复兜底 | 已修复 |
+| BUG-059 | 测试发现（portal-application-launch 联调） | Low | SAML 应用 live-e2e 脚本仍调用已删除的 validate_password 端点 | 已修复 |
 
 ## 详情
 
@@ -321,6 +322,7 @@
 - 现象/根因：`redirectUri` 为空的本地回退直接吊销内部 admin 会话，无任何审计记录。
 - 暂缓原因：须确认该回退路径的事件语义（动作名/归属）并补记录点，与 BUG-037 同属管理端未覆盖路径，宜一并设计。再次处理触发：同 BUG-037。
 
+<<<<<<< HEAD
 ### 2026-12-15 管理端 RBAC 代码扫描批次（BUG-039～BUG-049）
 
 - 发现日期：2026-12-15；来源：对 `87aea7e` 管理端 RBAC 接入提交做 diff 与调用链评审；修复随变更 `fix-admin-rbac-review-findings`（含 OpenSpec 规格同步），前端产物已重建。
@@ -471,3 +473,11 @@
 - 验证：`LocalFileStorageContractTest` 8 用例全过。
 
 备注：本机未配置 `IDENTITY_HUB_TEST_MYSQL_URL` 与 Docker，Database 契约与 S3（MinIO）契约测试未在本机运行，不计为通过；其余定向测试在已合并 master 的 `feat/file-storage` 分支上全过（file-impl 22、portal-web 10、admin-web、application-impl 定向用例），涉及模块 checkstyle 校验通过。
+### 2026-12-15 门户应用启动变更联调发现（BUG-059）
+
+#### BUG-059（Low，已修复）SAML live-e2e 脚本调用已删除端点
+
+- 位置：`scripts/saml-application-live-e2e.ps1`（Complete-IdentityHubLogin）
+- 现象/根因：2026-12-08 统一认证端点改造删除了 `POST /api/bff/v2.0/public/authenticate/password/validate_password`（现行入口为 `.../authenticate/{instanceId}/authenticate` + 统一 credential 结构并需 CSRF 参数），但该脚本未同步，实跑在密码校验步返回 404，SAML 应用联调脚本整体不可用。
+- 修复：改为调用现行统一凭据端点，body 提交 `{traceId, credential:{type:"password", values:{username,password}}}`，并在调用前读取 CSRF Cookie 拼 `__csrf_token` 参数。
+- 验证：对临时 Hub(9101)+sample SP(8081) 实跑 `saml-application-live-e2e.ps1`，SP 发起与 IdP 发起两条流程均通过、`/api/me` 返回 admin。

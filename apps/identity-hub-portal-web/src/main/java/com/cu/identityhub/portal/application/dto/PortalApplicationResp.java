@@ -10,10 +10,11 @@ import com.cu.identityhub.core.json.JsonLongString;
  * @param applicationPluginId 所属应用插件标识
  * @param pluginDisplayName 所属应用插件展示名（插件已加载时）
  * @param iconFileId 图标文件 ID，未配置图标时为空
+ * @param launchable 是否支持门户启动跳转（由所属插件判定，只表达可否点击，不代表启动目标地址）
  * @author kewen
  * @since 2026-12-11
  */
 public record PortalApplicationResp(String applicationPluginInstanceId, String name,
-                                     String applicationPluginId, String pluginDisplayName,
-                                     @JsonLongString Long iconFileId) {
+                                    String applicationPluginId, String pluginDisplayName,
+                                    @JsonLongString Long iconFileId, boolean launchable) {
 }

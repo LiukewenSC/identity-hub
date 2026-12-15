@@ -20,10 +20,23 @@ public final class OAuth2ApplicationConfig {
     /** 允许的 scope。 */
     private final List<String> scopes;
 
+    /**
+     * SP 登录入口 URL（门户启动目标登记值，已去空白；未登记时为空）。
+     * 该值只在这里如实保存，语法合法性由启动解析单独校验，
+     * 不得反向影响授权与 token 的配置校验口径。
+     */
+    private final String signInUrl;
+
     public OAuth2ApplicationConfig(String clientSecret, List<String> redirectUris, List<String> scopes) {
+        this(clientSecret, redirectUris, scopes, null);
+    }
+
+    public OAuth2ApplicationConfig(String clientSecret, List<String> redirectUris, List<String> scopes,
+                                   String signInUrl) {
         this.clientSecret = clientSecret;
         this.redirectUris = redirectUris == null ? List.of() : List.copyOf(redirectUris);
         this.scopes = scopes == null ? List.of() : List.copyOf(scopes);
+        this.signInUrl = signInUrl == null || signInUrl.isBlank() ? null : signInUrl.trim();
     }
 
     /** 返回客户端密钥。 */
@@ -44,6 +57,11 @@ public final class OAuth2ApplicationConfig {
     /** 回调地址是否已登记；当前按精确字符串匹配。 */
     public boolean isRedirectUriRegistered(String redirectUri) {
         return redirectUri != null && redirectUris.contains(redirectUri);
+    }
+
+    /** 返回登记的 SP 登录入口 URL；未登记时返回 null。 */
+    public String getSignInUrl() {
+        return signInUrl;
     }
 
     /** 返回空格分隔的 scope 字符串。 */

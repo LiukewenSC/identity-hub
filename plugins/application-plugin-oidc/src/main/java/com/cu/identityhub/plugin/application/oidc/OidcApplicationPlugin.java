@@ -12,9 +12,11 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
 import com.cu.identityhub.plugin.application.core.model.KeyValue;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
+import com.cu.identityhub.plugin.application.oauth2.support.SignInUrlLaunchSupport;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -67,6 +69,19 @@ public class OidcApplicationPlugin implements ApplicationPlugin {
     @Override
     public String displayName() {
         return "OIDC";
+    }
+
+    /**
+     * 门户启动目标即实例登记的 SP 登录入口：OIDC 授权码流的 state/nonce 交易归 SP 所有，
+     * 门户代拟授权请求会与 SP 既有的交易校验冲突，故这里只回登记值，由 SP 发起标准流程、
+     * OP 复用已有登录会话快速签发。
+     *
+     * @param application 目标 OIDC 应用实例
+     * @return 登记的合法 signInUrl；未登记或非法时返回空
+     */
+    @Override
+    public Optional<String> portalLaunchUrl(ApplicationPluginInstanceView application) {
+        return SignInUrlLaunchSupport.resolveLaunchUrl(application, objectMapper);
     }
 
     /** 交给 OIDC 专用解析器校验 response_type、openid scope、nonce 与回调地址。 */
