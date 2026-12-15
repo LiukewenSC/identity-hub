@@ -45,7 +45,7 @@ python relation/script/verify_replace_grants.py
 - `pluginuser`：仅 `authSources/appInstances/notifSources` 200，操作数 18。
 - `permuser`：`permSystems/userOptions` 200；建外部系统及系统内角色 200；在内置系统建角色 403；操作数 28。
 - `plainuser`：登录在取码步被拒（`APP_ACCESS_DENIED`），不进入管理端。
-- 菜单分组数会比角色业务组多出仅含规划页的"认证管理/设置"组（规划菜单未绑功能、对所有已准入用户可见）。
+- 规划页菜单（登录策略、系统设置）种子未绑功能，按失败关闭不出现，菜单分组只含角色实际授权的业务组。
 
 `verify_replace_grants.py` 预期：清空调授权后预览操作为空，写回 `audit.read` 后恢复 1 项；对 `platform-admin` 批量替换授权返回 400 `PLATFORM_ADMIN_GRANT_PROTECTED`。
 

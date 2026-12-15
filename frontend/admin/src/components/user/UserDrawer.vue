@@ -100,6 +100,7 @@
           />
           <el-avatar v-else :size="56">{{ avatarInitial }}</el-avatar>
           <el-upload
+            v-if="hasOperation('user', 'update')"
             :http-request="handleAvatarUpload"
             :before-upload="beforeAvatarUpload"
             accept="image/png,image/jpeg,image/webp"
@@ -183,6 +184,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { errorMessage, uploadUserAvatar, userAvatarUrl } from '../../api.js'
 import { cloneDepartmentTree } from '../../utils/departmentTree.js'
+import { hasOperation } from '../../permissions.js'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
