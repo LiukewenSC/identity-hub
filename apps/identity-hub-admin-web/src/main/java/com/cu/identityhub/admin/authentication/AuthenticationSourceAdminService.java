@@ -1,12 +1,21 @@
 package com.cu.identityhub.admin.authentication;
 
+import com.cu.identityhub.admin.file.PluginDefaultIcons;
+import com.cu.identityhub.admin.file.ResolvedIconImage;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.core.exception.CommonErrors;
+import com.cu.identityhub.core.exception.ErrorCategory;
 import com.cu.identityhub.host.authentication.AuthenticationSourceManagementService;
 import com.cu.identityhub.host.authentication.CreateAuthenticationSourceCommand;
 import com.cu.identityhub.host.authentication.UpdateAuthenticationSourceCommand;
+import com.cu.identityhub.host.authentication.domain.AuthenticationIconBizType;
 import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.identityhub.host.authentication.error.AuthenticationSourceErrors;
+import com.cu.identityhub.host.file.FileErrors;
+import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.host.file.FileStreamConsumer;
+import com.cu.identityhub.host.file.StoreFileCommand;
+import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.plugin.authentication.core.AuthenticationPlugin;
 import com.cu.identityhub.plugin.authentication.core.PluginRegistry;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationPluginErrors;
@@ -19,15 +28,19 @@ import com.cu.identityhub.admin.authentication.schema.PluginConfigSchemaCatalog;
 import com.cu.identityhub.admin.pluginconfig.PluginConfigAttributesCodec;
 import com.cu.identityhub.admin.pluginconfig.PluginConfigSchema;
 import com.cu.identityhub.admin.pluginconfig.PluginConfigSchemaDescriptor;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -62,14 +75,19 @@ public class AuthenticationSourceAdminService {
     /** 插件配置编解码器。 */
     private final PluginConfigAttributesCodec configCodec;
 
+    /** 文件存储服务：认证源图标的落盘与取流。 */
+    private final FileStorageService fileStorageService;
+
     public AuthenticationSourceAdminService(AuthenticationSourceManagementService managementService,
                                             PluginRegistry pluginRegistry,
                                             PluginConfigSchemaCatalog schemaCatalog,
-                                            PluginConfigAttributesCodec configCodec) {
+                                            PluginConfigAttributesCodec configCodec,
+                                            FileStorageService fileStorageService) {
         this.managementService = managementService;
         this.pluginRegistry = pluginRegistry;
         this.schemaCatalog = schemaCatalog;
         this.configCodec = configCodec;
+        this.fileStorageService = fileStorageService;
     }
 
     /**
@@ -199,6 +217,71 @@ public class AuthenticationSourceAdminService {
     }
 
     /**
+     * 上传并绑定认证源图标：先经文件服务落盘，再委托域服务设置图标引用
+     * （文件就绪与类型校验在域服务内完成）。
+     *
+     * @throws BusinessException 实例不存在、文件类型/大小不符策略或存储失败时抛出
+     */
+    @Transactional
+    public AuthenticationSourceDetailResp uploadIcon(String instanceId, MultipartFile file, Long actorUserId) {
+        load(instanceId);
+        StoredFileView stored;
+        try (InputStream content = file.getInputStream()) {
+            stored = fileStorageService.store(new StoreFileCommand(
+                    content, file.getOriginalFilename(), AuthenticationIconBizType.AUTHENTICATION_ICON, actorUserId));
+        } catch (IOException e) {
+            throw new BusinessException(FileErrors.STORAGE_FAILURE, ErrorCategory.UNAVAILABLE,
+                    "upload stream unreadable");
+        }
+        return toDetail(managementService.setIconFileId(instanceId, stored.id()));
+    }
+
+    /**
+     * 清除认证源图标引用（旧图标文件由域服务在提交后回收）。
+     *
+     * @throws BusinessException 实例不存在时抛出
+     */
+    @Transactional
+    public AuthenticationSourceDetailResp clearIcon(String instanceId) {
+        return toDetail(managementService.setIconFileId(instanceId, null));
+    }
+
+    /**
+     * 解析认证源有效图片：自定义图优先，其次所属插件默认图，两者皆无按文件不存在处理。
+     *
+     * @throws BusinessException 实例不存在或两者皆无图片时抛出
+     */
+    public ResolvedIconImage resolveIcon(String instanceId) {
+        AuthenticationPluginInstanceBo instance = load(instanceId);
+        Long iconFileId = instance.getIconFileId();
+        if (iconFileId != null) {
+            Optional<StoredFileView> metadata = fileStorageService.getMetadata(iconFileId);
+            if (metadata.isPresent()) {
+                return new ResolvedIconImage(metadata.get(), null);
+            }
+            // 自定义文件已不可达时不阻断展示，回退插件默认图。
+        }
+        Optional<AuthenticationPlugin> plugin =
+                pluginRegistry.findByAuthenticationPluginId(instance.getAuthenticationPluginId());
+        return plugin.flatMap(p -> PluginDefaultIcons.readDefaultIcon(p, p.defaultIconLocation()))
+                .orElseThrow(() -> new BusinessException(FileErrors.FILE_NOT_FOUND, ErrorCategory.NOT_FOUND,
+                        "file: NOT_FOUND"));
+    }
+
+    /**
+     * 回调式读取自定义图标内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 调用方须先经 {@link #resolveIcon(String)} 取到文件 ID，保证响应头与响应体来自同一次解析。
+     *
+     * @param fileId   图标文件 ID（来自同一次解析的元数据视图）
+     * @param consumer 内容消费者
+     * @throws BusinessException 存储读取失败时抛出
+     * @throws IOException 消费者读写失败时抛出
+     */
+    public void streamIcon(long fileId, FileStreamConsumer consumer) throws IOException {
+        fileStorageService.read(fileId, consumer);
+    }
+
+    /**
      * 永久删除实例；种子脚本由 seed_state 保护，不会在重启时复活已删除的种子实例。
      */
     @Transactional
@@ -262,6 +345,7 @@ public class AuthenticationSourceAdminService {
                 instance.getSecurityLevel(),
                 instance.getDisplayOrder(),
                 instance.getUserFieldMapping(),
+                instance.getIconFileId(),
                 configValues,
                 secretStates);
     }

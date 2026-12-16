@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 验证插件 schema 的通用格式校验：内置 OIDC/Password schema、pluginId 匹配、
- * 字段唯一性、类型白名单、options、secret 默认值和未知属性拒绝。
+ * 字段唯一性、类型白名单、options、secret 默认值和未知属性拒绝；内置插件默认图片资源存在且为 PNG 位图。
  */
 class PluginConfigSchemaParserTest {
 
@@ -184,6 +184,28 @@ class PluginConfigSchemaParserTest {
             PluginConfigSchema schema = parse(
                     "META-INF/authentication-plugin/" + pluginId + "/schema.json", pluginId);
             assertThat(schema.pluginId()).isEqualTo(pluginId);
+        }
+    }
+
+    @Test
+    void bundledDefaultIconsExistAndArePng() throws Exception {
+        String[] locations = {
+            "META-INF/authentication-plugin/system_plugin_password/default-icon.png",
+            "META-INF/authentication-plugin/system_plugin_oidc/default-icon.png",
+            "META-INF/authentication-plugin/system_plugin_saml/default-icon.png",
+            "META-INF/authentication-plugin/system_plugin_email_code/default-icon.png",
+            "META-INF/authentication-plugin/system_plugin_sms_code/default-icon.png",
+            "META-INF/application-plugin/oauth2/default-icon.png",
+            "META-INF/application-plugin/oidc/default-icon.png",
+            "META-INF/application-plugin/saml/default-icon.png"
+        };
+        byte[] pngMagic = {(byte) 0x89, 0x50, 0x4E, 0x47};
+        for (String location : locations) {
+            ClassPathResource resource = new ClassPathResource(location);
+            assertThat(resource.exists()).as(location).isTrue();
+            try (InputStream inputStream = resource.getInputStream()) {
+                assertThat(inputStream.readNBytes(4)).as(location).isEqualTo(pngMagic);
+            }
         }
     }
 

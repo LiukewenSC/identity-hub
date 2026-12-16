@@ -41,7 +41,8 @@ class AuthenticationSourceAdminServiceCatalogTest {
                 mock(AuthenticationSourceManagementService.class),
                 pluginRegistry,
                 schemaCatalog,
-                mock(PluginConfigAttributesCodec.class));
+                mock(PluginConfigAttributesCodec.class),
+                mock(com.cu.identityhub.host.file.FileStorageService.class));
 
         Map<String, PluginCatalogItemResp> byPluginId = service.listPlugins().stream()
                 .collect(java.util.stream.Collectors.toMap(PluginCatalogItemResp::authenticationPluginId, item -> item));

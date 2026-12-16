@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS authentication_plugin_instance (
   display_order                    INT          NOT NULL DEFAULT 0,
   auth_plugin_attributes           TEXT         NOT NULL,
   user_field_mapping               VARCHAR(32)  NOT NULL DEFAULT 'username',
+  icon_file_id                     BIGINT       NULL,
   create_time                      BIGINT       NOT NULL,
   update_time                      BIGINT       NOT NULL,
   PRIMARY KEY (id),

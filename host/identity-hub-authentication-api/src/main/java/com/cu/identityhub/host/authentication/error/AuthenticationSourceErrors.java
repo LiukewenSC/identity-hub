@@ -38,6 +38,10 @@ public final class AuthenticationSourceErrors {
     public static final ErrorDefinition INVALID_AUTHENTICATION_SOURCE_ID =
             new ErrorDefinition("INVALID_AUTHENTICATION_SOURCE_ID", "Invalid authentication source ID");
 
+    /** Authentication source icon file is invalid. */
+    public static final ErrorDefinition ICON_FILE_INVALID =
+            new ErrorDefinition("ICON_FILE_INVALID", "Authentication source icon file is invalid");
+
     private AuthenticationSourceErrors() {
     }
 }

@@ -53,6 +53,17 @@ public interface AuthenticationSourceManagementService {
     AuthenticationPluginInstanceBo setEnabled(String authenticationPluginInstanceId, boolean enabled);
 
     /**
+     * 设置或清除认证源图标引用（宿主字段）；iconFileId 为空表示清除。
+     * 非空引用必须指向就绪的认证源图标类文件。
+     *
+     * @param authenticationPluginInstanceId 实例业务标识
+     * @param iconFileId                    图标文件 ID，可空
+     * @return 设置后的实例
+     * @throws BusinessException 实例不存在或图标文件无效时抛出
+     */
+    AuthenticationPluginInstanceBo setIconFileId(String authenticationPluginInstanceId, Long iconFileId);
+
+    /**
      * 直接更新插件私有配置（种子初始化注入本地密钥等受控场景）。
      *
      * @param authenticationPluginInstanceId 实例业务标识

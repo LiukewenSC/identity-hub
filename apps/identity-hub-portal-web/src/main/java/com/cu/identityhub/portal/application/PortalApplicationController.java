@@ -6,6 +6,7 @@ import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import com.cu.identityhub.portal.application.dto.PortalApplicationResp;
 import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.portal.file.ImageFileResponses;
+import com.cu.identityhub.portal.file.ResolvedIconImage;
 import com.cu.identityhub.portal.security.PortalSessionFilter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -72,12 +73,12 @@ public class PortalApplicationController {
     }
 
     /**
-     * 取回准入应用的图标图片（位图内联，支持 ETag 条件请求）。
-     * 准入判定在服务层完成：未准入或未配置图标时统一返回不存在。
+     * 取回准入应用的有效图片（自定义优先、插件默认兜底，位图内联，支持 ETag 条件请求）。
+     * 准入判定在服务层完成：未准入或两者皆无图片时统一返回不存在。
      *
      * @param request    HTTP 请求（会话属性含当前登录人，sub 即工号）
      * @param instanceId 应用实例业务标识
-     * @return 图标图片流或 304
+     * @return 图片流或 304
      */
     @GetMapping("/applications/{instanceId}/icon")
     public ResponseEntity<StreamingResponseBody> icon(HttpServletRequest request,
@@ -85,10 +86,15 @@ public class PortalApplicationController {
         InternalAppSession session = (InternalAppSession) request.getAttribute(
                 PortalSessionFilter.SESSION_ATTRIBUTE);
         String employeeNo = session.getSub();
-        StoredFileView metadata = portalApplicationService.iconMetadata(employeeNo, instanceId);
+        ResolvedIconImage resolved = portalApplicationService.resolveIcon(employeeNo, instanceId);
+        StoredFileView metadata = resolved.metadata();
         return ImageFileResponses.imageResponse(metadata, outputStream -> {
-            portalApplicationService.streamIcon(metadata.id(),
-                    (file, input) -> input.transferTo(outputStream));
+            if (resolved.isPluginDefault()) {
+                outputStream.write(resolved.pluginDefaultBytes());
+            } else {
+                portalApplicationService.streamIcon(metadata.id(),
+                        (file, input) -> input.transferTo(outputStream));
+            }
             outputStream.flush();
         }, request);
     }

@@ -47,6 +47,17 @@ class FilePolicyResolverTest {
     }
 
     @Test
+    void defaultPolicyAppliesToAuthenticationIconWithoutConfiguration() {
+        Optional<FilePolicy> resolved =
+                new FilePolicyResolver(new FileProperties()).resolve("authentication-icon");
+
+        assertThat(resolved).isPresent();
+        assertThat(resolved.get().maxSizeBytes()).isEqualTo(5L * 1024 * 1024);
+        assertThat(resolved.get().allowedContentTypes()).containsExactlyInAnyOrder(
+                "image/png", "image/jpeg", "image/webp");
+    }
+
+    @Test
     void partialPolicyPassesBeanValidation() {
         FileProperties properties = new FileProperties();
         FileProperties.Policy policy = new FileProperties.Policy();

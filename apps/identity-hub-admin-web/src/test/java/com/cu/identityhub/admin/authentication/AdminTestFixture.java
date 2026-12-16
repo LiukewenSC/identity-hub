@@ -48,7 +48,8 @@ final class AdminTestFixture {
                                                    PluginRegistry registry) {
         PluginConfigSchemaCatalog catalog = new PluginConfigSchemaCatalog(registry, MAPPER);
         return new AuthenticationSourceAdminService(
-                repository, registry, catalog, new PluginConfigAttributesCodec(MAPPER));
+                repository, registry, catalog, new PluginConfigAttributesCodec(MAPPER),
+                org.mockito.Mockito.mock(com.cu.identityhub.host.file.FileStorageService.class));
     }
 
     static MockMvc mvc(AuthenticationSourceAdminService service) {
@@ -231,6 +232,13 @@ final class AdminTestFixture {
         public AuthenticationPluginInstanceBo setEnabled(String instanceId, boolean enabled) {
             AuthenticationPluginInstanceBo instance = load(instanceId);
             instance.setEnabled(enabled);
+            return instance;
+        }
+
+        @Override
+        public AuthenticationPluginInstanceBo setIconFileId(String instanceId, Long iconFileId) {
+            AuthenticationPluginInstanceBo instance = load(instanceId);
+            instance.setIconFileId(iconFileId);
             return instance;
         }
 

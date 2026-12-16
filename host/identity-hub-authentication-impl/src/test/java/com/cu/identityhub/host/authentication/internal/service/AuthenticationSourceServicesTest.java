@@ -3,8 +3,11 @@ package com.cu.identityhub.host.authentication.internal.service;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.host.authentication.CreateAuthenticationSourceCommand;
 import com.cu.identityhub.host.authentication.UpdateAuthenticationSourceCommand;
+import com.cu.identityhub.host.authentication.domain.AuthenticationIconBizType;
 import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.identityhub.host.authentication.internal.repository.AuthenticationPluginInstanceRepository;
+import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.host.userdirectory.PasswordCredentialManager;
 import com.cu.identityhub.host.userdirectory.PasswordVerificationResult;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
@@ -15,7 +18,10 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -28,8 +34,9 @@ class AuthenticationSourceServicesTest {
 
     private final AuthenticationPluginInstanceRepository repository =
             mock(AuthenticationPluginInstanceRepository.class);
+    private final FileStorageService fileStorageService = mock(FileStorageService.class);
     private final DefaultAuthenticationSourceManagementService management =
-            new DefaultAuthenticationSourceManagementService(repository);
+            new DefaultAuthenticationSourceManagementService(repository, fileStorageService);
 
     @Test
     void createRejectsDuplicateInstanceId() {
@@ -58,6 +65,39 @@ class AuthenticationSourceServicesTest {
                 new UpdateAuthenticationSourceCommand(null, "system_plugin_saml", null, null, null, null, null)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("IMMUTABLE");
+    }
+
+    @Test
+    void setIconFileIdValidatesAndClearDeletesOldFile() {
+        AuthenticationPluginInstanceBo existing = instance("corp-oidc", "system_plugin_oidc");
+        when(repository.findByAuthenticationPluginInstanceId("corp-oidc"))
+                .thenReturn(Optional.of(existing));
+        when(fileStorageService.getMetadata(55L)).thenReturn(Optional.of(iconView(55L)));
+
+        AuthenticationPluginInstanceBo bound = management.setIconFileId("corp-oidc", 55L);
+        assertThat(bound.getIconFileId()).isEqualTo(55L);
+        verify(repository).updateIconFileId("corp-oidc", 55L);
+
+        management.setIconFileId("corp-oidc", null);
+        verify(repository).updateIconFileId("corp-oidc", null);
+        verify(fileStorageService).delete(55L);
+    }
+
+    @Test
+    void setIconFileIdRejectsWrongBizTypeAndMissingFile() {
+        when(repository.findByAuthenticationPluginInstanceId("corp-oidc"))
+                .thenReturn(Optional.of(instance("corp-oidc", "system_plugin_oidc")));
+        when(fileStorageService.getMetadata(56L)).thenReturn(Optional.of(avatarView(56L)));
+        assertThatThrownBy(() -> management.setIconFileId("corp-oidc", 56L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("ICON_FILE_INVALID"));
+        verify(repository, never()).updateIconFileId(any(), any());
+
+        when(fileStorageService.getMetadata(57L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> management.setIconFileId("corp-oidc", 57L))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getCode()).isEqualTo("ICON_FILE_INVALID"));
+        verify(repository, never()).updateIconFileId(any(), any());
     }
 
     @Test
@@ -118,6 +158,16 @@ class AuthenticationSourceServicesTest {
         assertThat(adapter.verify(1L, "bad")).isEqualTo(PasswordVerificationOutcome.MISMATCHED);
         assertThat(adapter.verify(2L, "ok")).isEqualTo(PasswordVerificationOutcome.CREDENTIAL_UNAVAILABLE);
         assertThat(adapter.verify(3L, "ok")).isEqualTo(PasswordVerificationOutcome.PASSWORD_EXPIRED);
+    }
+
+    private StoredFileView iconView(long fileId) {
+        return new StoredFileView(fileId, "icon.png", "image/png", 10L,
+                "0".repeat(64), AuthenticationIconBizType.AUTHENTICATION_ICON, 9L, "local", 1L);
+    }
+
+    private StoredFileView avatarView(long fileId) {
+        return new StoredFileView(fileId, "a.png", "image/png", 10L,
+                "0".repeat(64), "user-avatar", 9L, "local", 1L);
     }
 
     private AuthenticationPluginInstanceBo instance(String instanceId, String pluginId) {

@@ -19,6 +19,9 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanc
 import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
 import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.core.file.FileUtils;
+import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.plugin.authentication.core.AuthenticationPlugin;
 import com.cu.identityhub.plugin.authentication.core.PluginRegistry;
 import com.cu.identityhub.kernel.application.service.ApplicationSessionViewFactory;
@@ -57,6 +60,8 @@ import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -143,6 +148,9 @@ public class LoginServiceImpl implements LoginService {
     /** 审计记录入口；记录失败不影响登录流程。 */
     private final AuditRecorder auditRecorder;
 
+    /** 文件存储服务，仅用于公开登录面读取认证源自定义图标。 */
+    private final FileStorageService fileStorageService;
+
     public LoginServiceImpl(LoginStateStore loginStateStore,
                             AuthTraceStore authTraceStore,
                             LoginSessionStore loginSessionStore,
@@ -160,7 +168,8 @@ public class LoginServiceImpl implements LoginService {
                             ApplicationAccessDecisionService accessDecisionService,
                             ApplicationInstanceQueryService applicationInstanceQueryService,
                             LoginFailureService loginFailureService,
-                            AuditRecorder auditRecorder) {
+                            AuditRecorder auditRecorder,
+                            FileStorageService fileStorageService) {
         this.loginStateStore = loginStateStore;
         this.authTraceStore = authTraceStore;
         this.loginSessionStore = loginSessionStore;
@@ -179,6 +188,7 @@ public class LoginServiceImpl implements LoginService {
         this.applicationInstanceQueryService = applicationInstanceQueryService;
         this.loginFailureService = loginFailureService;
         this.auditRecorder = auditRecorder;
+        this.fileStorageService = fileStorageService;
     }
 
     /**
@@ -363,6 +373,61 @@ public class LoginServiceImpl implements LoginService {
             }
         }
         return new ListAuthResult(5, items);
+    }
+
+    /**
+     * 解析认证源有效图片（公开登录面取流）：实例已启用且插件已加载才放行；
+     * 自定义图优先（文件已不可达时回退默认图），其次插件 JAR 默认图，两者皆无返回空。
+     * 本方法不校验登录态阶段：登录页只需在列表渲染时按实例标识取图，图标本身是公开展示素材。
+     */
+    @Override
+    public Optional<AuthenticationSourceIconResult> resolveAuthenticationSourceIcon(String authenticationPluginInstanceId) {
+        if (authenticationPluginInstanceId == null || authenticationPluginInstanceId.isBlank()) {
+            return Optional.empty();
+        }
+        Optional<AuthenticationPluginInstanceBo> instance = instanceQueryService
+                .findByIdIncludingDisabled(authenticationPluginInstanceId)
+                .filter(AuthenticationPluginInstanceBo::isEnabled);
+        if (instance.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<AuthenticationPlugin> plugin = pluginRegistry
+                .findByAuthenticationPluginId(instance.get().getAuthenticationPluginId());
+        if (plugin.isEmpty()) {
+            return Optional.empty();
+        }
+        Long iconFileId = instance.get().getIconFileId();
+        if (iconFileId != null) {
+            Optional<AuthenticationSourceIconResult> custom = readCustomIcon(iconFileId);
+            if (custom.isPresent()) {
+                return custom;
+            }
+        }
+        return readPluginDefaultIcon(plugin.get());
+    }
+
+    /** 读取实例自定义图标字节；文件不可达时返回空并回退默认图，失败只记异常类不回显内容。 */
+    private Optional<AuthenticationSourceIconResult> readCustomIcon(long iconFileId) {
+        try {
+            Optional<StoredFileView> metadata = fileStorageService.getMetadata(iconFileId);
+            if (metadata.isEmpty()) {
+                return Optional.empty();
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            fileStorageService.read(iconFileId, (file, input) -> input.transferTo(out));
+            return Optional.of(new AuthenticationSourceIconResult(
+                    out.toByteArray(), metadata.get().contentType(), metadata.get().sha256()));
+        } catch (IOException | RuntimeException e) {
+            log.warn("Authentication source custom icon read ignored: exception={}", e.getClass().getSimpleName());
+            return Optional.empty();
+        }
+    }
+
+    /** 读取插件 JAR 默认图（公共读流在共享内核 FileUtils）；资源缺失或非位图时返回空。 */
+    private Optional<AuthenticationSourceIconResult> readPluginDefaultIcon(AuthenticationPlugin plugin) {
+        return FileUtils.readClasspathImage(plugin.getClass(), plugin.defaultIconLocation())
+                .map(image -> new AuthenticationSourceIconResult(
+                        image.content(), image.contentType(), image.sha256Hex()));
     }
 
     /**

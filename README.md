@@ -151,10 +151,13 @@ mvn test
 - `PUT /api/admin/v1/authentication-sources/{instanceId}`
 - `PATCH /api/admin/v1/authentication-sources/{instanceId}/enabled`
 - `DELETE /api/admin/v1/authentication-sources/{instanceId}`
+- `POST|DELETE|GET /api/admin/v1/authentication-sources/{instanceId}/icon`（上传/清除/取流认证源图片）
 
 密钥字段只写不回显：详情只返回 `secretStates`；更新时密钥缺失或空字符串保留原值，`null` 清除（必填密钥清除返回 400）。
 
 插件配置由 `META-INF/authentication-plugin/{pluginId}/schema.json` 声明，目前支持 `text`、`textarea`、`url`、`number`、`boolean`、`select`、`multiselect`、`string-list`。`secret: true` 的字段不能声明默认值。
+
+插件默认图片由插件 JAR 随包提供：认证插件放 `META-INF/authentication-plugin/{pluginId}/default-icon.png`，应用插件放 `META-INF/application-plugin/{pluginId}/default-icon.png`（位置可由 SPI 的 `defaultIconLocation()` 覆盖）。仅允许 png/jpeg/webp 位图（宿主按魔数嗅探）；未提供或非法时该插件视为无默认图，插件加载与公开流程不受影响。实例自定义图片优先、插件默认图兜底，图片一律经按面隔离的独立取流端点返回（管理面、门户、登录公开面），列表接口不带图片，图片失败只回退占位不阻断列表。内置插件使用按特征绘制的通用图标：不采用官方 Logo——OpenID Logo 受 OIDF 商标政策限制非被许可方使用，OAuth Logo 是 CC BY-SA 入仓带署名义务，SAML 无官方 Logo 且 OASIS 草案图带回链条件。
 
 删除是硬删除；`seed_state` 记录 `auth-instances-v1` 种子是否已执行，删除种子实例后重启不会复活。
 

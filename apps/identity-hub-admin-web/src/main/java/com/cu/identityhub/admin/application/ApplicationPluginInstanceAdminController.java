@@ -9,6 +9,7 @@ import com.cu.identityhub.admin.application.dto.SetApplicationPermissionSystemRe
 import com.cu.identityhub.admin.application.dto.UpdateApplicationPluginInstanceReq;
 import com.cu.identityhub.admin.security.AdminSessionFilter;
 import com.cu.identityhub.admin.file.ImageFileResponses;
+import com.cu.identityhub.admin.file.ResolvedIconImage;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.audit.Audited;
 import com.cu.identityhub.host.file.StoredFileView;
@@ -144,14 +145,19 @@ public class ApplicationPluginInstanceAdminController {
         return ApiResult.ok(adminService.clearIcon(instanceId));
     }
 
-    /** 取回应用图标图片（位图内联，支持 ETag 条件请求）；无图标时返回 404。 */
+    /** 取回应用有效图片（自定义优先、插件默认兜底，位图内联，支持 ETag 条件请求）；两者皆无时返回 404。 */
     @GetMapping("/application-plugin-instances/{instanceId}/icon")
     @AdminFunction(function = "application-instance", operation = "read")
     public ResponseEntity<StreamingResponseBody> icon(@PathVariable String instanceId,
                                                       HttpServletRequest request) {
-        StoredFileView metadata = adminService.iconMetadata(instanceId);
+        ResolvedIconImage resolved = adminService.resolveIcon(instanceId);
+        StoredFileView metadata = resolved.metadata();
         return ImageFileResponses.imageResponse(metadata, outputStream -> {
-            adminService.streamIcon(metadata.id(), (file, input) -> input.transferTo(outputStream));
+            if (resolved.isPluginDefault()) {
+                outputStream.write(resolved.pluginDefaultBytes());
+            } else {
+                adminService.streamIcon(metadata.id(), (file, input) -> input.transferTo(outputStream));
+            }
             outputStream.flush();
         }, request);
     }

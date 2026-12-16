@@ -40,6 +40,14 @@ public interface ApplicationPlugin {
     }
 
     /**
+     * 插件默认图片的资源位置；默认按插件标识约定，插件可覆盖。
+     * 返回空或资源不存在时，宿主将该插件视为无默认图片，实例无自定义图片时回退既有文字展示。
+     */
+    default String defaultIconLocation() {
+        return "META-INF/application-plugin/" + applicationPluginId() + "/default-icon.png";
+    }
+
+    /**
      * 宿主完成库表初始化后回调，供插件准备私有状态结构与读取宿主参数。
      * 默认不做任何事，无私有状态的插件无需覆盖。
      */

@@ -1,7 +1,7 @@
 <template>
   <article class="admin-card instance-card" @click="$emit('enter')">
     <div class="instance-card-head">
-      <img v-if="iconUrl" :src="iconUrl" :alt="title" class="instance-card-icon" />
+      <img v-if="iconUrl && !iconLoadFailed" :src="iconUrl" :alt="title" class="instance-card-icon" @error="iconLoadFailed = true" />
       <span v-else class="instance-card-mark">{{ markText }}</span>
       <div class="admin-primary-cell" style="min-width: 0; flex: 1">
         <span class="admin-primary-text instance-card-title">{{ title }}</span>
@@ -45,7 +45,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ArrowDown } from '@element-plus/icons-vue'
 
 const props = defineProps({
@@ -63,6 +63,12 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['enter', 'toggle', 'delete'])
+
+// 图片取流失败时回退文字标记；地址变化（上传/清除后刷新）时重新尝试加载。
+const iconLoadFailed = ref(false)
+watch(() => props.iconUrl, () => {
+  iconLoadFailed.value = false
+})
 
 // 卡片标记取插件名/标识前两位大写，仅作视觉识别，不参与业务语义。
 const markText = computed(() => (props.mark || props.pluginLabel || '?').slice(0, 2).toUpperCase())

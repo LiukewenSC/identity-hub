@@ -71,6 +71,7 @@ public class FilePolicyResolver {
      * 新增业务类型加一条 policies 配置即可，不需要改文件域代码。
      */
     private boolean isBuiltinBizType(String bizType) {
-        return "user-avatar".equals(bizType) || "application-icon".equals(bizType);
+        return "user-avatar".equals(bizType) || "application-icon".equals(bizType)
+                || "authentication-icon".equals(bizType);
     }
 }

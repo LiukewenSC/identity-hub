@@ -43,6 +43,9 @@ public class AuthenticationPluginInstanceEntity {
     /** 本地账号字段映射。 */
     private String userFieldMapping;
 
+    /** 自定义图标文件 ID，可为空。 */
+    private Long iconFileId;
+
     /** 创建时间，毫秒。 */
     private long createTime;
 
@@ -119,6 +122,14 @@ public class AuthenticationPluginInstanceEntity {
 
     public void setUserFieldMapping(String userFieldMapping) {
         this.userFieldMapping = userFieldMapping;
+    }
+
+    public Long getIconFileId() {
+        return iconFileId;
+    }
+
+    public void setIconFileId(Long iconFileId) {
+        this.iconFileId = iconFileId;
     }
 
     public long getCreateTime() {

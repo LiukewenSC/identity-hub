@@ -26,6 +26,7 @@
           :error="formError"
           @submit="save"
           @cancel="goBack"
+          @icon-changed="loadAll"
         />
       </div>
     </div>

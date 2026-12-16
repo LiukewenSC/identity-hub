@@ -10,13 +10,21 @@ import com.cu.identityhub.kernel.login.domain.LoginStateContext;
 import com.cu.identityhub.kernel.login.web.LoginStateParam;
 import com.cu.identityhub.kernel.login.service.BeginAuthResult;
 import com.cu.identityhub.kernel.login.service.ListAuthResult;
+import com.cu.identityhub.kernel.login.service.AuthenticationSourceIconResult;
 import com.cu.identityhub.kernel.login.service.LoginService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -50,6 +58,31 @@ public class LoginAuthController {
         // 参数解析器已加载并校验登录态，服务层再检查阶段、筛选插件并写入认证源白名单。
         ListAuthResult result = loginService.listFirstAuthns(context);
         return ApiResult.ok(new ListAuthResp(result.getAppSecurityLevel(), result.getItems()));
+    }
+
+    /**
+     * 取回认证源有效图片（公开取流，位图内联，支持 ETag 条件请求）。
+     * 登录页在拿到实例标识后按此端点渲染图标；图片不可用时返回 404，前端回退占位且不阻断选择流程。
+     * 本端点不要求登录态：图标是公开展示素材，服务层以“已启用且插件已加载”为门卫。
+     */
+    @GetMapping("/authentication-source-icon/{authenticationPluginInstanceId}")
+    public ResponseEntity<byte[]> authenticationSourceIcon(
+            @PathVariable String authenticationPluginInstanceId, HttpServletRequest request) {
+        Optional<AuthenticationSourceIconResult> image =
+                loginService.resolveAuthenticationSourceIcon(authenticationPluginInstanceId);
+        if (image.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        String etag = "\"" + image.get().sha256Hex() + "\"";
+        if (etag.equals(request.getHeader(HttpHeaders.IF_NONE_MATCH))) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(image.get().contentType()))
+                .header(HttpHeaders.ETAG, etag)
+                .header("X-Content-Type-Options", "nosniff")
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePrivate())
+                .body(image.get().content());
     }
 
     /** 发起第一步认证：校验认证源后创建轨迹，返回认证入口 URL 与 traceId。 */

@@ -81,7 +81,8 @@ class ApplicationLogoutIntegrationTest {
                 mock(ApplicationAccessDecisionService.class),
                 mock(com.cu.identityhub.host.application.ApplicationInstanceQueryService.class),
                 mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class),
-                command -> { });
+                command -> { },
+                mock(com.cu.identityhub.host.file.FileStorageService.class));
 
         ApplicationPluginRegistry pluginRegistry = mock(ApplicationPluginRegistry.class);
         ApplicationPlugin plugin = mock(ApplicationPlugin.class);

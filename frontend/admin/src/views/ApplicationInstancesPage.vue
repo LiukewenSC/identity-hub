@@ -67,10 +67,11 @@
               <div class="admin-primary-cell">
                 <span class="instance-name-cell">
                   <img
-                    v-if="row.iconFileId"
+                    v-if="!iconFailed(row)"
                     :src="applicationIconUrl(row)"
                     :alt="row.name"
                     class="instance-list-icon"
+                    @error="markIconFailed(row)"
                   />
                   <span class="admin-primary-text">{{ row.name }}</span>
                 </span>
@@ -181,6 +182,8 @@ import {
 const router = useRouter()
 const plugins = ref([])
 const instances = ref([])
+// 图片取流失败只隐藏该行图片，名称等列表数据不受影响。
+const failedIcons = ref({})
 const loading = ref(false)
 const error = ref('')
 const keyword = ref('')
@@ -193,6 +196,14 @@ const viewModeOptions = [
 
 function handleRowCommand(command, row) {
   if (command === 'delete') remove(row)
+}
+
+function iconFailed(row) {
+  return !!failedIcons.value[row.applicationPluginInstanceId]
+}
+
+function markIconFailed(row) {
+  failedIcons.value = { ...failedIcons.value, [row.applicationPluginInstanceId]: true }
 }
 
 onMounted(loadAll)
