@@ -132,7 +132,19 @@ Identity Hub 面向企业多应用环境，把账号、认证、授权、应用�
 - MySQL 8（唯一数据库；应用启动不执行任何 SQL，必须先初始化）
 - Node.js（仅在需要重新构建前端时；构建产物已随仓库入库）
 
-### 构建与启动
+### 最快启动：一键拉起三端 sample 环境（推荐）
+
+```bash
+# 1. 构建（仓库根目录执行）
+mvn -q -DskipTests package
+
+# 2. 重建数据库并依次拉起 IdP(9010) → Hub(9001) → 演示 SP(8081)
+./scripts/sample-run.sh --reset --yes
+```
+
+`sample-run.sh` 会先执行 `db-init.sh --include-sample`（删除并重建 `identity_hub` 与 `kw_idp_simple`，写入基础种子与演示用户、部门、认证源、三个演示应用），再依次启动外部 IdP 示例、Hub 与演示 SP；前台 Ctrl+C 或 `./scripts/sample-stop.sh` 停止，`--detach` 后台运行。演示账号、部门与对接配置见 `sample/README.md`。
+
+### 仅启动 Hub（接入自己的数据库）
 
 ```bash
 # 1. 构建（仓库根目录执行）
@@ -148,7 +160,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 数据库连接默认 `localhost:3306/identity_hub`、`root/root`，用环境变量 `IDENTITY_HUB_DB_URL` / `IDENTITY_HUB_DB_USERNAME` / `IDENTITY_HUB_DB_PASSWORD` 覆盖。Windows 下脚本在 Git Bash / WSL 中执行；数据库、端口、jar 路径等配置集中在 `sample/config.properties`，真实密钥放已 gitignore 的 `sample/config-dev.properties`。
 
-#### 种子凭据与轮换
+### 种子凭据与轮换
 
 基础种子不再有固定口令：`db-init.sh` 初始化时随机生成种子管理员 `admin` 的口令与两个内部应用（管理端、用户端）的 `clientSecret`，以占位符替换渲染后写入；管理员口令明文只在初始化时打印一次，请立即登录并改密。需要固定值时可用环境变量预置：`IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH`（bcrypt 哈希体或完整 `{bcrypt}...` 存储形态）、`IDENTITY_HUB_SEED_ADMIN_CLIENT_SECRET`、`IDENTITY_HUB_SEED_PORTAL_CLIENT_SECRET`。`seed_state` 守卫保证重复执行不覆盖已有凭据。
 
@@ -165,11 +177,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 | 管理后台 | `/frontend/admin/` | 需持有管理端准入角色；种子管理员 `admin`（口令为初始化时打印的一次性随机值，见上文） |
 | 统一登录页 | `/frontend/login/` | **不可直接打开**，必须从应用授权进入 |
 
-演示账号、演示部门与对接配置见 `sample/README.md`。完整的三端联调环境（外部 IdP 示例 → Hub → 演示 SP，启动顺序固定）同样见该文档，一条命令拉起：
-
-```bash
-./scripts/sample-run.sh --reset --yes
-```
+演示账号、演示部门与对接配置见 `sample/README.md`；三端 sample 环境按上方「最快启动」一条命令拉起。
 
 ### 前端开发
 
