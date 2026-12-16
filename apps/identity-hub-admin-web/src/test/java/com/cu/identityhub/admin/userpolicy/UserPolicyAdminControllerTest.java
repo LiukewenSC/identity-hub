@@ -82,6 +82,8 @@ class UserPolicyAdminControllerTest {
                         .content("{\"passwordRegex\":\"([\",\"passwordValidityDays\":90,"
                                 + "\"lockWindowMinutes\":10,\"lockMaxFailures\":5,\"lockDurationMinutes\":30}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("INVALID_PATTERN")));
+                // 响应只回公共消息，字段级 detail（INVALID_PATTERN）只进服务端日志；错误码仍可供前端判断。
+                .andExpect(jsonPath("$.code").value("INVALID_FIELD"))
+                .andExpect(jsonPath("$.message").value("Invalid field"));
     }
 }

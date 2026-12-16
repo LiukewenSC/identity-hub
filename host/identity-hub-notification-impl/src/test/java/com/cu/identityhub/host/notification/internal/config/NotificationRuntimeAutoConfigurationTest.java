@@ -1,6 +1,8 @@
 package com.cu.identityhub.host.notification.internal.config;
 
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.plugin.notification.core.NotificationPlugin;
 import com.cu.identityhub.plugin.notification.core.NotificationPluginRegistry;
 import com.cu.identityhub.plugin.notification.core.UserNotificationPlugin;
@@ -29,6 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class NotificationRuntimeAutoConfigurationTest {
 
+    private static final SnowflakeIdGenerator ID_GENERATOR = new SnowflakeIdGenerator(1, 1);
+
     @Test
     void assemblesResolverRegistryAndBootstrap() {
         try (MySqlTestSchema schema = MySqlTestSchema.createSchemaOnly()) {
@@ -38,6 +42,7 @@ class NotificationRuntimeAutoConfigurationTest {
                             NotificationRuntimeAutoConfiguration.class,
                             NotificationAutoConfiguration.class))
                     .withBean(DataSource.class, schema::dataSource)
+                    .withBean(IdentifierGenerator.class, () -> entity -> ID_GENERATOR.nextId())
                     .withBean(PlatformTransactionManager.class,
                             () -> new DataSourceTransactionManager(schema.dataSource()))
                     .withBean(NotificationPlugin.class, FakeUserPlugin::new)

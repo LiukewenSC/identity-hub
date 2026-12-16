@@ -13,11 +13,16 @@ import com.cu.identityhub.host.permission.PermissionSubjectType;
 import com.cu.identityhub.host.permission.PermissionSystemErrors;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import com.cu.identityhub.host.permission.PermissionSystemView;
+import com.cu.identityhub.host.userdirectory.UserDetail;
+import com.cu.identityhub.host.userdirectory.UserManagement;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,6 +31,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * 管理端功能判定拦截器：在会话过滤器之后按 `@AdminFunction` 标注校验当前登录人的内置系统功能授权。
@@ -33,7 +40,9 @@ import org.springframework.web.servlet.HandlerMapping;
  * <p>未标注接口失败关闭（会话与当前用户自身端点白名单除外）；准入维护接口按目标实例是否为系统应用
  * 切换到系统应用准入功能；权限管理写操作作用于内置系统时额外要求持有系统管理员角色，
  * 防止权限系统管理员经内置系统自提权；平台管理员持有者的口令重置与凭据启停同样仅限持有者操作，
- * 防止人力资源管理员重置口令后以平台管理员身份登录接管。判定统一复用权限判定服务，不做 URL 或路径推断。</p>
+ * 防止人力资源管理员重置口令后以平台管理员身份登录接管；持有者的登录标识（用户名/邮箱/手机号）
+ * 的实际变更同样仅限持有者操作，防止改绑到操作者控制的邮箱/手机号后以重置找回接管。
+ * 判定统一复用权限判定服务，不做 URL 或路径推断。</p>
  *
  * @author kewen
  * @since 2026-12-15
@@ -56,16 +65,28 @@ public class AdminFunctionInterceptor implements HandlerInterceptor {
     /** 权限判定服务。 */
     private final PermissionEvaluationService evaluation;
 
+    /** 用户管理读服务（比对持有者登录标识变更前后的值）。 */
+    private final UserManagement userManagement;
+
+    /** JSON 解析器（读取更新请求的登录标识字段）。 */
+    private final ObjectMapper objectMapper;
+
     /**
      * 构造功能判定拦截器。
      *
-     * @param systemService 权限系统管理服务
-     * @param evaluation    权限判定服务
+     * @param systemService  权限系统管理服务
+     * @param evaluation     权限判定服务
+     * @param userManagement 用户管理服务
+     * @param objectMapper   JSON 解析器
      */
     public AdminFunctionInterceptor(PermissionSystemService systemService,
-                                    PermissionEvaluationService evaluation) {
+                                    PermissionEvaluationService evaluation,
+                                    UserManagement userManagement,
+                                    ObjectMapper objectMapper) {
         this.systemService = systemService;
         this.evaluation = evaluation;
+        this.userManagement = userManagement;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -94,6 +115,7 @@ public class AdminFunctionInterceptor implements HandlerInterceptor {
         }
         assertBuiltinTargetWritable(request, handlerMethod, builtin, session, annotation.operation());
         assertHolderCredentialOperable(request, handlerMethod, builtin, session, annotation.operation());
+        assertHolderLoginIdentifierOperable(request, handlerMethod, builtin, session, annotation.operation());
         return true;
     }
 
@@ -208,6 +230,108 @@ public class AdminFunctionInterceptor implements HandlerInterceptor {
         }
         if (evaluation.listSubjectsByUserId(builtin.id(), targetId).contains(expected)) {
             throw forbidden("platform admin holder credential requires platform admin");
+        }
+    }
+
+    /**
+     * 平台持有者登录标识保护：user.update 实际改变持有者的用户名/邮箱/手机号时，
+     * 操作者必须本人为持有者。邮箱与手机号是找回口令的通道、用户名是登录标识，
+     * 非持有者改绑到自己控制的值即可接管持有者账号，与重置口令同构；
+     * 判定口径与凭据保护一致（有效持有者即受保护，不以最后一名人为界）。
+     * 只有与库内现值真正不同的字段才算变更：前端全量回填未变化的联系方式不拦，
+     * 避免人力资源管理员连带修改持有者的普通资料也被误拒。
+     *
+     * @param request     当前请求
+     * @param handler     处理方法
+     * @param builtin     内置权限系统
+     * @param session     当前登录会话
+     * @param operation   本次操作码
+     */
+    private void assertHolderLoginIdentifierOperable(HttpServletRequest request, HandlerMethod handler,
+                                                     PermissionSystemView builtin, InternalAppSession session,
+                                                     String operation) {
+        if (!UserAdminController.class.isAssignableFrom(handler.getBeanType())
+                || !"update".equals(operation)) {
+            return;
+        }
+        String contentType = request.getContentType();
+        if (contentType == null || !contentType.toLowerCase().contains("json")) {
+            // 头像上传同为 update 操作但走 multipart，无登录标识字段，不在本次判定范围。
+            return;
+        }
+        Object userId = pathVariables(request).get("id");
+        if (userId == null) {
+            return;
+        }
+        long targetId;
+        try {
+            targetId = Long.parseLong(String.valueOf(userId));
+        } catch (NumberFormatException ex) {
+            return;
+        }
+        String expected = platformAdminSubject(builtin);
+        if (subjectsOf(builtin, session).contains(expected)) {
+            return;
+        }
+        if (!evaluation.listSubjectsByUserId(builtin.id(), targetId).contains(expected)) {
+            return;
+        }
+        JsonNode body = readJsonBody(request);
+        if (body == null || !body.isObject()) {
+            // 非 JSON 对象由控制器参数绑定自行拒绝，本守卫不重复解释畸形请求。
+            return;
+        }
+        UserDetail current;
+        try {
+            current = userManagement.getUser(targetId);
+        } catch (RuntimeException ex) {
+            // 目标读取失败时后续更新必然同样失败，守卫不改变既有错误语义。
+            log.warn("Holder login identifier check skipped: exception={}", ex.getClass().getSimpleName());
+            return;
+        }
+        if (loginIdentifierChanged(body, "username", current.username())
+                || loginIdentifierChanged(body, "email", current.email())
+                || loginIdentifierChanged(body, "phone", current.phone())) {
+            throw forbidden("platform admin holder login identifier requires platform admin");
+        }
+    }
+
+    /**
+     * 判断请求体字段是否相对现值发生了实际变更：字段缺失视为不变更，
+     * 显式 null 视为清空（与现值不同即变更），与其余非字符串值交由参数绑定拒绝。
+     *
+     * @param body     请求 JSON 对象
+     * @param field    字段名（username/email/phone）
+     * @param existing 库内现值
+     * @return 与现值不同返回 true
+     */
+    private boolean loginIdentifierChanged(JsonNode body, String field, String existing) {
+        JsonNode node = body.get(field);
+        if (node == null) {
+            return false;
+        }
+        if (node.isNull()) {
+            return existing != null;
+        }
+        return node.isString() && !Objects.equals(existing, node.asString());
+    }
+
+    /**
+     * 读取请求 JSON body；请求已由缓存体过滤器包装可重复读，解析失败返回 null。
+     *
+     * @param request 当前请求
+     * @return 解析后的 JSON 节点，失败时为空
+     */
+    private JsonNode readJsonBody(HttpServletRequest request) {
+        try {
+            byte[] bytes = request.getInputStream().readAllBytes();
+            if (bytes.length == 0) {
+                return null;
+            }
+            return objectMapper.readTree(new String(bytes, StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException ex) {
+            log.warn("Holder login identifier body unreadable: exception={}", ex.getClass().getSimpleName());
+            return null;
         }
     }
 

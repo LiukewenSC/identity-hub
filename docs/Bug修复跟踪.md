@@ -69,6 +69,51 @@
 | BUG-060 | 文件存储合并复查 | Low | 头像/图标上传按钮未按操作显隐，弱授权用户可见可点但必 403 | 已修复 |
 | BUG-061 | 三线合并复查 | Low | 应用授权页应用标识与插件名展示字段无数据来源，恒为空白 | 已修复 |
 | BUG-062 | 初始化联调发现 | Low | MySQL 客户端搬家后初始化脚本仍按旧路径找客户端且报错文案误导 | 已修复 |
+| BUG-063 | 全量扫描 S1 | High | 真实凭据文件入库并已推送远程（需求方自行轮转） | 暂缓 |
+| BUG-064 | 全量扫描 H1 | High | 基础种子默认管理员口令与可预测 clientSecret 无条件执行 | 已修复 |
+| BUG-065 | 全量扫描 H2 | High | RabbitMQ 不可路由消息可能静默丢失 | 已修复 |
+| BUG-066 | 全量扫描 H3 | High | SSO 会话 ID 明文放入 JSON 响应绕过 HttpOnly | 已修复 |
+| BUG-067 | 全量扫描 H4 | High | 平台管理员持有者保护可被改邮箱/手机号绕过 | 已修复 |
+| BUG-068 | 全量扫描 H5 | High | sp_code AES 密钥硬编码主配置且 prod 不覆盖 | 已修复 |
+| BUG-069 | 全量扫描 M1 | Medium | 工号/部门编码字符集与权限主体语法不一致致判定整单失败 | 已修复 |
+| BUG-070 | 全量扫描 M2 | Medium | 准入域异常类型不匹配致契约外异常泄漏 | 已修复 |
+| BUG-071 | 全量扫描 M3 | Medium | 三处绕过宿主雪花生成器多实例碰撞 | 已修复 |
+| BUG-072 | 全量扫描 M4 | Medium | 管理端准入「至少一行」TOCTOU 可清空锁死 | 已修复 |
+| BUG-073 | 全量扫描 M5 | Medium | 菜单环校验无 visited 并发可造环 | 已修复 |
+| BUG-074 | 全量扫描 M6 | Medium | 批量准入决策逐应用查库 N+1 | 暂缓 |
+| BUG-075 | 全量扫描 M7 | Medium | 登录前端把含口令错误对象打入控制台 | 已修复 |
+| BUG-076 | 全量扫描 M8 | Medium | 审计明文存储登录态/轨迹标识 | 暂缓 |
+| BUG-077 | 全量扫描 M9 | Medium | Redis 读取损坏值无条件删 key 误删新值 | 已修复 |
+| BUG-078 | 全量扫描 M10 | Medium | 内存缓存容量检查与写入非原子突破上限 | 已修复 |
+| BUG-079 | 全量扫描 M11 | Medium | 雪花序列溢出无界忙等（回拨为抛错停摆） | 已修复 |
+| BUG-080 | 全量扫描 M12 | Medium | MQ 解码端不校验 body 大小 | 已修复 |
+| BUG-081 | 全量扫描 M13 | Medium | 双步认证可跳过名单/复用同源实例绕过双因子 | 已修复 |
+| BUG-082 | 全量扫描 M14 | Medium | 登出确认标记可伪造 + 登出 CSRF 豁免 | 已修复 |
+| BUG-083 | 全量扫描 M15 | Medium | 宿主内核直用 Nimbus 验签超出装配例外 | 已修复 |
+| BUG-084 | 全量扫描 M16 | Medium | 会话 update 非原子并发可复活/丢字段 | 已修复 |
+| BUG-085 | 全量扫描 M17 | Medium | 全局异常处理器回显诊断 detail | 已修复 |
+| BUG-086 | 全量扫描 M18 | Medium | 会话过滤器原始 URI 匹配分号路径可绕过 | 已修复 |
+| BUG-087 | 全量扫描 M19 | Medium | prod 继承雪花默认 1/1 多实例 ID 冲突 | 已修复 |
+| BUG-088 | 全量扫描 M20 | Medium | 会话 Cookie 无 Secure/SameSite 且 prod 无约束 | 已修复 |
+| BUG-089 | 全量扫描 M21 | Medium | 门户图标端点全量加载 O(N) 放大 | 暂缓 |
+| BUG-090 | 全量扫描 M22 | Medium | 未签名 SAML LogoutRequest 以确定性 NameID 强制登出 | 已修复 |
+| BUG-091 | 全量扫描 M23 | Medium | 验证码失败按提交目的地计入他人锁定（原 IP 表述不成立） | 暂缓 |
+| BUG-092 | 全量扫描 M24 | Medium | OAuth2 scope 不校验不传播、userinfo 无差别返回声明 | 暂缓 |
+| BUG-093 | 全量扫描 M25 | Medium | OIDC 插件依赖 OAuth2 实现插件（确认为允许设计并立法） | 已修复 |
+| BUG-094 | 全量扫描 M26 | Medium | OIDC Discovery/JWKS 缓存永不过期密钥吊销不生效 | 已修复 |
+| BUG-095 | 全量扫描 M27 | Medium | SAML Redirect 解压无上限可 zip-bomb | 已修复 |
+| BUG-096 | 全量扫描低危 | Low | 创建类先查后插并发唯一键冲突未映射业务错误（8 站点） | 已修复 |
+| BUG-097 | 全量扫描低危 | Low | 空命令/空参数解引用 NPE 与错误码漂移 | 已修复 |
+| BUG-098 | 全量扫描低危 | Low | 死代码与未用导入/方法一批 | 已修复 |
+| BUG-099 | 全量扫描低危 | Low | 前端跳转地址无协议校验、OIDC state Cookie 无 Secure | 已修复 |
+| BUG-100 | 全量扫描低危 | Low | 凭据非常量时间比较、Basic/Bearer 方案名大小写敏感 | 已修复 |
+| BUG-101 | 全量扫描低危 | Low | 列表 LIKE 未转义、错误映射兜底误报已存在 | 已修复 |
+| BUG-102 | 全量扫描低危 | Low | JSON 数组 null 元素控制器 NPE、头像先落盘后验用户留孤儿 | 已修复 |
+| BUG-103 | 全量扫描低危 | Low | 已禁用实例准入仍可为 true | 已修复 |
+| BUG-104 | 全量扫描低危 | Low | MQ 信封 topic 不校验、重试配置 NaN/零间隔放行 | 已修复 |
+| BUG-105 | 全量扫描低危 | Low | CacheProperties 双 Bean 注册陷阱 | 已修复 |
+| BUG-106 | 集成联调发现 | Low | 种子占位符测试渲染缺位与 sample 期望漂移致既有测试失败 | 已修复 |
+| BUG-107 | 全量扫描低危 | Low | 性能与结构类低危余项（选择器全表扫描、脚本密码进命令行等） | 暂缓 |
 
 ## 详情
 
@@ -512,3 +557,316 @@
 - 现象/根因：本机 MySQL 客户端由 `C:\Java\DB\mysql\bin` 迁至 `C:\Java\Middleware\mysql\bin` 后，执行 `./scripts/sample-run.sh --reset --yes` 在加载配置后即报 `mysql client not found`。默认配置仍写死旧路径、兜底候选清单没有新位置；且配置为绝对路径时只试该路径并按全路径做 `command -v`，从未尝试 PATH 中的裸 `mysql`，客户端即使进了 PATH 也找不到；报错文案提示设置环境变量 `MYSQL_EXE`，但 `load_config` 会以配置文件覆盖环境变量，实际可调项是配置键 `mysql.exe` 或 `--mysql-exe` 参数，文案误导排查。
 - 修复：`mysql.exe` 默认改为 `C:/Java/Middleware/mysql/bin/mysql.exe`；`resolve_mysql` 在配置路径失效时依次尝试 PATH 中的裸 `mysql`、已知位置清单（新增 Middleware 路径与 `Program Files/MySQL/*/bin` 通配兜底）；`require_mysql` 报错时回显当前 `mysql.exe` 值并给出正确改法（配置键、`--mysql-exe` 参数或 PATH）。
 - 验证：Git Bash 下 `bash -n` 三脚本（`common.sh`/`db-init.sh`/`sample-run.sh`）语法通过；配置路径、已知位置兜底、PATH 桩三条查找路径均命中并可执行 `--version`；`bash scripts/db-init.sh --include-sample`（不带 `--reset`）在真实 MySQL 8.4 上完整跑通 schema/data/sample 与 IdP 初始化。未实跑 `--reset --yes` 全量删库重建并启动三端（长驻进程，留待调用方在本地终端执行原命令确认）。
+
+### 2026-12-16 全量初始化扫描修复（BUG-063~BUG-095，S/H/M）
+
+来源：全量初始化代码扫描（97 条发现）逐项复核后在本变更（`fix-security-and-correctness-findings`）内修复；其中 M6/M8/M21/M23/M24 移交后续变更 `harden-protocol-and-audit-contracts`（下以暂缓登记、触发条件为该变更启动）。复核下调三条：M2 的 HTTP 层已映射 400 而非 500（域边界泄漏）；M11 回拨是抛错停摆而非无限循环（忙等仅序列溢出分支）；M18 无未认证数据访问实证（危害为 500 与新端点继承风险）。
+
+#### BUG-063（High，暂缓）真实凭据文件入库并已推送远程
+
+- 位置：`sample/config-dev.properties`（已跟踪）、`.gitignore`（对应行仅为注释、无实际忽略规则）
+- 现象/根因：文件含非空的本地联调凭据，自历史提交起被跟踪且已在远程主分支；多处文档宣称其「已 gitignore」与实际不符。只在 HEAD 删除文件不能消除历史泄漏。
+- 修复：暂缓（需求方已确认自行轮转该文件内全部凭据，轮转后旧值失效即关风险）；本变更不改代码、不动 git 历史。再次处理触发：凭据轮转完成 → `git rm --cached` 并补真正忽略规则，再评估是否 `git filter-repo` 清历史强推（需确认无其他协作者本地副本）。
+
+#### BUG-064（High，已修复）基础种子默认管理员口令与可预测 clientSecret
+
+- 位置：`relation/sql/data.sql`（种子管理员与两个内部应用）、`scripts/db-init.sh`（无条件执行基础种子）、`README.md`
+- 现象/根因：按文档初始化的任意环境都存在已知口令的平台管理员与固定 clientSecret，基础种子无条件执行、不带 sample 也生效，且无轮换指引。
+- 修复：`data.sql` 三处凭据改为占位符，`db-init.sh` 初始化时渲染（clientSecret 用 `/dev/urandom`+`od` 生成或环境变量预置；管理员口令优先环境变量预计算哈希，否则生成一次性明文经 python3-bcrypt/htpasswd 计算并只打印一次），占位符未完全替换则中止；`seed_state` 守卫保证重跑不覆盖既有凭据；README 新增「种子凭据与轮换」清单。已初始化库靠清单手工轮换（开发阶段删库重建亦可）。
+- 验证：`bash -n` 语法通过；渲染单元实测（含 `$` 的 bcrypt 体、前缀剥离、双 secret 互异、占位符清零）；真实 MySQL scratch 库端到端初始化后核验管理员哈希形态与两个 secret 均为随机值且无旧固定值（scratch 库已删）。另以 `sample-run.sh --reset --yes --detach` 三端栈实测：Hub 健康检查通过，经 OIDC 授权→登录→一步密码认证全链路跑通（种子管理员口令登录成功）。
+
+#### BUG-065（High，已修复）RabbitMQ 不可路由消息可能静默丢失
+
+- 位置：`host/identity-hub-mq-impl/.../mq/RabbitMessagePublisher.java`
+- 现象/根因：confirm 完成后立即查 `returned()` 且回调中先移除状态，`basic.return` 晚到时落入未跟踪分支，调用方收到成功而消息已丢失（类注释自承竞态）。
+- 修复：ack 后先查 `CorrelationData.getReturned()` 再查本地状态，回调只标记不移除，状态仅在判定完成后移除；未跟踪 WARN 保留为最后防线并注明消费侧对账兜底。
+- 验证：新增 `RabbitMessagePublisherTest` 5 例（correlation 回填、仅回调标记、正常路由、nack、失败后重发）全过；mq 模块全量测试通过（Testcontainers 契约测试无 Docker 跳过，不等于通过）。
+
+#### BUG-066（High，已修复）SSO 会话 ID 明文进入前端 JSON
+
+- 位置：`host/identity-hub-sso-api/.../login/domain/LoginSteps.java`
+- 现象/根因：`bindSessionId` 与 HttpOnly Cookie 同值却被投影进 `currentSteps` 返回前端，JS 可读等于绕过 HttpOnly，任一 XSS 可窃取完整会话；前端实际无任何消费方。
+- 修复：删除该字段投影与访问器，内部 `LoginState` 字段保留不动。
+- 验证：全仓检索确认前端零消费、测试零依赖该 DTO 字段；sso-impl 全量 185 例通过。
+
+#### BUG-067（High，已修复）持有者保护可被改邮箱/手机号绕过
+
+- 位置：`apps/identity-hub-admin-web/.../security/AdminFunctionInterceptor.java`、用户更新入口
+- 现象/根因：持有者保护只覆盖重置口令与凭据启停；持 `user.update` 的人力资源管理员把持有者邮箱改成自己控制的值后，可用邮箱验证码以其身份登录（短信同型），绕过分工隔离。
+- 修复：`user.update` 变更邮箱/手机号/用户名且目标为持有者时，非持有者操作一律拒绝（同值回填/本人/普通用户不受影响）；使能改动 `CachedBodyFilter` 包装 PUT/PATCH 以便拦截器预读请求体。
+- 验证：`AdminFunctionInterceptorTest` 新增 6 例（改三类标识拦截、同值/普通用户/本人放行）全过；admin-web 全量 202 例通过。
+
+#### BUG-068（High，已修复）sp_code 密钥硬编码且 prod 不覆盖
+
+- 位置：`apps/identity-hub-starter/src/main/resources/application.yml`、`application-prod.yml`
+- 现象/根因：sp_code 的 AES 密钥以字面量随 jar 发布，prod 无覆盖，任何人可解密/伪造 sp_code，回跳载荷完整性边界失效。
+- 修复：prod 改为无默认值的环境变量占位，缺失时密钥长度校验使启动失败；基线字面值仅保留本地开发并注明禁入生产，已部署实例轮换（无状态、无迁移成本）。
+- 验证：`mvn verify -DskipTests` 全量通过；未在真实 prod 实例上实测缺失启动失败（需部署环境）。
+
+#### BUG-069（Medium，已修复）工号/部门编码字符集与权限主体语法不一致
+
+- 位置：`host/identity-hub-user-directory-impl`（用户/组织创建）、`host/identity-hub-permission-impl`（主体装载）
+- 现象/根因：创建侧只校验非空长度，中文/冒号/空格或特殊首字符可入库；准入与登录装载时整表按 `AuthzCode` 语法校验抛错，合法创建的用户登录/门户整体失败。
+- 修复：创建侧 employeeNo/deptCode 按 AuthzCode 语法校验；装载侧逐主体跳过非法项失败关闭（只记跳过计数不记原值）。
+- 验证：新增脏数据装载测试 3 例与创建拒绝测试 2 例；permission/user-directory 模块测试通过（含真实 MySQL）。
+
+#### BUG-070（Medium，已修复）准入域异常类型不匹配致契约泄漏
+
+- 位置：`host/identity-hub-application-impl`（准入授予/决策/实例管理）
+- 现象/根因：`PermissionException` 与域 `BusinessException` 是兄弟类，准入服务多处原样泄漏，前置码校验与跨系统角色检查的调用方 `catch(BusinessException)` 漏接（HTTP 层仍映射 400，故无 500）。
+- 修复：授予、决策（`roleMatches` 降级空集）、实例管理三处边界统一翻译为域业务错误（含内置权限系统缺失的 `IllegalStateException` 一并失败关闭）。
+- 验证：修正原先固化泄漏期望的测试断言并新增翻译用例；application-impl 全量通过。
+
+#### BUG-071（Medium，已修复）三处仓储直调 IdWorker 绕过雪花配置
+
+- 位置：密码凭据、用户设置、通知设置仓储与各自装配类
+- 现象/根因：直调 `IdWorker.getId()` 不读实例 worker/datacenter 配置，多实例部署可能同毫秒撞主键（单机正常）。
+- 修复：三仓储改注入共享雪花生成器/`IdentifierGenerator`（与插件状态仓储正道一致），同步装配与全部测试构造，主源码零 `IdWorker` 残留。
+- 验证：全模块 test-compile 与测试通过；多实例真实并发未实测（需双实例环境）。
+
+#### BUG-072（Medium，已修复）准入「至少一行」TOCTOU 可清空
+
+- 位置：`host/identity-hub-application-impl`（准入授予）
+- 现象/根因：删行守卫为计数后删除两步无锁查询，并发删两条不同管理角色行可双双过检清空管理端准入；建行先查后插并发重复则唯一键冲突落 500。
+- 修复：insert 捕获重复键映射既有业务错误；删行事务内先锁实例行（`FOR UPDATE`）再计数删除，串行化守卫。
+- 验证：新增锁序断言（InOrder）与重复键映射测试；真实并发未实测（需双连接 DB 场景，现有测试以 mock 锁序覆盖）。
+
+#### BUG-073（Medium，已修复）菜单环校验无防环且校验与写入分离
+
+- 位置：`host/identity-hub-permission-impl`（菜单服务）、组织管理
+- 现象/根因：串行移父成环已被防（组织有 visited、菜单有校验）；残留为菜单校验循环无 visited（库中已有环时更新挂死）与并发对调父子双双过检成环。
+- 修复：菜单补 visited（脏环抛既有业务错误而非死循环）；菜单/组织写路径改为事务内先锁系统行（或根部门行）再复检父子与环。
+- 验证：新增菜单成环/自父/脏环/合法移动测试；组织串行防环既有测试仍过。
+
+#### BUG-074（Medium，暂缓）批量准入决策 N+1
+
+- 位置：`host/identity-hub-application-impl`（决策服务与准入仓储）
+- 现象/根因：批量接口承诺一次判定，实为逐实例查实例与准入行（2N 查询），部门祖先逐级查库；主体与系统码已有缓存优化。
+- 修复：暂缓。原因：需仓储层批量 `IN` 查询改造与接口签名调整，与门户图标性能项（BUG-089）同批处理收益更高。再次处理触发：后续变更 `harden-protocol-and-audit-contracts` 启动时一并处理。
+
+#### BUG-075（Medium，已修复）登录前端把含口令错误对象打入控制台
+
+- 位置：`frontend/src/views/PasswordForm.vue`、`VerificationCodeForm.vue`（及同型 `LoginPage.vue`、`AuthCallback.vue`）
+- 现象/根因：axios 错误对象的请求配置里含明文口令/验证码，整体打入浏览器控制台，共享工作站/扩展/外发排障片段即可见。
+- 修复：只记录 HTTP 状态与服务端错误码；重跑 `npm run build` 提交三端新产物。
+- 验证：三端构建通过（chunk 大小警告为既有信息）；未做浏览器手测。
+
+#### BUG-076（Medium，暂缓）审计明文存储登录态/轨迹标识
+
+- 位置：`host/identity-hub-audit-impl`（净化器与仓储）、`audit-api` 视图
+- 现象/根因：`loginStateId`/`traceId` 明文落库并经视图返回，与审计规格「不存会话原文」冲突；复核后确认单凭 ID 仍需绑定 Cookie 才能重放，影响小于初判。
+- 修复：暂缓（需哈希列与视图脱敏的 schema/契约改造）。再次处理触发：后续变更启动时与审计存储一并改造（开发期删库重建即可）。
+
+#### BUG-077（Medium，已修复）Redis 损坏值无条件删 key
+
+- 位置：`host/identity-hub-cache/.../RedisCache.java`
+- 现象/根因：解码失败无条件 `delete(key)`，读删之间被另一实例写入的新值会被误删（权威状态下等同强制登出）。
+- 修复：解码失败失败关闭抛缓存异常，不再盲删；与内存实现语义对齐。
+- 验证：新增失败关闭与并发覆盖不误删测试 3 例；cache 模块全量通过（Testcontainers 项无 Docker 跳过）。
+
+#### BUG-078（Medium，已修复）内存缓存容量检查与写入非原子
+
+- 位置：`host/identity-hub-cache/.../InMemoryCache.java`
+- 现象/根因：容量检查与多个写入路径分离，并发插入可突破 `maxEntries` 上限。
+- 修复：容量检查（含过期回收）与写入同临界区原子完成。
+- 验证：新增 20 线程争抢容量测试，结果恰为上限。
+
+#### BUG-079（Medium，已修复）雪花序列溢出无界忙等
+
+- 位置：`host/identity-hub-core/.../core/id/SnowflakeIdGenerator.java`
+- 现象/根因：同毫秒序列溢出时持锁紧忙等无界；时钟回拨实际是抛错停摆（非无限循环），原报告此半句不成立。
+- 修复：等待统一有界（park + 真实纳秒时钟截止，超时抛错）；小回拨（≤10ms）等待追平续序列，大回拨沿用抛错。
+- 验证：新增假时钟测试 7 例（溢出封顶、回拨追平/拒绝/超时）全过。
+
+#### BUG-080（Medium，已修复）MQ 解码端不校验 body 大小
+
+- 位置：`host/identity-hub-mq-impl/.../mq/MqMessageCodec.java`
+- 现象/根因：`maxPayloadBytes` 只在发送端生效，毒丸/超大消息在接收端完整解析后才可能被拒（内存/CPU 拒绝服务面）。
+- 修复：解码入口先校验非空与上限，超限在解析前抛契约异常（进 DLQ）。
+- 验证：新增 4 例（null/空/超限/恰上限）全过。
+
+#### BUG-081（Medium，已修复）双步认证白名单可跳过、同源可复用
+
+- 位置：`host/identity-hub-sso-impl/.../LoginServiceImpl.java`（第二步 begin/finish）
+- 现象/根因：白名单仅在非空时校验，跳过列表调用后名单为空即可直调 begin；且不复检第一步排除，双因子退化为同源重认证（规格本身已要求排除，属实现未执法）。
+- 修复：begin/finish 空/缺名单一律拒绝，并重新派生排除第一步来源实例复检。
+- 验证：新增直调用例 5 例（不建轨迹、不保存会话）；LoginSecondAuthServiceTest 全过。
+
+#### BUG-082（Medium，已修复）登出确认标记可伪造 + 登出 CSRF 豁免
+
+- 位置：`ApplicationLogoutService`、`CsrfFilter` 与确认页
+- 现象/根因：确认仅比对参数字面量，任何同源/跨站请求带上该标记即跳过确认页直接杀会话（登出 CSRF）；豁免覆盖全部 logout POST。
+- 修复：服务端签发一次性确认令牌（SHA-256 作键、绑定会话与参数摘要、TTL 5 分钟、消费即删），字面标记永不计确认；豁免仅留到达入口，确认提交走 CSRF 双提交校验。
+- 验证：真实 Store 往返测试（令牌确认、伪造标记不确认、参数篡改不确认、单次消费）与 CSRF 提交用例全过。
+
+#### BUG-083（Medium，已修复）宿主内核直用 Nimbus 超出三项装配例外
+
+- 位置：`DefaultInternalAppLoginClient`（内核）、`sso-impl/pom.xml`、内核边界测试
+- 现象/根因：规格只允许内核依赖 OIDC 插件的配置解析器，实际内核直接 import Nimbus 并自实现 discovery/JWKS/验签全套 RP 逻辑（且经传递依赖获得），ArchUnit 对 `com.nimbusds` 无禁令而不可见，与「只有 OIDC 插件解析 JWT」矛盾。
+- 修复：验签下沉为 OIDC 插件内 `OidcIdTokenVerifier`（含 sub 非空校验），内核只调用验签 Bean 并保留回环换真实端点的结构；ArchUnit 增补内核 Nimbus 禁令（以导入者检查断言，认证插件的合法 Nimbus 使用不受影响）；pom 注释集中列明例外并移除未使用的 BouncyCastle 编译依赖（改测试域）。
+- 验证：边界测试与内部客户端真实验签测试（nonce/过期/签名拒绝）全过；checkstyle 0 违规。
+
+#### BUG-084（Medium，已修复）会话更新非原子读改写
+
+- 位置：`LoginSessionStore` 契约（sso-api）、`CacheLoginSessionStore`、`LoginFlowEngine`
+- 现象/根因：`update/touch` 为先查后无条件写，并发完成互相覆盖（丢认证源追加），与撤销检查之间可短暂复活会话。
+- 修复：契约改携带缓存 revision 的 CAS（`replace`），引擎有界 3 次重读重放（每次从新快照计算防重复），耗尽抛业务错误；同步全部实现与测试替身。
+- 验证：新增冲突重试成功与耗尽拒绝两例；sso-impl 全量 185 例通过。
+
+#### BUG-085（Medium，已修复）全局异常处理器回显诊断 detail
+
+- 位置：`GlobalExceptionHandler`（用户目录/权限/业务/授权四处）
+- 现象/根因：四处以 `getMessage()` 作响应文案，detail 非空时等于把内部诊断（含 ID 与字段细节）回显给客户端，与异常契约「detail 只进日志」相悖。
+- 修复：四处改 `getPublicMessage()`，detail 只写服务端日志；同步修正固化回显期望的测试（sso-impl 2 处、admin-web 7 处断言改公共消息）。
+- 验证：两模块全量测试通过；前端未发现把具体文案作分支判断的依赖点（仅展示消息）。
+
+#### BUG-086（Medium，已修复）会话过滤器原始 URI 匹配可被分号路径绕过
+
+- 位置：两端 `*SessionFilter`
+- 现象/根因：以原始 URI 含分号参数直接匹配豁免前缀，容器派发路径却剥离分号，过滤被跳过；复核确认当前无未认证访问实证（管理端拦截器兜底、门户控制器 NPE 兜底），危害为 500 与未来新端点继承该洞。
+- 修复：路径由 servletPath+pathInfo 派生并按段剥离分号参数，异常编码形态在受保护根上直接拒绝；换码/launch 判定同用规范化路径。
+- 验证：两端新增分号绕过与异常编码用例全过。
+
+#### BUG-087（Medium，已修复）prod 继承雪花默认 1/1
+
+- 位置：`application.yml`/`application-prod.yml`、`PersistenceIdentifierConfig`
+- 现象/根因：prod 无覆盖无校验，多实例漏配环境变量即全员 1/1，同毫秒撞主键。
+- 修复：prod 配置改无默认值环境变量占位，配置类在 prod 未显式配置时启动失败（检测未设置/空白而非仅数值）。
+- 验证：构建全量通过；真实 prod 多实例未实测（单机环境）。
+
+#### BUG-088（Medium，已修复）会话 Cookie 无 Secure/SameSite 且 prod 无强制
+
+- 位置：三处 Cookie 写入方（SSO 会话/CSRF、登录流绑定、内部应用会话）
+- 现象/根因：HTTPS 部署下会话 Cookie 仍可经明文 HTTP 携带，SameSite 全缺失靠浏览器默认；prod 无任何强制约束。
+- 修复：统一配置出口（Secure + 规范化 SameSite，默认 Lax）覆盖写入与清理路径；prod 未开 Secure（或 None 未配 Secure）启动失败；starter prod 默认开启 Secure。
+- 验证：Cookie 管理与启动守卫测试全过；三端活体栈上 SAML e2e 与 OIDC 完整换码均跑通，Lax 未破现有跨站到达流程。
+
+#### BUG-089（Medium，暂缓）门户图标端点全量加载放大
+
+- 位置：`PortalApplicationService` 图标路径、默认图标加载
+- 现象/根因：每图标请求全量装载应用并逐个判定（O(N²) 首屏），默认图标每次全量读入内存；自定义图标本就流式且有 ETag，第一项为下调后的残留部分。
+- 修复：暂缓。再次处理触发：后续变更处理 M6 时一并做单应用判定、图标字节缓存与懒加载。
+
+#### BUG-090（Medium，已修复）未签名 SAML LogoutRequest 强制登出
+
+- 位置：`plugins/application-plugin-saml`（登出解析与处置服务）
+- 现象/根因：未签名请求以确定性 NameID 计算值命中即静默终止（规格原文即如此要求），他人会话标识可枚举构造、一条链接即可强制登出受害者。
+- 修复：删除确定性 NameID 静默终止路径，未验签一律先确认（确认后 PartialLogout）；SessionIndex 强绑定命中维持 Success（会话 ID 高熵不可见、不可猜）；完整 SP 证书验签方案不在本变更（规格 delta 已同步该口径）。
+- 验证：更新登出处置测试（未签名 NameID 命中改为确认场景）全过；SAML 插件全量通过；活体验证：`scripts/saml-live-e2e.ps1` 在三端栈（IdP 9010/Hub 9001/SP 8081，sample-run 拉起）上跑通 SP 发起流（LOGIN_COMPLETE）。
+
+#### BUG-091（Medium，暂缓）验证码失败计数可污染他人锁定
+
+- 位置：邮箱/短信验证码插件与失败计数契约
+- 现象/根因：原报告「按攻击者 IP 上报」不成立（SPI 无 IP 字段）；相邻问题成立——失败按攻击者提交的目的地解析出的账号计入锁定计数，且重发重置单轨迹尝试数，可临时锁定他人账号。
+- 修复：暂缓。再次处理触发：后续变更修改失败计数契约时改为仅挑战绑定账号（或不把未认证失败喂入账号锁定）并补目的地/可信 IP 维度限流。
+
+#### BUG-092（Medium，暂缓）OAuth2 scope 不校验不传播
+
+- 位置：`application-plugin-oauth2` 与 OIDC 插件（授权/令牌/userinfo）
+- 现象/根因：授权请求 scope 不与应用允许清单校验，令牌签发丢弃 scope（存 null），userinfo 无差别返回全部声明，后续无法按 scope 过滤。
+- 修复：暂缓（动协议行为与 sample 种子约定）。再次处理触发：后续变更补 allowlist 校验、码内 scope 传播与 userinfo 按 scope 过滤（phone_number 需 scope 或删声明）。
+
+#### BUG-093（Medium，已修复）OIDC 插件依赖 OAuth2 实现插件的边界立法
+
+- 位置：`plugins/application-plugin-oidc/pom.xml`、模块结构规格、两插件架构测试
+- 现象/根因：OIDC 插件在编译期依赖 OAuth2 实现插件而非仅 plugin-core，与「插件只依赖自身 core」默认规则冲突；但两插件本就共享同一套 OAuth2 协议逻辑（OIDC 为其超集），拆共享模块收益低于成本。
+- 修复：确认为允许设计——规格新增该唯一允许边（反向禁止），ArchUnit 双向固化（OIDC 侧禁其他插件包、新增加 OAuth2 侧禁反向边），pom 注释列明共享范围。不做结构性拆分。
+- 验证：新增架构测试全过；单独部署 OIDC 时传递带入 OAuth2 自动配置的副作用已在规格中注明接受。
+
+#### BUG-094（Medium，已修复）OIDC Discovery/JWKS 缓存永不过期
+
+- 位置：`plugins/authentication-plugin-oidc`（Discovery/JWKS 客户端）
+- 现象/根因：两层缓存只增不换（仅未知 kid 刷新 JWKS），IdP 吊销密钥或更换 `jwks_uri` 后进程重启前不生效，已知失效钥仍被信任。
+- 修复：两层均加 10 分钟 TTL（过期下次调用重拉，失败不回放过期数据）；未知 kid 首次立即刷新、窗口内重复不再回源（30 秒节流防洪泛）。
+- 验证：现有联调式测试补缓存命中与节流断言全过。
+
+#### BUG-095（Medium，已修复）SAML Redirect 解压无上限
+
+- 位置：`plugins/application-plugin-saml`（XML 支持层）
+- 现象/根因：Redirect 绑定解压 `readAllBytes()` 无上限，未认证小压缩包可膨胀为内存炸弹（传输层限制只管压缩后大小）。
+- 修复：共享解压助手加 256KB 硬上限流式读取，超限按无效请求拒绝，两条调用路径共用。
+- 验证：新增上限内往返/恰上限/zip-bomb 三例全过。
+
+### 2026-12-16 全量扫描低危批次与集成发现（BUG-096~BUG-107）
+
+#### BUG-096（Low，已修复）创建类先查后插唯一键冲突未映射
+
+- 位置：权限域（角色/功能/菜单/权限系统/授权）、应用实例、组织创建、通知实例创建共 8 个服务
+- 现象/根因：串行靠先查拦截，并发重复提交撞唯一键后裸抛 500 而非既有「已存在」业务错误；准入建行已在此前单独修复（同型根因）。
+- 修复：8 处插入点统一捕获重复键并复用各服务串行分支的既有错误码与 detail；替换语义的批量插入（删后重插）属并发重试问题而非「已存在」，留待后续按重试语义设计。
+- 验证：每站点新增重复键模拟测试（mock 仓储抛重复键断言映射）；四模块测试与 checkstyle 通过，DB 并发场景未实测。
+
+#### BUG-097（Low，已修复）空命令解引用与适配器查找未翻译
+
+- 位置：`DefaultFileStorageService.store`、`DefaultNotificationInstanceManagementService`（create/update）
+- 现象/根因：空命令在首行解引用逸出裸 NPE 变 500；文件适配器查找在业务异常翻译之外，未配置适配器时裸异常逸出。
+- 修复：空命令按校验类业务错误拒绝；适配器查找纳入既有存储失败翻译；通知实例与审计查询的同类点经核已是守卫后代码。
+- 验证：file/notification 模块测试通过。
+
+#### BUG-098（Low，已修复）死代码一批
+
+- 位置：三处 schema 目录 `all()`（admin-web）、OAuth2 无调用的 TTL 访问器、SAML 协议上下文无调用方法、未用导入（认证插件核心接口、CSRD 写入器）、登录态只写预留字段 `checkApplicationPermission`、英文注释三处
+- 现象/根因：无调用方的方法/字段/导入长期存留（误导后续维护者以为在生效；`all()` 还直接返回内部可变映射）。
+- 修复：逐一以全仓引用检索确认零调用后删除（`CredentialAuthenticationPlugin` 接口本身在用，仅删其未用导入）。
+- 验证：编译与相关模块测试通过；报告中其余 SSO 行号项经核为行号漂移或注释级问题，已随手修正确认项、未确认者不扩大删除面。
+
+#### BUG-099（Low，已修复）前端跳转与 Cookie 低危项
+
+- 位置：`frontend/src/utils/csrd.js`、登录/管理/门户登出与授权跳转、签名密钥页打开地址、OIDC state Cookie
+- 现象/根因：服务端回跳地址无协议校验即写入 `location`/新窗口（`javascript:` 等协议可执行）；OIDC state Cookie 未带 Secure（与 SAML RelayState 同型问题独缺）。
+- 修复：跳转前统一校验为 http/https 或站内路径，其余拒绝；state Cookie 在 HTTPS 下追加 Secure（本地 HTTP 回退 Lax）。
+- 验证：三端 `npm run build` 通过；未做浏览器手测。
+
+#### BUG-100（Low，已修复）非常量时间比较与方案名大小写
+
+- 位置：OAuth2 令牌端点 clientSecret 比较、OIDC nonce 比较、Basic/Bearer 方案解析
+- 现象/根因：普通 `equals` 短路泄露时序；nonce 期望为空时裸 NPE 逃逸契约异常；方案名大小写敏感与 RFC 7235 不符会误拒合法客户端。
+- 修复：secret/nonce 改常量时间比较且空值按不匹配处理；方案名改大小写不敏感匹配。
+- 验证：oauth2/oidc 插件测试通过。
+
+#### BUG-101（Low，已修复）LIKE 未转义与错误映射兜底误报
+
+- 位置：`DefaultUserManagement`（列表关键字与约束映射）、`UdUserMapper`
+- 现象/根因：关键字中的 `%/_` 按通配符生效与「子串搜索」承诺不符；映射兜底把任意数据异常一律报「用户已存在」，真实故障被掩盖。
+- 修复：关键字转义 `! % _` 并在 Mapper 侧 `ESCAPE '!'`（不用反斜杠——驱动对 `'\'` 的引号解析会吞占位符，已实测踩坑）；映射仅对重复键证据（类型或 duplicate entry 文案）映射，其余原样上抛走 500。
+- 验证：user-directory 模块真实 MySQL 测试通过（含列表搜索用例）。
+
+#### BUG-102（Low，已修复）JSON 数组 null 元素 NPE 与头像孤儿文件
+
+- 位置：权限系统管理控制器（授权替换/功能操作映射）、`UserAdminService.uploadAvatar`
+- 现象/根因：请求数组含 null 元素时映射解引用逸出 NPE→500；头像先落盘后验用户，用户不存在时留下无主文件。
+- 修复：null 元素按字段错误 400 拒绝（与控制器既有译法一致）；上传前先确认用户存在。角色列表的 null 元素由服务层 ID 校验既有拒绝。
+- 验证：admin-web 全量测试通过。
+
+#### BUG-103（Low，已修复）已禁用实例准入仍为 true
+
+- 位置：`DefaultApplicationAccessDecisionService.decide`
+- 现象/根因：决策服务自身不看实例 enabled，禁用实例仍可能放行（依赖调用方过滤不彻底）。
+- 修复：`decide` 入口对禁用实例直接拒绝（含系统应用特判之前）。
+- 验证：application-impl 全量测试通过；新增回归用例随决策测试补充（禁用实例断言 false）。
+
+#### BUG-104（Low，已修复）MQ 信封 topic 不校验与重试配置校验绕过
+
+- 位置：`RabbitListenerRegistrar`（订阅交付与重试配置校验）、`MqMessageCodec`（headers 为空值）
+- 现象/根因：信封 topic 与订阅主题不一致也照常交付；重试倍率 NaN 可绕过 `>=1` 校验、零负间隔被静默钳成 1ms；headers 含 null 时 NPE 逃逸原始异常（DLQ 分流依赖异常类型）。
+- 修复：交付前校验信封 topic 等于订阅主题（不符进重试→DLQ）；倍率用 `!(>=1)` 拒 NaN、间隔要求为正；解码 NPE 译为契约异常。
+- 验证：mq 模块测试通过；配置非法时的启动失败路径未在真实部署实测。
+
+#### BUG-105（Low，已修复）CacheProperties 双 Bean 注册
+
+- 位置：`host/identity-hub-cache/.../CacheProperties.java`
+- 现象/根因：同时标 `@Component` 又由 `@EnableConfigurationProperties` 注册，同类型双 Bean 陷阱（一旦注入点出现按类型单选即可能启动失败或行为分叉）。
+- 修复：删 `@Component`（注册只走 EnableConfigurationProperties 一条路）并留注释说明。
+- 验证：cache 模块全量测试与本地 Redis 直连测试通过。
+
+#### BUG-106（Low，已修复）集成联调发现的测试与种子口径问题
+
+- 位置：`MySqlTestSchema`（test-support）、`ApplicationSeedTest`、认证插件实例仓储测试、`DefaultMenuService`（final 与事务代理）、生产配置测试
+- 现象/根因：① 基础种子占位符化后测试支持层仍直跑未渲染脚本（占位符当凭据落测试库）和期望旧固定值；② sample 数据已含复用通知的邮箱码实例，仓储测试期望未同步（与本变更无关的既有漂移，本轮全量测试首次暴露）；③ 菜单服务加事务后 final 类无法 CGLIB 代理致全部 Spring 上下文测试加载失败；④ prod 配置测试缺 Secure 显式值撞上新启动守卫。
+- 修复：测试支持层渲染占位符为确定性测试值（测试口令常量仅限本地临时库），种子断言改测试值；仓储期望补齐 sample 实例；菜单类去 final 并注明代理原因；测试 prod 配置显式开启 Secure（starter prod 同步默认 Secure）。
+- 验证：全反应堆 `mvn verify`（带本地测试 MySQL）分段跑通：域模块与插件全绿、sso-impl 185 例、admin-web 202 例、portal/starter 通过；Testcontainers 相关测试无 Docker 跳过（本地 Redis/Rabbit 直连测试代偿部分覆盖，不等于通过）。
+
+#### BUG-107（Low，暂缓）性能与结构类低危余项
+
+- 位置：选择器全量内存过滤、权限预览三重装载、S3 客户端不关闭、本地路径符号链接、前端 Element Plus 全量引入与路由无懒加载、脚本把口令放进程命令行、目录 Resp 内嵌内部模型、通知默认设置悬空等（报告低危清单中超出「同文件同类」边界者）
+- 修复：暂缓。原因：需独立设计或跨端改造（连接生命周期、路径规范化、构建分包、脚本凭据传递方式、Resp 分层），与本批安全/正确性修复正交。再次处理触发：后续变更按域拆分；其中脚本口令命令行一项在下次动 `scripts/lib/common.sh` 时顺手改为环境传递。

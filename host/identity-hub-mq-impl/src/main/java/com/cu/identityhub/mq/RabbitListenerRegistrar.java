@@ -110,9 +110,17 @@ final class RabbitListenerRegistrar implements SmartInitializingSingleton, Dispo
             throw new IllegalArgumentException(
                     "identity-hub.mq.rabbitmq.max-concurrency must be >= concurrency");
         }
-        if (properties.getRabbitmq().getRetry().getMultiplier() < 1.0) {
+        MqProperties.Retry retryConfig = properties.getRabbitmq().getRetry();
+        // 写成 !(>= 1) 是为了让 NaN 也被拒绝（NaN < 1 恒为 false，旧写法会放行）；
+        // 间隔为零或负数直接拒绝而非静默钳成 1ms，避免配置错误被掩盖。
+        if (!(retryConfig.getMultiplier() >= 1.0)) {
             throw new IllegalArgumentException(
                     "identity-hub.mq.rabbitmq.retry.multiplier must be >= 1");
+        }
+        if (retryConfig.getInitialInterval() == null || retryConfig.getInitialInterval().isZero()
+                || retryConfig.getInitialInterval().isNegative()) {
+            throw new IllegalArgumentException(
+                    "identity-hub.mq.rabbitmq.retry.initial-interval must be positive");
         }
         if (admin instanceof RabbitAdmin rabbitAdmin) {
             rabbitAdmin.setIgnoreDeclarationExceptions(false);
@@ -186,6 +194,11 @@ final class RabbitListenerRegistrar implements SmartInitializingSingleton, Dispo
             inbound = codec.decode(message.getBody(), payloadType);
         } catch (MqException e) {
             throw new IllegalStateException("Failed to decode Rabbit message", e);
+        }
+        // 信封 topic 必须与订阅主题一致；错投消息走重试后进 DLQ，不得按错位主题的监听器交付。
+        if (!listener.topic().equals(inbound.topic())) {
+            throw new IllegalStateException("Rabbit message topic mismatch: subscribed="
+                    + listener.topic() + ", envelope=" + inbound.topic());
         }
         try {
             listener.onMessage(inbound);

@@ -30,6 +30,8 @@ import com.cu.identityhub.host.permission.PermissionSystemService;
 import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.host.permission.RoleService;
 import com.cu.identityhub.host.permission.RoleView;
+import com.cu.identityhub.host.userdirectory.UserDetail;
+import com.cu.identityhub.host.userdirectory.UserManagement;
 import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import com.cu.identityhub.kernel.web.error.GlobalExceptionHandler;
@@ -54,6 +56,7 @@ class AdminFunctionInterceptorTest {
     private ApplicationAccessAdminService accessAdminService;
     private UserAdminService userAdminService;
     private ApplicationPluginInstanceAdminService applicationAdminService;
+    private UserManagement userManagement;
     private PermissionEvaluationService evaluation;
     private MockMvc mvc;
 
@@ -67,6 +70,7 @@ class AdminFunctionInterceptorTest {
         roleService = mock(RoleService.class);
         accessAdminService = mock(ApplicationAccessAdminService.class);
         userAdminService = mock(UserAdminService.class);
+        userManagement = mock(UserManagement.class);
         applicationAdminService = mock(ApplicationPluginInstanceAdminService.class);
         PermissionSystemAdminController permissionController = new PermissionSystemAdminController(
                 systemAdminService, roleService, mock(FunctionService.class), mock(GrantService.class),
@@ -78,8 +82,11 @@ class AdminFunctionInterceptorTest {
                         new UserAdminController(userAdminService),
                         new ApplicationPluginInstanceAdminController(applicationAdminService),
                         new UnmappedController())
+                // 按生产装配加入请求体缓存过滤器：拦截器预读 PUT JSON 体后控制器仍可重复读。
+                .addFilters(new com.cu.identityhub.kernel.web.filter.CachedBodyFilter())
                 .setControllerAdvice(new GlobalExceptionHandler())
-                .addInterceptors(new AdminFunctionInterceptor(systemService, evaluation))
+                .addInterceptors(new AdminFunctionInterceptor(systemService, evaluation,
+                        userManagement, new tools.jackson.databind.ObjectMapper()))
                 .build();
     }
 
@@ -231,6 +238,112 @@ class AdminFunctionInterceptorTest {
                         .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
                 .andExpect(status().isOk());
         verify(userAdminService).resetPassword(20L, "NewPass123");
+    }
+
+    @Test
+    void blocksNonHolderChangingPlatformHolderEmail() throws Exception {
+        stubHolderUpdate(false, true);
+        when(userManagement.getUser(20L)).thenReturn(holderDetail());
+
+        mvc.perform(put("/api/admin/v1/users/20")
+                        .contentType("application/json")
+                        .content("{\"username\":\"holder\",\"email\":\"attacker@example.com\","
+                                + "\"phone\":\"13800000020\",\"primaryDeptId\":100}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ADMIN_FUNCTION_FORBIDDEN"));
+        verify(userAdminService, never()).update(eq(20L), any());
+    }
+
+    @Test
+    void blocksNonHolderChangingPlatformHolderPhone() throws Exception {
+        stubHolderUpdate(false, true);
+        when(userManagement.getUser(20L)).thenReturn(holderDetail());
+
+        // 手机号是短信找回通道，改绑到操作者号码与改邮箱同构，同样必须拦截。
+        mvc.perform(put("/api/admin/v1/users/20")
+                        .contentType("application/json")
+                        .content("{\"username\":\"holder\",\"email\":\"holder@example.com\","
+                                + "\"phone\":\"13999999999\",\"primaryDeptId\":100}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ADMIN_FUNCTION_FORBIDDEN"));
+        verify(userAdminService, never()).update(eq(20L), any());
+    }
+
+    @Test
+    void blocksNonHolderChangingPlatformHolderUsername() throws Exception {
+        stubHolderUpdate(false, true);
+        when(userManagement.getUser(20L)).thenReturn(holderDetail());
+
+        mvc.perform(put("/api/admin/v1/users/20")
+                        .contentType("application/json")
+                        .content("{\"username\":\"renamed\",\"email\":\"holder@example.com\","
+                                + "\"phone\":\"13800000020\",\"primaryDeptId\":100}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isForbidden());
+        verify(userAdminService, never()).update(eq(20L), any());
+    }
+
+    @Test
+    void allowsNonHolderUpdatingPlatformHolderWithUnchangedLoginIdentifiers() throws Exception {
+        stubHolderUpdate(false, true);
+        when(userManagement.getUser(20L)).thenReturn(holderDetail());
+
+        // 全量回填但登录标识与现值完全一致（仅改普通资料）不算变更，不误拦。
+        mvc.perform(put("/api/admin/v1/users/20")
+                        .contentType("application/json")
+                        .content("{\"username\":\"holder\",\"name\":\"New Name\","
+                                + "\"email\":\"holder@example.com\",\"phone\":\"13800000020\","
+                                + "\"primaryDeptId\":100}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isOk());
+        verify(userAdminService).update(eq(20L), any());
+    }
+
+    @Test
+    void allowsNonHolderUpdatingOrdinaryUserEmail() throws Exception {
+        stubHolderUpdate(false, false);
+
+        mvc.perform(put("/api/admin/v1/users/20")
+                        .contentType("application/json")
+                        .content("{\"username\":\"someone\",\"email\":\"new@example.com\","
+                                + "\"phone\":\"13800000020\",\"primaryDeptId\":100}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isOk());
+        verify(userAdminService).update(eq(20L), any());
+    }
+
+    @Test
+    void allowsPlatformHolderChangingOwnEmail() throws Exception {
+        stubHolderUpdate(true, true);
+        when(userManagement.getUser(20L)).thenReturn(holderDetail());
+
+        mvc.perform(put("/api/admin/v1/users/20")
+                        .contentType("application/json")
+                        .content("{\"username\":\"holder\",\"email\":\"mine@example.com\","
+                                + "\"phone\":\"13800000020\",\"primaryDeptId\":100}")
+                        .requestAttr(AdminSessionFilter.SESSION_ATTRIBUTE, session(10L)))
+                .andExpect(status().isOk());
+        verify(userAdminService).update(eq(20L), any());
+    }
+
+    /** 桩：操作者（10）与目标（20）的 user.update 授权及持有者主体。 */
+    private void stubHolderUpdate(boolean operatorHolder, boolean targetHolder) {
+        when(evaluation.hasOperationByUserId(10001L, 10L, "user", "update")).thenReturn(true);
+        when(evaluation.listSubjectsByUserId(10001L, 10L)).thenReturn(operatorHolder
+                ? List.of("USER:E0001", "ROLE:identity-hub:platform-admin")
+                : List.of("USER:E0001"));
+        when(evaluation.listSubjectsByUserId(10001L, 20L)).thenReturn(targetHolder
+                ? List.of("USER:E0002", "ROLE:identity-hub:platform-admin")
+                : List.of("USER:E0002"));
+    }
+
+    /** 构造目标持有者的详情读模型（登录标识取固定现值供变更比对）。 */
+    private UserDetail holderDetail() {
+        return new UserDetail(20L, "E0002", "holder", "Holder", null, null,
+                "holder@example.com", "13800000020", null, true, false, false,
+                List.of(), true, true, null, null, 0L, 0L, null);
     }
 
     @Test

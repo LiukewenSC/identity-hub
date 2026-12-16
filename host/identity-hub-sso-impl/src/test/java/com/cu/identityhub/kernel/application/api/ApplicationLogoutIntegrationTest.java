@@ -15,8 +15,10 @@ import com.cu.identityhub.plugin.application.core.model.ParsedLogoutRequest;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.authentication.AuthenticationSourceQueryService;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
+import com.cu.identityhub.core.cache.CacheEntry;
 import com.cu.identityhub.kernel.application.service.ApplicationLogoutService;
 import com.cu.identityhub.kernel.application.service.ApplicationSessionViewFactory;
+import com.cu.identityhub.kernel.application.store.LogoutConfirmationStore;
 import com.cu.identityhub.kernel.authentication.store.AuthTraceStore;
 import com.cu.identityhub.kernel.config.AppProperties;
 import com.cu.identityhub.kernel.login.domain.LoginSession;
@@ -92,7 +94,8 @@ class ApplicationLogoutIntegrationTest {
                 .thenReturn(new ParsedLogoutRequest(LogoutAction.TERMINATE, null));
 
         ApplicationLogoutService service = new ApplicationLogoutService(
-                pluginRegistry, applicationRegistry, loginService, sessionStore, cookieManager);
+                pluginRegistry, applicationRegistry, loginService, sessionStore, cookieManager,
+                mock(LogoutConfirmationStore.class));
 
         // 3. 以真实 Cookie 发起请求；issuer 推导依赖请求上下文，手动装入。
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/application/oidc/logout");
@@ -108,7 +111,7 @@ class ApplicationLogoutIntegrationTest {
                 .anyMatch(header -> header.startsWith("idaas_login_session="))).isTrue();
     }
 
-    /** 内存版登录会话存储：只实现本用例触达的存取与删除，其余方法空转。 */
+    /** 内存版登录会话存储：按新 CAS 契约实现存取与删除，其余方法空转。 */
     private static final class InMemoryLoginSessionStore implements LoginSessionStore {
 
         /** 会话 ID → 会话记录。 */
@@ -120,18 +123,24 @@ class ApplicationLogoutIntegrationTest {
         }
 
         @Override
-        public Optional<LoginSession> findById(String sessionId) {
-            return Optional.ofNullable(sessions.get(sessionId));
+        public Optional<CacheEntry<LoginSession>> findById(String sessionId) {
+            LoginSession session = sessions.get(sessionId);
+            return session == null ? Optional.empty()
+                    : Optional.of(new CacheEntry<>(session, "rev-1"));
         }
 
         @Override
-        public void update(LoginSession session) {
+        public boolean update(LoginSession session, String revision) {
+            if (!sessions.containsKey(session.getSessionId())) {
+                return false;
+            }
             save(session);
+            return true;
         }
 
         @Override
-        public void touch(String sessionId, long newExpiresAt) {
-            // 本用例不触达续期。
+        public boolean touch(LoginSession session, String revision) {
+            return update(session, revision);
         }
 
         @Override

@@ -38,10 +38,6 @@ public class SamlProtocolContextService {
         return "_" + randomValue();
     }
 
-    public String newRelayState() {
-        return randomValue();
-    }
-
     private String randomValue() {
         byte[] bytes = new byte[32];
         SECURE_RANDOM.nextBytes(bytes);

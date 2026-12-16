@@ -12,6 +12,7 @@ import com.cu.identityhub.host.application.internal.repository.ApplicationAccess
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
 import com.cu.identityhub.host.application.domain.ApplicationIconBizType;
 import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.host.permission.PermissionException;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import java.util.List;
 import java.util.Objects;
@@ -19,6 +20,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -109,7 +111,7 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
         instance.setRequireSecondAuth(command.requireSecondAuth());
         instance.setApplicationPluginAttributes(command.applicationPluginAttributes());
         if (command.systemId() != null) {
-            permissionSystemService.requireBindable(command.systemId());
+            requireBindableSystem(command.systemId());
             instance.setSystemId(command.systemId());
         }
         if (command.iconFileId() != null) {
@@ -117,7 +119,14 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
             instance.setIconFileId(command.iconFileId());
         }
 
-        instanceRepository.insert(instance);
+        try {
+            instanceRepository.insert(instance);
+        } catch (DuplicateKeyException e) {
+            // 先查后插存在竞态窗口，并发重复提交由唯一键兜底，统一映射为既有已存在业务错误而非 500；
+            // 实例标识与插件+键两唯一键同属一错误码，竞态时统一以实例标识字段表述。
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_ALREADY_EXISTS,
+                    "applicationPluginInstanceId: ALREADY_EXISTS");
+        }
         return load(instanceId);
     }
 
@@ -151,7 +160,7 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
         if (command.systemId() != null) {
             // 换绑须先清理角色型准入行（行内系统引用等于原绑定，换绑后将失效为悬空引用）。
             requireNoRoleAccessRowsOnBindingChange(instance, command.systemId());
-            permissionSystemService.requireBindable(command.systemId());
+            requireBindableSystem(command.systemId());
             instance.setSystemId(command.systemId());
         }
         if (command.applicationPluginAttributes() != null) {
@@ -192,7 +201,7 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
         }
         requireNoRoleAccessRowsOnBindingChange(instance, systemId);
         if (systemId != null) {
-            permissionSystemService.requireBindable(systemId);
+            requireBindableSystem(systemId);
         }
         instanceRepository.updateSystemId(instance.getApplicationPluginInstanceId(), systemId);
         instance.setSystemId(systemId);
@@ -223,6 +232,22 @@ public class DefaultApplicationInstanceManagementService implements ApplicationI
             deleteIconFileAfterCommit(oldIconFileId);
         }
         return instance;
+    }
+
+    /**
+     * 校验目标权限系统可绑定：权限域异常在本域边界统一翻译为业务异常，
+     * 避免 `PermissionException` 冒充本域错误码逃逸到管理端（与准入域译法一致）。
+     *
+     * @param systemId 目标权限系统标识
+     * @throws BusinessException 权限系统不存在或不可绑定时抛出
+     */
+    private void requireBindableSystem(long systemId) {
+        try {
+            permissionSystemService.requireBindable(systemId);
+        } catch (PermissionException e) {
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_ACCESS_SUBJECT_UNAVAILABLE,
+                    "system: SYSTEM_UNAVAILABLE");
+        }
     }
 
     /** 图标文件必须就绪且业务类型为图标类；不满足统一按图标无效拒绝。 */

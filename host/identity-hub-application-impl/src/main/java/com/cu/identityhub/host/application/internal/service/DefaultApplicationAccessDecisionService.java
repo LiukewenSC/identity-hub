@@ -109,8 +109,9 @@ public class DefaultApplicationAccessDecisionService implements ApplicationAcces
             PermissionSystemView builtin = permissionSystemService.findBuiltin();
             builtinCode = builtin.code();
             builtinSubjects = new HashSet<>(evaluationService.listSubjects(builtin.id(), employeeNo));
-        } catch (PermissionException e) {
-            // 内置系统缺失/损坏时管理端准入失败关闭，普通应用判定不受影响。
+        } catch (PermissionException | IllegalStateException e) {
+            // 内置系统缺失/损坏时管理端准入失败关闭，普通应用判定不受影响；
+            // findBuiltin 缺失时抛 IllegalStateException 而非 PermissionException，同样不得泄漏出判定口。
             builtinSubjects = Set.of();
         }
 
@@ -132,6 +133,10 @@ public class DefaultApplicationAccessDecisionService implements ApplicationAcces
                            Set<String> directDeptCodes, Set<String> ancestorDeptCodes,
                            Map<Long, Set<String>> subjectsBySystem, Map<Long, String> systemCodeById,
                            Set<String> builtinSubjects, String builtinCode) {
+        // 已禁用实例一律不放行：决策结果会被门户与登录链直接消费，本服务不依赖调用方另行过滤。
+        if (!instance.isEnabled()) {
+            return false;
+        }
         String instanceId = instance.getApplicationPluginInstanceId();
         if (SystemApplicationConstant.PORTAL.equals(instanceId)) {
             return true;
@@ -212,8 +217,14 @@ public class DefaultApplicationAccessDecisionService implements ApplicationAcces
         if (boundCode == null || !boundCode.equals(subject.systemCode())) {
             return false;
         }
-        subjectsBySystem.computeIfAbsent(systemId,
-                id -> new HashSet<>(evaluationService.listSubjects(id, employeeNo)));
+        subjectsBySystem.computeIfAbsent(systemId, id -> {
+            try {
+                return new HashSet<>(evaluationService.listSubjects(id, employeeNo));
+            } catch (PermissionException e) {
+                // 装载失败（系统已删/主体损坏等）降级为空集失败关闭，不把权限域异常泄漏出本域判定口。
+                return new HashSet<>();
+            }
+        });
         return true;
     }
 }

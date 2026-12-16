@@ -1,6 +1,7 @@
 package com.cu.identityhub.host.permission.internal;
 
 import com.cu.identityhub.host.permission.AllowedOperation;
+import com.cu.identityhub.host.permission.AuthzCode;
 import com.cu.identityhub.host.permission.FunctionOperation;
 import com.cu.identityhub.host.permission.FunctionView;
 import com.cu.identityhub.host.permission.GrantView;
@@ -21,6 +22,8 @@ import com.cu.identityhub.host.userdirectory.DepartmentIdentity;
 import com.cu.identityhub.host.userdirectory.OrganizationDirectory;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserView;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,6 +41,9 @@ import java.util.Set;
  * @since 2026-12-10
  */
 public final class DefaultPermissionEvaluationService implements PermissionEvaluationService {
+
+    /** 服务日志：只记语法非法主体的跳过计数，不记主体 code 原值（可能含个人信息）。 */
+    private static final Logger log = LoggerFactory.getLogger(DefaultPermissionEvaluationService.class);
 
     /** 授权仓储。 */
     private final AuthzRepository repository;
@@ -293,24 +299,58 @@ public final class DefaultPermissionEvaluationService implements PermissionEvalu
         }
         Set<String> subjects = new LinkedHashSet<>();
         String prefix = system.code();
-        subjects.add(formatSubject(null, PermissionSubjectType.USER, user.getEmployeeNo()));
+        int skipped = 0;
+        // 逐主体失败关闭：任一 code 语法非法（存量脏数据）只跳过该主体，不得让整次装载抛错。
+        if (!tryAddSubject(subjects, null, PermissionSubjectType.USER, user.getEmployeeNo())) {
+            skipped++;
+        }
         List<RoleView> roles = repository.listUserRoles(system.id(), user.getId()).stream()
                 .filter(RoleView::enabled)
                 .toList();
         for (RoleView role : roles) {
-            subjects.add(formatSubject(prefix, PermissionSubjectType.ROLE, role.code()));
+            if (!tryAddSubject(subjects, prefix, PermissionSubjectType.ROLE, role.code())) {
+                skipped++;
+            }
         }
         List<DepartmentIdentity> depts = organizationDirectory.listUserDepartments(user.getId());
         for (DepartmentIdentity dept : depts) {
-            subjects.add(formatSubject(null, PermissionSubjectType.DEPT, dept.deptCode()));
+            if (!tryAddSubject(subjects, null, PermissionSubjectType.DEPT, dept.deptCode())) {
+                skipped++;
+            }
             for (DepartmentIdentity ancestor : organizationDirectory.listAncestors(dept.id())) {
-                subjects.add(formatSubject(null, PermissionSubjectType.RELATIONDEPT, ancestor.deptCode()));
+                if (!tryAddSubject(subjects, null, PermissionSubjectType.RELATIONDEPT, ancestor.deptCode())) {
+                    skipped++;
+                }
             }
             for (RoleView role : roles) {
-                subjects.add(formatSubject(prefix, PermissionSubjectType.DEPT_ROLE, dept.deptCode(), role.code()));
+                if (!tryAddSubject(subjects, prefix, PermissionSubjectType.DEPT_ROLE, dept.deptCode(), role.code())) {
+                    skipped++;
+                }
             }
         }
+        if (skipped > 0) {
+            // 只记计数与系统主键：employeeNo/deptCode 原值可能含个人信息，禁止进日志。
+            log.warn("loadSubjects skipped {} syntactically invalid subjects for systemId={}", skipped, system.id());
+        }
         return List.copyOf(subjects);
+    }
+
+    /**
+     * 尝试按标准语法装载一个主体：系统 code 与各业务 code 须全部通过 {@link AuthzCode} 语法，
+     * 否则跳过该主体并返回 false（调用方汇总计数后只记计数日志）。
+     */
+    private static boolean tryAddSubject(Set<String> subjects, String systemCode,
+                                         PermissionSubjectType type, String... codes) {
+        if (systemCode != null && !AuthzCode.isValid(systemCode)) {
+            return false;
+        }
+        for (String code : codes) {
+            if (!AuthzCode.isValid(code)) {
+                return false;
+            }
+        }
+        subjects.add(formatSubject(systemCode, type, codes));
+        return true;
     }
 
     /** 按标准语法格式化主体（类型打头），禁止在装载处手工拼串。 */

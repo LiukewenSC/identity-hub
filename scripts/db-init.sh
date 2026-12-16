@@ -59,7 +59,7 @@ done
 
 require_mysql
 init_mysql_defaults
-trap cleanup_mysql_defaults EXIT
+trap 'cleanup_mysql_defaults; [[ -n "${RENDERED_SEED_SQL:-}" ]] && rm -f "$RENDERED_SEED_SQL"' EXIT
 
 HUB_SQL_DIR="$ROOT_DIR/relation/sql"
 SAMPLE_SQL="$SAMPLE_DIR/sample-data.sql"
@@ -68,6 +68,58 @@ IDP_INIT_SQL="$SAMPLE_DIR/idpdemo/init.sql"
 if (( INCLUDE_SAMPLE )) && [[ ! -f "$IDP_INIT_SQL" ]]; then
     die "sample IdP 初始化脚本不存在: $IDP_INIT_SQL"
 fi
+
+# 生成随机 hex 串：优先 /dev/urandom + od，缺失时回退 openssl。
+random_hex() {
+    local bytes="$1"
+    if [[ -r /dev/urandom ]] && command -v od >/dev/null 2>&1; then
+        od -An -N"$bytes" -tx1 /dev/urandom | tr -d ' \n'
+    elif command -v openssl >/dev/null 2>&1; then
+        openssl rand -hex "$bytes"
+    else
+        die "无法生成随机种子凭据：缺少 od 与 openssl，请预置 IDENTITY_HUB_SEED_* 环境变量"
+    fi
+}
+
+# 渲染基础种子 SQL：把 data.sql 中的种子凭据占位符替换为本次初始化随机值（或环境变量预置值）。
+# 固定口令已废止；seed_state 守卫保证重复执行不覆盖既有种子行（渲染值在重跑时被守卫丢弃）。
+render_base_seed_sql() {
+    local out="$1"
+    local admin_secret="${IDENTITY_HUB_SEED_ADMIN_CLIENT_SECRET:-}"
+    local portal_secret="${IDENTITY_HUB_SEED_PORTAL_CLIENT_SECRET:-}"
+    [[ -n "$admin_secret" ]] || admin_secret="$(random_hex 24)"
+    [[ -n "$portal_secret" ]] || portal_secret="$(random_hex 24)"
+
+    local hash_body plain=""
+    if [[ -n "${IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH:-}" ]]; then
+        # 预计算值允许带 {bcrypt} 前缀（存储形态），渲染时只替换 SQL 中的哈希体占位符。
+        hash_body="${IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH#'{bcrypt}'}"
+    else
+        plain="$(random_hex 16)"
+        if command -v python3 >/dev/null 2>&1; then
+            hash_body="$(SEED_PLAIN="$plain" python3 -c 'import os, bcrypt; print(bcrypt.hashpw(os.environ["SEED_PLAIN"].encode(), bcrypt.gensalt(10)).decode())' 2>/dev/null || true)"
+        fi
+        if [[ -z "$hash_body" ]] && command -v htpasswd >/dev/null 2>&1; then
+            hash_body="$(htpasswd -bnBC 10 admin "$plain" 2>/dev/null | sed 's/^[^:]*://' || true)"
+        fi
+        [[ -n "$hash_body" ]] || die "无法生成种子管理员口令哈希：请安装 python3 的 bcrypt 模块或 htpasswd，或预计算后传入 IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH"
+    fi
+
+    sed -e "s|__IH_SEED_ADMIN_CLIENT_SECRET__|$admin_secret|g" \
+        -e "s|__IH_SEED_PORTAL_CLIENT_SECRET__|$portal_secret|g" \
+        -e "s|__IH_SEED_ADMIN_PASSWORD_HASH__|$hash_body|g" \
+        "$HUB_SQL_DIR/data.sql" > "$out"
+    if grep -q '__IH_SEED_' "$out"; then
+        die "种子凭据占位符未完全替换，已中止（请勿直接执行未渲染的 data.sql）"
+    fi
+
+    if [[ -n "$plain" ]]; then
+        log "种子管理员 admin 一次性口令（仅本次显示，请立即登录并改密）: $plain"
+    else
+        log "种子凭据使用环境变量预置值渲染"
+    fi
+    log "已初始化的数据库不受本次渲染影响（守卫跳过）；既有默认凭据的轮换见 README"
+}
 
 apply_sample_email_config() {
     if [[ "${SAMPLE_EMAIL_ENABLED,,}" != "true" ]]; then
@@ -235,7 +287,9 @@ fi
 log "初始化 identity-hub 数据库: $DB_NAME"
 create_database "$DB_NAME"
 run_sql_file "$DB_NAME" "$HUB_SQL_DIR/schema.sql"
-run_sql_file "$DB_NAME" "$HUB_SQL_DIR/data.sql"
+RENDERED_SEED_SQL="$(mktemp "${TMPDIR:-/tmp}/identity-hub-seed.XXXXXX")"
+render_base_seed_sql "$RENDERED_SEED_SQL"
+run_sql_file "$DB_NAME" "$RENDERED_SEED_SQL"
 
 if (( INCLUDE_SAMPLE )); then
     log "写入 sample 种子: $SAMPLE_SQL"

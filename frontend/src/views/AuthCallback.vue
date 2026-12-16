@@ -86,7 +86,7 @@ async function complete() {
       await router.push({ path: '/login', query: { loginStateId } })
     }
   } catch (err) {
-    console.error('[AuthCallback] completion error:', err)
+    console.error('[AuthCallback] completion error:', err.response?.status, err.response?.data?.code)
     error.value = err.response?.data?.message || err.message || '认证失败，请重新登录。'
   } finally {
     loading.value = false

@@ -1,11 +1,9 @@
 package com.cu.identityhub.plugin.application.saml;
 
 import com.cu.identityhub.plugin.application.core.host.ApplicationRegistry;
-import com.cu.identityhub.plugin.application.core.host.ApplicationUserDirectory;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginErrorCode;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginException;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
-import com.cu.identityhub.plugin.application.core.model.ApplicationUserView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
 import com.cu.identityhub.plugin.application.core.model.KeyValue;
 import com.cu.identityhub.plugin.application.core.model.LogoutAction;
@@ -35,25 +33,19 @@ public class SamlLogoutService {
     /** 应用配置解析器。 */
     private final SamlApplicationConfigParser configParser;
 
-    /** 用户目录（NameID 确定性复算用）。 */
-    private final ApplicationUserDirectory userDirectory;
-
     /**
      * 构造登出服务。
      *
      * @param requestParser   LogoutRequest 解析器
      * @param responseBuilder LogoutResponse 构造器
      * @param configParser    应用配置解析器
-     * @param userDirectory   用户目录
      */
     public SamlLogoutService(SamlLogoutRequestParser requestParser,
                              SamlLogoutResponseBuilder responseBuilder,
-                             SamlApplicationConfigParser configParser,
-                             ApplicationUserDirectory userDirectory) {
+                             SamlApplicationConfigParser configParser) {
         this.requestParser = requestParser;
         this.responseBuilder = responseBuilder;
         this.configParser = configParser;
-        this.userDirectory = userDirectory;
     }
 
     /**
@@ -82,22 +74,21 @@ public class SamlLogoutService {
                         "Invalid SAML LogoutRequest"));
         SamlApplicationConfig config = configParser.parse(application);
 
-        // 3. 判会话归属：SessionIndex 是强绑定（它就是断言里下发、只有本会话持有者知道的值）；
-        //    缺失时才以 NameID 对确定性格式的复算结果兜底，transient 的随机值无法复算、视为不一致。
+        // 3. 判会话归属：SessionIndex 是强绑定依据（它就是断言里下发、只有本会话持有者知道的值），
+        //    命中即视为归属一致。NameID 兜底（SessionIndex 缺失时以确定性格式复算比对）只能在请求
+        //    已通过签名校验时适用：本期解析器拒绝一切签名形态、受理的请求均为未签名，而确定性
+        //    NameID（工号、用户名、邮箱）是可预测值、不能证明请求来自 SP，未签名时无论 NameID 是否
+        //    命中都不得静默终止，一律走下方确认路径；签名校验落地后由后续变更恢复该兜底。
         boolean hasCurrentSession = session.currentSessionId() != null;
         boolean indexMatches = hasCurrentSession
                 && request.getSessionIndex() != null
                 && request.getSessionIndex().equals(session.currentSessionId());
-        boolean nameIdMatches = !indexMatches
-                && hasCurrentSession
-                && session.currentUserId() != null
-                && nameIdMatchesCurrentUser(config, request, session.currentUserId());
-        boolean belongsToCurrentSession = indexMatches || nameIdMatches;
+        boolean belongsToCurrentSession = indexMatches;
 
         // 4. 出结论：
-        //    - 归属一致，或浏览器已无 IdP 会话（登出幂等）：直接终止并回 Success。
-        //    - 有会话但归属不一致：先确认；用户确认后终止并回 PartialLogout，
-        //      表示"当前会话已终止、但请求所指参与者与当前会话并非同一归属"，不谎报完全成功。
+        //    - SessionIndex 命中归属一致，或浏览器已无 IdP 会话（登出幂等）：直接终止并回 Success。
+        //    - 有会话但未命中强绑定（含未签名 NameID 复算命中）：先确认；用户确认后终止并回
+        //      PartialLogout，表示"当前会话已终止、但请求未经可信校验"，不谎报完全成功。
         if (belongsToCurrentSession || !hasCurrentSession) {
             return new ParsedLogoutRequest(LogoutAction.TERMINATE,
                     responseDirective(config, request, true));
@@ -142,33 +133,5 @@ public class SamlLogoutService {
         if (request.getRelayState() != null && !request.getRelayState().isEmpty()) {
             parameters.add(new KeyValue("RelayState", request.getRelayState()));
         }
-    }
-
-    /** 按确定性格式复算当前用户的 NameID 并与请求所指比对；不可复算（transient/未知格式）视为不一致。 */
-    private boolean nameIdMatchesCurrentUser(SamlApplicationConfig config, SamlLogoutRequest request, Long userId) {
-        if (request.getNameIdValue() == null || request.getNameIdValue().isBlank()) {
-            return false;
-        }
-        ApplicationUserView user = userDirectory.findByUserId(userId).orElse(null);
-        if (user == null) {
-            return false;
-        }
-        String format = request.getNameIdFormat() != null && !request.getNameIdFormat().isBlank()
-                ? request.getNameIdFormat()
-                : config.getNameIdFormat();
-        // 期望值的算法与断言下发完全一致（见 SamlResponseBuilder 的 NameID 生成）：
-        // transient 每次随机生成、无法复算，同理未知格式直接判不一致走确认路径。
-        String expected = switch (format) {
-            case SamlApplicationConfig.FORMAT_EMAIL_ADDRESS -> user.email();
-            case SamlApplicationConfig.FORMAT_PERSISTENT -> user.employeeNo();
-            case SamlApplicationConfig.FORMAT_TRANSIENT -> null;
-            default -> switch (config.getNameIdAttribute()) {
-                case SamlApplicationConfig.ATTRIBUTE_EMAIL -> user.email();
-                case SamlApplicationConfig.ATTRIBUTE_EMPLOYEE_NO -> user.employeeNo();
-                case SamlApplicationConfig.ATTRIBUTE_DISPLAY_NAME -> user.displayName();
-                default -> user.username();
-            };
-        };
-        return expected != null && expected.equals(request.getNameIdValue());
     }
 }

@@ -49,10 +49,6 @@ public class PluginConfigSchemaCatalog {
                 new PluginConfigSchemaDescriptor(PluginConfigSchemaStatus.MISSING, null, "plugin not loaded"));
     }
 
-    public Map<String, PluginConfigSchemaDescriptor> all() {
-        return descriptors;
-    }
-
     /**
      * 使用插件自己的 ClassLoader 读取资源，确保 Spring Boot 可执行 JAR 内的嵌套资源也能找到。
      * 不使用 classpath*: 扫描，避免 fat JAR 下资源枚举不稳定。

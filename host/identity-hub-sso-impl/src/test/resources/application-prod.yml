@@ -8,6 +8,10 @@ spring:
         enabled: ${IDENTITY_HUB_CACHE_REDIS_SSL:false}
       database: 0
 
+login-demo:
+  # prod 守卫要求 Secure 开启；测试库为本地 Redis 且同一 prod 配置文件，显式置 true 对齐生产口径。
+  cookie-secure: true
+
 identity-hub:
   cache:
     provider: redis

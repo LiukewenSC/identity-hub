@@ -79,7 +79,8 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(response.getBody().getCode()).isEqualTo("MISSING_PARAMS");
-        assertThat(response.getBody().getMessage()).isEqualTo("traceId: REQUIRED");
+        // detail（含字段名）只进日志，响应必须用公共消息（api-error-handling 规格）。
+        assertThat(response.getBody().getMessage()).isEqualTo("Missing required parameters");
     }
 
     @Test
@@ -110,7 +111,8 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(response.getBody().getCode()).isEqualTo("USER_NOT_FOUND");
-        assertThat(response.getBody().getMessage()).isEqualTo("user not found");
+        // detail 只进日志，响应必须用公共消息（api-error-handling 规格）。
+        assertThat(response.getBody().getMessage()).isEqualTo("User not found");
     }
 
     @Test

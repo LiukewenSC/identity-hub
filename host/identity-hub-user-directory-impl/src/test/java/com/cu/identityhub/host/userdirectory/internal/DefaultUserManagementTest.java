@@ -1,6 +1,8 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.cu.identityhub.core.exception.ErrorDefinition;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.host.file.FileStorageService;
 import com.cu.identityhub.host.file.StoreFileCommand;
 import com.cu.identityhub.host.file.FileStreamConsumer;
@@ -59,6 +61,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * @since 2026-12-08
  */
 class DefaultUserManagementTest {
+
+    private static final SnowflakeIdGenerator ID_GENERATOR = new SnowflakeIdGenerator(1, 1);
+    private static final IdentifierGenerator IDENTIFIER_GENERATOR = entity -> ID_GENERATOR.nextId();
 
     @TempDir
     Path tempDir;
@@ -414,7 +419,7 @@ class DefaultUserManagementTest {
         UdUserDeptMapper userDeptMapper = context.mapper(UdUserDeptMapper.class);
         MybatisUdUserRepository userRepository = new MybatisUdUserRepository(userMapper);
         MybatisPasswordCredentialRepository credentialRepository =
-                new MybatisPasswordCredentialRepository(credentialMapper, userMapper);
+                new MybatisPasswordCredentialRepository(credentialMapper, userMapper, ID_GENERATOR);
         MybatisUserManagementRepository userManagementRepository =
                 new MybatisUserManagementRepository(userMapper, credentialMapper, userDeptMapper);
         MybatisOrganizationRepository organizationRepository =
@@ -422,7 +427,7 @@ class DefaultUserManagementTest {
         PasswordCredentialManager credentialManager = new DefaultPasswordCredentialManager(
                 credentialRepository, encoder,
                 new DefaultUserPolicyService(
-                        new MybatisUdSettingRepository(context.mapper(UdSettingMapper.class)),
+                        new MybatisUdSettingRepository(context.mapper(UdSettingMapper.class), IDENTIFIER_GENERATOR),
                         transactionManager));
         FakeFileStorageService files = new FakeFileStorageService();
         UserManagement userManagement = new DefaultUserManagement(

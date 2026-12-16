@@ -2,7 +2,6 @@ package com.cu.identityhub.plugin.authentication.core;
 
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationPluginErrors;
-import com.cu.identityhub.plugin.authentication.core.model.AuthCredential;
 import com.cu.identityhub.plugin.authentication.core.model.AuthCredentialRequest;
 import com.cu.identityhub.plugin.authentication.core.model.AuthResult;
 import com.cu.identityhub.plugin.authentication.core.model.AuthTraceView;

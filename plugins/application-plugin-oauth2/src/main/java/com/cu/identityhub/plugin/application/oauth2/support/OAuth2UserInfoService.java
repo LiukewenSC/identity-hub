@@ -55,7 +55,8 @@ public class OAuth2UserInfoService {
 
     /** 从 Authorization 头提取 Bearer token；格式不符返回 null。 */
     private String bearerToken(String authorizationHeader) {
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+        // 认证方案名大小写不敏感（RFC 7235），"bearer " 等写法必须同样接受。
+        if (authorizationHeader == null || !authorizationHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
             return null;
         }
         String token = authorizationHeader.substring(7).trim();

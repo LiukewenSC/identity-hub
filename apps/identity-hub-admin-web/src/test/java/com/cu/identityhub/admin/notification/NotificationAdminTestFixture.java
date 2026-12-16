@@ -37,6 +37,7 @@ import tools.jackson.databind.ObjectMapper;
 import javax.sql.DataSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,9 +63,11 @@ public final class NotificationAdminTestFixture {
         NotificationPluginInstanceRepository instanceRepository =
                 new MybatisNotificationPluginInstanceRepository(
                         mybatis.mapper(NotificationPluginInstanceMapper.class));
+        AtomicLong settingIds = new AtomicLong(90001);
         NotificationSettingRepository settingRepository =
                 new MybatisNotificationSettingRepository(
-                        mybatis.mapper(NotificationSettingMapper.class));
+                        mybatis.mapper(NotificationSettingMapper.class),
+                        entity -> settingIds.incrementAndGet());
 
         FakeEmailSender emailSender = new FakeEmailSender();
         FakeSmsSender smsSender = new FakeSmsSender();

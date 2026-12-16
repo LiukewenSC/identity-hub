@@ -15,7 +15,17 @@ spring:
     ssl:
       enabled: ${IDENTITY_HUB_MQ_RABBITMQ_SSL:false}
 
+# sp_code 密钥必须由环境变量提供（32 字节）；缺失则启动失败，禁止使用本地基线值。
+login-demo:
+  sp-code-secret: ${IDENTITY_HUB_SP_CODE_SECRET:}
+  # 会话 Cookie 在 prod 必须带 Secure（HTTPS 部署）；关闭将触发启动守卫拒绝。
+  cookie-secure: ${IDENTITY_HUB_COOKIE_SECURE:true}
+
 identity-hub:
+  persistence:
+    # 多实例部署必须逐实例显式分配；留空时启动直接失败，禁止多实例共用默认值 1/1。
+    worker-id: ${IDENTITY_HUB_SNOWFLAKE_WORKER_ID:}
+    datacenter-id: ${IDENTITY_HUB_SNOWFLAKE_DATACENTER_ID:}
   cache:
     provider: redis
     key-prefix: ih

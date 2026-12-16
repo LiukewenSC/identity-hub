@@ -138,6 +138,14 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId));
     }
 
+    @Override
+    public void lockInstanceRow(String applicationPluginInstanceId) {
+        // 当前读锁定实例行：并发删除在锁上串行，持锁事务提交后后到事务的计数读才建立快照。
+        mapper.selectOne(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
+                .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
+                .last("FOR UPDATE"));
+    }
+
     private Optional<ApplicationPluginInstanceBo> findOne(LambdaQueryWrapper<ApplicationPluginInstanceEntity> query) {
         return Optional.ofNullable(mapper.selectOne(query)).map(this::toDomain);
     }

@@ -1,5 +1,6 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.host.userdirectory.PasswordCredential;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserCredentialMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserMapper;
@@ -20,6 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 2026-12-09
  */
 class MybatisPasswordCredentialRepositoryTest {
+
+    private static final SnowflakeIdGenerator ID_GENERATOR = new SnowflakeIdGenerator(1, 1);
 
     @TempDir
     Path tempDir;
@@ -73,7 +76,7 @@ class MybatisPasswordCredentialRepositoryTest {
     private MybatisPasswordCredentialRepository repository(MybatisTestSupport.Context context) {
         return new MybatisPasswordCredentialRepository(
                 context.mapper(UdUserCredentialMapper.class),
-                context.mapper(UdUserMapper.class));
+                context.mapper(UdUserMapper.class), ID_GENERATOR);
     }
 
     private MybatisTestSupport.Context context() {

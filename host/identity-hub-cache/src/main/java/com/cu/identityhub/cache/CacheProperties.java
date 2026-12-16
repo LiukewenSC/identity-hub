@@ -2,7 +2,6 @@ package com.cu.identityhub.cache;
 
 import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -11,7 +10,8 @@ import org.springframework.validation.annotation.Validated;
  * @author kewen
  * @since 2026-12-08
  */
-@Component
+// Bean 只由 CacheConfiguration 的 @EnableConfigurationProperties 注册；
+// 额外 @Component 会埋同类型双 Bean 陷阱，故在此显式不用组件扫描注解。
 @Validated
 @ConfigurationProperties(prefix = "identity-hub.cache")
 public class CacheProperties {

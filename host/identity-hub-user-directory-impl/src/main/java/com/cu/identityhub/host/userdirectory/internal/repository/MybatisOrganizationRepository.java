@@ -54,6 +54,18 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
     }
 
     @Override
+    public long lockRootDepartmentRow() {
+        // 当前读锁定根部门行：组织全树共一根，建/改/归档串行在该行上，持锁后建立的快照能看到上一个已提交层级。
+        UdDeptEntity root = deptMapper.selectOne(Wrappers.<UdDeptEntity>lambdaQuery()
+                .eq(UdDeptEntity::getDeptCode, ROOT_DEPT_CODE)
+                .last("FOR UPDATE"));
+        if (root == null) {
+            throw new IllegalStateException("ROOT department is missing");
+        }
+        return root.getId();
+    }
+
+    @Override
     public List<DepartmentNode> tree(boolean includeArchived) {
         List<DeptRow> rows = deptMapper.listDeptRows(includeArchived);
         Map<Long, List<DeptRow>> childrenByParent = new LinkedHashMap<>();

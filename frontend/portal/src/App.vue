@@ -146,7 +146,9 @@ async function handleLogout() {
   avatarFileId.value = null
   // 标准登出：整页跳 OP 登出端点终止 IdP 会话，OP 再按登记地址回根路径，不再自动重新登录。
   // 登出地址携带 id_token_hint，属于浏览器导航参数，不得写入日志或控制台。
-  window.location.href = redirectUri || '/'
+  // 只允许站内路径或 http/https 跳转，拒绝 javascript: 等协议（回跳地址来自服务端响应）。
+  const target = redirectUri && (redirectUri.startsWith('/') || /^https?:\/\//i.test(redirectUri)) ? redirectUri : '/'
+  window.location.href = target
 }
 </script>
 

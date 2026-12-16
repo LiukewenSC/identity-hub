@@ -159,6 +159,91 @@ class LoginSecondAuthServiceTest {
     }
 
     @Test
+    void beginSecondAuthRejectsMissingWhitelist() {
+        LoginState state = secondStepState();
+        state.setRequireStep2Authns(null);
+        when(instanceQueryService.findByIdIncludingDisabled("email-code"))
+                .thenReturn(Optional.of(instance("email-code", "system_plugin_email_code")));
+        stubPlugin("system_plugin_email_code", true);
+
+        // 从未调用过 list_second_authns（白名单缺失）不得直接发起第二步认证，
+        // 否则跳过列表阶段即可任意选择第二步来源。
+        assertThatThrownBy(() -> loginService.beginSecondAuth(contextOf(state), "email-code", null))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST"));
+        verify(authTraceStore, never()).save(any(AuthTrace.class));
+    }
+
+    @Test
+    void beginSecondAuthRejectsEmptyWhitelist() {
+        LoginState state = secondStepState();
+        state.setRequireStep2Authns(List.of());
+        when(instanceQueryService.findByIdIncludingDisabled("email-code"))
+                .thenReturn(Optional.of(instance("email-code", "system_plugin_email_code")));
+        stubPlugin("system_plugin_email_code", true);
+
+        // 空白名单（列表阶段无可选来源）同样不得放行任意实例。
+        assertThatThrownBy(() -> loginService.beginSecondAuth(contextOf(state), "email-code", null))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST"));
+        verify(authTraceStore, never()).save(any(AuthTrace.class));
+    }
+
+    @Test
+    void beginSecondAuthRejectsFirstStepInstanceEvenWhenWhitelisted() {
+        LoginState state = secondStepState();
+        state.setStep1AuthnSourceId("sms-code");
+        // 白名单被污染成包含第一步实例时也必须拒绝：排除第一步来源独立于白名单复检。
+        state.setRequireStep2Authns(List.of("sms-code"));
+        when(instanceQueryService.findByIdIncludingDisabled("sms-code"))
+                .thenReturn(Optional.of(instance("sms-code", "system_plugin_sms_code")));
+        stubPlugin("system_plugin_sms_code", true);
+
+        assertThatThrownBy(() -> loginService.beginSecondAuth(contextOf(state), "sms-code", null))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST"));
+        verify(authTraceStore, never()).save(any(AuthTrace.class));
+    }
+
+    @Test
+    void finishSecondAuthRejectsMissingWhitelist() {
+        LoginState state = secondStepState();
+        state.setRequireStep2Authns(null);
+        AuthTrace trace = authenticatedSecondTrace();
+        when(authTraceStore.findById("trace-2")).thenReturn(Optional.of(new CacheEntry<>(trace, "rev-1")));
+
+        // 完成侧独立复检：即便轨迹身份三方等式成立，白名单缺失也不能完成第二步。
+        assertThatThrownBy(() -> loginService.finishSecondAuth(contextOf(state), "trace-2",
+                new MockHttpServletRequest(), new MockHttpServletResponse()))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST"));
+        verify(loginStateStore, never()).replace(any(LoginState.class), anyString());
+        verify(loginSessionStore, never()).save(any(LoginSession.class));
+    }
+
+    @Test
+    void finishSecondAuthRejectsFirstStepInstanceEvenWhenWhitelisted() {
+        LoginState state = secondStepState();
+        // 第一步已用 password；轨迹实例与白名单都指向 password 时仍必须拒绝完成。
+        state.setRequireStep2Authns(List.of("password"));
+        AuthTrace trace = authenticatedSecondTrace();
+        trace.setAuthenticationPluginInstanceId("password");
+        when(authTraceStore.findById("trace-2")).thenReturn(Optional.of(new CacheEntry<>(trace, "rev-1")));
+
+        assertThatThrownBy(() -> loginService.finishSecondAuth(contextOf(state), "trace-2",
+                new MockHttpServletRequest(), new MockHttpServletResponse()))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST"));
+        verify(loginStateStore, never()).replace(any(LoginState.class), anyString());
+        verify(loginSessionStore, never()).save(any(LoginSession.class));
+    }
+
+    @Test
     void beginSecondAuthCreatesTraceCarryingExpectedUserId() {
         LoginState state = secondStepState();
         state.setRequireStep2Authns(List.of("email-code"));

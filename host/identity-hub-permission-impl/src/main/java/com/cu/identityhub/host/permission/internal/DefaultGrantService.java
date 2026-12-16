@@ -19,6 +19,7 @@ import com.cu.identityhub.host.userdirectory.DepartmentIdentity;
 import com.cu.identityhub.host.userdirectory.OrganizationDirectory;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserView;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
@@ -80,8 +81,14 @@ public class DefaultGrantService implements GrantService {
             throw new PermissionException(PermissionSystemErrors.GRANT_ALREADY_EXISTS,
                     "grant", "grant: ALREADY_EXISTS");
         }
-        return repository.insertGrant(systemId, functionId, operationCode, subject,
-                Validation.optionalText(command.description(), "description", 255));
+        try {
+            return repository.insertGrant(systemId, functionId, operationCode, subject,
+                    Validation.optionalText(command.description(), "description", 255));
+        } catch (DuplicateKeyException e) {
+            // 先查后插存在竞态窗口，并发重复提交由唯一键兜底，统一映射为既有已存在业务错误而非 500。
+            throw new PermissionException(PermissionSystemErrors.GRANT_ALREADY_EXISTS,
+                    "grant", "grant: ALREADY_EXISTS");
+        }
     }
 
     @Override

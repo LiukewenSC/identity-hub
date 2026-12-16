@@ -67,6 +67,12 @@ export IDENTITY_HUB_DB_PASSWORD=root
 java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
 ```
 
+#### 种子凭据与轮换
+
+基础种子不再有固定口令：`db-init.sh` 初始化时随机生成种子管理员 `admin` 的口令与两个内部应用（管理端、用户端）的 `clientSecret`，以占位符替换渲染后写入；管理员口令明文只在初始化时打印一次，请立即登录并改密。需要固定值时可用环境变量预置：`IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH`（bcrypt 哈希体或完整 `{bcrypt}...` 存储形态）、`IDENTITY_HUB_SEED_ADMIN_CLIENT_SECRET`、`IDENTITY_HUB_SEED_PORTAL_CLIENT_SECRET`。`seed_state` 守卫保证重复执行不覆盖已有凭据。
+
+已初始化数据库的轮换清单（脚本渲染不回溯存量库）：①登录管理端重置 `admin` 口令；②在应用插件实例管理中轮换管理端/用户端内部应用的 `clientSecret` 并同步部署侧配置；③轮换部署级 `IDENTITY_HUB_SP_CODE_SECRET`（32 字节）并重启（无状态、无在途工单问题）；④prod 环境必须显式提供上列环境变量，缺失时启动失败。
+
 `relation/sql/schema.sql` 与 `relation/sql/data.sql` 是基础结构与基础种子，`sample/sample-data.sql` 只在 `--include-sample` 时执行。初始化脚本的数据库、MySQL 客户端、端口、jar 路径、邮箱与通知配置统一在 `sample/config.properties` 修改；真实 SMTP/ServerChan 密钥放 `sample/config-dev.properties`（已 gitignore），命令行参数只作临时覆盖。基础种子的主键每表各自从 `10001` 开始，sample 种子的主键每表各自从 `100001` 开始，两段互不复用，根部门 `id=0` 例外；运行时主键使用雪花 `BIGINT`，不得使用 `10000-99999` 保留区段。旧库（例如 `admin id=30001`）不做原地迁移，使用 `--reset` 重建。`apps/identity-hub-starter/pom.xml` 已把 surefire 与 `spring-boot-maven-plugin` 的 `workingDirectory` 固定为仓库根，所以 `mvn test`、`mvn -pl :identity-hub-starter spring-boot:run` 同样有效。
 
 完整 sample 环境（IdP + Hub + SP）见 `sample/README.md`：
@@ -140,7 +146,7 @@ mvn test
 
 ## 认证源管理
 
-管理面入口：`/frontend/admin/#/authentication/sources`。管理接口统一挂在 `/api/admin/v1/**`，由管理登录会话保护：打开管理端未登录时自动跳转统一登录页，使用种子账号（例如 `admin/admin123`）经密码认证源登录后回到进入前页面。
+管理面入口：`/frontend/admin/#/authentication/sources`。管理接口统一挂在 `/api/admin/v1/**`，由管理登录会话保护：打开管理端未登录时自动跳转统一登录页，使用种子账号 `admin`（口令为初始化时随机生成并打印的一次性值，见上文「种子凭据与轮换」）经密码认证源登录后回到进入前页面。
 
 管理接口：
 
@@ -285,7 +291,7 @@ POST /api/bff/v2.0/public/authenticate/{authenticationPluginInstanceId}/authenti
     "type": "password",
     "values": {
       "username": "admin",
-      "password": "admin123"
+      "password": "<口令>"
     }
   }
 }
@@ -407,7 +413,7 @@ v1 只有 `provider=mock` 和 `phoneRegion=CN`。mock 通道把手机号、正�
 
 ### 通知源管理页
 
-1. 启动服务，打开 `/frontend/admin/` 并登录（种子账号 `admin/admin123`），进入“通知源管理”。
+1. 启动服务，打开 `/frontend/admin/` 并登录（种子账号 `admin`，口令见初始化时打印的一次性值），进入“通知源管理”。
 2. 在插件分组内点击“新建配置”。通知源创建后一律为禁用状态。
 3. 行内勾选“启用”切换当前配置；同一插件已有启用配置时，其他行的开关置灰，需要先停用当前配置。
 4. “测试”可以对禁用实例执行，不会改变启用状态或默认设置。插件只支持一种通知类别时自动推断；邮件同时支持两类，测试时需要选择“用户通知”或“系统通知”。推荐流程：新建（禁用）→ 测试 → 停用旧配置 → 启用新配置。

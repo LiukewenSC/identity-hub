@@ -97,7 +97,13 @@ final class RabbitMessagePublisher implements MessagePublisher {
             if (!confirm.isAck()) {
                 throw new MqException("RabbitMQ rejected message: " + confirm.getReason());
             }
-            ReturnedMessage returned = returnState.returned();
+            // 判定顺序：CorrelationData 回填的 returned 是 Spring 在 return 回调时
+            // 写入的权威来源，优先于本地 ReturnState；两者都缺失才视为已路由。
+            // 同一连接上 return 通常先于 ack 到达，前两步即可覆盖常见重排。
+            ReturnedMessage returned = correlation.getReturned();
+            if (returned == null) {
+                returned = returnState.returned();
+            }
             if (returned != null) {
                 throw new MqException("RabbitMQ returned unroutable message: "
                         + returned.getRoutingKey());
@@ -114,6 +120,7 @@ final class RabbitMessagePublisher implements MessagePublisher {
         } catch (AmqpException e) {
             throw new MqException("Failed to send message to RabbitMQ", e);
         } finally {
+            // 状态只在此处移除：回调里先移除会与发送线程的判定竞态，导致不可路由误报成功。
             returnStates.remove(encoded.messageId());
         }
     }
@@ -134,8 +141,11 @@ final class RabbitMessagePublisher implements MessagePublisher {
         String messageId = message == null
                 ? null
                 : message.getMessageProperties().getMessageId();
-        ReturnState state = messageId == null ? null : returnStates.remove(messageId);
+        // 只标记不移除：移除统一留给发送线程判定完成后的 finally，否则回调先
+        // 移除状态会让发送线程查不到返回结果（竞态主因）。
+        ReturnState state = messageId == null ? null : returnStates.get(messageId);
         if (state == null) {
+            // return 极端晚于判定与移除时落入此处，是最后防线；发布方应以消费侧对账兜底。
             log.warn("RabbitMQ returned an untracked message: exchange={}, routingKey={}, messageId={}",
                     returned.getExchange(), returned.getRoutingKey(), messageId);
             return;

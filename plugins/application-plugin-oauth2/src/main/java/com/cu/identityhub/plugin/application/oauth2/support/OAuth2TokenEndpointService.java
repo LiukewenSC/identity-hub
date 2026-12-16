@@ -2,6 +2,8 @@ package com.cu.identityhub.plugin.application.oauth2.support;
 
 import com.cu.identityhub.plugin.application.core.host.ApplicationRegistry;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Map;
 import java.util.Optional;
 
@@ -67,7 +69,11 @@ public class OAuth2TokenEndpointService {
                 .findByApplicationPluginIdAndKey(applicationPluginId, clientId)
                 .orElseThrow(() -> new OAuth2EndpointException("invalid_client", "Unknown client_id", 400));
         OAuth2ApplicationConfig config = configParser.parse(application);
-        if (!config.getClientSecret().equals(clientSecret)) {
+        // 常量时间比较：普通 equals 的短路会随首个不等字节位置泄露时序信息。
+        String expectedSecret = config.getClientSecret();
+        boolean secretMatches = expectedSecret != null && MessageDigest.isEqual(
+                expectedSecret.getBytes(StandardCharsets.UTF_8), clientSecret.getBytes(StandardCharsets.UTF_8));
+        if (!secretMatches) {
             throw new OAuth2EndpointException("invalid_client", "Invalid client_secret", 400);
         }
 

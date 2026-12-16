@@ -1,5 +1,7 @@
 package com.cu.identityhub.host.userdirectory.internal.repository;
 
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.host.userdirectory.internal.MybatisTestSupport;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdSettingMapper;
 import org.junit.jupiter.api.Test;
@@ -13,6 +15,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 2026-12-12
  */
 class MybatisUdSettingRepositoryTest {
+
+    private static final SnowflakeIdGenerator ID_GENERATOR = new SnowflakeIdGenerator(1, 1);
+    private static final IdentifierGenerator IDENTIFIER_GENERATOR = entity -> ID_GENERATOR.nextId();
 
     @Test
     void upsertsFindsAndDeletesValueByKey() {
@@ -31,7 +36,8 @@ class MybatisUdSettingRepositoryTest {
     @Test
     void sameKeyKeepsSingleRowAfterRepeatedUpsert() {
         MybatisTestSupport.Context context = MybatisTestSupport.mysql(UdSettingMapper.class);
-        MybatisUdSettingRepository repository = new MybatisUdSettingRepository(context.mapper(UdSettingMapper.class));
+        MybatisUdSettingRepository repository = new MybatisUdSettingRepository(
+                context.mapper(UdSettingMapper.class), IDENTIFIER_GENERATOR);
 
         repository.upsertValue("user.lock.maxFailures", "5");
         repository.upsertValue("user.lock.maxFailures", "3");
@@ -47,6 +53,6 @@ class MybatisUdSettingRepositoryTest {
 
     private MybatisUdSettingRepository repository() {
         MybatisTestSupport.Context context = MybatisTestSupport.mysql(UdSettingMapper.class);
-        return new MybatisUdSettingRepository(context.mapper(UdSettingMapper.class));
+        return new MybatisUdSettingRepository(context.mapper(UdSettingMapper.class), IDENTIFIER_GENERATOR);
     }
 }

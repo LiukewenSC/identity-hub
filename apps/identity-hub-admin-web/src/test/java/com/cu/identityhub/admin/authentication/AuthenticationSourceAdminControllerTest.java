@@ -98,7 +98,8 @@ class AuthenticationSourceAdminControllerTest {
                         .content(AdminTestFixture.createBody("missing-secret", "system_plugin_oidc", true,
                                 AdminTestFixture.oidcConfigWithoutSecret())))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("clientSecret: REQUIRED"));
+                // 响应只回公共消息，字段级 detail（clientSecret: REQUIRED）只进服务端日志。
+                .andExpect(jsonPath("$.message").value("Authentication source configuration is invalid"));
 
         Map<String, Object> unknownField = AdminTestFixture.oidcConfig("secret-1");
         unknownField.put("unknown", "value");
@@ -106,7 +107,8 @@ class AuthenticationSourceAdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(AdminTestFixture.createBody("unknown-field", "system_plugin_oidc", true, unknownField)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("unknown: UNKNOWN_FIELD"));
+                // 响应只回公共消息，字段级 detail 只进服务端日志。
+                .andExpect(jsonPath("$.message").value("Authentication source configuration is invalid"));
 
         mvc.perform(post("/api/admin/v1/authentication-sources")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -199,7 +201,8 @@ class AuthenticationSourceAdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(AdminTestFixture.updateBody(clearSecret)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("clientSecret: REQUIRED"));
+                // 响应只回公共消息，字段级 detail（clientSecret: REQUIRED）只进服务端日志。
+                .andExpect(jsonPath("$.message").value("Authentication source configuration is invalid"));
         assertThat(storedAttributes()).contains("\"clientSecret\":\"secret-2\"");
     }
 
@@ -211,13 +214,15 @@ class AuthenticationSourceAdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"authenticationPluginInstanceId\":\"other\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("authenticationPluginInstanceId: IMMUTABLE"));
+                // 响应只回公共消息，字段级 detail 只进服务端日志。
+                .andExpect(jsonPath("$.message").value("Authentication source configuration is invalid"));
 
         mvc.perform(put("/api/admin/v1/authentication-sources/corp-oidc")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"authenticationPluginId\":\"system_plugin_password\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("authenticationPluginId: IMMUTABLE"));
+                // 响应只回公共消息，字段级 detail 只进服务端日志。
+                .andExpect(jsonPath("$.message").value("Authentication source configuration is invalid"));
     }
 
     @Test

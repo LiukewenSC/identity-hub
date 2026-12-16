@@ -1,6 +1,6 @@
 package com.cu.identityhub.host.userdirectory.internal.repository;
 
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.cu.identityhub.host.userdirectory.internal.entity.UdSettingEntity;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdSettingMapper;
@@ -20,8 +20,12 @@ public final class MybatisUdSettingRepository implements UdSettingRepository {
     /** 设置 Mapper。 */
     private final UdSettingMapper mapper;
 
-    public MybatisUdSettingRepository(UdSettingMapper mapper) {
+    /** 宿主共享雪花主键生成器（由共享 SnowflakeIdGenerator 派生，与多实例 worker/datacenter 配置一致）。 */
+    private final IdentifierGenerator identifierGenerator;
+
+    public MybatisUdSettingRepository(UdSettingMapper mapper, IdentifierGenerator identifierGenerator) {
         this.mapper = mapper;
+        this.identifierGenerator = identifierGenerator;
     }
 
     @Override
@@ -35,7 +39,7 @@ public final class MybatisUdSettingRepository implements UdSettingRepository {
     public void upsertValue(String key, String value) {
         long now = Instant.now().toEpochMilli();
         UdSettingEntity entity = new UdSettingEntity();
-        entity.setId(IdWorker.getId());
+        entity.setId(identifierGenerator.nextId(entity).longValue());
         entity.setSettingKey(key);
         entity.setSettingValue(value);
         entity.setCreateTime(now);

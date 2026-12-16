@@ -15,6 +15,7 @@ import com.cu.identityhub.host.permission.UpdateRoleCommand;
 import com.cu.identityhub.host.permission.internal.repository.AuthzRepository;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserView;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
@@ -73,7 +74,12 @@ public class DefaultRoleService implements RoleService {
         if (repository.existsRoleCode(systemId, code)) {
             throw new PermissionException(PermissionSystemErrors.ROLE_ALREADY_EXISTS, "code", "code: ALREADY_EXISTS");
         }
-        return repository.insertRole(systemId, new CreateRoleCommand(code, name, description));
+        try {
+            return repository.insertRole(systemId, new CreateRoleCommand(code, name, description));
+        } catch (DuplicateKeyException e) {
+            // 先查后插存在竞态窗口，并发重复提交由唯一键兜底，统一映射为既有已存在业务错误而非 500。
+            throw new PermissionException(PermissionSystemErrors.ROLE_ALREADY_EXISTS, "code", "code: ALREADY_EXISTS");
+        }
     }
 
     @Override

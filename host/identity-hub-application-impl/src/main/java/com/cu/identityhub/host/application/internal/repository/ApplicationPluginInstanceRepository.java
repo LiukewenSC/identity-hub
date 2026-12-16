@@ -50,4 +50,7 @@ public interface ApplicationPluginInstanceRepository {
 
     /** 硬删除实例。 */
     void deleteByInstanceId(String applicationPluginInstanceId);
+
+    /** 锁定实例行（FOR UPDATE），供准入删行守卫串行化「至少一行」计数；须在事务内作为首条读执行。 */
+    void lockInstanceRow(String applicationPluginInstanceId);
 }

@@ -3,7 +3,9 @@ package com.cu.identityhub.kernel.web.security;
 import com.cu.identityhub.kernel.web.filter.FilterTestSupport;
 
 import com.cu.identityhub.core.web.ApiResult;
+import com.cu.identityhub.kernel.application.service.ApplicationLogoutService;
 import com.cu.identityhub.kernel.web.security.SessionCookieManager;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -54,6 +56,24 @@ class CsrfFilterExchangeExemptionTest {
         mvc.perform(post("/application/oidc/logout"))
                 .andExpect(status().isOk());
         mvc.perform(post("/application/saml/logout"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutConfirmationSubmitRequiresCsrfToken() throws Exception {
+        // 确认页的同源提交回带服务端确认令牌参数，不再享受到达入口的 CSRF 豁免：
+        // 无双提交参数时直接 403，令牌本身也不能替代 CSRF 校验。
+        mvc.perform(post("/application/oidc/logout")
+                        .param(ApplicationLogoutService.CONFIRMATION_TOKEN_PARAMETER, "any-token"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void logoutConfirmationSubmitWithMatchingCsrfTokenPasses() throws Exception {
+        mvc.perform(post("/application/oidc/logout")
+                        .param(ApplicationLogoutService.CONFIRMATION_TOKEN_PARAMETER, "any-token")
+                        .param("__csrf_token", "csrf-value")
+                        .cookie(new Cookie("idaas_csrf_token", "csrf-value")))
                 .andExpect(status().isOk());
     }
 

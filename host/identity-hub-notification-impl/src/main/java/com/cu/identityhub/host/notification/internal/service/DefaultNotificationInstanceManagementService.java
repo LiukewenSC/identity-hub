@@ -15,6 +15,7 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -62,6 +63,10 @@ public class DefaultNotificationInstanceManagementService implements Notificatio
     @Override
     @Transactional
     public NotificationPluginInstanceBo create(CreateNotificationInstanceCommand command) {
+        // 空命令按参数缺失拒绝（VALIDATION），禁止解引用时逸出裸 NPE 变 500。
+        if (command == null) {
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "command: REQUIRED");
+        }
         String instanceId = requireInstanceId(command.notificationPluginInstanceId());
         String pluginId = requirePluginId(command.notificationPluginId());
         String name = requireName(command.name());
@@ -78,7 +83,13 @@ public class DefaultNotificationInstanceManagementService implements Notificatio
         // 创建不接收启用参数：新实例一律禁用，启用只能单独操作。
         instance.setEnabled(false);
         instance.setNotificationPluginAttributes(command.notificationPluginAttributes());
-        instanceRepository.insert(instance);
+        try {
+            instanceRepository.insert(instance);
+        } catch (DuplicateKeyException e) {
+            // 先查后插存在竞态窗口，并发重复提交由唯一键兜底，统一映射为既有已存在业务错误而非 500。
+            throw new BusinessException(NotificationSourceErrors.NOTIFICATION_SOURCE_ALREADY_EXISTS,
+                    "notificationPluginInstanceId: ALREADY_EXISTS");
+        }
         return load(instanceId);
     }
 
@@ -86,6 +97,9 @@ public class DefaultNotificationInstanceManagementService implements Notificatio
     @Transactional
     public NotificationPluginInstanceBo update(String notificationPluginInstanceId,
                                                UpdateNotificationInstanceCommand command) {
+        if (command == null) {
+            throw new BusinessException(CommonErrors.MISSING_PARAMS, "command: REQUIRED");
+        }
         NotificationPluginInstanceBo instance = load(notificationPluginInstanceId);
 
         if (command.requestedNotificationPluginInstanceId() != null

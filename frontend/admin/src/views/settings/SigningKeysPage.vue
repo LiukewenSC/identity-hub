@@ -286,7 +286,8 @@ async function copy(value) {
 }
 
 function openPublication(plugin) {
-  if (plugin.publicationPath) {
+  // 只允许 http/https 或站内路径，拒绝 javascript: 等协议（地址来自服务端响应）。
+  if (plugin.publicationPath && (plugin.publicationPath.startsWith('/') || /^https?:\/\//i.test(plugin.publicationPath))) {
     window.open(plugin.publicationPath, '_blank', 'noopener')
   }
 }

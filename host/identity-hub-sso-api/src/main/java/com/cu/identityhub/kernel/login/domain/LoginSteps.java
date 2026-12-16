@@ -22,9 +22,6 @@ public class LoginSteps {
     /** 目标应用名称，用于登录页展示。 */
     private String applicationName;
 
-    /** 命中的已有登录会话 ID；为 null 表示尚未建立或复用会话。 */
-    private String bindSessionId;
-
     /** 要求修改密码的原因，仅 WAIT_CHANGE_PASSWORD 阶段有值。 */
     private String requireSetPasswordReason;
 
@@ -39,7 +36,7 @@ public class LoginSteps {
         steps.setLoginFlow(state.getLoginFlow());
         steps.setApplicationPluginInstanceId(state.getApplicationPluginInstanceId());
         steps.setApplicationName(state.getApplicationName());
-        steps.setBindSessionId(state.getBindSessionId());
+        // bindSessionId 与 HttpOnly 会话 Cookie 同值，是凭据本身而非渲染数据，禁止投影到前端 DTO。
         steps.setRequireSetPasswordReason(state.getRequireSetPasswordReason());
         return steps;
     }
@@ -74,14 +71,6 @@ public class LoginSteps {
 
     public void setApplicationName(String applicationName) {
         this.applicationName = applicationName;
-    }
-
-    public String getBindSessionId() {
-        return bindSessionId;
-    }
-
-    public void setBindSessionId(String bindSessionId) {
-        this.bindSessionId = bindSessionId;
     }
 
     public String getRequireSetPasswordReason() {

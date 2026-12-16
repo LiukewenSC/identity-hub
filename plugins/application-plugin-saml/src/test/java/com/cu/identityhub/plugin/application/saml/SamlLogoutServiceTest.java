@@ -48,8 +48,7 @@ class SamlLogoutServiceTest {
         logoutService = new SamlLogoutService(
                 new SamlLogoutRequestParser(),
                 new SamlLogoutResponseBuilder(keyManager),
-                configParser,
-                SamlTestSupport.userDirectory());
+                configParser);
         application = SamlTestSupport.application(
                 "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED);
         registry = SamlTestSupport.registry(application);
@@ -120,18 +119,23 @@ class SamlLogoutServiceTest {
     }
 
     @Test
-    void nameIdFallbackMatchesWithoutSessionIndex() {
+    void unsignedNameIdMatchWithoutSessionIndexRequiresConfirmationThenPartialLogout() {
+        // 未签名请求以确定性 NameID（夹具默认 admin 即当前用户名）复算命中、但无 SessionIndex 强绑定时，
+        // 不得静默终止：先确认，确认后终止并回 PartialLogout。
         SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
         spec.sessionIndex = null;
+        Map<String, String> parameters = Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec));
 
-        ParsedLogoutRequest result = logoutService.parse(registry,
-                Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec)),
-                view("GET", false));
+        ParsedLogoutRequest beforeConfirm = logoutService.parse(registry, parameters, view("GET", false));
+        assertThat(beforeConfirm.action()).isEqualTo(LogoutAction.REQUIRE_CONFIRMATION);
+        assertThat(beforeConfirm.redirectAfterLogout()).isNull();
 
-        assertThat(result.action()).isEqualTo(LogoutAction.TERMINATE);
+        ParsedLogoutRequest afterConfirm = logoutService.parse(registry, parameters, view("GET", true));
+        assertThat(afterConfirm.action()).isEqualTo(LogoutAction.TERMINATE);
         LogoutResponse response = SamlTestSupport.parseLogoutResponse(
-                directiveParam(result.redirectAfterLogout(), "SAMLResponse"), true);
-        assertThat(response.getStatus().getStatusCode().getValue()).isEqualTo(StatusCode.SUCCESS);
+                directiveParam(afterConfirm.redirectAfterLogout(), "SAMLResponse"), true);
+        assertThat(response.getStatus().getStatusCode().getValue())
+                .isEqualTo("urn:oasis:names:tc:SAML:2.0:status:PartialLogout");
     }
 
     @Test

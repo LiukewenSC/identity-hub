@@ -1,6 +1,8 @@
 package com.cu.identityhub.host.userdirectory;
 
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.test.support.MySqlTestSchema;
 import com.cu.identityhub.host.userdirectory.internal.UserDirectoryAutoConfiguration;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserCredentialMapper;
@@ -28,12 +30,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class UserDirectoryAutoConfigurationTest {
 
+    private static final SnowflakeIdGenerator ID_GENERATOR = new SnowflakeIdGenerator(1, 1);
+
     @Test
     void createsBeansAndReadsCentralSeedData() {
         try (MySqlTestSchema schema = MySqlTestSchema.createWithSampleData()) {
             DataSource dataSource = schema.dataSource();
 
             new ApplicationContextRunner()
+                    .withBean(SnowflakeIdGenerator.class, () -> ID_GENERATOR)
+                    .withBean(IdentifierGenerator.class, () -> entity -> ID_GENERATOR.nextId())
                     .withBean(DataSource.class, () -> dataSource)
                     .withBean(JdbcClient.class, () -> JdbcClient.create(dataSource))
                     .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))

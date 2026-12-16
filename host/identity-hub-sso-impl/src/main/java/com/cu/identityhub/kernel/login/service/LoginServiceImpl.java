@@ -246,7 +246,6 @@ public class LoginServiceImpl implements LoginService {
         loginState.setApplicationPluginInstanceId(application.applicationPluginInstanceId());
         loginState.setApplicationName(application.name());
         loginState.setSpCodePayload(spCodePayloadJson);
-        loginState.setCheckApplicationPermission(true);
         // 第二步要求在建态时一次快照：流程内不再实时查询应用记录，
         // 避免管理员中途改开关导致同一登录前后半段适用不同策略而无从追溯。
         loginState.setRequireSecondAuth(resolveRequireSecondAuth(application.applicationPluginInstanceId()));
@@ -259,9 +258,9 @@ public class LoginServiceImpl implements LoginService {
         // 检查已有会话（SSO 复用）：只有 cookie 中的会话仍存在且未被撤销时，才绑定到该会话。
         String existingSessionId = sessionCookieManager.readSessionId(request);
         if (existingSessionId != null) {
-            Optional<LoginSession> sessionOpt = loginSessionStore.findById(existingSessionId);
+            Optional<CacheEntry<LoginSession>> sessionOpt = loginSessionStore.findById(existingSessionId);
             if (sessionOpt.isPresent()) {
-                LoginSession existingSession = sessionOpt.get();
+                LoginSession existingSession = sessionOpt.get().value();
                 reusedSession = existingSession;
                 loginState.setBindSessionId(existingSessionId);
                 loginState.setUserId(existingSession.getUserId());
@@ -653,7 +652,7 @@ public class LoginServiceImpl implements LoginService {
         }
         if (loginState.getBindSessionId() != null) {
             return loginSessionStore.findById(loginState.getBindSessionId())
-                    .map(LoginSession::getFirstAuthnSourceId)
+                    .map(entry -> entry.value().getFirstAuthnSourceId())
                     .orElse(null);
         }
         return null;
@@ -735,10 +734,19 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_DISABLED);
         }
 
-        // 非空白名单才做限制，与第一步保持一致；真正放行与否由完成时的身份一致性校验兜底。
-        if (loginState.getRequireStep2Authns() != null
-                && !loginState.getRequireStep2Authns().isEmpty()
-                && !loginState.getRequireStep2Authns().contains(instance.getAuthenticationPluginInstanceId())) {
+        // 第二步白名单缺失或为空一律拒绝：未经 list_second_authns 写入白名单的登录态
+        // 不得任意选择第二步来源，否则白名单校验会被"跳过列表"整体绕过。
+        if (loginState.getRequireStep2Authns() == null
+                || loginState.getRequireStep2Authns().isEmpty()
+                || !loginState.getRequireStep2Authns().contains(instance.getAuthenticationPluginInstanceId())) {
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
+        }
+
+        // 再复检排除第一步来源：白名单可能在第一步来源确定之前生成（或被外部改动），
+        // 无论白名单内容如何，同一实例都不得充当第二步——同源重复不构成第二种因素。
+        String excludedFirstSourceId = resolveExcludedFirstSourceId(loginState);
+        if (excludedFirstSourceId != null
+                && excludedFirstSourceId.equals(instance.getAuthenticationPluginInstanceId())) {
             throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
         }
 
@@ -829,9 +837,19 @@ public class LoginServiceImpl implements LoginService {
             throw new BusinessException(AuthenticationPluginErrors.AUTHENTICATION_FAILED);
         }
 
-        if (loginState.getRequireStep2Authns() != null
-                && !loginState.getRequireStep2Authns().isEmpty()
-                && !loginState.getRequireStep2Authns().contains(trace.getAuthenticationPluginInstanceId())) {
+        // 白名单缺失或为空一律拒绝（与发起侧同一口径）：完成侧独立复检，
+        // 不依赖发起侧是否被绕过，直接调用完成接口也不能绕过列表阶段的收窄。
+        if (loginState.getRequireStep2Authns() == null
+                || loginState.getRequireStep2Authns().isEmpty()
+                || !loginState.getRequireStep2Authns().contains(trace.getAuthenticationPluginInstanceId())) {
+            throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
+        }
+
+        // 再复检排除第一步来源（重新派生，不信白名单已排除）：第一步用过的同一实例
+        // 即使出现在白名单里，也不得作为第二步完成登录。
+        String excludedFirstSourceId = resolveExcludedFirstSourceId(loginState);
+        if (excludedFirstSourceId != null
+                && excludedFirstSourceId.equals(trace.getAuthenticationPluginInstanceId())) {
             throw new BusinessException(AuthenticationSourceErrors.AUTHENTICATION_PLUGIN_INSTANCE_NOT_IN_WHITELIST);
         }
 
@@ -936,7 +954,7 @@ public class LoginServiceImpl implements LoginService {
         Long logoutUserId = null;
         if (sessionId != null) {
             logoutUserId = loginSessionStore.findById(sessionId)
-                    .map(LoginSession::getUserId)
+                    .map(entry -> entry.value().getUserId())
                     .orElse(null);
             loginSessionStore.deleteById(sessionId);
         }
@@ -999,7 +1017,7 @@ public class LoginServiceImpl implements LoginService {
                 && state.getBindSessionId() != null) {
             try {
                 return loginSessionStore.findById(state.getBindSessionId())
-                        .map(LoginSession::getFirstAuthnSourceId)
+                        .map(entry -> entry.value().getFirstAuthnSourceId())
                         .orElse(null);
             } catch (RuntimeException e) {
                 log.warn("Failed to resolve reused session authn source: exception={}",

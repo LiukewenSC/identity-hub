@@ -83,6 +83,17 @@ class DefaultApplicationAccessDecisionServiceTest {
     }
 
     @Test
+    void disabledInstanceFailsClosedEvenWithMatchingRow() {
+        ApplicationPluginInstanceBo disabled = instance("corp-app", 5L);
+        disabled.setEnabled(false);
+        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
+                .thenReturn(Optional.of(disabled));
+        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "USER:E0001")));
+
+        assertThat(service.canAccess("corp-app", "E0001")).isFalse();
+    }
+
+    @Test
     void userRowMatchesOnlySameEmployee() {
         when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "USER:E0001")));
 
@@ -185,6 +196,32 @@ class DefaultApplicationAccessDecisionServiceTest {
                 .thenReturn(List.of("ROLE:identity-hub:platform-admin"));
 
         assertThat(service.canAccess("corp-app", "E0001")).isFalse();
+    }
+
+    @Test
+    void roleRowSubjectLoadingFailureDegradesToDenied() {
+        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "ROLE:hr:admin")));
+        when(evaluationService.listSubjects(5L, "E0001")).thenThrow(new com.cu.identityhub.host.permission.PermissionException(
+                com.cu.identityhub.host.permission.PermissionSystemErrors.PERMISSION_SYSTEM_NOT_FOUND,
+                "systemId", "systemId: NOT_FOUND"));
+
+        // 装载失败降级空集失败关闭，不把权限域异常泄漏出应用准入判定口。
+        assertThat(service.canAccess("corp-app", "E0001")).isFalse();
+        assertThat(service.evaluateAll(List.of("corp-app"), "E0001"))
+                .containsEntry("corp-app", false);
+    }
+
+    @Test
+    void builtinSystemMissingDegradesAdminAdmissionToDenied() {
+        when(permissionSystemService.findBuiltin())
+                .thenThrow(new IllegalStateException("Built-in permission system is missing"));
+        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
+                .thenReturn(Optional.of(instance("identity-hub-admin", null)));
+        when(accessRepository.listByInstanceId("identity-hub-admin"))
+                .thenReturn(List.of(row("identity-hub-admin", "ROLE:identity-hub:platform-admin")));
+
+        // 内置系统缺失按失败关闭处理（findBuiltin 抛 IllegalState），不得冒泡为错误页。
+        assertThat(service.canAccess("identity-hub-admin", "E0001")).isFalse();
     }
 
     @Test

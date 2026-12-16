@@ -44,6 +44,12 @@ public class InMemoryCache implements Cache, AutoCloseable {
     /** 条目存储。 */
     private final ConcurrentHashMap<String, Entry> entries = new ConcurrentHashMap<>();
 
+    /**
+     * 容量互斥锁：新增路径的容量检查与写入必须在同一临界区完成，否则多线程可
+     * 同时通过检查并突破上限。删除与过期清理只缩小条目数，不持有本锁。
+     */
+    private final Object capacityLock = new Object();
+
     /** 过期条目清理调度器；为 null 表示未启用。 */
     private final ScheduledExecutorService cleanupExecutor;
 
@@ -100,9 +106,11 @@ public class InMemoryCache implements Cache, AutoCloseable {
 
     @Override
     public <T> CacheEntry<T> put(String key, T value, Instant expiresAt) {
-        ensureCapacity(key);
         Entry entry = newEntry(encode(value), expiresAt);
-        entries.put(key, entry);
+        synchronized (capacityLock) {
+            ensureCapacity(key);
+            entries.put(key, entry);
+        }
         return new CacheEntry<>(value, entry.revision());
     }
 
@@ -145,32 +153,36 @@ public class InMemoryCache implements Cache, AutoCloseable {
 
     @Override
     public boolean putIfAbsent(String key, Object value, Instant expiresAt) {
-        ensureCapacity(key);
         byte[] encoded = encode(value);
         AtomicBoolean inserted = new AtomicBoolean(false);
-        entries.compute(key, (ignored, current) -> {
-            if (current == null || isExpired(current)) {
-                inserted.set(true);
-                return newEntry(encoded, expiresAt);
-            }
-            return current;
-        });
+        synchronized (capacityLock) {
+            ensureCapacity(key);
+            entries.compute(key, (ignored, current) -> {
+                if (current == null || isExpired(current)) {
+                    inserted.set(true);
+                    return newEntry(encoded, expiresAt);
+                }
+                return current;
+            });
+        }
         return inserted.get();
     }
 
     @Override
     public long increment(String key, long delta, Instant expiresAt) {
-        ensureCapacity(key);
         AtomicLong result = new AtomicLong();
-        entries.compute(key, (ignored, current) -> {
-            if (current == null || isExpired(current)) {
-                result.set(delta);
-                return newEntry(encode(delta), expiresAt);
-            }
-            long updated = decode(current.value(), Long.class) + delta;
-            result.set(updated);
-            return new Entry(encode(updated), current.revision(), current.expiresAt());
-        });
+        synchronized (capacityLock) {
+            ensureCapacity(key);
+            entries.compute(key, (ignored, current) -> {
+                if (current == null || isExpired(current)) {
+                    result.set(delta);
+                    return newEntry(encode(delta), expiresAt);
+                }
+                long updated = decode(current.value(), Long.class) + delta;
+                result.set(updated);
+                return new Entry(encode(updated), current.revision(), current.expiresAt());
+            });
+        }
         return result.get();
     }
 
@@ -218,7 +230,7 @@ public class InMemoryCache implements Cache, AutoCloseable {
         return !clock.instant().isBefore(entry.expiresAt());
     }
 
-    /** 在新增条目时检查容量。 */
+    /** 在新增条目时检查容量；调用方必须持有 capacityLock，保证检查与写入原子。 */
     private void ensureCapacity(String key) {
         Entry current = entries.get(key);
         if (current != null && !isExpired(current)) {

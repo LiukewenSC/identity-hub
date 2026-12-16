@@ -421,8 +421,17 @@ public class PermissionSystemAdminController {
     }
 
     private static List<FunctionOperation> toFunctionOperations(List<FunctionOperationReq> operations) {
-        return operations == null ? null
-                : operations.stream().map(op -> new FunctionOperation(op.code(), op.name(), op.endpoint())).toList();
+        if (operations == null) {
+            return null;
+        }
+        // 数组元素为 null 时按字段错误拒绝（400），禁止解引用逸出 NPE 变 500。
+        return operations.stream().map(op -> {
+            if (op == null) {
+                throw new PermissionException(PermissionSystemErrors.INVALID_FIELD,
+                        "operations", "operations: INVALID_ELEMENT");
+            }
+            return new FunctionOperation(op.code(), op.name(), op.endpoint());
+        }).toList();
     }
 
     private static AddGrantCommand toAddGrantCommand(AddGrantReq request) {
@@ -432,6 +441,11 @@ public class PermissionSystemAdminController {
     }
 
     private static GrantItem toGrantItem(GrantItemReq request) {
+        // 数组元素为 null 时按字段错误拒绝（400），禁止解引用逸出 NPE 变 500。
+        if (request == null) {
+            throw new PermissionException(PermissionSystemErrors.INVALID_FIELD,
+                    "grants", "grants: INVALID_ELEMENT");
+        }
         return new GrantItem(request.functionId(), request.operationCode(),
                 request.subject(), request.description());
     }

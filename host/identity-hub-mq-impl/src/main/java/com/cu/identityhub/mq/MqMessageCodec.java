@@ -85,9 +85,17 @@ final class MqMessageCodec {
      * @param payloadType 消费方声明的载荷类型
      * @param <T>         载荷类型
      * @return 入站消息
-     * @throws MqException 消息体损坏、信封缺字段或载荷无法反序列化时抛出
+     * @throws MqException 消息体为空、超过大小上限、损坏、信封缺字段或载荷无法反序列化时抛出
      */
     <T> InboundMessage<T> decode(byte[] body, Class<T> payloadType) {
+        // 入口先校验空与大小：毒丸消息在解析前拒绝，避免超大载荷先被完整解析
+        // 才发现超限，也避免空体被 Jackson 误报为普通解析失败而掩盖投递问题。
+        if (body == null || body.length == 0) {
+            throw new MqException("Message body is missing");
+        }
+        if (body.length > maxPayloadBytes) {
+            throw new MqException("Message exceeds maximum size: " + body.length);
+        }
         try {
             Envelope envelope = objectMapper.readValue(body, Envelope.class);
             if (envelope == null) {
@@ -113,6 +121,9 @@ final class MqMessageCodec {
         } catch (JacksonException e) {
             throw new MqException("Failed to deserialize message", e);
         } catch (IllegalArgumentException e) {
+            throw new MqException("Invalid message envelope", e);
+        } catch (NullPointerException e) {
+            // headers 含 null 键/值时 Map.copyOf 抛 NPE，须译为契约异常而非逃逸原始 NPE（DLQ 分流依赖异常类型）。
             throw new MqException("Invalid message envelope", e);
         }
     }

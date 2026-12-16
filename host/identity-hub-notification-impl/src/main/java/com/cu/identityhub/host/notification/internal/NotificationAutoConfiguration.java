@@ -1,5 +1,6 @@
 package com.cu.identityhub.host.notification.internal;
 
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.cu.identityhub.host.notification.NotificationInstanceManagementService;
 import com.cu.identityhub.host.notification.NotificationSettingService;
 import com.cu.identityhub.host.notification.internal.repository.MybatisNotificationPluginInstanceRepository;
@@ -48,13 +49,15 @@ public class NotificationAutoConfiguration {
     /**
      * 创建通知设置仓储。
      *
-     * @param mapper 设置 Mapper
+     * @param mapper              设置 Mapper
+     * @param identifierGenerator 宿主共享雪花主键生成器
      * @return 仓储实现
      */
     @Bean
     @ConditionalOnMissingBean(NotificationSettingRepository.class)
-    public NotificationSettingRepository notificationSettingRepository(NotificationSettingMapper mapper) {
-        return new MybatisNotificationSettingRepository(mapper);
+    public NotificationSettingRepository notificationSettingRepository(NotificationSettingMapper mapper,
+                                                                       IdentifierGenerator identifierGenerator) {
+        return new MybatisNotificationSettingRepository(mapper, identifierGenerator);
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
+import com.cu.identityhub.host.permission.AuthzCode;
 import com.cu.identityhub.host.userdirectory.CreateDepartmentCommand;
 import com.cu.identityhub.host.userdirectory.DepartmentDetail;
 import com.cu.identityhub.host.userdirectory.DepartmentErrors;
@@ -10,12 +11,14 @@ import com.cu.identityhub.host.userdirectory.UpdateDepartmentCommand;
 import com.cu.identityhub.host.userdirectory.UserDirectoryException;
 import com.cu.identityhub.host.userdirectory.internal.repository.DepartmentUpdateRow;
 import com.cu.identityhub.host.userdirectory.internal.repository.OrganizationRepository;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -61,18 +64,31 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
             throw fieldError("request", "REQUIRED");
         }
         String deptCode = requireText(command.deptCode(), "deptCode", 64);
+        // 部门编码将拼入授权主体表达式（DEPT/RELATIONDEPT/DEPT_ROLE），必须与主体语法同字符集，写侧先拒绝避免脏数据入装载侧。
+        if (!AuthzCode.isValid(deptCode)) {
+            throw fieldError("deptCode", "INVALID_CODE");
+        }
         String name = requireText(command.name(), "name", 128);
-        long rootId = organizationRepository.findRootDeptId();
-        long parentId = command.parentId() == null ? rootId : command.parentId();
         int sortOrder = command.sortOrder() == null ? 0 : command.sortOrder();
 
-        requireCodeUnique(deptCode, null);
-        requireParentAvailable(parentId);
-        requireSiblingNameUnique(parentId, name, null);
-
         long now = Instant.now().toEpochMilli();
-        long id = transactionTemplate.execute(status -> organizationRepository.createDepartment(
-                new CreateDepartmentCommand(deptCode, name, parentId, sortOrder), now));
+        // 父子/唯一校验移入事务并在锁根部门行后复检：并发建子/归档父时后到事务只能看到先到事务提交后的层级。
+        long id = Objects.requireNonNull(transactionTemplate.execute(status -> {
+            long rootId = organizationRepository.lockRootDepartmentRow();
+            long parentId = command.parentId() == null ? rootId : command.parentId();
+            requireCodeUnique(deptCode, null);
+            requireParentAvailable(parentId);
+            requireSiblingNameUnique(parentId, name, null);
+            try {
+                return organizationRepository.createDepartment(
+                        new CreateDepartmentCommand(deptCode, name, parentId, sortOrder), now);
+            } catch (DuplicateKeyException e) {
+                // 先查后插存在竞态窗口，并发重复提交由唯一键兜底，统一映射为既有已存在业务错误而非 500；
+                // 编码与同级名称两唯一校验同属一错误码，竞态时统一以编码字段表述。
+                throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_ALREADY_EXISTS,
+                        "deptCode", "department code already exists");
+            }
+        }));
         return loadDetail(id);
     }
 
@@ -97,17 +113,21 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
         String name = command.name() == null ? existing.name() : requireText(command.name(), "name", 128);
         int sortOrder = command.sortOrder() == null ? existing.sortOrder() : command.sortOrder();
 
-        if (!root && !parentId.equals(existing.parentId())) {
-            requireParentAvailable(parentId);
-            requireNoCycle(id, parentId);
-        }
-        if (!root) {
-            requireSiblingNameUnique(parentId, name, id);
-        }
-
         long now = Instant.now().toEpochMilli();
-        transactionTemplate.executeWithoutResult(status -> organizationRepository.updateDepartment(
-                id, new DepartmentUpdateRow(name, parentId, sortOrder), now));
+        // 父子/成环校验移入事务：锁根后重读当前部门再复检，并发互换父子时后到事务按已提交层级判定成环。
+        transactionTemplate.executeWithoutResult(status -> {
+            organizationRepository.lockRootDepartmentRow();
+            DepartmentDetail current = loadDetail(id);
+            if (!root && !parentId.equals(current.parentId())) {
+                requireParentAvailable(parentId);
+                requireNoCycle(id, parentId);
+            }
+            if (!root) {
+                requireSiblingNameUnique(parentId, name, id);
+            }
+            organizationRepository.updateDepartment(
+                    id, new DepartmentUpdateRow(name, parentId, sortOrder), now);
+        });
         return loadDetail(id);
     }
 
@@ -121,19 +141,26 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
         if (existing.archived()) {
             return existing;
         }
-        long childCount = organizationRepository.countChildren(id);
-        if (childCount > 0) {
-            throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_HAS_CHILDREN,
-                    "id", "department still has children: " + childCount);
-        }
-        long userCount = organizationRepository.countUsers(id);
-        if (userCount > 0) {
-            throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_HAS_USERS,
-                    "id", "department still has users: " + userCount);
-        }
 
         long now = Instant.now().toEpochMilli();
-        transactionTemplate.executeWithoutResult(status -> organizationRepository.archiveDepartment(id, now));
+        // 子节点/用户计数与归档同事务并在锁根后复检，避免并发新建子部门后把非叶子部门归档掉。
+        transactionTemplate.executeWithoutResult(status -> {
+            organizationRepository.lockRootDepartmentRow();
+            if (loadDetail(id).archived()) {
+                return;
+            }
+            long childCount = organizationRepository.countChildren(id);
+            if (childCount > 0) {
+                throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_HAS_CHILDREN,
+                        "id", "department still has children: " + childCount);
+            }
+            long userCount = organizationRepository.countUsers(id);
+            if (userCount > 0) {
+                throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_HAS_USERS,
+                        "id", "department still has users: " + userCount);
+            }
+            organizationRepository.archiveDepartment(id, now);
+        });
         return loadDetail(id);
     }
 

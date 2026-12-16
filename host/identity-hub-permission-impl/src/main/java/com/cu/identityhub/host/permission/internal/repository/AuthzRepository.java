@@ -77,6 +77,9 @@ public interface AuthzRepository {
     /** 锁定角色行（FOR UPDATE），供最后持有者守卫串行化并发变更。 */
     void lockRoleRow(long roleId);
 
+    /** 锁定权限系统行（FOR UPDATE），供菜单层级校验串行化同系统菜单变更；须在事务内作为首条读执行。 */
+    void lockPermissionSystemRow(long systemId);
+
     /** 删除用户在权限系统下的全部角色关系。 */
     void deleteUserRoles(long systemId, long userId);
 

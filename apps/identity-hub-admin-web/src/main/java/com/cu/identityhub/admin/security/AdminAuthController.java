@@ -15,10 +15,12 @@ import com.cu.identityhub.kernel.internalclient.InternalAppEnd;
 import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import com.cu.identityhub.kernel.internalclient.InternalAppSessionCookies;
+import com.cu.identityhub.kernel.web.security.SessionCookieSettings;
 import com.cu.identityhub.core.web.ApiResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -45,8 +47,11 @@ public class AdminAuthController {
     /** 权限判定服务（当前用户操作集与菜单树）。 */
     private final PermissionEvaluationService evaluation;
 
+    /** 会话 Cookie 安全属性（与 SSO 会话共用同一配置出口，清理路径同样适用）。 */
+    private final SessionCookieSettings cookieSettings;
+
     /**
-     * 构造鉴权控制器。
+     * 构造鉴权控制器（本地默认 Cookie 设置，供独立单元测试装配）。
      *
      * @param loginClient   内部应用登录客户端
      * @param systemService 权限系统服务
@@ -55,9 +60,27 @@ public class AdminAuthController {
     public AdminAuthController(InternalAppLoginClient loginClient,
                                PermissionSystemService systemService,
                                PermissionEvaluationService evaluation) {
+        this(loginClient, systemService, evaluation, SessionCookieSettings.defaults());
+    }
+
+    /**
+     * 构造鉴权控制器。
+     *
+     * @param loginClient    内部应用登录客户端
+     * @param systemService  权限系统服务
+     * @param evaluation     权限判定服务
+     * @param cookieSettings 会话 Cookie 安全属性
+     */
+    @Autowired
+    public AdminAuthController(InternalAppLoginClient loginClient,
+                               PermissionSystemService systemService,
+                               PermissionEvaluationService evaluation,
+                               SessionCookieSettings cookieSettings) {
         this.loginClient = loginClient;
         this.systemService = systemService;
         this.evaluation = evaluation;
+        this.cookieSettings = cookieSettings == null
+                ? SessionCookieSettings.defaults() : cookieSettings;
     }
 
     /**
@@ -73,7 +96,7 @@ public class AdminAuthController {
         ExchangeResult result = loginClient.exchange(InternalAppEnd.ADMIN,
                 request.code(), request.redirectUri(), request.nonce(),
                 request.state(), request.expectedState());
-        InternalAppSessionCookies.write(response, InternalAppEnd.ADMIN, result.sessionId());
+        InternalAppSessionCookies.write(response, InternalAppEnd.ADMIN, result.sessionId(), cookieSettings);
         return ApiResult.ok(new AdminMeResp(result.sub(), result.name()));
     }
 
@@ -125,7 +148,7 @@ public class AdminAuthController {
 
         // 2. 再撤销本端会话并清 Cookie；另一端会话不受影响。
         loginClient.revoke(InternalAppEnd.ADMIN, sessionId);
-        InternalAppSessionCookies.clear(response, InternalAppEnd.ADMIN);
+        InternalAppSessionCookies.clear(response, InternalAppEnd.ADMIN, cookieSettings);
         return ApiResult.ok(new AdminLogoutResp(redirectUri));
     }
 

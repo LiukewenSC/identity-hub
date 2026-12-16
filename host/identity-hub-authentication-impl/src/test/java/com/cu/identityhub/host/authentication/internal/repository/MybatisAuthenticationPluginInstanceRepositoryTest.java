@@ -29,7 +29,7 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
         assertThat(oidc.getAuthPluginAttributes()).contains("instance-a-client");
         assertThat(oidc.getUserFieldMapping()).isEqualTo("username");
         assertThat(repository.findAll()).extracting(AuthenticationPluginInstanceBo::getAuthenticationPluginInstanceId)
-                .containsExactly("password", "oidc", "saml", "sms-code");
+                .containsExactly("password", "oidc", "saml", "sms-code", "email-code-notification");
     }
 
     @Test
@@ -49,10 +49,10 @@ class MybatisAuthenticationPluginInstanceRepositoryTest {
         repository.updateEnabled("password", false);
 
         assertThat(repository.findAll()).extracting(AuthenticationPluginInstanceBo::getAuthenticationPluginInstanceId)
-                .containsExactly("oidc", "saml", "sms-code");
+                .containsExactly("oidc", "saml", "sms-code", "email-code-notification");
         assertThat(repository.findAllIncludingDisabled())
                 .extracting(AuthenticationPluginInstanceBo::getAuthenticationPluginInstanceId)
-                .containsExactly("password", "oidc", "email-code", "saml", "sms-code");
+                .containsExactly("password", "oidc", "email-code", "saml", "sms-code", "email-code-notification");
         assertThat(repository.findByAuthenticationPluginInstanceId("password").orElseThrow().isEnabled()).isFalse();
     }
 

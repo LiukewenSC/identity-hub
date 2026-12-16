@@ -10,15 +10,15 @@ import com.cu.identityhub.core.exception.ErrorDefinition;
  */
 public final class AuthTraceErrors {
 
-    /** Trace ID expired or not found. */
+    /** 轨迹 ID 已过期或不存在。 */
     public static final ErrorDefinition LOGIN_TRACE_ID_EXPIRED =
             new ErrorDefinition("LOGIN_TRACE_ID_EXPIRED", "Trace ID expired or not found");
 
-    /** Trace does not belong to this login state. */
+    /** 轨迹不归属当前登录态。 */
     public static final ErrorDefinition TRACE_NOT_MATCH_LOGIN_STATE =
             new ErrorDefinition("TRACE_NOT_MATCH_LOGIN_STATE", "Trace does not belong to this login state");
 
-    /** Trace has already been consumed. */
+    /** 轨迹已被消费。 */
     public static final ErrorDefinition TRACE_ALREADY_CONSUMED =
             new ErrorDefinition("TRACE_ALREADY_CONSUMED", "Trace has already been consumed");
 

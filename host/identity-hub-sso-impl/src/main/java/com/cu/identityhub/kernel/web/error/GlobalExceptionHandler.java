@@ -63,8 +63,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UserDirectoryException.class)
     public ResponseEntity<ApiResult<Void>> handleUserDirectory(UserDirectoryException e,
                                                                 HttpServletRequest request) {
-        log.warn("[BUSINESS] {} {} - {}", request.getMethod(), request.getRequestURI(), e.getCode());
-        return response(ErrorCategory.BUSINESS, e.getCode(), e.getMessage());
+        log.warn("[BUSINESS] {} {} - {} detail={}", request.getMethod(), request.getRequestURI(), e.getCode(),
+                e.getDetail());
+        return response(ErrorCategory.BUSINESS, e.getCode(), e.getPublicMessage());
     }
 
     /**
@@ -73,8 +74,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(PermissionException.class)
     public ResponseEntity<ApiResult<Void>> handlePermission(PermissionException e,
                                                             HttpServletRequest request) {
-        log.warn("[BUSINESS] {} {} - {}", request.getMethod(), request.getRequestURI(), e.getCode());
-        return response(ErrorCategory.BUSINESS, e.getCode(), e.getMessage());
+        log.warn("[BUSINESS] {} {} - {} detail={}", request.getMethod(), request.getRequestURI(), e.getCode(),
+                e.getDetail());
+        return response(ErrorCategory.BUSINESS, e.getCode(), e.getPublicMessage());
     }
 
     /**
@@ -83,7 +85,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResult<Void>> handleBusiness(BusinessException e, HttpServletRequest request) {
         logByCategory(e.getCategory(), request, e.getCode(), e);
-        return response(e.getCategory(), e.getCode(), e.getMessage());
+        return response(e.getCategory(), e.getCode(), e.getPublicMessage());
     }
 
     /**
@@ -92,8 +94,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthorizationException.class)
     public ResponseEntity<ApiResult<Void>> handleAuthorization(AuthorizationException e,
                                                                 HttpServletRequest request) {
-        log.warn("[AUTHORIZATION] {} {} - {}", request.getMethod(), request.getRequestURI(), e.getCode());
-        return response(ErrorCategory.AUTHORIZATION, e.getCode(), e.getMessage());
+        log.warn("[AUTHORIZATION] {} {} - {} detail={}", request.getMethod(), request.getRequestURI(), e.getCode(),
+                e.getDetail());
+        return response(ErrorCategory.AUTHORIZATION, e.getCode(), e.getPublicMessage());
     }
 
     /**
@@ -184,7 +187,8 @@ public class GlobalExceptionHandler {
                     request.getRequestURI(), code, exception);
             return;
         }
-        log.warn("[{}] {} {} - {}", category.name(), request.getMethod(),
-                request.getRequestURI(), code);
+        // detail 只进日志不进响应（api-error-handling 规格）；公共消息已由响应侧给出。
+        log.warn("[{}] {} {} - {} detail={}", category.name(), request.getMethod(),
+                request.getRequestURI(), code, exception.getDetail());
     }
 }
