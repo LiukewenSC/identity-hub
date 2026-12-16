@@ -68,6 +68,7 @@
 | BUG-059 | 测试发现（portal-application-launch 联调） | Low | SAML 应用 live-e2e 脚本仍调用已删除的 validate_password 端点 | 已修复 |
 | BUG-060 | 文件存储合并复查 | Low | 头像/图标上传按钮未按操作显隐，弱授权用户可见可点但必 403 | 已修复 |
 | BUG-061 | 三线合并复查 | Low | 应用授权页应用标识与插件名展示字段无数据来源，恒为空白 | 已修复 |
+| BUG-062 | 初始化联调发现 | Low | MySQL 客户端搬家后初始化脚本仍按旧路径找客户端且报错文案误导 | 已修复 |
 
 ## 详情
 
@@ -502,3 +503,12 @@
 - 现象/根因：合并时页面数据来源已切换为 RBAC 的选项接口（`ApplicationOptionResp` 仅含 `applicationPluginInstanceId`、`name`、`systemId`），但冲突解决保留了布局版的展示字段 `applicationPluginInstanceKey` 与 `pluginDisplayName`/`applicationPluginId`，这些字段在选项响应中不存在，加载后恒为空白（绑定保存后合并回的详情字段会偶发填充，展示不一致）。仅展示问题，准入与绑定操作均按 `applicationPluginInstanceId` 执行，不受影响。
 - 修复：列表次行与详情头改显示 `applicationPluginInstanceId`，删除无数据来源的插件名展示，与 RBAC 原版口径一致；不扩 `ApplicationOptionResp` 投影。
 - 验证：`npm run build` 三端构建通过，管理端产物更新为 `index-DQpzBqwJ.js` 且 `index.html` 引用同步；未做浏览器实测（经字段与响应结构对照确认）。
+
+### 2026-12-16 初始化联调发现（BUG-062）
+
+#### BUG-062（Low，已修复）MySQL 客户端搬家后脚本仍按旧路径找客户端
+
+- 位置：`sample/config.properties`（`mysql.exe`）、`scripts/lib/common.sh`（`resolve_mysql`、`require_mysql`）
+- 现象/根因：本机 MySQL 客户端由 `C:\Java\DB\mysql\bin` 迁至 `C:\Java\Middleware\mysql\bin` 后，执行 `./scripts/sample-run.sh --reset --yes` 在加载配置后即报 `mysql client not found`。默认配置仍写死旧路径、兜底候选清单没有新位置；且配置为绝对路径时只试该路径并按全路径做 `command -v`，从未尝试 PATH 中的裸 `mysql`，客户端即使进了 PATH 也找不到；报错文案提示设置环境变量 `MYSQL_EXE`，但 `load_config` 会以配置文件覆盖环境变量，实际可调项是配置键 `mysql.exe` 或 `--mysql-exe` 参数，文案误导排查。
+- 修复：`mysql.exe` 默认改为 `C:/Java/Middleware/mysql/bin/mysql.exe`；`resolve_mysql` 在配置路径失效时依次尝试 PATH 中的裸 `mysql`、已知位置清单（新增 Middleware 路径与 `Program Files/MySQL/*/bin` 通配兜底）；`require_mysql` 报错时回显当前 `mysql.exe` 值并给出正确改法（配置键、`--mysql-exe` 参数或 PATH）。
+- 验证：Git Bash 下 `bash -n` 三脚本（`common.sh`/`db-init.sh`/`sample-run.sh`）语法通过；配置路径、已知位置兜底、PATH 桩三条查找路径均命中并可执行 `--version`；`bash scripts/db-init.sh --include-sample`（不带 `--reset`）在真实 MySQL 8.4 上完整跑通 schema/data/sample 与 IdP 初始化。未实跑 `--reset --yes` 全量删库重建并启动三端（长驻进程，留待调用方在本地终端执行原命令确认）。

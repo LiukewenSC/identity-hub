@@ -199,16 +199,23 @@ resolve_mysql() {
     if [[ "$MYSQL_EXE" == *"/"* || "$MYSQL_EXE" == *"\\"* ]]; then
         candidate="$(to_shell_path "$MYSQL_EXE")"
         [[ -x "$candidate" ]] && { printf '%s' "$candidate"; return 0; }
-    fi
-    if command -v "$MYSQL_EXE" >/dev/null 2>&1; then
+    elif command -v "$MYSQL_EXE" >/dev/null 2>&1; then
         command -v "$MYSQL_EXE"
         return 0
     fi
+    # 配置路径已失效（如客户端搬家、配置未同步）时仍尝试 PATH 中的 mysql，
+    # 避免已在 PATH 中的客户端被写死的旧路径挡住。
+    if [[ "$MYSQL_EXE" != "mysql" ]] && command -v mysql >/dev/null 2>&1; then
+        command -v mysql
+        return 0
+    fi
     for candidate in \
+        "/c/Java/Middleware/mysql/bin/mysql.exe" \
         "/c/Java/DB/mysql/bin/mysql.exe" \
         "/c/Program Files/MySQL/MySQL Server 8.4/bin/mysql.exe" \
         "/c/Program Files/MySQL/MySQL Server 8.0/bin/mysql.exe" \
-        "/c/xampp/mysql/bin/mysql.exe"; do
+        "/c/xampp/mysql/bin/mysql.exe" \
+        /c/Program\ Files/MySQL/*/bin/mysql.exe; do
         [[ -x "$candidate" ]] && { printf '%s' "$candidate"; return 0; }
     done
     return 0
@@ -239,7 +246,7 @@ sql_escape() {
 
 require_mysql() {
     MYSQL_BIN="$(resolve_mysql)"
-    [[ -n "$MYSQL_BIN" ]] || die "mysql client not found; set MYSQL_EXE (e.g. /c/Java/DB/mysql/bin/mysql.exe)"
+    [[ -n "$MYSQL_BIN" ]] || die "mysql client not found (mysql.exe=$MYSQL_EXE); 请把 sample/config.properties 的 mysql.exe 改为当前 mysql.exe 的绝对路径（如 C:/Java/Middleware/mysql/bin/mysql.exe），或执行时加 --mysql-exe <path>，或把 mysql 的 bin 目录加入 PATH"
 }
 
 require_runtime_tools() {
