@@ -1,15 +1,12 @@
 package com.cu.identityhub.admin.file;
 
-import com.cu.identityhub.core.image.ImageContentSniffer;
+import com.cu.identityhub.core.image.PluginDefaultImage;
+import com.cu.identityhub.core.image.PluginDefaultImageReader;
 import com.cu.identityhub.host.file.StoredFileView;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.Optional;
 
 /**
- * 插件默认图读取：按插件 Bean 的类加载器读取其声明的 JAR 资源并嗅探校验。
- *
- * <p>资源缺失或内容不是 png/jpeg/webp 位图时按无默认图返回空，绝不因此抛错阻断展示。</p>
+ * 管理端插件默认图适配：公共读流与嗅探在共享内核，本类只组装管理端取流视图。
  *
  * @author kewen
  * @since 2026-12-16
@@ -27,26 +24,15 @@ public final class PluginDefaultIcons {
      * @return 合法默认图的解析结果；无默认图或资源非法时返回空
      */
     public static Optional<ResolvedIconImage> readDefaultIcon(Object pluginBean, String location) {
-        if (pluginBean == null || location == null || location.isBlank()) {
-            return Optional.empty();
-        }
-        String path = location.startsWith("/") ? location : "/" + location;
-        byte[] bytes;
-        try (InputStream input = pluginBean.getClass().getResourceAsStream(path)) {
-            if (input == null) {
-                return Optional.empty();
-            }
-            bytes = input.readAllBytes();
-        } catch (IOException | RuntimeException e) {
-            return Optional.empty();
-        }
-        Optional<String> contentType = ImageContentSniffer.sniffContentType(bytes);
-        if (contentType.isEmpty()) {
-            return Optional.empty();
-        }
+        return PluginDefaultImageReader.readDefaultImage(pluginBean, location)
+                .map(PluginDefaultIcons::toResolved);
+    }
+
+    /** 把内核读到的默认图字节组装为带合成元数据的解析结果（响应头取其类型与摘要）。 */
+    private static ResolvedIconImage toResolved(PluginDefaultImage image) {
         StoredFileView metadata = new StoredFileView(
-                0L, "default-icon.png", contentType.get(), bytes.length,
-                ImageContentSniffer.sha256Hex(bytes), "plugin-default", null, "plugin-default", 0L);
-        return Optional.of(new ResolvedIconImage(metadata, bytes));
+                0L, "default-icon.png", image.contentType(), image.content().length,
+                image.sha256Hex(), "plugin-default", null, "plugin-default", 0L);
+        return new ResolvedIconImage(metadata, image.content());
     }
 }

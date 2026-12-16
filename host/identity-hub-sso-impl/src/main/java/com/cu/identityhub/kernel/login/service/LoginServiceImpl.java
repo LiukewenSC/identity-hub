@@ -19,7 +19,7 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanc
 import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
 import com.cu.identityhub.core.cache.CacheEntry;
-import com.cu.identityhub.core.image.ImageContentSniffer;
+import com.cu.identityhub.core.image.PluginDefaultImageReader;
 import com.cu.identityhub.host.file.FileStorageService;
 import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.plugin.authentication.core.AuthenticationPlugin;
@@ -62,7 +62,6 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -424,25 +423,11 @@ public class LoginServiceImpl implements LoginService {
         }
     }
 
-    /** 读取插件 JAR 默认图并嗅探校验；资源缺失或非位图时返回空。 */
+    /** 读取插件 JAR 默认图（公共读流在共享内核）；资源缺失或非位图时返回空。 */
     private Optional<AuthenticationSourceIconResult> readPluginDefaultIcon(AuthenticationPlugin plugin) {
-        String location = plugin.defaultIconLocation();
-        if (location == null || location.isBlank()) {
-            return Optional.empty();
-        }
-        String path = location.startsWith("/") ? location : "/" + location;
-        try (InputStream input = plugin.getClass().getResourceAsStream(path)) {
-            if (input == null) {
-                return Optional.empty();
-            }
-            byte[] bytes = input.readAllBytes();
-            return ImageContentSniffer.sniffContentType(bytes)
-                    .map(contentType -> new AuthenticationSourceIconResult(
-                            bytes, contentType, ImageContentSniffer.sha256Hex(bytes)));
-        } catch (IOException | RuntimeException e) {
-            log.warn("Authentication plugin default icon read ignored: exception={}", e.getClass().getSimpleName());
-            return Optional.empty();
-        }
+        return PluginDefaultImageReader.readDefaultImage(plugin, plugin.defaultIconLocation())
+                .map(image -> new AuthenticationSourceIconResult(
+                        image.content(), image.contentType(), image.sha256Hex()));
     }
 
     /**
