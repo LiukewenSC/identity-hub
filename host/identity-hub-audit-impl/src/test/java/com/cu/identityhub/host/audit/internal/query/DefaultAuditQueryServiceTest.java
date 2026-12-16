@@ -44,6 +44,33 @@ class DefaultAuditQueryServiceTest {
     }
 
     @Test
+    void rejectsTooShortOrTooLongDetailKeyword() {
+        DefaultAuditQueryService service = new DefaultAuditQueryService(new NoopRepository());
+
+        assertThatThrownBy(() -> service.findPage(AuditQuery.builder()
+                .detailKeyword("a").page(1, 20).build()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("code").isEqualTo("INVALID_DETAIL_KEYWORD");
+        assertThatThrownBy(() -> service.findPage(AuditQuery.builder()
+                .detailKeyword("密".repeat(129)).page(1, 20).build()))
+                .isInstanceOf(BusinessException.class)
+                .extracting("code").isEqualTo("INVALID_DETAIL_KEYWORD");
+    }
+
+    @Test
+    void normalizesBlankDetailKeywordAndPassesValidKeyword() {
+        DefaultAuditQueryService service = new DefaultAuditQueryService(new NoopRepository());
+
+        AuditQuery blank = AuditQuery.builder().detailKeyword("   ").page(1, 20).build();
+        assertThat(blank.detailKeyword()).isNull();
+        assertThat(service.findPage(blank).total()).isZero();
+
+        AuditQuery valid = AuditQuery.builder().detailKeyword("  密码过期  ").page(1, 20).build();
+        assertThat(valid.detailKeyword()).isEqualTo("密码过期");
+        assertThat(service.findPage(valid).total()).isZero();
+    }
+
+    @Test
     void mapsRepositoryFailureToQueryFailed() {
         AuditRepository failing = new NoopRepository() {
             @Override

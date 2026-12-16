@@ -13,6 +13,7 @@ import com.cu.identityhub.host.audit.internal.query.DefaultAuditQueryService;
 import com.cu.identityhub.host.audit.internal.retention.AuditRetentionCleaner;
 import com.cu.identityhub.host.audit.internal.sanitize.AuditSanitizer;
 import com.cu.identityhub.host.audit.internal.repository.AuditPersistenceConfiguration;
+import com.cu.identityhub.host.audit.internal.repository.ElasticsearchAuditPersistenceConfiguration;
 import com.cu.identityhub.host.audit.internal.repository.AuditRepository;
 import com.cu.identityhub.host.audit.internal.repository.AuditRepositoryGuard;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -27,7 +28,8 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * 审计自动装配：记录入口、异步调度、消息消费者、查询服务、留存清理与管理操作 Web 拦截器。
  *
- * <p>仓储实现由 {@link AuditPersistenceConfiguration} 按配置选择；同一时刻只有一个
+ * <p>仓储实现由 {@link AuditPersistenceConfiguration} 与
+ * {@link ElasticsearchAuditPersistenceConfiguration} 按配置模式分别条件装配；同一时刻只有一个
  * {@link AuditRepository} Bean，缺失或 provider 不匹配由 {@link AuditRepositoryGuard} 拒绝启动。</p>
  *
  * @author kewen
@@ -40,7 +42,8 @@ import tools.jackson.databind.ObjectMapper;
 })
 @EnableConfigurationProperties(AuditProperties.class)
 @EnableScheduling
-@Import({AuditPersistenceConfiguration.class, AuditWebMvcConfiguration.class})
+@Import({AuditPersistenceConfiguration.class, ElasticsearchAuditPersistenceConfiguration.class,
+        AuditWebMvcConfiguration.class})
 public class AuditAutoConfiguration {
 
     /**

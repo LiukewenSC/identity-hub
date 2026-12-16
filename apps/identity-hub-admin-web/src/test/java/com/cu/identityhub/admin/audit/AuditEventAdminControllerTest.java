@@ -15,6 +15,7 @@ import java.time.Instant;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -44,6 +45,7 @@ class AuditEventAdminControllerTest {
         mockMvc.perform(get("/api/admin/v1/audit/events")
                         .param("category", "AUTHN,SESSION")
                         .param("actorId", "7")
+                        .param("detailKeyword", "密码过期")
                         .param("page", "1")
                         .param("size", "20"))
                 .andExpect(status().isOk())
@@ -55,8 +57,23 @@ class AuditEventAdminControllerTest {
         assertThat(captor.getValue().categories())
                 .containsExactlyInAnyOrder(AuditCategory.AUTHN, AuditCategory.SESSION);
         assertThat(captor.getValue().actorId()).isEqualTo("7");
+        assertThat(captor.getValue().detailKeyword()).isEqualTo("密码过期");
         assertThat(captor.getValue().page()).isEqualTo(1);
         assertThat(captor.getValue().size()).isEqualTo(20);
+    }
+
+    @Test
+    void rejectsTooShortDetailKeywordThroughRealQueryService() {
+        // 走真实 DefaultAuditQueryService（仓储以 mock 替身）：非法详情关键词必须在服务层被拒绝，
+        // 管理端不复制校验逻辑，只透传参数。
+        var repository = mock(com.cu.identityhub.host.audit.internal.repository.AuditRepository.class);
+        var adminService = new AuditEventAdminService(
+                new com.cu.identityhub.host.audit.internal.query.DefaultAuditQueryService(repository));
+
+        assertThatThrownBy(() -> adminService.page(
+                AuditQuery.builder().detailKeyword("a").page(1, 20).build()))
+                .isInstanceOf(com.cu.identityhub.core.exception.BusinessException.class)
+                .extracting("code").isEqualTo("INVALID_DETAIL_KEYWORD");
     }
 
     @Test

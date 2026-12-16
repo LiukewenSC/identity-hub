@@ -6,7 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * 审计查询条件：只使用结构化过滤，不依赖任一存储的全文检索或 SQL 语义。
+ * 审计查询条件：以结构化过滤为主，可选详情关键词按存储分词近似匹配（不承诺两模式逐条一致），
+ * 除详情关键词外不依赖任一存储的全文检索或 SQL 语义。
  *
  * <p>分页使用 1 起始页码；最大页大小与深分页上限由查询服务统一校验。</p>
  *
@@ -25,6 +26,7 @@ import java.util.Set;
  * @param traceId                认证追踪标识原文过滤，可为空；查询服务摘要后按存储摘要匹配
  * @param ip                     客户端 IP 过滤，可为空
  * @param resultCode             结果码过滤，可为空
+ * @param detailKeyword          详情关键词过滤，只作用于净化后的详情内容，可为空
  * @param page                   页码，从 1 开始
  * @param size                   每页条数
  * @author kewen
@@ -46,17 +48,21 @@ public record AuditQuery(
         String traceId,
         String ip,
         String resultCode,
+        String detailKeyword,
         int page,
         int size) {
 
     /**
-     * 规范化集合字段；分页原样保留，非法值由查询服务显式拒绝，
+     * 规范化集合字段与详情关键词；分页原样保留，非法值由查询服务显式拒绝，
      * 不在此静默纠正，否则深分页/非法页码契约在服务层失效。
+     * 详情关键词只做空白规范化（去首尾空白、空白归一为空表示不过滤），
+     * 长度合法性由查询服务判定，保证两存储模式行为一致。
      */
     public AuditQuery {
         categories = copy(categories);
         actions = copy(actions);
         outcomes = copy(outcomes);
+        detailKeyword = detailKeyword == null || detailKeyword.isBlank() ? null : detailKeyword.trim();
     }
 
     /**
@@ -143,6 +149,9 @@ public record AuditQuery(
 
         /** 结果码。 */
         private String resultCode;
+
+        /** 详情关键词。 */
+        private String detailKeyword;
 
         /** 页码。 */
         private int page = 1;
@@ -301,6 +310,17 @@ public record AuditQuery(
         }
 
         /**
+         * 设置详情关键词过滤，只作用于净化后的详情内容。
+         *
+         * @param value 详情关键词，可为空表示不过滤
+         * @return 当前构造器
+         */
+        public Builder detailKeyword(String value) {
+            this.detailKeyword = value;
+            return this;
+        }
+
+        /**
          * 设置分页。
          *
          * @param pageValue 页码
@@ -321,7 +341,8 @@ public record AuditQuery(
         public AuditQuery build() {
             return new AuditQuery(occurredFrom, occurredTo, categories, actions, outcomes,
                     actorType, actorId, targetType, targetId, applicationInstanceId,
-                    authnSourceInstanceId, loginStateId, traceId, ip, resultCode, page, size);
+                    authnSourceInstanceId, loginStateId, traceId, ip, resultCode, detailKeyword,
+                    page, size);
         }
     }
 }
