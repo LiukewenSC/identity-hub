@@ -113,6 +113,60 @@ class AuditAutoConfigurationTest {
     }
 
     @Test
+    void mysqlModeIgnoresInvalidElasticsearchSegment() {
+        try (MySqlTestSchema schema = MySqlTestSchema.create()) {
+            DataSource dataSource = schema.dataSource();
+            new ApplicationContextRunner()
+                    .withBean(DataSource.class, () -> dataSource)
+                    .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
+                    .withBean(ObjectMapper.class, ObjectMapper::new)
+                    .withBean(SnowflakeIdGenerator.class, () -> new SnowflakeIdGenerator(1, 1))
+                    .withBean(MessagePublisher.class, RecordingPublisher::new)
+                    .withPropertyValues(
+                            "identity-hub.audit.repository=mysql",
+                            "identity-hub.audit.elasticsearch.number-of-shards=0",
+                            "mybatis-plus.global-config.banner=false")
+                    .withConfiguration(AutoConfigurations.of(
+                            MybatisPlusAutoConfiguration.class,
+                            AuditAutoConfiguration.class))
+                    .run(context -> {
+                        assertThat(context).hasNotFailed();
+                        assertThat(context).hasSingleBean(AuditQueryService.class);
+                    });
+        }
+    }
+
+    @Test
+    void rejectsElasticsearchWithInvalidSslVerificationMode() {
+        try (MySqlTestSchema schema = MySqlTestSchema.create()) {
+            DataSource dataSource = schema.dataSource();
+            new ApplicationContextRunner()
+                    .withBean(DataSource.class, () -> dataSource)
+                    .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
+                    .withBean(ObjectMapper.class, ObjectMapper::new)
+                    .withBean(SnowflakeIdGenerator.class, () -> new SnowflakeIdGenerator(1, 1))
+                    .withBean(MessagePublisher.class, RecordingPublisher::new)
+                    .withPropertyValues(
+                            "identity-hub.audit.repository=elasticsearch",
+                            "identity-hub.audit.elasticsearch.uris=http://127.0.0.1:9200",
+                            "identity-hub.audit.elasticsearch.ssl-verification-mode=bogus",
+                            "mybatis-plus.global-config.banner=false")
+                    .withConfiguration(AutoConfigurations.of(
+                            MybatisPlusAutoConfiguration.class,
+                            AuditAutoConfiguration.class))
+                    .run(context -> {
+                        assertThat(context).hasFailed();
+                        Throwable rootCause = context.getStartupFailure();
+                        while (rootCause.getCause() != null) {
+                            rootCause = rootCause.getCause();
+                        }
+                        assertThat(rootCause.getMessage())
+                                .contains("elasticsearchConfigValid");
+                    });
+        }
+    }
+
+    @Test
     @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(
             named = "IDENTITY_HUB_TEST_ELASTICSEARCH_URL", matches = ".+")
     void createsAuditBeansWithElasticsearchRepository() throws Exception {

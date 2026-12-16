@@ -80,7 +80,20 @@ public class AuditProperties {
         }
         boolean hasUsername = elasticsearch.getUsername() != null && !elasticsearch.getUsername().isBlank();
         boolean hasPassword = elasticsearch.getPassword() != null && !elasticsearch.getPassword().isBlank();
-        return hasUsername == hasPassword;
+        if (hasUsername != hasPassword) {
+            return false;
+        }
+        // ES 段字段级数值约束全部收进本模式门控校验：MySQL 模式下残留的 ES 环境变量
+        // （如误设分片数）不得阻断启动，与“该段可整体缺失”的承诺保持一致。
+        if (!elasticsearch.isTimeoutsInRange()
+                || elasticsearch.getNumberOfShards() < 1 || elasticsearch.getNumberOfShards() > 100
+                || elasticsearch.getNumberOfReplicas() < 0 || elasticsearch.getNumberOfReplicas() > 100) {
+            return false;
+        }
+        String verificationMode = elasticsearch.getSslVerificationMode();
+        return verificationMode == null || verificationMode.isBlank()
+                || "full".equalsIgnoreCase(verificationMode)
+                || "none".equalsIgnoreCase(verificationMode);
     }
 
     /**
@@ -192,7 +205,12 @@ public class AuditProperties {
      * Elasticsearch 配置。
      *
      * <p>只在 {@code repository=elasticsearch} 时被使用；密码与 API Key 只能经配置或
-     * 环境变量注入，不得写死在仓库配置文件文本中，装配与日志均不得输出其值。</p>
+     * 环境变量注入，不得写死在仓库配置文件文本中，装配与日志均不得输出其值。
+     * 本段不使用字段级约束注解，全部数值与格式校验集中在父类的模式门控校验中，
+     * 避免 MySQL 模式被残留的 ES 配置项阻断启动。</p>
+     *
+     * @author kewen
+     * @since 2026-12-16
      */
     public static class Elasticsearch {
 
@@ -209,32 +227,35 @@ public class AuditProperties {
         private String apiKey;
 
         /** 建立连接超时。 */
-        @NotNull
         private Duration connectTimeout = Duration.ofSeconds(5);
 
         /** 请求socket超时（读超时）。 */
-        @NotNull
         private Duration socketTimeout = Duration.ofSeconds(30);
 
         /** 审计索引名称。 */
         private String indexName = "identity-hub-audit-v1";
 
         /** 主分片数，只在应用自建索引时生效。 */
-        @Min(1)
-        @Max(100)
         private int numberOfShards = 1;
 
         /** 副本数，只在应用自建索引时生效；单节点集群应配 0。 */
-        @Min(0)
-        @Max(100)
         private int numberOfReplicas = 1;
 
         /**
-         * 超时范围校验：必须为正且不超过 60 秒，防止误配为零/负值导致连接立即失败或长久挂起。
+         * CA 证书文件路径（PEM），供 https 连接校验自签 CA 集群；为空时使用 JVM 默认信任库。
+         * 只记录路径不记录证书内容；文件不可读或内容非法时装配失败。
+         */
+        private String sslCaCertPath;
+
+        /** TLS 主机名校验模式：full（默认，校验主机名）或 none（不校验主机名，仍校验证书链）。 */
+        private String sslVerificationMode = "full";
+
+        /**
+         * 超时范围校验（由父类的模式门控校验调用）：连接超时与 socket 超时都必须为正，
+         * 连接超时不超过 60 秒、socket 超时不超过 300 秒，防止误配为零/负值导致连接立即失败或长久挂起。
          *
          * @return 范围合法时为 true
          */
-        @AssertTrue
         public boolean isTimeoutsInRange() {
             return connectTimeout != null && !connectTimeout.isZero() && !connectTimeout.isNegative()
                     && connectTimeout.compareTo(Duration.ofSeconds(60)) <= 0
@@ -312,6 +333,22 @@ public class AuditProperties {
 
         public void setNumberOfReplicas(int numberOfReplicas) {
             this.numberOfReplicas = numberOfReplicas;
+        }
+
+        public String getSslCaCertPath() {
+            return sslCaCertPath;
+        }
+
+        public void setSslCaCertPath(String sslCaCertPath) {
+            this.sslCaCertPath = sslCaCertPath;
+        }
+
+        public String getSslVerificationMode() {
+            return sslVerificationMode;
+        }
+
+        public void setSslVerificationMode(String sslVerificationMode) {
+            this.sslVerificationMode = sslVerificationMode;
         }
     }
 }

@@ -5,11 +5,18 @@ import co.elastic.clients.transport.rest_client.RestClientTransport;
 import com.cu.identityhub.host.audit.internal.config.AuditProperties;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * 本地 Elasticsearch 契约冒烟：通过环境变量启用，用于无 Docker 时在真实 ES 8 集群上跑共享契约。
@@ -90,6 +97,35 @@ class LocalElasticsearchAuditRepositoryContractTest extends AuditRepositoryContr
             client.indices().refresh(request -> request.index(INDEX_NAME));
         } catch (IOException e) {
             throw new IllegalStateException("Failed to refresh elasticsearch audit index", e);
+        }
+    }
+
+    @Test
+    void ensureIndexToleratesConcurrentCreation() throws Exception {
+        // 多实例首次部署并发启动：exists 与 create 之间另一实例可能先建好索引，
+        // 落败方的已存在错误必须被当作就绪，而不是启动失败。
+        String racedIndex = INDEX_NAME + "-race";
+        AuditProperties.Elasticsearch elasticsearch = new AuditProperties.Elasticsearch();
+        elasticsearch.setIndexName(racedIndex);
+        elasticsearch.setNumberOfShards(1);
+        elasticsearch.setNumberOfReplicas(0);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            java.util.concurrent.Callable<Void> ensure = () -> {
+                start.await();
+                ElasticsearchAuditPersistenceConfiguration.ensureIndex(client, elasticsearch);
+                return null;
+            };
+            Future<Void> first = executor.submit(ensure);
+            Future<Void> second = executor.submit(ensure);
+            start.countDown();
+            first.get();
+            second.get();
+            assertThat(client.indices().exists(request -> request.index(racedIndex)).value()).isTrue();
+        } finally {
+            executor.shutdownNow();
+            client.indices().delete(request -> request.index(racedIndex));
         }
     }
 

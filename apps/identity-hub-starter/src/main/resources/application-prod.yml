@@ -33,12 +33,18 @@ identity-hub:
   audit:
     repository: mysql
     elasticsearch:
+      # uris 用 http:// 时不走 TLS，无需配置任何证书相关项。
+      # 用 https:// 时按标准规则校验证书链与主机名，只有 https 才涉及下面两项：
+      # 自签 CA 集群配 ssl-ca-cert-path（PEM 证书路径），留空则使用 JVM 默认信任库；
+      # ssl-verification-mode 的 none 仅跳过主机名校验，仍校验证书链。
       uris: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_URIS:}
       username: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_USERNAME:}
       password: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_PASSWORD:}
       api-key: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_API_KEY:}
       connect-timeout: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_CONNECT_TIMEOUT:5s}
       socket-timeout: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_SOCKET_TIMEOUT:30s}
+      ssl-ca-cert-path: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_SSL_CA_CERT_PATH:}
+      ssl-verification-mode: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_SSL_VERIFICATION_MODE:full}
       index-name: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_INDEX_NAME:identity-hub-audit-v1}
       number-of-shards: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_NUMBER_OF_SHARDS:1}
       number-of-replicas: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_NUMBER_OF_REPLICAS:1}

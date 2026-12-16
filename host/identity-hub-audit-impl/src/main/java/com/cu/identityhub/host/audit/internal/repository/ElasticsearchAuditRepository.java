@@ -141,6 +141,17 @@ public class ElasticsearchAuditRepository implements AuditRepository {
                         .maxDocs((long) batchSize)
                         .conflicts(Conflicts.Proceed)
                         .refresh(true));
+                // 部分分片失败/超时不能当作正常完成：抛出让清理任务记录失败并次日重扫，
+                // 消息只带失败计数与超时标记，不携带分片失败详情（可能含索引/节点信息）。
+                if (response.failures() != null && !response.failures().isEmpty()
+                        || Boolean.TRUE.equals(response.timedOut())) {
+                    throw new IllegalStateException(
+                            "Elasticsearch audit operation failed: purgeBefore"
+                                    + " failures=" + (response.failures() == null
+                                            ? 0 : response.failures().size())
+                                    + " timedOut=" + response.timedOut()
+                                    + " deleted=" + response.deleted());
+                }
                 long deleted = response.deleted() == null ? 0L : response.deleted();
                 deletedTotal += deleted;
                 if (deleted < batchSize) {
