@@ -19,7 +19,7 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanc
 import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
 import com.cu.identityhub.core.cache.CacheEntry;
-import com.cu.identityhub.core.image.PluginDefaultImageReader;
+import com.cu.identityhub.core.file.FileUtils;
 import com.cu.identityhub.host.file.FileStorageService;
 import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.plugin.authentication.core.AuthenticationPlugin;
@@ -423,9 +423,9 @@ public class LoginServiceImpl implements LoginService {
         }
     }
 
-    /** 读取插件 JAR 默认图（公共读流在共享内核）；资源缺失或非位图时返回空。 */
+    /** 读取插件 JAR 默认图（公共读流在共享内核 FileUtils）；资源缺失或非位图时返回空。 */
     private Optional<AuthenticationSourceIconResult> readPluginDefaultIcon(AuthenticationPlugin plugin) {
-        return PluginDefaultImageReader.readDefaultImage(plugin, plugin.defaultIconLocation())
+        return FileUtils.readClasspathImage(plugin.getClass(), plugin.defaultIconLocation())
                 .map(image -> new AuthenticationSourceIconResult(
                         image.content(), image.contentType(), image.sha256Hex()));
     }

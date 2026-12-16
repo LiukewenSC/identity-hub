@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.cu.identityhub.core.image.ImageContentSniffer;
+import com.cu.identityhub.core.file.FileUtils;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
 import com.cu.identityhub.host.audit.AuditRecorder;
@@ -122,7 +122,7 @@ class LoginAuthenticationSourceIconTest {
         assertThat(result).isPresent();
         assertThat(result.get().content()).isEqualTo(expected);
         assertThat(result.get().contentType()).isEqualTo("image/png");
-        assertThat(result.get().sha256Hex()).isEqualTo(ImageContentSniffer.sha256Hex(expected));
+        assertThat(result.get().sha256Hex()).isEqualTo(FileUtils.sha256Hex(expected));
     }
 
     @Test
