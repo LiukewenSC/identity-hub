@@ -8,14 +8,14 @@
       </div>
 
       <div v-else-if="error" style="text-align:center;">
-        <h1 class="card-title">Authentication Failed</h1>
+        <h1 class="card-title">认证失败</h1>
         <p class="msg-error">{{ error }}</p>
-        <button class="btn btn-primary" @click="restart">Start New Login</button>
+        <button class="btn btn-primary" @click="restart">重新登录</button>
       </div>
 
       <div v-else class="loading-wrap">
         <div class="spinner"></div>
-        <span class="loading-text">Completing sign in…</span>
+        <span class="loading-text">正在完成登录…</span>
       </div>
     </div>
   </div>
@@ -34,7 +34,7 @@ const router = useRouter()
 // 是否展示加载态。
 const loading = ref(true)
 // 加载过程中展示的提示文案。
-const loadingText = ref('Completing authentication…')
+const loadingText = ref('正在完成认证…')
 // 当前流程的错误提示。
 const error = ref('')
 
@@ -54,12 +54,12 @@ async function complete() {
   const traceId = route.query.traceId
 
   if (!loginStateId || loginStateId !== storedLoginStateId) {
-    error.value = 'This callback does not match the login flow started in this tab.'
+    error.value = '当前回调与本标签页已发起的登录流程不匹配。'
     loading.value = false
     return
   }
   if (traceId && traceId !== getAuthTraceId()) {
-    error.value = 'This callback does not match the authentication trace started in this tab.'
+    error.value = '当前回调与本标签页已发起的认证轨迹不匹配。'
     loading.value = false
     return
   }
@@ -68,7 +68,7 @@ async function complete() {
   try {
     let stage = ''
     if (traceId) {
-      loadingText.value = 'Finishing authentication…'
+      loadingText.value = '正在确认认证结果…'
       const finishRes = await finishFirstAuth(loginStateId, traceId)
       const finishData = finishRes.data?.data || finishRes.data
       stage = finishData?.currentSteps?.stage
@@ -87,7 +87,7 @@ async function complete() {
     }
   } catch (err) {
     console.error('[AuthCallback] completion error:', err)
-    error.value = err.response?.data?.message || err.message || 'Authentication failed'
+    error.value = err.response?.data?.message || err.message || '认证失败，请重新登录。'
   } finally {
     loading.value = false
   }
@@ -95,7 +95,7 @@ async function complete() {
 
 // 获取最终 CSRD 并执行跨站跳转，没有 CSRD 时进入成功页。
 async function fetchAndRedirect(loginStateId) {
-  loadingText.value = 'Login complete, redirecting…'
+  loadingText.value = '登录成功，正在跳转…'
   const resultRes = await fetchResult(loginStateId)
   const resultData = resultRes.data?.data || resultRes.data
   clearLoginStateId()
@@ -109,13 +109,13 @@ async function fetchAndRedirect(loginStateId) {
 // 将后端错误码映射为可读提示，不展示协议敏感材料。
 function mapError(code) {
   const messages = {
-    OIDC_INVALID_STATE: 'The OIDC callback expired or was already used. Please start again.',
-    OIDC_INVALID_ID_TOKEN: 'The OIDC identity token could not be verified.',
-    OIDC_TOKEN_EXCHANGE_FAILED: 'The OIDC authorization code could not be exchanged.',
-    INVALID_PROTOCOL_STATE: 'The authentication callback expired or was already used. Please start again.',
-    AUTHENTICATION_FAILED: 'Authentication was cancelled or failed.'
+    OIDC_INVALID_STATE: 'OIDC 回调已过期或已被使用，请重新登录。',
+    OIDC_INVALID_ID_TOKEN: 'OIDC 身份令牌校验失败。',
+    OIDC_TOKEN_EXCHANGE_FAILED: 'OIDC 授权码换取令牌失败。',
+    INVALID_PROTOCOL_STATE: '认证回调已过期或已被使用，请重新登录。',
+    AUTHENTICATION_FAILED: '认证已取消或失败。'
   }
-  return messages[code] || 'Authentication failed. Please start again.'
+  return messages[code] || '认证失败，请重新登录。'
 }
 
 // 清理当前标签页流程并回到认证源列表。

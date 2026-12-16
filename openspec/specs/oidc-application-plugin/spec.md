@@ -8,7 +8,6 @@
 
 ### Requirement: OIDC Discovery 必须发布稳定 issuer 与端点
 
-
 系统 SHALL 提供 `GET /.well-known/openid-configuration`。文档 MUST 包含与 SP 配置完全一致的 `issuer`，以及 `authorization_endpoint`、`token_endpoint`、`jwks_uri`、`userinfo_endpoint`、`end_session_endpoint`、`response_types_supported`、`subject_types_supported`、`id_token_signing_alg_values_supported`、`scopes_supported`、`grant_types_supported` 与 `token_endpoint_auth_methods_supported`。授权端点 MUST 指向主模块的通用应用授权入口，登出端点 MUST 指向主模块的通用登出入口（`/application/oidc/logout`）。
 
 #### Scenario: SP 启动时拉取 Discovery
@@ -31,7 +30,6 @@
 - **AND** SP 退出时把浏览器送到该地址 MUST 能终止 IdP 登录会话
 
 ### Requirement: OIDC 授权请求必须校验 response_type、openid scope、nonce 与回调地址
-
 
 系统 SHALL 只接受 Authorization Code 模式。授权请求 MUST 包含 `response_type=code`、`client_id`、已登记的 `redirect_uri`、包含 `openid` 的 `scope` 与 `nonce`。任一条件不满足时 MUST 拒绝授权，且 MUST NOT 创建登录态或签发授权码。
 
@@ -61,7 +59,6 @@
 
 ### Requirement: OIDC 授权码必须绑定 nonce、scope、客户端与用户
 
-
 系统 SHALL 为每次 OIDC 登录完成签发一次性授权码，并设置短有效期。授权码 MUST 绑定客户端 ID、用户数字 ID、回跳地址、`state`、`scope` 与 `nonce`。授权码 MUST 在首次成功兑换后被消费，过期或重放 MUST 返回 `invalid_grant`。数字用户 ID MUST 只用于内部兑换关联，MUST NOT 进入对外声明。
 
 #### Scenario: 合法兑换 OIDC 授权码
@@ -83,7 +80,6 @@
 - **AND** MUST NOT 返回任何令牌
 
 ### Requirement: OIDC Token 端点必须签发 access_token 与 id_token
-
 
 系统 SHALL 提供 OIDC token 端点，支持 `grant_type=authorization_code` 与 `client_secret_basic` / `client_secret_post` 客户端认证。成功响应 MUST 包含 `access_token`、`token_type=Bearer`、`expires_in` 与 `id_token`。`id_token` MUST 使用 RS256 签名，并包含 `iss`、`sub`、`aud`、`exp`、`iat`、`nonce`、`employee_no`、`dept_code` 与 `dept_codes`；`aud` MUST 等于客户端 ID，`sub` MUST 等于登录用户的工号。
 
@@ -116,7 +112,6 @@
 - **AND** MUST NOT 返回任何令牌
 
 ### Requirement: JWKS 必须发布当前签名公钥
-
 
 系统 SHALL 提供 JWKS 端点，发布当前 `id_token` 签名密钥集中所有可验签公钥：`ACTIVE`、`NEXT` 与 `RETIRED`。每把公钥 MUST 包含 `kty=RSA`、`use=sig`、`kid` 与 `alg=RS256`，且 MUST NOT 包含私钥材料。`DISABLED` 与 `DESTROYED` 密钥 MUST NOT 出现在 JWKS 中。`id_token` MUST 使用 `ACTIVE` 密钥签名，其 `kid` MUST 对应 JWKS 中的 `ACTIVE` 公钥。
 
@@ -151,7 +146,6 @@
 - **AND** 旧 `ACTIVE` 公钥 MUST NOT 再出现
 
 ### Requirement: id_token 签名密钥必须持久化并可跨重启复用
-
 
 系统 SHALL 通过宿主 `ApplicationPluginStateService` 持久化 `id_token` 签名密钥集，状态键 MUST 为 `pluginId=oidc`、`scope=global`、`stateKey=oidc-id-token-signing`。密钥集 MUST 支持 `NEXT`、`ACTIVE`、`RETIRED`、`DISABLED` 与 `DESTROYED` 状态，同一时间 MUST 只有一把 `ACTIVE` 私钥用于签名。后续启动与所有实例 MUST 复用同一密钥集和相同 `kid`；插件 MUST NOT 直接访问数据库。
 
@@ -231,7 +225,6 @@
 
 ### Requirement: OIDC Userinfo 必须与 id_token 的 sub 一致
 
-
 系统 SHALL 提供 userinfo 端点，使用 Bearer access token 返回用户声明。响应 MUST 至少包含 `sub`、`employee_no`、`dept_code`、`dept_codes`、`preferred_username`、`name`、`email` 与 `phone_number`，且 `sub` MUST 与同一登录签发的 `id_token` 一致。缺失、无效或过期 token MUST 返回 401 与 `invalid_token`。
 
 #### Scenario: 合法 token 查询 userinfo
@@ -278,7 +271,6 @@
 
 ### Requirement: OIDC 敏感材料不得泄露
 
-
 系统 MUST NOT 在响应体、错误信息或应用日志中输出 `id_token`、access token、`client_secret`、授权码、`nonce` 或 `state`。错误描述 MUST 只包含归一化原因，不得回显请求中的协议材料。
 
 #### Scenario: OIDC 失败日志检查
@@ -292,7 +284,6 @@
 - **THEN** 应用日志与错误信息 MUST NOT 包含本次 `id_token_hint`、`state` 或 `post_logout_redirect_uri` 的值
 
 ### Requirement: RP 发起的 OIDC 登出必须校验 hint 与已登记回跳地址
-
 
 系统 SHALL 支持 RP 把浏览器以 GET 或 POST 送到登出端点请求终止 IdP 会话。携带 `id_token_hint` 时 MUST 验签并校验 `iss` 与 `aud`（允许已过期），且 `client_id` 若同时出现 MUST 与 `aud` 一致；`post_logout_redirect_uri` 若出现 MUST 精确匹配该客户端已登记的登出回跳地址，匹配时回跳 MUST 回带 `state`。任一项校验失败 MUST NOT 使用该 hint 的声明，MUST NOT 向未登记地址跳转。
 
@@ -322,7 +313,6 @@
 
 ### Requirement: 无有效 hint 或归属不一致时必须先确认才终止会话
 
-
 没有有效 `id_token_hint`、hint 验签失败、或 hint 用户与当前浏览器会话用户不一致时，系统 MUST 先向用户确认是否登出 IdP，用户确认后才可终止会话；确认前 MUST NOT 终止会话。确认后的回跳仅当客户端可识别且跳转地址精确登记时进行，否则停在 OP 页面。浏览器已无 IdP 会话时登出 MUST 幂等成功（hint 有效且地址已登记则直接回跳），MUST NOT 报错。
 
 #### Scenario: 无 hint 时先确认后终止
@@ -345,7 +335,6 @@
 
 ### Requirement: OIDC 实例配置必须支持登记登出回跳地址
 
-
 每个 OIDC 应用实例 MAY 配置 `postLogoutRedirectUris` 登记列表。未登记（缺失或为空）的实例，任何 `post_logout_redirect_uri` MUST 视为未登记而拒绝回跳；登记值 MUST 在管理面以该字段展示与编辑。配置解析失败时 MUST 归一化拒绝，MUST NOT 回显配置原文。
 
 #### Scenario: 已登记登出地址可回跳
@@ -357,3 +346,26 @@
 
 - **WHEN** 实例未配置 `postLogoutRedirectUris` 且登出请求携带 `post_logout_redirect_uri`
 - **THEN** 系统 MUST NOT 向该地址跳转
+
+### Requirement: OIDC 实例配置必须支持登记门户启动目标
+
+每个 OIDC 应用实例 MAY 在插件私有配置中登记可选的 SP 登录入口地址 `signInUrl`，并 MUST 在管理面以该字段展示与编辑。登记值 MUST 为绝对 http/https 地址；门户启动只能跳转到登记值原值，MUST NOT 由门户或宿主代拟 OIDC 授权参数。
+
+#### Scenario: 已登记合法登录入口可门户启动
+
+- **WHEN** OIDC 实例登记了合法的 `signInUrl` 且用户从门户点击该应用
+- **THEN** 系统 MUST 把浏览器整页跳转到登记的 `signInUrl`
+- **AND** SP 随后发起的授权请求 MUST 携带 SP 自行生成的 `state` 与 `nonce`
+
+#### Scenario: 未登记登录入口时门户不可启动但不影响既有流程
+
+- **WHEN** OIDC 实例未登记 `signInUrl`
+- **THEN** 门户 MUST NOT 为该应用提供可用跳转
+- **AND** SP 发起的授权、token 兑换与 userinfo 流程 MUST 保持可用
+
+#### Scenario: 非法登录入口不影响既有流程且不回显配置
+
+- **WHEN** OIDC 实例的 `signInUrl` 为空值以外的非法值（如相对地址、非 http/https 协议或无法解析）
+- **THEN** 门户 MUST NOT 跳转到该值
+- **AND** SP 发起的既有流程 MUST 保持可用
+- **AND** 错误响应与日志 MUST NOT 回显 `signInUrl` 或其他配置原文

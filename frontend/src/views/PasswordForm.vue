@@ -1,34 +1,34 @@
 <template>
   <div class="page-center">
     <div class="card">
-      <h1 class="card-title">Enter Credentials</h1>
-      <p class="card-subtitle">Sign in with your username and password</p>
+      <h1 class="card-title">账号密码登录</h1>
+      <p class="card-subtitle">使用用户名和密码登录</p>
 
       <div v-if="error" class="msg-error">{{ error }}</div>
       <div v-if="accessDenied" class="msg-error">您没有访问该应用的权限，请联系管理员授权。</div>
 
       <form v-else @submit.prevent="onSubmit">
         <div class="form-group">
-          <label class="form-label" for="username">Username</label>
+          <label class="form-label" for="username">用户名</label>
           <input
             id="username"
             v-model="username"
             class="form-input"
             type="text"
-            placeholder="Enter your username"
+            placeholder="请输入用户名"
             autocomplete="username"
             required
           />
         </div>
 
         <div class="form-group">
-          <label class="form-label" for="password">Password</label>
+          <label class="form-label" for="password">密码</label>
           <input
             id="password"
             v-model="password"
             class="form-input"
             type="password"
-            placeholder="Enter your password"
+            placeholder="请输入密码"
             autocomplete="current-password"
             required
           />
@@ -40,12 +40,12 @@
           :disabled="submitting || !username || !password"
         >
           <span v-if="submitting" class="spinner" style="width:18px;height:18px;border-width:2px;"></span>
-          {{ submitting ? 'Signing in…' : 'Sign In' }}
+          {{ submitting ? '登录中…' : '登 录' }}
         </button>
       </form>
 
       <div style="margin-top: 16px; text-align: center;">
-        <button class="btn btn-ghost" @click="goBack">← Back to authentication plugin instances</button>
+        <button class="btn btn-ghost" @click="goBack">← 返回选择认证方式</button>
       </div>
     </div>
   </div>
@@ -72,12 +72,12 @@ const submitting = ref(false)
 
 async function onSubmit() {
   if (!traceId || !authenticationPluginInstanceId) {
-    error.value = 'Missing traceId or authenticationPluginInstanceId — go back and select an authentication plugin instance.'
+    error.value = '登录状态已失效，请返回重新选择认证方式。'
     return
   }
   // 只接受当前标签页 begin 阶段创建的 trace，避免串用其他流程的认证轨迹。
   if (traceId !== getAuthTraceId()) {
-    error.value = 'This password form does not match the authentication trace started in this tab.'
+    error.value = '当前页面与本标签页已发起的登录流程不匹配，请返回重新选择。'
     return
   }
 
@@ -101,7 +101,7 @@ async function onSubmit() {
     // 2. 完成第一步认证
     const loginStateId = getLoginStateId()
     if (!loginStateId) {
-      error.value = 'Login state lost — please start over.'
+      error.value = '登录状态已丢失，请重新登录。'
       submitting.value = false
       return
     }
@@ -134,7 +134,7 @@ async function onSubmit() {
     if (respData?.code === 'APP_ACCESS_DENIED') {
       accessDenied.value = true
     } else {
-      error.value = respData?.message || err.message || 'Authentication failed'
+      error.value = respData?.message || err.message || '登录失败，请检查用户名和密码后重试。'
     }
   } finally {
     submitting.value = false

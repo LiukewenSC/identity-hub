@@ -11,7 +11,7 @@
       </span>
       <span class="authentication-plugin-instance-name">{{ src.name }}</span>
       <span :class="['authentication-plugin-instance-badge', badgeClass(src)]">
-        {{ isInline(src) ? 'inline' : 'redirect' }}
+        {{ isInline(src) ? '页内认证' : '跳转认证' }}
       </span>
     </button>
   </div>
