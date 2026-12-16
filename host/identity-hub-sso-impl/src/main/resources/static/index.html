@@ -76,8 +76,11 @@
     }
     .entries {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 20px;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
     }
     .entry {
       display: flex;
@@ -308,29 +311,6 @@
     </div>
 
     <section class="entries" aria-label="入口列表">
-      <a class="entry" href="/frontend/login/">
-        <span class="entry-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-               stroke-linecap="round" stroke-linejoin="round">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-            <circle cx="12" cy="7" r="4"/>
-          </svg>
-        </span>
-        <h2 class="entry-title">用户登录</h2>
-        <p class="entry-desc">
-          普通用户登录入口，可选择密码、邮箱验证码、OIDC 或 SAML 等认证方式。
-        </p>
-        <code class="entry-path">/frontend/login/</code>
-        <span class="entry-cta">
-          进入登录
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="5" y1="12" x2="19" y2="12"/>
-            <polyline points="12 5 19 12 12 19"/>
-          </svg>
-        </span>
-      </a>
-
       <a class="entry" href="/frontend/admin/">
         <span class="entry-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -386,7 +366,7 @@
       <div class="guide-head">
         <div>
           <h2 id="guide-title">测试说明</h2>
-          <p>测试账号、两端登录入口与 SSO 操作步骤速查。</p>
+          <p>测试账号、初始化内置的认证源与应用、两个 Sample 应用与完整登录链路速查。</p>
         </div>
         <span class="guide-origin" id="current-origin">当前实例</span>
       </div>
@@ -406,22 +386,27 @@
               <tr>
                 <td><code>admin</code></td>
                 <td><code>admin123</code></td>
-                <td>密码登录演示账号</td>
+                <td>平台管理员（内置系统管理员角色）</td>
               </tr>
               <tr>
                 <td><code>user1</code></td>
                 <td><code>password1</code></td>
-                <td>密码登录演示账号</td>
+                <td>普通演示用户</td>
+              </tr>
+              <tr>
+                <td><code>kewen</code></td>
+                <td><code>kewen123</code></td>
+                <td>邮箱 / 短信联调账号（邮箱 <code>kewen@example.com</code>、手机 <code>13900000003</code>）</td>
               </tr>
             </tbody>
           </table>
           <p>
-            在登录页选择 <strong>Password Login</strong> 后使用。
-            管理端与用户门户均使用同一账号密码经 OIDC 登录，登录后定位到当前用户。
+            管理端与用户门户在登录页选择 <strong>密码认证源</strong> 后使用上述口令登录，
+            登录后定位到当前用户；邮箱 / 短信验证码登录按下方初始化说明用 <code>kewen</code> 账号联调。
           </p>
           <p class="guide-hint">
-            OIDC 需要 <code>kw-idp-simple</code> 运行在 9010；邮箱验证码需要配置 SMTP；
-            SAML 需要先创建 IdP 应用并配置认证源实例。
+            初始化已内置 OIDC / SAML 上游 IdP 演示应用与证书，不再需要手工创建 IdP 应用；
+            只有独立 SMTP 的 <code>QQ邮箱认证源示例</code> 需要在本机配置里填 SMTP 后才启用。
           </p>
         </article>
 
@@ -429,7 +414,9 @@
           <h3>管理端与用户端如何登录</h3>
           <p>
             打开 <code>/frontend/admin/</code> 或 <code>/frontend/portal/</code> 后，
-            未登录会自动跳转统一登录页完成 OIDC 登录，成功后回到进入前的页面；
+            未登录会自动跳转统一登录页（选择 <strong>密码认证源</strong> 登录），
+            成功后回到进入前的页面；管理端与门户本身就是初始化内置的两个 OIDC 应用
+            （<code>identity-hub-admin</code> / <code>identity-hub-portal</code>），
             管理接口由登录会话保护，不再使用静态令牌。
           </p>
           <pre><code># 本地启动（唯一入口模块）
@@ -444,7 +431,7 @@ mvn -pl identity-hub-starter -am spring-boot:run</code></pre>
               未登录会自动进入统一登录页。
             </li>
             <li>
-              在登录页选择 <strong>Password Login</strong>，输入
+              在登录页选择 <strong>密码认证源</strong>，输入
               <code>admin / admin123</code>（或 <code>user1 / password1</code>）完成登录。
             </li>
             <li>
@@ -452,12 +439,72 @@ mvn -pl identity-hub-starter -am spring-boot:run</code></pre>
               顶栏退出只结束当前端会话。
             </li>
             <li>
-              外部应用仍可通过 <code>/application/oidc/authorize</code> 等授权入口发起单点登录，
-              已有登录会话时会快速回跳，不再要求重复输入密码。
+              外部应用通过 <code>/application/oidc/authorize</code> 等授权入口发起单点登录，
+              已有登录会话时会快速回跳，不再要求重复输入密码；
+              下方两个 Sample 应用就是按这条规则互通的完整示例。
             </li>
           </ol>
           <p class="guide-hint">
             登录页必须从应用授权进入，直接打开 <code>/frontend/login/</code> 将提示从应用入口进入。
+          </p>
+        </article>
+
+        <article class="guide-card wide">
+          <h3>两个 Sample 应用（验证两个方向）</h3>
+          <p>
+            <strong>kw-idp-simple（上游 IdP，9010）</strong>：独立的演示身份提供方，同时提供 OIDC Provider 与 SAML IdP。
+            用来验证「Hub 作为 SP」——登录页选择 <strong>OIDC认证源示例</strong> 或 <strong>SAML认证源示例</strong>，
+            浏览器跳转到它完成认证（账号同为 <code>admin / admin123</code>）后再回调 Hub 建立会话。
+            源码：<a href="https://gitee.com/LiuKewenSc/kw-idp-simple" target="_blank" rel="noopener noreferrer">https://gitee.com/LiuKewenSc/kw-idp-simple</a>
+          </p>
+          <p>
+            <strong>login-boot-sample（下游 SP，8081，属 kewen-framework）</strong>：Spring Security 演示应用，
+            只接入 Hub 的三个演示应用（OIDC应用示例 / OAuth2应用示例 / SAML应用示例）。
+            用来验证「Hub 作为 IdP」——在其首页选择 Identity Hub（OIDC / OAuth2 / SAML 测试）发起授权，
+            在 Hub 登录后经协议回调返回，SP 接口显示当前用户。它启动时会拉取 Hub 的 OIDC discovery 与 SAML metadata，
+            所以启动顺序固定为 IdP → Hub → SP。
+            源码：<a href="https://gitee.com/LiuKewenSc/kewen-framework" target="_blank" rel="noopener noreferrer">https://gitee.com/LiuKewenSc/kewen-framework</a>
+          </p>
+          <p class="guide-hint">
+            两个应用方向相反：9010 替 Hub 验证「外部账号登录进来」，8081 验证「Hub 把登录结果发给外部应用」，
+            两个方向都通才算 SSO 闭环；两个 jar 已随 sample 目录提供（<code>sample/idpdemo</code>、<code>sample/spdemo</code>），无需另行下载源码编译。
+          </p>
+        </article>
+
+        <article class="guide-card wide">
+          <h3>执行初始化内置了什么（完整登录逻辑）</h3>
+          <pre><code># 先构建 Hub 启动 jar（IdP / SP 两个 demo jar 已在 sample 目录内）
+mvn -q -DskipTests package
+# 全新重建 Hub 库 + IdP 库并写入全部演示种子
+./scripts/db-init.sh --include-sample --reset --yes
+# 或初始化后按 IdP(9010) → Hub(9001) → SP(8081) 顺序启动三端
+./scripts/sample-run.sh --reset --yes</code></pre>
+          <ol class="steps">
+            <li>
+              <strong>基础层（只跑 <code>db-init.sh</code> 时也有）</strong>：根部门与 <code>admin</code> 管理员、内置权限系统
+              与管理端菜单、两个内置应用（管理端 <code>identity-hub-admin</code>、门户 <code>identity-hub-portal</code>）、
+              <strong>密码认证源</strong>（默认启用）。到这一层，管理端与门户即可用口令登录。
+            </li>
+            <li>
+              <strong>Sample 层（加 <code>--include-sample</code>）</strong>：演示用户 <code>user1</code> / <code>kewen</code> 与部门；
+              认证源补齐其余第一步路径——<strong>OIDC认证源示例</strong>、<strong>SAML认证源示例</strong>（均跳转 9010，证书与客户端已内置）、
+              <strong>短信认证源示例（本地MOCK）</strong>（验证码只写 <code>data/sms-outbox/</code>）、
+              <strong>QQ邮箱认证源示例</strong>（独立 SMTP，默认禁用）与 <strong>邮箱认证源（复用通知源）</strong>
+              （复用邮件通知源发送，默认启用）；外加三个演示应用及 <code>admin</code> / <code>user1</code> 的准入；
+              同时新建 <code>kw_idp_simple</code> 库写入 IdP 演示数据（管理员、OIDC 客户端 <code>login-plugins-demo</code>、SAML 应用与固定证书）。
+            </li>
+            <li>
+              <strong>脚本配置层（<code>db-init.sh</code> 按本机配置现写现启）</strong>：按 <code>sample/config.properties</code>
+              （可用本机 <code>config-dev.properties</code> 覆盖密钥）把 QQ 邮箱 SMTP 写入并启停 <strong>QQ邮箱认证源示例</strong>；
+              按通知配置写入邮件 / 短信 / ServerChan 通知源与默认通知——这就是 <strong>邮箱认证源（复用通知源）</strong> 能直接发送的前提。
+            </li>
+          </ol>
+          <p>
+            <strong>链路规则只有一条</strong>：登录页不能直达，必须从某个应用的授权入口进入，Hub 先建立登录态与一次性认证轨迹；
+            用户选哪个已启用认证源，就走哪个插件的第一步——密码 / 邮箱 / 短信在页内校验，OIDC / SAML 跳转 9010 后回调；
+            成功后宿主消费轨迹、建立会话，再按发起应用的协议回跳（管理端 / 门户回原页面，8081 走授权码换取用户信息）。
+            已有会话时再进入其他应用会快速回跳；初始化后应能在管理端看到 <strong>6 个认证源</strong>与
+            <strong>5 个应用（2 内置 + 3 演示）</strong>。已写入的种子值改 SQL 重跑不生效，变更请删库重建（<code>--reset</code>）或在管理端修改。
           </p>
         </article>
       </div>

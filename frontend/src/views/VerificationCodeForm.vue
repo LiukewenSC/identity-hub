@@ -28,13 +28,13 @@
           :disabled="sending || !stageChecked || (!secondStep && !destination)"
         >
           <span v-if="sending" class="spinner" style="width:18px;height:18px;border-width:2px;"></span>
-          {{ sending ? 'Sending…' : 'Send Code' }}
+          {{ sending ? '发送中…' : '发送验证码' }}
         </button>
       </form>
 
       <form v-else-if="!accessDenied" @submit.prevent="onVerify">
         <div class="form-group">
-          <label class="form-label" for="code">Verification Code</label>
+          <label class="form-label" for="code">验证码</label>
           <input
             id="code"
             v-model="code"
@@ -55,7 +55,7 @@
           :disabled="verifying || code.length < 4"
         >
           <span v-if="verifying" class="spinner" style="width:18px;height:18px;border-width:2px;"></span>
-          {{ verifying ? 'Verifying…' : 'Verify & Sign In' }}
+          {{ verifying ? '验证中…' : '验证并登录' }}
         </button>
 
         <div style="margin-top: 12px; text-align: center;">
@@ -65,7 +65,7 @@
             :disabled="sending || resendAfter > 0"
             @click="onResend"
           >
-            {{ resendAfter > 0 ? `Resend code in ${resendAfter}s` : 'Resend code' }}
+            {{ resendAfter > 0 ? `${resendAfter} 秒后可重发` : '重新发送验证码' }}
           </button>
           <button v-if="!secondStep" type="button" class="btn btn-ghost" @click="changeDestination">
             {{ config.changeLabel }}
@@ -74,7 +74,7 @@
       </form>
 
       <div style="margin-top: 16px; text-align: center;">
-        <button class="btn btn-ghost" @click="goBack">← Back to authentication plugin instances</button>
+        <button class="btn btn-ghost" @click="goBack">← 返回选择认证方式</button>
       </div>
     </div>
   </div>
@@ -101,32 +101,32 @@ const props = defineProps({
 
 const CHANNELS = {
   email: {
-    title: 'Email Verification',
-    destinationLabel: 'Email',
+    title: '邮箱验证码登录',
+    destinationLabel: '邮箱地址',
     destinationType: 'email',
-    destinationPlaceholder: 'Enter your email',
+    destinationPlaceholder: '请输入邮箱地址',
     destinationAutocomplete: 'email',
-    sendHint: 'Enter your email to receive a one-time code',
-    boundSendHint: 'A verification code will be sent to the email bound to your account',
-    verifyHint: (value) => `If ${value} is registered, a verification code has been sent.`,
-    boundVerifyHint: 'Enter the code sent to your bound email',
-    codePlaceholder: 'Enter the code from your email',
-    changeLabel: 'Use a different email',
-    mismatchError: 'This email form does not match the authentication trace started in this tab.'
+    sendHint: '输入邮箱地址接收一次性验证码',
+    boundSendHint: '验证码将发送到账号绑定的邮箱',
+    verifyHint: (value) => `如 ${value} 已注册，验证码已发送。`,
+    boundVerifyHint: '请输入发送到绑定邮箱的验证码',
+    codePlaceholder: '请输入邮箱验证码',
+    changeLabel: '改用其他邮箱',
+    mismatchError: '当前邮箱验证页与本标签页已发起的登录流程不匹配。'
   },
   sms: {
-    title: 'SMS Verification',
-    destinationLabel: 'Phone number',
+    title: '短信验证码登录',
+    destinationLabel: '手机号码',
     destinationType: 'tel',
-    destinationPlaceholder: 'Enter your phone number',
+    destinationPlaceholder: '请输入手机号码',
     destinationAutocomplete: 'tel',
-    sendHint: 'Enter your phone number to receive a one-time code',
-    boundSendHint: 'A verification code will be sent to the phone number bound to your account',
-    verifyHint: (value) => `If ${value} is registered, a verification code has been sent.`,
-    boundVerifyHint: 'Enter the code sent to your bound phone number',
-    codePlaceholder: 'Enter the code from your SMS',
-    changeLabel: 'Use a different phone number',
-    mismatchError: 'This SMS form does not match the authentication trace started in this tab.'
+    sendHint: '输入手机号码接收一次性验证码',
+    boundSendHint: '验证码将发送到账号绑定的手机号码',
+    verifyHint: (value) => `如 ${value} 已注册，验证码已发送。`,
+    boundVerifyHint: '请输入发送到绑定手机号码的验证码',
+    codePlaceholder: '请输入短信验证码',
+    changeLabel: '改用其他手机号码',
+    mismatchError: '当前短信验证页与本标签页已发起的登录流程不匹配。'
   }
 }
 
@@ -157,7 +157,7 @@ const resendAfter = ref(0)
 let cooldownTimer = null
 
 if (!traceId || !authenticationPluginInstanceId) {
-  error.value = 'Missing traceId or authenticationPluginInstanceId — go back and select an authentication plugin instance.'
+  error.value = '登录状态已失效，请返回重新选择认证方式。'
 } else if (traceId !== getAuthTraceId()) {
   error.value = config.mismatchError
 }
@@ -198,7 +198,7 @@ async function onSend() {
     code.value = ''
     startCooldown(Number(payload?.resendAfterSeconds ?? 60))
   } catch (err) {
-    error.value = err.response?.data?.message || err.message || 'Failed to send verification code'
+    error.value = err.response?.data?.message || err.message || '验证码发送失败，请稍后重试。'
   } finally {
     sending.value = false
   }
@@ -218,7 +218,7 @@ async function onResend() {
     code.value = ''
     startCooldown(Number(payload?.resendAfterSeconds ?? 60))
   } catch (err) {
-    error.value = err.response?.data?.message || err.message || 'Failed to resend verification code'
+    error.value = err.response?.data?.message || err.message || '验证码重发失败，请稍后重试。'
   } finally {
     sending.value = false
   }
@@ -244,7 +244,7 @@ async function onVerify() {
 
     const loginStateId = getLoginStateId()
     if (!loginStateId) {
-      error.value = 'Login state lost — please start over.'
+      error.value = '登录状态已丢失，请重新登录。'
       return
     }
 
@@ -277,7 +277,7 @@ async function onVerify() {
     if (respData?.code === 'APP_ACCESS_DENIED') {
       accessDenied.value = true
     } else {
-      error.value = respData?.message || err.message || 'Verification failed'
+      error.value = respData?.message || err.message || '验证失败，请检查验证码后重试。'
     }
   } finally {
     verifying.value = false
@@ -286,7 +286,7 @@ async function onVerify() {
 
 function validateFlow() {
   if (!traceId || !authenticationPluginInstanceId) {
-    error.value = 'Missing traceId or authenticationPluginInstanceId — go back and select an authentication plugin instance.'
+    error.value = '登录状态已失效，请返回重新选择认证方式。'
     return false
   }
   if (traceId !== getAuthTraceId()) {

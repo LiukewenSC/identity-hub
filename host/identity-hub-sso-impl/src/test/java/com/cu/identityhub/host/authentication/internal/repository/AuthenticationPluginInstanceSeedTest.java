@@ -30,8 +30,10 @@ class AuthenticationPluginInstanceSeedTest {
             assertThat(countByInstanceId(jdbcClient, "email-code")).isEqualTo(1);
             assertThat(countByInstanceId(jdbcClient, "saml")).isEqualTo(1);
             assertThat(countByInstanceId(jdbcClient, "sms-code")).isEqualTo(1);
+            assertThat(countByInstanceId(jdbcClient, "email-code-notification")).isEqualTo(1);
             assertThat(countSeedMarker(jdbcClient, "auth-instances-v1")).isEqualTo(1);
             assertThat(countSeedMarker(jdbcClient, "auth-instances-sample-v1")).isEqualTo(1);
+            assertThat(countSeedMarker(jdbcClient, "auth-instances-sample-v2")).isEqualTo(1);
 
             String samlAttributes = jdbcClient.sql("""
                             SELECT auth_plugin_attributes FROM authentication_plugin_instance

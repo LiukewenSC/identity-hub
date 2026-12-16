@@ -8,7 +8,6 @@
 
 ### Requirement: 应用插件必须能在不依赖主模块的前提下构建
 
-
 系统 SHALL 将应用插件契约与缓存契约置于独立共享模块。应用插件模块 MUST NOT 依赖主模块 artifact，MUST NOT 引用主模块的领域实体、仓储、服务、配置类或异常类型。插件可以使用通用框架库完成装配、HTTP 端点与协议交互，但 MUST NOT 直接访问数据库（JDBC、DataSource、SQL 或数据库表），MUST NOT 借此承载宿主的登录状态机、会话建立或登录态持久化。
 
 #### Scenario: 插件模块声明最小依赖
@@ -24,7 +23,6 @@
 
 ### Requirement: 主模块必须通过通用授权入口分发应用协议
 
-
 系统 SHALL 提供 `GET/POST /application/{applicationPluginId}/authorize` 作为应用协议的统一授权入口。该入口 MUST 按插件标识查找插件、由插件解析目标应用与协议参数、创建登录态，并在登录完成时调用插件生成跨站跳转指令。主模块 MUST NOT 解释 `client_id`、`response_type`、`scope`、`nonce` 等具体协议字段。
 
 #### Scenario: OIDC 应用通过通用入口发起授权
@@ -39,7 +37,6 @@
 - **AND** MUST NOT 回退到其他应用插件
 
 ### Requirement: 跨边界数据必须以中立契约类型交付
-
 
 系统 SHALL 以契约模块定义的应用实例视图与登录会话视图向插件传递应用信息。应用实例视图 MUST 包含 `applicationPluginInstanceId`、`applicationPluginInstanceKey`、`applicationPluginId`、名称与插件私有 attributes；登录会话视图 MUST 包含登录态标识、用户数字 ID、工号、登录会话标识、回跳地址与完整授权参数。宿主 MUST NOT 以协议私有语义解释插件私有配置，也 MUST NOT 解释实例键的协议含义。
 
@@ -64,7 +61,6 @@
 
 ### Requirement: 应用插件必须通过稳定标识注册并无需主模块改动即可发现
 
-
 系统 SHALL 使用插件提供的 `applicationPluginId` 作为应用协议类型标识。插件 MUST 通过 Spring Boot 自动装配声明自注册；仅新增插件模块依赖 MUST 足以让对应应用协议能力可用。主模块 MUST NOT 维护具体应用插件的白名单或条件分支。
 
 #### Scenario: 仅新增依赖即生效
@@ -78,7 +74,6 @@
 - **AND** MUST NOT 使用其他插件处理该应用
 
 ### Requirement: 应用插件私有协议状态必须通过宿主提供的 scoped cache 管理
-
 
 系统 SHALL 通过 `ApplicationPluginBootstrap.cacheFor(pluginId, version)` 向应用插件提供只作用于该插件命名空间的缓存视图。授权码、access token 与协议上下文等短期状态 MUST 存储在 scoped cache 中并设置有效期；一次性消费 MUST 使用 `getAndDelete` 或 CAS。插件 MUST NOT 为这些短期状态自建数据库表或依赖宿主事务回滚。SAML 签名密钥等持久材料 MUST NOT 存入缓存，MUST 通过宿主提供的 `ApplicationPluginStateService` 持久化；持久表结构 MUST 由宿主中央 `schema.sql` 拥有，插件 MUST NOT 直接访问数据库。
 
@@ -123,7 +118,6 @@
 - **AND** 插件 MUST 只通过 `ApplicationPluginStateService` 读写持久状态
 
 ### Requirement: 持久插件状态必须通过宿主状态存储管理
-
 
 系统 SHALL 通过 `ApplicationPluginStateService` 向应用插件提供持久状态读写能力，状态 MUST 以 `pluginId + scope + stateKey` 隔离。契约 MUST 提供原子比较并替换（CAS）能力，供多实例并发更新使用；CAS 失败 MUST NOT 覆盖其他实例的更新。宿主 MUST 以中央 `plugin_state` 表实现该契约，状态值对宿主 MUST 保持不透明；插件 MUST NOT 依赖自有数据库表、直接执行 SQL 或通过 `ApplicationPluginBootstrap` 获取 `DataSource`。不同密钥材料 MUST 使用不同的 `stateKey`，MUST NOT 共用私钥材料。
 
@@ -178,7 +172,6 @@
 
 ### Requirement: 应用插件必须通过通用契约暴露签名密钥管理能力
 
-
 系统 SHALL 在应用插件契约模块定义通用签名密钥管理契约，插件 MUST 暴露其全局签名密钥描述、密钥列表、轮转、激活、停用、销毁和紧急轮转。插件 MUST 实现该契约并拥有密钥材料格式；宿主 MUST 只聚合和转发，MUST NOT 解析 JWK、X.509 或协议私有密钥字段。未暴露签名密钥的插件 MUST 仍可正常加载和参与授权。
 
 #### Scenario: OIDC 暴露 id_token 签名密钥
@@ -207,7 +200,6 @@
 
 ### Requirement: 登录完成必须由插件生成跨站跳转指令
 
-
 系统 SHALL 在登录态到达完成阶段时调用所属应用插件生成跨站跳转指令（CSRD），并由宿主或前端按 CSRD 的 `method`、`action`、`parameters`、`postParameters` 执行跳转。CSRD MUST 支持 GET query 与 POST form 两种形式。主模块 MUST NOT 为具体协议拼装授权码、`id_token`、SAMLResponse 或等价协议凭据。
 
 #### Scenario: 应用插件生成 GET 跳转
@@ -222,7 +214,6 @@
 
 ### Requirement: 应用插件失败必须以契约错误语义传递
 
-
 系统 SHALL 要求应用插件通过契约错误类型表达协议校验失败与配置非法，宿主 MUST 将其映射为对外错误码。宿主 MUST 将插件抛出的未预期运行时异常归入通用失败。响应体与应用日志 MUST NOT 泄露客户端密钥、授权码、令牌、`state`、`nonce` 等协议材料。
 
 #### Scenario: 非法授权请求映射为协议错误
@@ -236,7 +227,6 @@
 - **AND** MUST NOT 建立登录会话或签发协议凭据
 
 ### Requirement: 应用插件必须提供可管理的配置 schema
-
 
 系统 SHALL 允许应用插件在插件 JAR 内提供 `META-INF/application-plugin/{pluginId}/schema.json` 并声明资源位置。未提供 schema 的插件 MUST 仍可加载并参与授权；宿主 MUST NOT 因 schema 缺失阻断启动或登录流程。管理面 MUST 能读取合法 schema；schema 缺失或非法时 MUST 只把该插件的配置描述标记为不可用。
 
@@ -256,7 +246,6 @@
 - **AND** 公开授权与登录 MUST 保持可用
 
 ### Requirement: 应用插件用户视图必须提供工号和部门编码
-
 
 系统 SHALL 通过应用插件用户视图向插件提供稳定对外身份字段：工号、主部门编码和全部部门编码。数字用户 ID MUST 只用于宿主内部关联，MUST NOT 被应用插件写入 OIDC、SAML 或其他对外协议声明。部门编码 MUST 来自 `ud_dept.dept_code`，不得使用数字部门 ID 代替。
 
@@ -279,7 +268,6 @@
 - **AND** MUST NOT 使用空字符串或数字部门 ID 替代
 
 ### Requirement: 主模块必须通过通用登出入口分发退出请求
-
 
 系统 SHALL 提供 `GET/POST /application/{applicationPluginId}/logout` 作为应用协议的统一登出入口。主模块 MUST 按插件标识查找插件、由插件校验登出请求并返回处置结论，处置为终止时 MUST 由主模块终止当前登录会话并清理会话 Cookie。主模块 MUST NOT 解释 `id_token_hint`、`SAMLRequest` 等协议字段，MUST NOT 为任一已注册插件维护登出分支。
 
@@ -309,7 +297,6 @@
 - **AND** MUST NOT 终止当前登录会话
 
 ### Requirement: 登出处置必须以中立契约类型交付并由主模块执行
-
 
 系统 SHALL 以契约模块定义的登出会话视图向插件传递处置所需事实：当前会话用户数字 ID（无会话时为空）、当前登录会话标识、当前 issuer、请求方法与用户是否已在主模块确认页明确确认。插件 MUST 以契约处置结论交付动作（立即终止或先确认）与可选的终止后回跳指令（CSRD）；会话终止、确认页呈现与回跳写出 MUST 由主模块执行，插件 MUST NOT 终止会话、写 Cookie 或接触 servlet 类型。
 
@@ -352,3 +339,41 @@
 - **WHEN** 已加载应用插件声明的默认图资源存在但内容不是 png、jpeg、webp 位图
 - **THEN** 宿主 MUST 将其视为无默认图且 MUST NOT 对外提供该资源
 - **AND** 该插件 MUST 仍可参与授权与登录完成
+### Requirement: 应用插件必须提供门户启动能力
+
+系统 SHALL 在应用插件契约中定义门户启动目标解析能力：输入应用实例视图，输出可选的启动目标地址。默认实现 MUST 表示不支持启动。门户与宿主 MUST 只按插件标识分发并使用插件返回的目标，MUST NOT 解释实例键含义或解析插件私有配置来拼装启动地址。
+
+#### Scenario: SAML 插件返回 IdP 发起目标
+
+- **WHEN** 门户请求已启用 SAML 应用的启动目标
+- **THEN** SAML 插件 MUST 返回指向通用 SAML 授权入口且携带该 SP entityID 的 IdP 发起地址
+- **AND** 登录完成后 MUST 按既有 IdP 发起流程向登记 ACS 下发未请求响应
+
+#### Scenario: OIDC 与 OAuth2 插件返回登记的登录入口
+
+- **WHEN** 门户请求已登记合法 SP 登录入口的 OIDC 或 OAuth2 应用启动目标
+- **THEN** 所属插件 MUST 返回该登记的登录入口地址原值
+- **AND** 后续授权请求 MUST 由 SP 发起，插件与宿主 MUST NOT 代拟授权参数
+
+#### Scenario: 未实现的插件默认不支持
+
+- **WHEN** 应用插件未覆盖门户启动能力
+- **THEN** 契约默认实现 MUST 表示不支持启动
+- **AND** 门户 MUST NOT 为该应用跳转，且该插件的授权与登录完成 MUST 保持可用
+
+#### Scenario: 启动配置不可用时归一化为不支持
+
+- **WHEN** 插件的启动配置缺失或非法
+- **THEN** 插件 MUST 表示不支持启动而非返回部分拼装的目标
+- **AND** 错误与日志 MUST NOT 回显实例私有配置原文或任何密钥材料
+
+#### Scenario: 宿主拒绝形状不安全的启动目标
+
+- **WHEN** 插件返回含控制字符/反斜杠、非 http(s) 协议、缺少 host、含内嵌凭据或以 `//` 开头的目标
+- **THEN** 宿主 MUST 拒绝该目标并按不支持启动处理，MUST NOT 将其下发为跳转地址
+
+#### Scenario: 宿主不解释启动地址来源
+
+- **WHEN** 检查宿主与门户的启动实现
+- **THEN** 其源码 MUST NOT 出现按插件标识拼装启动地址的分支
+- **AND** MUST NOT 解析 client_id、entityID、signInUrl 或等价插件私有字段

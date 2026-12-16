@@ -10,21 +10,21 @@
       <!-- 错误提示 -->
       <div v-else-if="fatalError" style="text-align:center;">
         <p class="msg-error">{{ fatalError }}</p>
-        <button class="btn btn-outline" @click="retryInit">Retry</button>
+        <button class="btn btn-outline" @click="retryInit">重 试</button>
       </div>
 
       <!-- 阶段：WAIT_STEP1_AUTHN，选择认证源 -->
       <template v-else-if="stage === 'WAIT_STEP1_AUTHN'">
-        <h1 class="card-title">Sign In</h1>
+        <h1 class="card-title">登录</h1>
         <p class="card-subtitle">
-          {{ appName || 'Choose an authentication method' }}
+          {{ appName || '请选择认证方式' }}
         </p>
 
         <div v-if="error" class="msg-error">{{ error }}</div>
 
         <div v-if="instancesLoading" class="loading-wrap">
           <div class="spinner"></div>
-          <span class="loading-text">Loading authentication plugin instances…</span>
+          <span class="loading-text">正在加载认证方式…</span>
         </div>
 
         <AuthenticationPluginInstanceList
@@ -36,16 +36,16 @@
 
       <!-- 阶段：WAIT_STEP2_AUTHN，二次认证：与第一步同构的认证源列表，只是候选与完成接口不同 -->
       <template v-else-if="stage === 'WAIT_STEP2_AUTHN'">
-        <h1 class="card-title">Two-Factor Authentication</h1>
+        <h1 class="card-title">第二步验证</h1>
         <p class="card-subtitle">
-          {{ appName || 'Choose a second verification method' }}
+          {{ appName || '请选择第二步验证方式' }}
         </p>
 
         <div v-if="error" class="msg-error">{{ error }}</div>
 
         <div v-if="instancesLoading" class="loading-wrap">
           <div class="spinner"></div>
-          <span class="loading-text">Loading second-factor options…</span>
+          <span class="loading-text">正在加载第二步认证方式…</span>
         </div>
 
         <template v-else>
@@ -65,14 +65,14 @@
 
       <!-- 阶段：WAIT_CHANGE_PASSWORD，修改密码占位 -->
       <template v-else-if="stage === 'WAIT_CHANGE_PASSWORD'">
-        <h1 class="card-title">Change Password</h1>
-        <p class="card-subtitle">Password change is required but not implemented in this demo.</p>
-        <div class="msg-info">This demo does not support password change yet.</div>
+        <h1 class="card-title">修改密码</h1>
+        <p class="card-subtitle">当前演示环境暂不支持修改密码。</p>
+        <div class="msg-info">如需变更密码，请联系管理员重置。</div>
       </template>
 
       <!-- 阶段：ACCESS_DENIED，准入拒绝终态（不重试、不回跳） -->
       <template v-else-if="stage === 'ACCESS_DENIED'">
-        <h1 class="card-title">Access Denied</h1>
+        <h1 class="card-title">暂无访问权限</h1>
         <p class="msg-error">您没有访问该应用的权限，请联系管理员授权。</p>
       </template>
 
@@ -80,22 +80,22 @@
       <template v-else-if="stage === 'LOGIN_COMPLETE'">
         <div class="loading-wrap">
           <div class="spinner"></div>
-          <span class="loading-text">Login complete, redirecting…</span>
+          <span class="loading-text">登录成功，正在跳转…</span>
         </div>
       </template>
 
       <!-- 阶段：FINISHED，会话已结束 -->
       <template v-else-if="stage === 'FINISHED'">
-        <h1 class="card-title">Session Ended</h1>
-        <p class="card-subtitle">Your session has ended.</p>
-        <button class="btn btn-primary" @click="retryInit">Start New Login</button>
+        <h1 class="card-title">会话已结束</h1>
+        <p class="card-subtitle">您的会话已结束。</p>
+        <button class="btn btn-primary" @click="retryInit">重新登录</button>
       </template>
 
       <!-- 未知阶段 -->
       <template v-else-if="stage">
-        <h1 class="card-title">Unknown Stage</h1>
-        <p class="card-subtitle">Stage: {{ stage }}</p>
-        <div class="msg-info">The login flow returned an unrecognised stage.</div>
+        <h1 class="card-title">登录状态异常</h1>
+        <p class="card-subtitle">当前阶段：{{ stage }}</p>
+        <div class="msg-info">登录流程返回了未识别的阶段，请重新登录。</div>
       </template>
     </div>
   </div>
@@ -118,7 +118,7 @@ const router = useRouter()
 
 // ── 响应式状态 ──────────────────────────────────────────────────
 const loading = ref(true)
-const loadingText = ref('Initialising…')
+const loadingText = ref('正在初始化…')
 const fatalError = ref('')
 const error = ref('')
 const stage = ref('')
@@ -136,7 +136,7 @@ async function bootstrap() {
   error.value = ''
   try {
     // 1. 获取 CSRF Cookie
-    loadingText.value = 'Getting CSRF token…'
+    loadingText.value = '正在建立安全会话…'
     await initPortal().catch(() => { /* 非致命：Cookie 可能已存在 */ })
 
     // 2. 解析 loginStateId：只能来自应用授权跳转（URL 参数）或本标签页已保存的登录态；
@@ -156,7 +156,7 @@ async function bootstrap() {
 
     // 4. 尚未取得 stage 时查询当前步骤
     if (!stage.value && loginStateId.value) {
-      loadingText.value = 'Querying login state…'
+      loadingText.value = '正在查询登录状态…'
       await refreshStage()
     }
 
@@ -164,11 +164,11 @@ async function bootstrap() {
     await handleStage()
   } catch (err) {
     console.error('[LoginPage] bootstrap error:', err)
-    const msg = err.response?.data?.message || err.message || 'Initialisation failed'
+    const msg = err.response?.data?.message || err.message || '初始化失败'
     // loginStateId 无效时清理并允许重试
     if (err.response?.status === 400 || err.response?.status === 404) {
       clearLoginStateId()
-      fatalError.value = msg + ' — click Retry to start a new session.'
+      fatalError.value = msg + ' —请点击「重试」重新开始。'
     } else {
       fatalError.value = msg
     }
@@ -204,7 +204,7 @@ async function loadInstances() {
     const data = res.data?.data || res.data
     instances.value = data.items || []
   } catch (err) {
-    error.value = err.response?.data?.message || 'Failed to load authentication plugin instances'
+    error.value = err.response?.data?.message || '加载认证方式失败，请稍后重试。'
   } finally {
     instancesLoading.value = false
   }
@@ -217,7 +217,7 @@ async function loadSecondInstances() {
     const data = res.data?.data || res.data
     instances.value = data.items || []
   } catch (err) {
-    error.value = err.response?.data?.message || 'Failed to load second-factor options'
+    error.value = err.response?.data?.message || '加载第二步认证方式失败，请稍后重试。'
   } finally {
     instancesLoading.value = false
   }
@@ -232,7 +232,7 @@ async function undoStep1() {
     await refreshStage()
     await handleStage()
   } catch (err) {
-    error.value = err.response?.data?.message || 'Failed to go back to the previous step'
+    error.value = err.response?.data?.message || '返回上一步失败，请稍后重试。'
   }
 }
 
@@ -255,7 +255,7 @@ async function beginAuth(src, beginFn) {
 
     // 入口页由插件决定：密码/邮箱/短信插件分别返回 /password、/email-code、/sms-code。
     if (!data.locationURL) {
-      throw new Error('Authentication did not return an entry location URL')
+      throw new Error('认证未返回跳转地址，请稍后重试。')
     }
     if (src.authType === 'REDIRECT') {
       bindOidcState(data.locationURL)
@@ -263,7 +263,7 @@ async function beginAuth(src, beginFn) {
     }
     window.location.href = data.locationURL
   } catch (err) {
-    error.value = err.response?.data?.message || 'Failed to begin authentication'
+    error.value = err.response?.data?.message || '发起认证失败，请稍后重试。'
   }
 }
 
@@ -307,7 +307,7 @@ async function doFetchResult() {
       stage.value = 'ACCESS_DENIED'
       return
     }
-    error.value = err.response?.data?.message || 'Failed to fetch login result'
+    error.value = err.response?.data?.message || '获取登录结果失败，请稍后重试。'
     stage.value = '' // show error in a visible state
   }
 }

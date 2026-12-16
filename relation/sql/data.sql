@@ -29,7 +29,7 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'internal-applicatio
 INSERT IGNORE INTO authentication_plugin_instance
   (id, authentication_plugin_instance_id, authentication_plugin_id, name, security_level,
    enabled, display_order, auth_plugin_attributes, user_field_mapping, create_time, update_time)
-SELECT 10001, 'password', 'system_plugin_password', 'Password Login', 5, 1, 1,
+SELECT 10001, 'password', 'system_plugin_password', '密码认证源', 5, 1, 1,
   '{}', 'username', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'auth-instances-v1');
 
@@ -77,7 +77,7 @@ WHERE NOT EXISTS (SELECT 1 FROM authz_permission_system WHERE code = 'identity-h
 -- 内置系统管理员角色与种子管理员持有关系：持有该角色才可进入管理端。
 INSERT IGNORE INTO authz_role
   (id, system_id, code, name, description, enabled, create_time, update_time)
-SELECT 10001, 10001, 'platform-admin', '系统管理员', '内置系统管理员角色：管理端准入（路线甲）', 1,
+SELECT 10001, 10001, 'platform-admin', '系统管理员', '内置系统管理员角色：管理端准入', 1,
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE EXISTS (SELECT 1 FROM authz_permission_system WHERE id = 10001 AND builtin = 1)
   AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-platform-admin-v1');

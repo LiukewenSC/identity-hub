@@ -70,7 +70,7 @@ class DefaultSamlSourceSeedTest {
         assertThat(sources.getItems()).anySatisfy(item -> {
             assertThat(item.authenticationPluginInstanceId()).isEqualTo("saml");
             assertThat(item.authenticationPluginId()).isEqualTo(SamlPlugin.SYSTEM_PLUGIN_SAML);
-            assertThat(item.name()).isEqualTo("SAML Login");
+            assertThat(item.name()).isEqualTo("SAML认证源示例");
             assertThat(item.authType()).isEqualTo("REDIRECT");
             assertThat(item.enabled()).isTrue();
         });

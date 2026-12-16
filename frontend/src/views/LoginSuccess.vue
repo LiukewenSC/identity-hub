@@ -1,17 +1,17 @@
 <template>
   <div class="page-center">
     <div class="card" style="text-align: center;">
-      <div style="font-size: 3rem; margin-bottom: 16px;">✅</div>
-      <h1 class="card-title" style="text-align:center;">Login Successful</h1>
+      <div class="login-success-icon">✓</div>
+      <h1 class="card-title" style="text-align:center;">登录成功</h1>
       <p class="card-subtitle">
-        You have been authenticated successfully.<br />
-        If you are not redirected automatically, click below.
+        您已完成身份验证。<br />
+        如果未自动跳转，请点击下方按钮。
       </p>
 
-      <div class="msg-success">Authentication complete</div>
+      <div class="msg-success">认证已完成</div>
 
       <button class="btn btn-primary" @click="goToSp">
-        Go to Application →
+        进入应用 →
       </button>
     </div>
   </div>

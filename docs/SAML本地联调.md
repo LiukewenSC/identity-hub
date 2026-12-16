@@ -118,7 +118,7 @@ powershell -ExecutionPolicy Bypass -File scripts/saml-live-e2e.ps1 `
 ### 方式 B：浏览器手工验证
 
 1. 打开 `http://localhost:9001/frontend/login/`。
-2. 选择 **SAML Login**。
+2. 选择 **SAML认证源示例**。
 3. 在 IdP 登录页输入 `admin / admin123`。
 4. 浏览器自动 POST 回 identity-hub 回调，并跳转到回调完成页。
 5. 确认进入 `LOGIN_COMPLETE`，最终回到 SP 或成功页。

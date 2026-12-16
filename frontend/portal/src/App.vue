@@ -6,18 +6,28 @@
       <div class="portal-brand">Identity Hub 用户门户</div>
       <nav class="portal-nav">
         <RouterLink to="/">应用列表</RouterLink>
-        <RouterLink to="/profile">个人信息</RouterLink>
-        <RouterLink to="/password">设置密码</RouterLink>
       </nav>
       <div class="portal-user">
-        <img
-          v-if="avatarFileId"
-          :src="myAvatarUrl(avatarFileId)"
-          alt="头像"
-          class="portal-avatar"
-        />
-        <span v-if="operatorName">{{ operatorName }}</span>
-        <el-button text @click="handleLogout">退出</el-button>
+        <el-dropdown trigger="click" @command="handleUserCommand">
+          <button type="button" class="portal-user-trigger" aria-label="用户菜单">
+            <img
+              v-if="avatarFileId"
+              :src="myAvatarUrl(avatarFileId)"
+              alt="头像"
+              class="portal-avatar"
+            />
+            <el-avatar v-else :size="32">{{ userInitial }}</el-avatar>
+            <span v-if="operatorName" class="portal-user-name">{{ operatorName }}</span>
+            <el-icon class="portal-user-arrow"><ArrowDown /></el-icon>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="profile">个人信息</el-dropdown-item>
+              <el-dropdown-item command="password">重置密码</el-dropdown-item>
+              <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </div>
     </header>
     <main class="portal-content">
@@ -29,6 +39,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { ArrowDown } from '@element-plus/icons-vue'
 import { getMe, initCsrf, logoutPortal, myAvatarUrl, onAuthError } from './api.js'
 import { beginLogin } from './auth.js'
 
@@ -41,6 +52,20 @@ const avatarFileId = ref(null)
 let redirecting = false
 
 const isCallback = computed(() => route.path === '/oidc/callback')
+
+// 无头像时的顶栏占位首字母，与个人信息页口径一致。
+const userInitial = computed(() => (operatorName.value || '?').slice(0, 1).toUpperCase())
+
+// 个人信息与重置密码收进右上角头像菜单，不再占用横向导航。
+function handleUserCommand(command) {
+  if (command === 'profile') {
+    router.push('/profile')
+  } else if (command === 'password') {
+    router.push('/password')
+  } else if (command === 'logout') {
+    handleLogout()
+  }
+}
 
 onMounted(async () => {
   onAuthError(handleAuthError)
@@ -156,13 +181,35 @@ async function handleLogout() {
   text-decoration: none;
 }
 .portal-nav a.router-link-active {
-  color: #409eff;
+  color: #1a6dff;
+  font-weight: 600;
 }
 .portal-user {
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 12px;
+}
+.portal-user-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #1d2129;
+  font: inherit;
+  cursor: pointer;
+}
+.portal-user-trigger:hover {
+  background: #f5f7fa;
+}
+.portal-user-name {
+  font-size: 14px;
+}
+.portal-user-arrow {
+  color: #909399;
+  font-size: 13px;
 }
 .portal-avatar {
   width: 32px;
