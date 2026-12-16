@@ -26,6 +26,10 @@ public final class AuditErrors {
     public static final ErrorDefinition INVALID_PAGE_SIZE =
             new ErrorDefinition("INVALID_PAGE_SIZE", "Page size is out of range");
 
+    /** 详情关键词长度超出允许范围（至少 2 个字符且不超过上限）。 */
+    public static final ErrorDefinition INVALID_DETAIL_KEYWORD =
+            new ErrorDefinition("INVALID_DETAIL_KEYWORD", "Detail keyword is out of range");
+
     /** 审计存储查询失败。 */
     public static final ErrorDefinition QUERY_FAILED =
             new ErrorDefinition("AUDIT_QUERY_FAILED", "Audit query failed");

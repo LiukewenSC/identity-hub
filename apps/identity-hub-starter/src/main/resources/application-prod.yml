@@ -32,6 +32,16 @@ identity-hub:
       secret-key: ${IDENTITY_HUB_FILE_S3_SECRET_KEY:}
   audit:
     repository: mysql
+    elasticsearch:
+      uris: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_URIS:}
+      username: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_USERNAME:}
+      password: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_PASSWORD:}
+      api-key: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_API_KEY:}
+      connect-timeout: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_CONNECT_TIMEOUT:5s}
+      socket-timeout: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_SOCKET_TIMEOUT:30s}
+      index-name: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_INDEX_NAME:identity-hub-audit-v1}
+      number-of-shards: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_NUMBER_OF_SHARDS:1}
+      number-of-replicas: ${IDENTITY_HUB_AUDIT_ELASTICSEARCH_NUMBER_OF_REPLICAS:1}
     dispatch:
       queue-capacity: 4096
       drain-timeout: 5s

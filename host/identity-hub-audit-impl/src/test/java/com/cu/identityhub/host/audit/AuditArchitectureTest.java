@@ -49,6 +49,19 @@ class AuditArchitectureTest {
                             "com.cu.identityhub.portal..")
                     .allowEmptyShould(true);
 
+    /** Elasticsearch 客户端类型只能在审计持久化与配置装配包内使用，不得泄漏到其他包。 */
+    @ArchTest
+    static final ArchRule elasticsearchClientTypesStayInPersistencePackages =
+            noClasses()
+                    .that().resideOutsideOfPackages(
+                            "com.cu.identityhub.host.audit.internal.repository..",
+                            "com.cu.identityhub.host.audit.internal.config..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage(
+                            "co.elastic.clients..",
+                            "org.elasticsearch.client..")
+                    .allowEmptyShould(true);
+
     /** Entity 与 Mapper 只能在审计持久化包内使用。 */
     @ArchTest
     static final ArchRule persistenceTypesStayInRepository =

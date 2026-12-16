@@ -329,7 +329,8 @@ CREATE TABLE IF NOT EXISTS audit_event (
   KEY idx_audit_event_application (application_instance_id, occurred_at),
   KEY idx_audit_event_authn_source (authn_source_instance_id, occurred_at),
   KEY idx_audit_event_ip (ip, occurred_at),
-  KEY idx_audit_event_result_code (result_code, occurred_at)
+  KEY idx_audit_event_result_code (result_code, occurred_at),
+  FULLTEXT KEY idx_audit_event_detail_ft (detail_json) WITH PARSER ngram
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 -- 19. 文件元数据：file ID 到存储位置的唯一映射；storage_key 由服务端生成，永不进响应

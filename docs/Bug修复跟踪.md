@@ -512,3 +512,12 @@
 - 现象/根因：本机 MySQL 客户端由 `C:\Java\DB\mysql\bin` 迁至 `C:\Java\Middleware\mysql\bin` 后，执行 `./scripts/sample-run.sh --reset --yes` 在加载配置后即报 `mysql client not found`。默认配置仍写死旧路径、兜底候选清单没有新位置；且配置为绝对路径时只试该路径并按全路径做 `command -v`，从未尝试 PATH 中的裸 `mysql`，客户端即使进了 PATH 也找不到；报错文案提示设置环境变量 `MYSQL_EXE`，但 `load_config` 会以配置文件覆盖环境变量，实际可调项是配置键 `mysql.exe` 或 `--mysql-exe` 参数，文案误导排查。
 - 修复：`mysql.exe` 默认改为 `C:/Java/Middleware/mysql/bin/mysql.exe`；`resolve_mysql` 在配置路径失效时依次尝试 PATH 中的裸 `mysql`、已知位置清单（新增 Middleware 路径与 `Program Files/MySQL/*/bin` 通配兜底）；`require_mysql` 报错时回显当前 `mysql.exe` 值并给出正确改法（配置键、`--mysql-exe` 参数或 PATH）。
 - 验证：Git Bash 下 `bash -n` 三脚本（`common.sh`/`db-init.sh`/`sample-run.sh`）语法通过；配置路径、已知位置兜底、PATH 桩三条查找路径均命中并可执行 `--version`；`bash scripts/db-init.sh --include-sample`（不带 `--reset`）在真实 MySQL 8.4 上完整跑通 schema/data/sample 与 IdP 初始化。未实跑 `--reset --yes` 全量删库重建并启动三端（长驻进程，留待调用方在本地终端执行原命令确认）。
+
+### 2026-12-16 审计 ES 变更全量构建发现（BUG-063）
+
+#### BUG-063（Low，已修复）认证源实例仓储测试期望未同步新样本种子
+
+- 位置：`host/identity-hub-authentication-impl/.../MybatisAuthenticationPluginInstanceRepositoryTest.java`
+- 现象/根因：提交 `de82cf9` 在 `sample/sample-data.sql` 新增启用的样本认证源实例 `email-code-notification`（display_order=6）后，该测试三处期望清单未同步，`mvn verify` 在干净基线上假红（`findAll` 与含禁用列表均多出该实例），会掩盖真实回归。
+- 修复：三处期望按 display_order 在末尾追加 `email-code-notification`；样本种子与 sso-impl 的 `AuthenticationPluginInstanceSeedTest` 对该实例存在的断言一致，未改种子。
+- 验证：`MybatisAuthenticationPluginInstanceRepositoryTest` 全过（见本次审计 ES 变更的全量验证记录）。

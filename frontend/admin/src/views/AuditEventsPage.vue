@@ -49,6 +49,9 @@
         <el-form-item label="结果码">
           <el-input v-model="filters.resultCode" clearable placeholder="稳定错误码" />
         </el-form-item>
+        <el-form-item label="详情关键词">
+          <el-input v-model="filters.detailKeyword" clearable placeholder="详情内容关键词（至少 2 个字符）" />
+        </el-form-item>
         <el-form-item label="IP">
           <el-input v-model="filters.ip" clearable placeholder="客户端 IP" />
         </el-form-item>
@@ -195,6 +198,7 @@ const filters = reactive({
   targetId: '',
   outcome: '',
   resultCode: '',
+  detailKeyword: '',
   ip: ''
 })
 
@@ -243,7 +247,7 @@ function buildParams() {
     params.occurredFrom = dateRange.value[0].toISOString()
     params.occurredTo = dateRange.value[1].toISOString()
   }
-  for (const key of ['actorId', 'action', 'targetId', 'outcome', 'resultCode', 'ip']) {
+  for (const key of ['actorId', 'action', 'targetId', 'outcome', 'resultCode', 'detailKeyword', 'ip']) {
     if (filters[key]) {
       params[key] = filters[key]
     }

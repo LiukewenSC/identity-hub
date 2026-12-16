@@ -53,13 +53,32 @@ class AuditRepositoryGuardTest {
     }
 
     @Test
-    void rejectsUnimplementedProviderEvenWhenMysqlImplementationPresent() {
+    void acceptsElasticsearchProviderWithElasticsearchImplementation() {
+        AuditRepositoryGuard guard = guard(AuditRepositoryProvider.ELASTICSEARCH,
+                new ElasticsearchAuditRepository(null, "identity-hub-audit-v1"));
+
+        assertThatCode(guard::afterPropertiesSet).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsElasticsearchProviderWithMysqlImplementation() {
         AuditRepositoryGuard guard = guard(AuditRepositoryProvider.ELASTICSEARCH,
                 new MybatisAuditRepository(null));
 
         assertThatThrownBy(guard::afterPropertiesSet)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("provider: ELASTICSEARCH");
+    }
+
+    @Test
+    void rejectsUnimplementedSlsProviderEvenWhenMysqlImplementationPresent() {
+        AuditRepositoryGuard guard = guard(AuditRepositoryProvider.SLS,
+                new MybatisAuditRepository(null));
+
+        assertThatThrownBy(guard::afterPropertiesSet)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("provider: SLS")
+                .hasMessageContaining("legal values: MYSQL, ELASTICSEARCH, SLS");
     }
 
     private AuditRepositoryGuard guard(AuditRepositoryProvider provider, AuditRepository repository) {

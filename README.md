@@ -47,6 +47,7 @@ identity-hub (聚合父工程, packaging=pom)
 | `spring-boot-starter-amqp` | `identity-hub-mq-impl` | RabbitMQ 发送/消费与有界重试；其他模块只依赖 core 的消息契约 |
 | `spring-boot-maven-plugin` | 只在 `identity-hub-starter` | 只有主模块需要可执行 jar |
 | `software.amazon.awssdk:s3` | `identity-hub-file-impl` | S3 兼容对象存储客户端；其他模块只依赖文件契约（`identity-hub-file-api`） |
+| `co.elastic.clients:elasticsearch-java`（显式固定 8.19.x） | `identity-hub-audit-impl` | Elasticsearch 官方 Java 客户端（目标集群 ES 8；Boot 父 pom 托管的 9.4.8 面向 ES 9 不用于本模块）；其他模块只依赖审计契约（`identity-hub-audit-api`） |
 
 ## 构建与运行
 

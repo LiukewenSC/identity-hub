@@ -62,6 +62,7 @@ public class AuditEventAdminController {
      * @param traceId                认证追踪标识
      * @param ip                     客户端 IP
      * @param resultCode             结果码
+     * @param detailKeyword          详情关键词，只作用于净化后的详情内容
      * @param page                   页码
      * @param size                   每页条数
      * @return 分页响应
@@ -86,6 +87,7 @@ public class AuditEventAdminController {
             @RequestParam(required = false) String traceId,
             @RequestParam(required = false) String ip,
             @RequestParam(required = false) String resultCode,
+            @RequestParam(required = false) String detailKeyword,
             @RequestParam(required = false, defaultValue = "1") int page,
             @RequestParam(required = false, defaultValue = "20") int size) {
         AuditQuery query = AuditQuery.builder()
@@ -102,6 +104,7 @@ public class AuditEventAdminController {
                 .traceId(traceId)
                 .ip(ip)
                 .resultCode(resultCode)
+                .detailKeyword(detailKeyword)
                 .page(page, size)
                 .build();
         return ApiResult.ok(adminService.page(query));

@@ -22,7 +22,7 @@ import java.util.Optional;
  * MySQL 审计仓储：MyBatis-Plus 负责单行写入、按主键读取、条件计数、受限列表与批量留存清理。
  *
  * <p>查询使用 LambdaQueryWrapper，不拼接用户输入；分页只追加经校验的整数限制。
- * 详情 JSON 原样存取，不参与过滤。
+ * 详情 JSON 原样存取；除结构化过滤外可选按详情关键词走 ngram FULLTEXT 匹配。
  * 事件 ID 是主键，重复写入按成功处理，保证 MQ 至少一次投递下的幂等。</p>
  *
  * @author kewen
@@ -79,6 +79,17 @@ public class MybatisAuditRepository implements AuditRepository {
         wrapper.eq(hasText(query.traceId()), AuditEventEntity::getTraceId, query.traceId());
         wrapper.eq(hasText(query.ip()), AuditEventEntity::getIp, query.ip());
         wrapper.eq(hasText(query.resultCode()), AuditEventEntity::getResultCode, query.resultCode());
+        if (hasText(query.detailKeyword())) {
+            // 详情关键词走 ngram FULLTEXT 匹配：关键词经参数绑定传入，不拼接用户输入。
+            // 选用 BOOLEAN 模式短语：ngram 的 NATURAL 模式按 bigram 的 OR 命中求相关性，
+            // 任意文档的 JSON 键名都可能命中查询片段而误报；短语要求片段连续出现，
+            // 即“详情包含该子串”语义，与 ES 的 match 只在该层面近似对齐，差异由契约测试锁定。
+            // 关键词内部的引号/反斜杠先转义再包短语引号，防止破坏短语语法（参数绑定防 SQL 注入）。
+            String phrase = "\"" + query.detailKeyword()
+                    .replace("\\", "\\\\")
+                    .replace("\"", "\\\"") + "\"";
+            wrapper.apply("MATCH(detail_json) AGAINST({0} IN BOOLEAN MODE)", phrase);
+        }
         wrapper.orderByDesc(AuditEventEntity::getOccurredAt, AuditEventEntity::getId);
 
         // 分页参数已由查询服务限制为有限的正整数；MP 分页插件未在项目中装配，
