@@ -6,7 +6,7 @@
       class="authentication-plugin-instance-btn"
       @click="$emit('select', src)"
     >
-      <span :class="['authentication-plugin-instance-icon', iconClass(src)]">
+      <span :class="['authentication-plugin-instance-icon', iconClass(src), { 'has-image': !iconFailed(src) }]">
         <img
           v-if="!iconFailed(src)"
           :src="authenticationSourceIconUrl(src)"
@@ -53,22 +53,23 @@ function isInline(src) {
   return src.authType === 'INLINE'
 }
 
-// 根据认证源业务 ID 选择图标样式。
+// 根据认证源所属插件标识选择图标样式（实例标识仅对内置 password/oidc 作快捷兜底）。
 function iconClass(src) {
   if (src.authenticationPluginInstanceId === 'password' || src.authenticationPluginId === 'system_plugin_password') return 'password'
   if (src.authenticationPluginInstanceId === 'oidc' || src.authenticationPluginId === 'system_plugin_oidc') return 'oidc'
   if (src.authenticationPluginId === 'system_plugin_email_code') return 'email'
+  if (src.authenticationPluginId === 'system_plugin_saml') return 'saml'
+  if (src.authenticationPluginId === 'system_plugin_sms_code') return 'sms'
   return 'external'
 }
 
-// 根据认证源业务 ID 选择展示图标。
+// 根据认证源所属插件标识选择展示图标；公开列表 authType 只有 INLINE/REDIRECT，无法据此区分插件类型。
 function iconEmoji(src) {
   if (src.authenticationPluginInstanceId === 'password' || src.authenticationPluginId === 'system_plugin_password') return '🔑'
   if (src.authenticationPluginInstanceId === 'oidc' || src.authenticationPluginId === 'system_plugin_oidc') return '🌐'
   if (src.authenticationPluginId === 'system_plugin_email_code') return '✉️'
-  if (src.authType === 'SMS') return '📱'
-  if (src.authType === 'EMAIL_CODE') return '✉️'
-  if (src.authType === 'WEBAUTHN') return '🛡️'
+  if (src.authenticationPluginId === 'system_plugin_saml') return '🛡️'
+  if (src.authenticationPluginId === 'system_plugin_sms_code') return '📱'
   return '🔗'
 }
 

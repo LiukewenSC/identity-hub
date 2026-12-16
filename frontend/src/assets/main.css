@@ -300,9 +300,24 @@ body {
   color: #fff;
 }
 
+.authentication-plugin-instance-icon.saml {
+  background: linear-gradient(135deg, #c2255c, #f06595);
+  color: #fff;
+}
+
+.authentication-plugin-instance-icon.sms {
+  background: linear-gradient(135deg, #2f9e44, #b2f2bb);
+  color: #fff;
+}
+
 .authentication-plugin-instance-icon.external {
   background: linear-gradient(135deg, #30a46c, #8ce99a);
   color: #fff;
+}
+
+/* 图片加载成功时以透明中性底展示图片自身颜色；加载失败回退 emoji 时恢复渐变底。 */
+.authentication-plugin-instance-icon.has-image {
+  background: transparent;
 }
 
 .authentication-plugin-instance-name {

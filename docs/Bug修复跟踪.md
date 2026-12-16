@@ -69,6 +69,7 @@
 | BUG-060 | 文件存储合并复查 | Low | 头像/图标上传按钮未按操作显隐，弱授权用户可见可点但必 403 | 已修复 |
 | BUG-061 | 三线合并复查 | Low | 应用授权页应用标识与插件名展示字段无数据来源，恒为空白 | 已修复 |
 | BUG-062 | 初始化联调发现 | Low | MySQL 客户端搬家后初始化脚本仍按旧路径找客户端且报错文案误导 | 已修复 |
+| BUG-063 | 登录页图标联调发现 | Low | 登录页认证源未展示插件默认图且 SAML/短信回退占位同图标 | 已修复 |
 
 ## 详情
 
@@ -512,3 +513,13 @@
 - 现象/根因：本机 MySQL 客户端由 `C:\Java\DB\mysql\bin` 迁至 `C:\Java\Middleware\mysql\bin` 后，执行 `./scripts/sample-run.sh --reset --yes` 在加载配置后即报 `mysql client not found`。默认配置仍写死旧路径、兜底候选清单没有新位置；且配置为绝对路径时只试该路径并按全路径做 `command -v`，从未尝试 PATH 中的裸 `mysql`，客户端即使进了 PATH 也找不到；报错文案提示设置环境变量 `MYSQL_EXE`，但 `load_config` 会以配置文件覆盖环境变量，实际可调项是配置键 `mysql.exe` 或 `--mysql-exe` 参数，文案误导排查。
 - 修复：`mysql.exe` 默认改为 `C:/Java/Middleware/mysql/bin/mysql.exe`；`resolve_mysql` 在配置路径失效时依次尝试 PATH 中的裸 `mysql`、已知位置清单（新增 Middleware 路径与 `Program Files/MySQL/*/bin` 通配兜底）；`require_mysql` 报错时回显当前 `mysql.exe` 值并给出正确改法（配置键、`--mysql-exe` 参数或 PATH）。
 - 验证：Git Bash 下 `bash -n` 三脚本（`common.sh`/`db-init.sh`/`sample-run.sh`）语法通过；配置路径、已知位置兜底、PATH 桩三条查找路径均命中并可执行 `--version`；`bash scripts/db-init.sh --include-sample`（不带 `--reset`）在真实 MySQL 8.4 上完整跑通 schema/data/sample 与 IdP 初始化。未实跑 `--reset --yes` 全量删库重建并启动三端（长驻进程，留待调用方在本地终端执行原命令确认）。
+
+### 2026-12-16 登录页认证源图标联调发现（BUG-063）
+
+#### BUG-063（Low，已修复）登录页认证源未展示插件默认图且回退占位不可区分
+
+- 位置：运行产物（starter jar）、`frontend/src/components/AuthenticationPluginInstanceList.vue`、`frontend/src/assets/main.css`
+- 现象/根因：登录页六个认证源均显示彩色方块加小 emoji（SAML 与短信共用 🔗），未展示插件默认图。根因双层：其一，运行中的 starter jar 构建于 `plugin-default-icons` 合入之前（jar 构建时间 08:45，合入 09:30），内嵌插件 jar 无 `default-icon.png`、登录前端无取流代码，已逐项核对包内容确认；其二，前端回退映射按 `authType` 判断的 SMS/EMAIL_CODE/WEBAUTHN 分支不可达（公开列表该字段只有 `INLINE`/`REDIRECT`），且透明 PNG 渲染在与插件主色同色系的渐变底上（紫信封对紫底、绿气泡对绿底）。
+- 修复：登录列表回退映射改按 `authenticationPluginId`（五个内置插件各有图标与瓦片类，删除死分支）；图片分支加 `has-image` 透明中性底覆盖渐变，新增 `.saml`/`.sms` 回退渐变；`npm run build` 更新登录产物并以 clean 重新打包启动。顺带同步 `MybatisAuthenticationPluginInstanceRepositoryTest` 的期望清单（`email-code-notification` 种子新增时漏更新，非本条根因，仅使全量校验可达）。
+- 验证：基线重建后 6 个示例实例取流端点 curl 全 200 且 ETag/字节与仓库 PNG 的 SHA-256 一致；`mvn -q verify` 通过（1285 个测试，0 失败/错误，32 个跳过均为无 Docker 的 Testcontainers 契约测试，本地跳过不等于通过，其余含 DB 与 prod 健康用例实跑）；浏览器登录页截图六图正确，触发加载失败后 SAML（盾牌、红色系）与短信（手机、绿色系）回退占位可区分。
+- 状态：已修复（随 OpenSpec 变更 `fix-login-auth-source-icons`）。
