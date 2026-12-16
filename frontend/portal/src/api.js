@@ -89,10 +89,10 @@ export function myAvatarUrl(avatarFileId) {
   return avatarFileId ? `/api/portal/v1/users/me/avatar?v=${avatarFileId}` : ''
 }
 
-/** 应用图标取流地址（仅当应用已配置图标时使用）。 */
+/** 应用有效图片取流地址（独立端点按实例解析自定义图或插件默认图，ETag 协商缓存）。 */
 export function applicationIconUrl(app) {
-  return app?.iconFileId
-    ? `/api/portal/v1/applications/${app.applicationPluginInstanceId}/icon?v=${app.iconFileId}`
+  return app?.applicationPluginInstanceId
+    ? `/api/portal/v1/applications/${encodeURIComponent(app.applicationPluginInstanceId)}/icon`
     : ''
 }
 

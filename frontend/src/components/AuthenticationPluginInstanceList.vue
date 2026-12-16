@@ -7,7 +7,14 @@
       @click="$emit('select', src)"
     >
       <span :class="['authentication-plugin-instance-icon', iconClass(src)]">
-        {{ iconEmoji(src) }}
+        <img
+          v-if="!iconFailed(src)"
+          :src="authenticationSourceIconUrl(src)"
+          :alt="src.name"
+          class="authentication-plugin-instance-icon-img"
+          @error="markIconFailed(src)"
+        />
+        <span v-else>{{ iconEmoji(src) }}</span>
       </span>
       <span class="authentication-plugin-instance-name">{{ src.name }}</span>
       <span :class="['authentication-plugin-instance-badge', badgeClass(src)]">
@@ -18,6 +25,9 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
+import { authenticationSourceIconUrl } from '../api/login.js'
+
 defineProps({
   instances: {
     type: Array,
@@ -26,6 +36,17 @@ defineProps({
 })
 
 defineEmits(['select'])
+
+// 图片取流失败的实例进入回退集合：只影响该项图标展示，不影响列表数据与选择流程。
+const failedIcons = ref({})
+
+function iconFailed(src) {
+  return !!failedIcons.value[src.authenticationPluginInstanceId]
+}
+
+function markIconFailed(src) {
+  failedIcons.value = { ...failedIcons.value, [src.authenticationPluginInstanceId]: true }
+}
 
 // 后端认证源类型只使用 INLINE 与 REDIRECT 两种契约值。
 function isInline(src) {

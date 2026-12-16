@@ -8,11 +8,17 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
 import com.cu.identityhub.plugin.application.core.ApplicationPluginRegistry;
+import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
+import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
+import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
+import com.cu.identityhub.plugin.application.core.model.ParsedAuthorizationRequest;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
 import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
@@ -158,11 +164,100 @@ class PortalApplicationListTest {
                 .andExpect(jsonPath("$.code").value("FILE_NOT_FOUND"));
     }
 
+    @Test
+    void iconFallsBackToPluginDefaultForAuthorizedWithoutCustom() throws Exception {
+        ApplicationInstanceQueryService repository = mock(ApplicationInstanceQueryService.class);
+        when(repository.listEnabled()).thenReturn(
+                List.of(instance("corp-oauth2", "企业 OAuth 应用", "oauth2", true)));
+        ApplicationPluginRegistry pluginRegistry = mock(ApplicationPluginRegistry.class);
+        when(pluginRegistry.findByApplicationPluginId("oauth2")).thenReturn(Optional.of(oauth2PluginStub()));
+        ApplicationAccessDecisionService decisionService = mock(ApplicationAccessDecisionService.class);
+        when(decisionService.evaluateAll(org.mockito.ArgumentMatchers.anyList(), eq("E0002")))
+                .thenReturn(Map.of("corp-oauth2", true));
+        PortalApplicationService fallbackService = new PortalApplicationService(
+                repository, pluginRegistry, decisionService, mock(FileStorageService.class));
+        MockMvc fallbackMvc = MockMvcBuilders.standaloneSetup(new PortalApplicationController(fallbackService))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .addFilters(FilterTestSupport.bridge(), new PortalSessionFilter(loginClient))
+                .build();
+        byte[] expected = resourceBytes("META-INF/application-plugin/oauth2/default-icon.png");
+
+        var result = fallbackMvc.perform(get("/api/portal/v1/applications/corp-oauth2/icon")
+                        .cookie(new Cookie("ih_portal_session", "good-session")))
+                .andReturn();
+        fallbackMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch(result))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "image/png"))
+                .andExpect(content().bytes(expected));
+    }
+
+    @Test
+    void iconForUnauthorizedReturnsNotFoundEvenWhenPluginDefaultExists() throws Exception {
+        // corp-oauth2 在默认夹具的准入判定中为 true，这里改判 false：即便所属插件带默认图也不得泄漏。
+        ApplicationInstanceQueryService repository = mock(ApplicationInstanceQueryService.class);
+        when(repository.listEnabled()).thenReturn(
+                List.of(instance("corp-oauth2", "企业 OAuth 应用", "oauth2", true)));
+        ApplicationPluginRegistry pluginRegistry = mock(ApplicationPluginRegistry.class);
+        when(pluginRegistry.findByApplicationPluginId("oauth2")).thenReturn(Optional.of(oauth2PluginStub()));
+        ApplicationAccessDecisionService decisionService = mock(ApplicationAccessDecisionService.class);
+        when(decisionService.evaluateAll(org.mockito.ArgumentMatchers.anyList(), eq("E0002")))
+                .thenReturn(Map.of("corp-oauth2", false));
+        PortalApplicationService deniedService = new PortalApplicationService(
+                repository, pluginRegistry, decisionService, mock(FileStorageService.class));
+        MockMvc deniedMvc = MockMvcBuilders.standaloneSetup(new PortalApplicationController(deniedService))
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .addFilters(FilterTestSupport.bridge(), new PortalSessionFilter(loginClient))
+                .build();
+
+        deniedMvc.perform(get("/api/portal/v1/applications/corp-oauth2/icon")
+                        .cookie(new Cookie("ih_portal_session", "good-session")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("FILE_NOT_FOUND"));
+    }
+
     private MockMvc mvc() {
         return MockMvcBuilders.standaloneSetup(new PortalApplicationController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .addFilters(FilterTestSupport.bridge(), new PortalSessionFilter(loginClient))
                 .build();
+    }
+
+    private byte[] resourceBytes(String location) throws Exception {
+        try (var input = getClass().getResourceAsStream("/" + location)) {
+            assertThat(input).as(location).isNotNull();
+            return input.readAllBytes();
+        }
+    }
+
+    /** OAuth2 插件替身：默认图位置指向真实 JAR 资源。 */
+    private ApplicationPlugin oauth2PluginStub() {
+        return new ApplicationPlugin() {
+            @Override
+            public String applicationPluginId() {
+                return "oauth2";
+            }
+
+            @Override
+            public String displayName() {
+                return "OAuth2";
+            }
+
+            @Override
+            public ParsedAuthorizationRequest parseAuthorizationRequest(
+                    ApplicationPluginInstanceView application, Map<String, String> parameters) {
+                return new ParsedAuthorizationRequest("/callback", "GET", List.of());
+            }
+
+            @Override
+            public CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session) {
+                return new CrossSiteRedirectDirective(null, null, List.of(), List.of());
+            }
+
+            @Override
+            public String defaultIconLocation() {
+                return "META-INF/application-plugin/oauth2/default-icon.png";
+            }
+        };
     }
 
     private ApplicationPluginInstanceBo instance(String instanceId, String name, String pluginId, boolean enabled) {

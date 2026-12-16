@@ -9,6 +9,7 @@ import com.cu.identityhub.host.authentication.internal.repository.mybatis.mapper
 import com.cu.identityhub.host.authentication.internal.service.DefaultAuthenticationSourceManagementService;
 import com.cu.identityhub.host.authentication.internal.service.DefaultAuthenticationSourceQueryService;
 import com.cu.identityhub.host.audit.AuditRecorder;
+import com.cu.identityhub.host.file.FileStorageService;
 import com.cu.identityhub.host.authentication.internal.service.AuthenticationFailureRecorderAdapter;
 import com.cu.identityhub.host.authentication.internal.service.LocalAccountLookupAdapter;
 import com.cu.identityhub.host.authentication.internal.service.LocalUserResolver;
@@ -51,14 +52,15 @@ public class AuthenticationInstanceAutoConfiguration {
     /**
      * 创建认证源管理服务。
      *
-     * @param repository 认证源实例仓储
+     * @param repository         认证源实例仓储
+     * @param fileStorageService 文件存储服务（图标文件校验与回收）
      * @return 管理服务
      */
     @Bean
     @ConditionalOnMissingBean(AuthenticationSourceManagementService.class)
     public AuthenticationSourceManagementService authenticationSourceManagementService(
-            AuthenticationPluginInstanceRepository repository) {
-        return new DefaultAuthenticationSourceManagementService(repository);
+            AuthenticationPluginInstanceRepository repository, FileStorageService fileStorageService) {
+        return new DefaultAuthenticationSourceManagementService(repository, fileStorageService);
     }
 
     /**

@@ -9,6 +9,7 @@ import com.cu.identityhub.kernel.login.domain.LoginStateContext;
 import com.cu.identityhub.kernel.login.domain.LoginSteps;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.util.Optional;
 
 /**
  * 登录流程服务：驱动登录态从创建、认证、会话建立到结果获取的完整流程。
@@ -62,4 +63,10 @@ public interface LoginService {
 
     /** 登出：删除绑定的登录会话并清理会话 cookie。 */
     LogoutResp logout(HttpServletRequest request, HttpServletResponse response);
+
+    /**
+     * 解析认证源有效图片（公开登录面取流）：实例自定义图优先，其次所属插件默认图。
+     * 实例不存在、已禁用、插件未加载或两者皆无图片时返回空，不抛异常。
+     */
+    Optional<AuthenticationSourceIconResult> resolveAuthenticationSourceIcon(String authenticationPluginInstanceId);
 }

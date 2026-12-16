@@ -65,7 +65,16 @@
           <el-table-column label="名称" min-width="140">
             <template #default="{ row }">
               <div class="admin-primary-cell">
-                <span class="admin-primary-text">{{ row.name }}</span>
+                <span class="instance-name-cell">
+                  <img
+                    v-if="!iconFailed(row)"
+                    :src="authenticationSourceIconUrl(row)"
+                    :alt="row.name"
+                    class="instance-list-icon"
+                    @error="markIconFailed(row)"
+                  />
+                  <span class="admin-primary-text">{{ row.name }}</span>
+                </span>
                 <span class="admin-secondary-text">{{ row.authenticationPluginInstanceId }}</span>
               </div>
             </template>
@@ -117,6 +126,7 @@
           :title="row.name"
           :subtitle="row.authenticationPluginInstanceId"
           :plugin-label="row.pluginDisplayName || row.authenticationPluginId"
+          :icon-url="authenticationSourceIconUrl(row)"
           :enabled="row.enabled"
           :can-toggle="hasOperation('authentication-source', 'enable')"
           :can-delete="hasOperation('authentication-source', 'delete')"
@@ -158,6 +168,7 @@ import AdminPageHeader from '../components/layout/AdminPageHeader.vue'
 import EmptyState from '../components/common/EmptyState.vue'
 import InstanceCard from '../components/common/InstanceCard.vue'
 import {
+  authenticationSourceIconUrl,
   deleteSource,
   errorMessage,
   listPlugins,
@@ -168,6 +179,8 @@ import {
 const router = useRouter()
 const plugins = ref([])
 const sources = ref([])
+// 图片取流失败只隐藏该行图片，名称等列表数据不受影响。
+const failedIcons = ref({})
 const loading = ref(false)
 const error = ref('')
 const keyword = ref('')
@@ -177,6 +190,14 @@ const viewModeOptions = [
   { label: '列表', value: 'list' },
   { label: '卡片', value: 'card' }
 ]
+
+function iconFailed(row) {
+  return !!failedIcons.value[row.authenticationPluginInstanceId]
+}
+
+function markIconFailed(row) {
+  failedIcons.value = { ...failedIcons.value, [row.authenticationPluginInstanceId]: true }
+}
 
 function handleRowCommand(command, row) {
   if (command === 'delete') remove(row)
@@ -284,3 +305,18 @@ async function remove(row) {
   }
 }
 </script>
+
+<style scoped>
+.instance-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.instance-list-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: contain;
+  flex: none;
+}
+</style>

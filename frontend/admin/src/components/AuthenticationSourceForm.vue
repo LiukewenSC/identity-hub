@@ -41,6 +41,36 @@
         <input id="source-name" v-model="form.name" type="text" placeholder="例如 企业 OIDC" />
       </div>
 
+      <div class="admin-field">
+        <label>图标</label>
+        <template v-if="mode === 'edit'">
+          <div class="app-icon-row">
+            <img
+              v-if="!iconPreviewFailed"
+              :key="iconFileId || 'default'"
+              :src="authenticationSourceIconUrl({ authenticationPluginInstanceId: form.authenticationPluginInstanceId, iconFileId })"
+              alt="认证源图标"
+              class="app-icon-img"
+              @error="iconPreviewFailed = true"
+            />
+            <el-upload
+              v-if="hasOperation('authentication-source', 'update')"
+              :http-request="handleIconUpload"
+              :before-upload="beforeIconUpload"
+              accept="image/png,image/jpeg,image/webp"
+              :show-file-list="false"
+            >
+              <el-button :loading="iconUploading">上传图标</el-button>
+            </el-upload>
+            <el-button v-if="iconFileId && hasOperation('authentication-source', 'update')" text type="danger" :loading="iconUploading" @click="clearIcon">
+              清除图标
+            </el-button>
+          </div>
+          <p class="admin-hint">在登录页认证源列表中展示；未上传自定义图标时展示插件默认图；支持 PNG / JPEG / WebP，不超过 5 MiB。</p>
+        </template>
+        <p v-else class="admin-hint">创建并保存后可上传图标。</p>
+      </div>
+
       <div class="admin-row">
         <div class="admin-field">
           <label for="source-security-level">安全等级</label>
@@ -105,8 +135,15 @@
 
 <script setup>
 import { hasOperation } from '../permissions.js'
-import { computed, reactive, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import DynamicField from './DynamicField.vue'
+import {
+  authenticationSourceIconUrl,
+  clearAuthenticationSourceIcon,
+  errorMessage,
+  uploadAuthenticationSourceIcon
+} from '../api.js'
 
 const props = defineProps({
   plugins: { type: Array, default: () => [] },
@@ -116,7 +153,11 @@ const props = defineProps({
   error: { type: String, default: '' }
 })
 
-const emit = defineEmits(['submit', 'cancel'])
+const emit = defineEmits(['submit', 'cancel', 'icon-changed'])
+
+const iconFileId = ref(null)
+const iconUploading = ref(false)
+const iconPreviewFailed = ref(false)
 
 const form = reactive({
   authenticationPluginInstanceId: '',
@@ -183,9 +224,13 @@ function initialize() {
     form.securityLevel = props.source.securityLevel
     form.displayOrder = props.source.displayOrder
     form.userFieldMapping = props.source.userFieldMapping
+    iconFileId.value = props.source.iconFileId || null
+    iconPreviewFailed.value = false
     resetConfig(props.source.configValues || {}, props.source.authenticationPluginId)
     return
   }
+  iconFileId.value = null
+  iconPreviewFailed.value = false
 
   const firstPlugin = props.plugins.find((plugin) => plugin.schemaStatus === 'OK') || props.plugins[0] || null
   form.authenticationPluginInstanceId = ''
@@ -236,6 +281,52 @@ function cloneValue(value) {
   return Array.isArray(value) ? [...value] : value
 }
 
+function beforeIconUpload(file) {
+  const allowed = ['image/png', 'image/jpeg', 'image/webp']
+  if (!allowed.includes(file.type)) {
+    ElMessage.error('仅支持 PNG、JPEG、WebP 图片。')
+    return false
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.error('图标大小不能超过 5 MiB。')
+    return false
+  }
+  return true
+}
+
+async function handleIconUpload(options) {
+  iconUploading.value = true
+  try {
+    const response = await uploadAuthenticationSourceIcon(
+      form.authenticationPluginInstanceId, options.file)
+    iconFileId.value = response.data?.data?.iconFileId || null
+    iconPreviewFailed.value = false
+    ElMessage.success('图标已更新。')
+    emit('icon-changed')
+    options.onSuccess()
+  } catch (requestError) {
+    ElMessage.error(errorMessage(requestError))
+    options.onError(requestError)
+  } finally {
+    iconUploading.value = false
+  }
+}
+
+async function clearIcon() {
+  iconUploading.value = true
+  try {
+    await clearAuthenticationSourceIcon(form.authenticationPluginInstanceId)
+    iconFileId.value = null
+    iconPreviewFailed.value = false
+    ElMessage.success('图标已清除。')
+    emit('icon-changed')
+  } catch (requestError) {
+    ElMessage.error(errorMessage(requestError))
+  } finally {
+    iconUploading.value = false
+  }
+}
+
 // 创建时切换插件会重置插件配置区；编辑模式插件下拉框只读。
 function onPluginChange(event) {
   form.authenticationPluginId = event.target.value
@@ -278,3 +369,17 @@ function submit() {
   emit('submit', payload)
 }
 </script>
+
+<style scoped>
+.app-icon-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.app-icon-img {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+</style>

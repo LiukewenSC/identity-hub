@@ -35,6 +35,9 @@ public class AuthenticationPluginInstanceBo {
     /** 协议主体映射的本地账号字段：username、uuid/id、email 或 phone。 */
     private String userFieldMapping;
 
+    /** 自定义图标文件 ID，可为空；为空时展示所属插件的默认图。 */
+    private Long iconFileId;
+
     public AuthenticationPluginInstanceBo() {
     }
 
@@ -108,5 +111,13 @@ public class AuthenticationPluginInstanceBo {
 
     public void setUserFieldMapping(String userFieldMapping) {
         this.userFieldMapping = userFieldMapping;
+    }
+
+    public Long getIconFileId() {
+        return iconFileId;
+    }
+
+    public void setIconFileId(Long iconFileId) {
+        this.iconFileId = iconFileId;
     }
 }

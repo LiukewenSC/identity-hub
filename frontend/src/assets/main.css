@@ -221,6 +221,12 @@ body {
   flex-shrink: 0;
 }
 
+.authentication-plugin-instance-icon-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
 .authentication-plugin-instance-icon.password {
   background: linear-gradient(135deg, #1a6dff, #6ea8fe);
   color: #fff;

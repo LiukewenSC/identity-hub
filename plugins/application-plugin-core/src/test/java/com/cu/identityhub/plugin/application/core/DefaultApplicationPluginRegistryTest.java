@@ -31,6 +31,46 @@ class DefaultApplicationPluginRegistryTest {
     }
 
     @Test
+    void defaultIconLocationFollowsPluginIdConvention() {
+        assertEquals(
+                "META-INF/application-plugin/oidc/default-icon.png",
+                plugin("oidc").defaultIconLocation());
+    }
+
+    @Test
+    void defaultIconLocationCanBeOverridden() {
+        ApplicationPlugin custom = new ApplicationPlugin() {
+            @Override
+            public String applicationPluginId() {
+                return "custom";
+            }
+
+            @Override
+            public String displayName() {
+                return "Custom";
+            }
+
+            @Override
+            public ParsedAuthorizationRequest parseAuthorizationRequest(
+                    ApplicationPluginInstanceView application, Map<String, String> parameters) {
+                return new ParsedAuthorizationRequest("/callback", "GET", List.of());
+            }
+
+            @Override
+            public CrossSiteRedirectDirective finishAuthorization(ApplicationSessionView session) {
+                return new CrossSiteRedirectDirective(null, null, List.of(), List.of());
+            }
+
+            @Override
+            public String defaultIconLocation() {
+                return "icons/custom.png";
+            }
+        };
+
+        assertEquals("icons/custom.png", custom.defaultIconLocation());
+    }
+
+    @Test
     void returnsEmptyForUnknownOrBlankPluginId() {
         DefaultApplicationPluginRegistry registry = new DefaultApplicationPluginRegistry(List.of(plugin("oauth2")));
 

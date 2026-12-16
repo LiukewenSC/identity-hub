@@ -17,6 +17,8 @@ import com.cu.identityhub.host.file.FileStreamConsumer;
 import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
 import com.cu.identityhub.plugin.application.core.ApplicationPluginRegistry;
+import com.cu.identityhub.admin.file.PluginDefaultIcons;
+import com.cu.identityhub.admin.file.ResolvedIconImage;
 import com.cu.identityhub.admin.application.dto.ApplicationPluginCatalogItemResp;
 import com.cu.identityhub.admin.application.dto.ApplicationPluginInstanceDetailResp;
 import com.cu.identityhub.admin.application.dto.ApplicationPluginInstanceSummaryResp;
@@ -29,6 +31,7 @@ import com.cu.identityhub.admin.pluginconfig.PluginConfigSchemaDescriptor;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -272,29 +275,30 @@ public class ApplicationPluginInstanceAdminService {
     }
 
     /**
-     * 查询应用图标元数据（取流前用于响应头与条件请求）；无图标按文件不存在处理。
+     * 解析应用有效图片：自定义图优先，其次所属插件默认图，两者皆无按文件不存在处理。
      *
-     * @throws BusinessException 实例不存在或无图标时抛出
+     * @throws BusinessException 实例不存在或两者皆无图片时抛出
      */
-    public StoredFileView iconMetadata(String instanceId) {
-        return fileStorageService.getMetadata(requireIconFileId(instanceId))
+    public ResolvedIconImage resolveIcon(String instanceId) {
+        ApplicationPluginInstanceBo instance = load(instanceId);
+        Long iconFileId = instance.getIconFileId();
+        if (iconFileId != null) {
+            Optional<StoredFileView> metadata = fileStorageService.getMetadata(iconFileId);
+            if (metadata.isPresent()) {
+                return new ResolvedIconImage(metadata.get(), null);
+            }
+            // 自定义文件已不可达时不阻断展示，回退插件默认图。
+        }
+        Optional<ApplicationPlugin> plugin = pluginRegistry
+                .findByApplicationPluginId(instance.getApplicationPluginId());
+        return plugin.flatMap(p -> PluginDefaultIcons.readDefaultIcon(p, p.defaultIconLocation()))
                 .orElseThrow(() -> new BusinessException(FileErrors.FILE_NOT_FOUND, ErrorCategory.NOT_FOUND,
                         "file: NOT_FOUND"));
     }
 
-    /** 取实例图标文件 ID；未配置图标时按文件不存在报错。 */
-    private long requireIconFileId(String instanceId) {
-        Long iconFileId = load(instanceId).getIconFileId();
-        if (iconFileId == null) {
-            throw new BusinessException(FileErrors.FILE_NOT_FOUND, ErrorCategory.NOT_FOUND, "file: NOT_FOUND");
-        }
-        return iconFileId;
-    }
-
     /**
-     * 回调式读取已解析图标的内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
-     * 调用方须先经 {@link #iconMetadata(String)} 取到文件 ID，本方法不再重复解析，
-     * 保证响应头与响应体来自同一次解析结果。
+     * 回调式读取自定义图标内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 调用方须先经 {@link #resolveIcon(String)} 取到文件 ID，保证响应头与响应体来自同一次解析。
      *
      * @param fileId   图标文件 ID（来自同一次解析的元数据视图）
      * @param consumer 内容消费者
@@ -334,8 +338,7 @@ public class ApplicationPluginInstanceAdminService {
                 plugin != null,
                 instance.isEnabled(),
                 instance.isRequireSecondAuth(),
-                instance.getSystemId(),
-                instance.getIconFileId());
+                instance.getSystemId());
     }
 
     private ApplicationPluginInstanceDetailResp toDetail(ApplicationPluginInstanceBo instance) {

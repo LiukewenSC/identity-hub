@@ -100,7 +100,8 @@ class LoginSecondAuthServiceTest {
                 mock(ApplicationAccessDecisionService.class),
                 applicationInstanceQueryService,
                 mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class),
-                auditRecorder);
+                auditRecorder,
+                mock(com.cu.identityhub.host.file.FileStorageService.class));
     }
 
     @Test

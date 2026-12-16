@@ -15,6 +15,8 @@ import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
 import com.cu.identityhub.plugin.application.core.ApplicationPluginRegistry;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
 import com.cu.identityhub.portal.application.dto.PortalApplicationResp;
+import com.cu.identityhub.portal.file.PluginDefaultIcons;
+import com.cu.identityhub.portal.file.ResolvedIconImage;
 import java.io.IOException;
 import java.net.URI;
 import java.util.List;
@@ -85,28 +87,45 @@ public class PortalApplicationService {
                             instance.getName(),
                             instance.getApplicationPluginId(),
                             plugin.map(ApplicationPlugin::displayName).orElse(null),
-                            instance.getIconFileId(),
                             resolveLaunchTarget(toView(instance), plugin).isPresent());
                 })
                 .toList();
     }
 
     /**
-     * 查询准入应用图标的元数据；应用不在准入列表或未配置图标时统一按不存在处理，
-     * 避免借图标端点探测应用是否存在。
+     * 解析准入应用的有效图片：自定义图优先，其次所属插件默认图。
+     * 应用不在准入列表时统一按不存在处理且不查默认图，避免借图标端点探测应用或绕过准入看图；
+     * 准入但两者皆无图片时同样按不存在处理。
      *
      * @param employeeNo 当前登录人工号
      * @param instanceId 应用实例业务标识
-     * @return 图标文件视图
+     * @return 解析结果（自定义图为元数据引用，默认图携带字节）
      */
-    public StoredFileView iconMetadata(String employeeNo, String instanceId) {
-        return fileStorageService.getMetadata(requireIconFileId(employeeNo, instanceId))
+    public ResolvedIconImage resolveIcon(String employeeNo, String instanceId) {
+        Optional<ApplicationPluginInstanceBo> found = allowedInstances(employeeNo).stream()
+                .filter(candidate -> candidate.getApplicationPluginInstanceId().equals(instanceId))
+                .findFirst();
+        if (found.isEmpty()) {
+            throw iconNotFound();
+        }
+        ApplicationPluginInstanceBo instance = found.get();
+        Long iconFileId = instance.getIconFileId();
+        if (iconFileId != null) {
+            Optional<StoredFileView> metadata = fileStorageService.getMetadata(iconFileId);
+            if (metadata.isPresent()) {
+                return new ResolvedIconImage(metadata.get(), null);
+            }
+            // 自定义文件已不可达时不阻断展示，回退插件默认图。
+        }
+        Optional<ApplicationPlugin> plugin = pluginRegistry
+                .findByApplicationPluginId(instance.getApplicationPluginId());
+        return plugin.flatMap(p -> PluginDefaultIcons.readDefaultIcon(p, p.defaultIconLocation()))
                 .orElseThrow(PortalApplicationService::iconNotFound);
     }
 
     /**
-     * 回调式读取已解析图标的内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
-     * 调用方须先经 {@link #iconMetadata(String, String)} 完成准入判定并取到文件 ID；
+     * 回调式读取已解析自定义图标的内容：流由文件服务打开并在回调后关闭，调用方不负责关流。
+     * 调用方须先经 {@link #resolveIcon(String, String)} 完成准入判定并取到文件 ID；
      * 本方法不再重复判定，保证响应头与响应体来自同一次解析结果。
      *
      * @param fileId   图标文件 ID（来自同一次准入解析的元数据视图）
@@ -115,17 +134,6 @@ public class PortalApplicationService {
      */
     public void streamIcon(long fileId, FileStreamConsumer consumer) throws IOException {
         fileStorageService.read(fileId, consumer);
-    }
-
-    /** 取准入应用的图标文件 ID；未准入或未配置图标时按不存在报错。 */
-    private long requireIconFileId(String employeeNo, String instanceId) {
-        Optional<ApplicationPluginInstanceBo> instance = allowedInstances(employeeNo).stream()
-                .filter(candidate -> candidate.getApplicationPluginInstanceId().equals(instanceId))
-                .findFirst();
-        if (instance.isEmpty() || instance.get().getIconFileId() == null) {
-            throw iconNotFound();
-        }
-        return instance.get().getIconFileId();
     }
 
     /** 图标不存在错误（未准入、无图标、文件已删三者一致，不泄露存在性）。 */

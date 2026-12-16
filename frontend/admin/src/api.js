@@ -104,6 +104,27 @@ export function deleteSource(instanceId) {
   return http.delete(`/authentication-sources/${encodeURIComponent(instanceId)}`)
 }
 
+/** 上传并绑定认证源图标（multipart，字段名 file）。 */
+export function uploadAuthenticationSourceIcon(instanceId, file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  return http.post(`/authentication-sources/${encodeURIComponent(instanceId)}/icon`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  })
+}
+
+/** 清除认证源图标引用。 */
+export function clearAuthenticationSourceIcon(instanceId) {
+  return http.delete(`/authentication-sources/${encodeURIComponent(instanceId)}`)
+}
+
+/** 认证源有效图片取流地址（独立端点按实例解析自定义图或插件默认图；带版本参数时按文件 ID 换版）。 */
+export function authenticationSourceIconUrl(src) {
+  if (!src?.authenticationPluginInstanceId) return ''
+  const base = `/api/admin/v1/authentication-sources/${encodeURIComponent(src.authenticationPluginInstanceId)}/icon`
+  return src.iconFileId ? `${base}?v=${src.iconFileId}` : base
+}
+
 // ── 应用插件目录与实例 CRUD ──────────────────────────────────────
 
 export function listApplicationPlugins() {
@@ -156,11 +177,11 @@ export function clearApplicationIcon(instanceId) {
   return http.delete(`/application-plugin-instances/${encodeURIComponent(instanceId)}/icon`)
 }
 
-/** 应用图标取流地址（仅当实例已配置图标时使用，按文件 ID 换版）。 */
+/** 应用有效图片取流地址（独立端点按实例解析自定义图或插件默认图；带版本参数时按文件 ID 换版）。 */
 export function applicationIconUrl(instance) {
-  return instance?.iconFileId
-    ? `/api/admin/v1/application-plugin-instances/${encodeURIComponent(instance.applicationPluginInstanceId)}/icon?v=${instance.iconFileId}`
-    : ''
+  if (!instance?.applicationPluginInstanceId) return ''
+  const base = `/api/admin/v1/application-plugin-instances/${encodeURIComponent(instance.applicationPluginInstanceId)}/icon`
+  return instance.iconFileId ? `${base}?v=${instance.iconFileId}` : base
 }
 
 // ── 应用准入授权 ──────────────────────────────────────────────────

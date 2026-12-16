@@ -86,6 +86,16 @@ public class MybatisAuthenticationPluginInstanceRepository implements Authentica
                 .set(AuthenticationPluginInstanceEntity::getDisplayOrder, instance.getDisplayOrder())
                 .set(AuthenticationPluginInstanceEntity::getAuthPluginAttributes, instance.getAuthPluginAttributes())
                 .set(AuthenticationPluginInstanceEntity::getUserFieldMapping, instance.getUserFieldMapping())
+                .set(AuthenticationPluginInstanceEntity::getIconFileId, instance.getIconFileId())
+                .set(AuthenticationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
+    }
+
+    @Override
+    public void updateIconFileId(String authenticationPluginInstanceId, Long iconFileId) {
+        mapper.update(null, Wrappers.<AuthenticationPluginInstanceEntity>lambdaUpdate()
+                .eq(AuthenticationPluginInstanceEntity::getAuthenticationPluginInstanceId,
+                        authenticationPluginInstanceId)
+                .set(AuthenticationPluginInstanceEntity::getIconFileId, iconFileId)
                 .set(AuthenticationPluginInstanceEntity::getUpdateTime, Instant.now().toEpochMilli()));
     }
 
@@ -128,6 +138,7 @@ public class MybatisAuthenticationPluginInstanceRepository implements Authentica
         instance.setDisplayOrder(entity.getDisplayOrder());
         instance.setAuthPluginAttributes(entity.getAuthPluginAttributes());
         instance.setUserFieldMapping(entity.getUserFieldMapping());
+        instance.setIconFileId(entity.getIconFileId());
         return instance;
     }
 
@@ -142,6 +153,7 @@ public class MybatisAuthenticationPluginInstanceRepository implements Authentica
         entity.setDisplayOrder(instance.getDisplayOrder());
         entity.setAuthPluginAttributes(instance.getAuthPluginAttributes());
         entity.setUserFieldMapping(instance.getUserFieldMapping());
+        entity.setIconFileId(instance.getIconFileId());
         return entity;
     }
 }

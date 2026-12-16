@@ -32,10 +32,11 @@
         @keydown.space.prevent="launchApplication(app)"
       >
         <img
-          v-if="app.iconFileId"
+          v-if="!iconFailed(app)"
           :src="applicationIconUrl(app)"
           :alt="app.name"
           class="application-icon"
+          @error="markIconFailed(app)"
         />
         <div class="application-name">{{ app.name }}</div>
         <div class="application-plugin">
@@ -57,6 +58,8 @@ import { applicationIconUrl, errorMessage, listApplications } from '../api.js'
 const route = useRoute()
 const router = useRouter()
 const applications = ref([])
+// 图片取流失败只隐藏该项图片：列表数据与名称文字展示不受影响。
+const failedIcons = ref({})
 const loading = ref(true)
 const error = ref('')
 const launchError = ref('')
@@ -67,6 +70,14 @@ const LAUNCH_ERROR_MESSAGES = {
   APP_NOT_FOUND: '该应用当前不可用，请联系管理员确认。',
   LAUNCH_UNSUPPORTED: '该应用暂不支持从门户直接跳转。',
   LAUNCH_FAILED: '应用跳转失败，请稍后重试。'
+}
+
+function iconFailed(app) {
+  return !!failedIcons.value[app.applicationPluginInstanceId]
+}
+
+function markIconFailed(app) {
+  failedIcons.value = { ...failedIcons.value, [app.applicationPluginInstanceId]: true }
 }
 
 function consumeLaunchError() {

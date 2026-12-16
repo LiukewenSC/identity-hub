@@ -34,6 +34,9 @@ public interface AuthenticationPluginInstanceRepository {
     /** 切换认证源的启用状态。 */
     void updateEnabled(String authenticationPluginInstanceId, boolean enabled);
 
+    /** 设置或清除认证源的自定义图标文件引用；iconFileId 为空表示清除。 */
+    void updateIconFileId(String authenticationPluginInstanceId, Long iconFileId);
+
     /** 按业务标识永久删除认证源实例。 */
     void deleteByInstanceId(String authenticationPluginInstanceId);
 

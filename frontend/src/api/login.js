@@ -70,6 +70,13 @@ export function finishFirstAuth(loginStateId, traceId) {
   )
 }
 
+// 认证源有效图片地址（公开取流端点）；图片由独立端点返回，加载失败不影响列表与选择流程。
+export function authenticationSourceIconUrl(src) {
+  return src?.authenticationPluginInstanceId
+    ? `/api/open/v2.0/public/login/authentication-source-icon/${encodeURIComponent(src.authenticationPluginInstanceId)}`
+    : ''
+}
+
 export function listSecondAuthns(loginStateId) {
   return http.get('/api/open/v2.0/public/login/list_second_authns', {
     params: { loginStateId }

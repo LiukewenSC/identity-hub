@@ -45,6 +45,48 @@ class DefaultPluginRegistryTest {
     }
 
     @Test
+    void defaultIconLocationFollowsPluginIdConvention() {
+        AuthenticationPlugin plugin = new StubPlugin("system_plugin_oidc", AuthType.REDIRECT);
+
+        assertEquals(
+                "META-INF/authentication-plugin/system_plugin_oidc/default-icon.png",
+                plugin.defaultIconLocation());
+    }
+
+    @Test
+    void defaultIconLocationCanBeOverridden() {
+        AuthenticationPlugin plugin = new AuthenticationPlugin() {
+            @Override
+            public String authenticationPluginId() {
+                return "custom_plugin";
+            }
+
+            @Override
+            public String displayName() {
+                return "Custom";
+            }
+
+            @Override
+            public AuthType authType() {
+                return AuthType.INLINE;
+            }
+
+            @Override
+            public String buildAuthUrl(
+                    AuthenticationPluginInstanceView instanceView, String traceId, String redirectUri) {
+                return "/custom/" + traceId;
+            }
+
+            @Override
+            public String defaultIconLocation() {
+                return "icons/custom.png";
+            }
+        };
+
+        assertEquals("icons/custom.png", plugin.defaultIconLocation());
+    }
+
+    @Test
     void dynamicRegistrationOverridesSamePluginId() {
         PluginRegistry registry = new DefaultPluginRegistry(
                 List.of(new StubPlugin("system_plugin_oidc", AuthType.REDIRECT)));

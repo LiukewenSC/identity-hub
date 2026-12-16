@@ -59,10 +59,12 @@
         <template v-if="mode === 'edit'">
           <div class="app-icon-row">
             <img
-              v-if="iconFileId"
+              v-if="!iconPreviewFailed"
+              :key="iconFileId || 'default'"
               :src="applicationIconUrl({ applicationPluginInstanceId: form.applicationPluginInstanceId, iconFileId })"
               alt="应用图标"
               class="app-icon-img"
+              @error="iconPreviewFailed = true"
             />
             <el-upload
               v-if="hasOperation('application-instance', 'update')"
@@ -77,7 +79,7 @@
               清除图标
             </el-button>
           </div>
-          <p class="admin-hint">在用户门户应用列表中展示；支持 PNG / JPEG / WebP，不超过 5 MiB。</p>
+          <p class="admin-hint">在用户门户应用列表中展示；未上传自定义图标时展示插件默认图；支持 PNG / JPEG / WebP，不超过 5 MiB。</p>
         </template>
         <p v-else class="admin-hint">创建并保存后可上传图标。</p>
       </div>
@@ -157,6 +159,7 @@ const emit = defineEmits(['submit', 'cancel', 'icon-changed'])
 
 const iconFileId = ref(null)
 const iconUploading = ref(false)
+const iconPreviewFailed = ref(false)
 
 const form = reactive({
   applicationPluginInstanceId: '',
@@ -212,10 +215,12 @@ function initialize() {
     form.enabled = props.instance.enabled
     form.requireSecondAuth = !!props.instance.requireSecondAuth
     iconFileId.value = props.instance.iconFileId || null
+    iconPreviewFailed.value = false
     resetConfig(props.instance.configValues || {}, props.instance.applicationPluginId)
     return
   }
   iconFileId.value = null
+  iconPreviewFailed.value = false
 
   const firstPlugin = props.plugins.find((plugin) => plugin.schemaStatus === 'OK') || props.plugins[0] || null
   form.applicationPluginInstanceId = ''
@@ -283,6 +288,7 @@ async function handleIconUpload(options) {
   try {
     const response = await uploadApplicationIcon(form.applicationPluginInstanceId, options.file)
     iconFileId.value = response.data?.data?.iconFileId || null
+    iconPreviewFailed.value = false
     ElMessage.success('图标已更新。')
     emit('icon-changed')
     options.onSuccess()
@@ -299,6 +305,7 @@ async function clearIcon() {
   try {
     await clearApplicationIcon(form.applicationPluginInstanceId)
     iconFileId.value = null
+    iconPreviewFailed.value = false
     ElMessage.success('图标已清除。')
     emit('icon-changed')
   } catch (requestError) {
