@@ -8,7 +8,6 @@ import com.cu.identityhub.plugin.authentication.core.model.AuthTraceView;
 import com.cu.identityhub.plugin.authentication.core.model.SendVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.VerifyVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
-import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +27,10 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /**
  * 验证邮箱验证码插件的发送、重发冷却、失败清理、一次性消费、
@@ -57,9 +60,9 @@ class EmailCodePluginTest {
     private final InMemoryChallengeStore challenges = new InMemoryChallengeStore();
     private final CapturingEmailCodeSender sender = new CapturingEmailCodeSender();
     private final EmailCodeHasher hasher = new EmailCodeHasher();
-    private final RecordingFailureRecorder failureRecorder = new RecordingFailureRecorder();
+    /** 失败上报替身：验证码未认证失败不得触达账号锁定计数。 */
     private final EmailCodePlugin plugin = new EmailCodePlugin(
-            users, failureRecorder, challenges, new EmailCodeGenerator(), hasher, sender, clock);
+            users, challenges, new EmailCodeGenerator(), hasher, sender, clock);
 
     @Test
     void sendStoresHashedCodeAndSendsEmail() {
@@ -166,7 +169,7 @@ class EmailCodePluginTest {
         assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView()),
                 "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isEqualTo(1);
-        assertThat(failureRecorder.userIds).containsExactly(1L);
+        assertThat(challenges.failureCountByEmail("user@example.com")).isEqualTo(1);
     }
 
     @Test
@@ -179,7 +182,6 @@ class EmailCodePluginTest {
         assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", code), traceView()),
                 "VERIFICATION_CODE_EXPIRED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
-        assertThat(failureRecorder.userIds).isEmpty();
     }
 
     @Test
@@ -192,7 +194,6 @@ class EmailCodePluginTest {
         assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", code), traceView()),
                 "USER_IS_LOCKED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
-        assertThat(failureRecorder.userIds).isEmpty();
     }
 
     @Test
@@ -224,6 +225,51 @@ class EmailCodePluginTest {
         assertAuthFailure(() -> plugin.verifyCode(verifyRequest("other@example.com", code), traceView()),
                 "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isEqualTo(1);
+        // 目的地不符只计挑战固化邮箱的窗口，不得拿提交值污染他人窗口，更不得上报锁定计数。
+        assertThat(challenges.failureCountByEmail("user@example.com")).isEqualTo(1);
+        assertThat(challenges.failureCountByEmail("other@example.com")).isZero();
+    }
+
+    @Test
+    void destinationFailureWindowAtThresholdRejectsGenericInvalidWithoutConsuming() {
+        users.add(user("user@example.com", "admin", "Administrator", true, false, false));
+        plugin.sendCode(sendRequest("user@example.com"), traceView());
+        String wrong = wrongCode(extractCode(sender.messages.get(0).body()));
+
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView()),
+                "VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView()),
+                "VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView()),
+                "VERIFICATION_CODE_ATTEMPTS_EXCEEDED");
+        assertThat(challenges.failureCountByEmail("user@example.com")).isEqualTo(3);
+
+        // 新挑战虽未达轨迹尝试上限，目的地窗口已达阈值：正确码也按普通无效码泛化拒绝且不消耗挑战。
+        clock.advanceSeconds(61);
+        plugin.sendCode(sendRequest("user@example.com"), traceView());
+        String freshCode = extractCode(sender.messages.get(1).body());
+
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", freshCode), traceView()),
+                "VERIFICATION_CODE_INVALID");
+        EmailCodeChallenge fresh = challenges.findByTraceId("trace-1").orElseThrow();
+        assertThat(fresh.getConsumedAt()).isNull();
+        assertThat(fresh.getAttempts()).isZero();
+    }
+
+    @Test
+    void successfulVerifyClearsDestinationFailureWindow() {
+        users.add(user("user@example.com", "admin", "Administrator", true, false, false));
+        plugin.sendCode(sendRequest("user@example.com"), traceView());
+        String code = extractCode(sender.messages.get(0).body());
+        String wrong = wrongCode(code);
+
+        assertAuthFailure(() -> plugin.verifyCode(verifyRequest("user@example.com", wrong), traceView()),
+                "VERIFICATION_CODE_INVALID");
+        assertThat(challenges.failureCountByEmail("user@example.com")).isEqualTo(1);
+
+        plugin.verifyCode(verifyRequest("user@example.com", code), traceView());
+
+        assertThat(challenges.failureCountByEmail("user@example.com")).isZero();
     }
 
     @Test
@@ -367,22 +413,14 @@ class EmailCodePluginTest {
                 enabled, locked, archived, false);
     }
 
+    private String wrongCode(String code) {
+        return "000000".equals(code) ? "111111" : "000000";
+    }
+
     private String extractCode(String body) {
         Matcher matcher = CODE_PATTERN.matcher(body);
         assertThat(matcher.find()).isTrue();
         return matcher.group(1);
-    }
-
-    /** 记录失败上报的用户 ID 列表替身。 */
-    private static final class RecordingFailureRecorder implements AuthenticationFailureRecorder {
-
-        /** 已上报失败的用户数字 ID。 */
-        private final List<Long> userIds = new ArrayList<>();
-
-        @Override
-        public void recordFailure(long userId) {
-            userIds.add(userId);
-        }
     }
 
     private static final class MutableClock extends Clock {
@@ -465,6 +503,8 @@ class EmailCodePluginTest {
     private static final class InMemoryChallengeStore implements EmailCodeChallengeStore {
 
         private final Map<String, EmailCodeChallenge> challenges = new HashMap<>();
+        /** 按邮箱记录的窗口失败计数替身（真实键材料由缓存 Store 测试覆盖）。 */
+        private final Map<String, Long> failuresByEmail = new HashMap<>();
 
         @Override
         public void saveOrReplace(EmailCodeChallenge challenge) {
@@ -502,6 +542,23 @@ class EmailCodePluginTest {
         @Override
         public void deleteByTraceId(String traceId) {
             challenges.remove(traceId);
+        }
+
+        @Override
+        public long failureCountByEmail(String email) {
+            return failuresByEmail.getOrDefault(email, 0L);
+        }
+
+        @Override
+        public long incrementFailuresByEmail(String email, long now) {
+            long updated = failureCountByEmail(email) + 1;
+            failuresByEmail.put(email, updated);
+            return updated;
+        }
+
+        @Override
+        public void clearFailuresByEmail(String email) {
+            failuresByEmail.remove(email);
         }
     }
 }

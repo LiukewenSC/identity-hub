@@ -1,6 +1,7 @@
 package com.cu.identityhub.host.application.internal.service;
 
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
+import com.cu.identityhub.host.application.domain.ApplicationAccessGrantBo;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
 import com.cu.identityhub.host.application.domain.SystemApplicationConstant;
 import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
@@ -16,6 +17,7 @@ import com.cu.identityhub.host.userdirectory.DepartmentIdentity;
 import com.cu.identityhub.host.userdirectory.OrganizationDirectory;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserView;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -105,34 +107,56 @@ public class DefaultApplicationAccessDecisionService implements ApplicationAcces
         Map<Long, String> systemCodeById = new HashMap<>();
         Set<String> builtinSubjects = Set.of();
         String builtinCode = null;
-        try {
-            PermissionSystemView builtin = permissionSystemService.findBuiltin();
-            builtinCode = builtin.code();
-            builtinSubjects = new HashSet<>(evaluationService.listSubjects(builtin.id(), employeeNo));
-        } catch (PermissionException | IllegalStateException e) {
-            // 内置系统缺失/损坏时管理端准入失败关闭，普通应用判定不受影响；
-            // findBuiltin 缺失时抛 IllegalStateException 而非 PermissionException，同样不得泄漏出判定口。
-            builtinSubjects = Set.of();
+        // 内置主体懒装载：仅请求含管理端实例时才需要内置系统与权限主体，普通应用/门户判定不得为此多付一次装载。
+        if (applicationPluginInstanceIds.contains(SystemApplicationConstant.ADMIN)) {
+            try {
+                PermissionSystemView builtin = permissionSystemService.findBuiltin();
+                builtinCode = builtin.code();
+                builtinSubjects = new HashSet<>(evaluationService.listSubjects(builtin.id(), employeeNo));
+            } catch (PermissionException | IllegalStateException e) {
+                // 内置系统缺失/损坏时管理端准入失败关闭，普通应用判定不受影响；
+                // findBuiltin 缺失时抛 IllegalStateException 而非 PermissionException，同样不得泄漏出判定口。
+                builtinSubjects = Set.of();
+            }
+        }
+
+        // 批量装载：实例一次 IN 查询（含禁用，禁用由 decide 统一拒绝）、准入行一次 IN 查询后内存分组，
+        // 避免逐实例单查的 N+1；分组后逐实例判定语义与批量前完全一致。
+        Map<String, ApplicationPluginInstanceBo> instancesById = new HashMap<>();
+        List<ApplicationPluginInstanceBo> instances = instanceRepository
+                .findByApplicationPluginInstanceIdsIncludingDisabled(applicationPluginInstanceIds);
+        if (instances != null) {
+            for (ApplicationPluginInstanceBo instance : instances) {
+                instancesById.put(instance.getApplicationPluginInstanceId(), instance);
+            }
+        }
+        Map<String, List<ApplicationAccessGrantBo>> grantsByInstanceId = new HashMap<>();
+        List<ApplicationAccessGrantBo> grants = accessRepository.listByInstanceIds(applicationPluginInstanceIds);
+        if (grants != null) {
+            for (ApplicationAccessGrantBo grant : grants) {
+                grantsByInstanceId.computeIfAbsent(grant.getApplicationPluginInstanceId(),
+                        key -> new ArrayList<>()).add(grant);
+            }
         }
 
         for (String instanceId : applicationPluginInstanceIds) {
-            ApplicationPluginInstanceBo instance = instanceRepository
-                    .findByApplicationPluginInstanceIdIncludingDisabled(instanceId)
-                    .orElse(null);
+            ApplicationPluginInstanceBo instance = instancesById.get(instanceId);
             if (instance == null) {
                 continue;
             }
             result.put(instanceId, decide(instance, employeeNo, directDeptCodes, ancestorDeptCodes,
-                    subjectsBySystem, systemCodeById, builtinSubjects, builtinCode));
+                    subjectsBySystem, systemCodeById, builtinSubjects, builtinCode,
+                    grantsByInstanceId.getOrDefault(instanceId, List.of())));
         }
         return result;
     }
 
-    /** 单应用判定：系统应用特判先行，普通应用逐行求交。 */
+    /** 单应用判定：系统应用特判先行，普通应用逐行求交（准入行为批量装载后分组传入的行）。 */
     private boolean decide(ApplicationPluginInstanceBo instance, String employeeNo,
                            Set<String> directDeptCodes, Set<String> ancestorDeptCodes,
                            Map<Long, Set<String>> subjectsBySystem, Map<Long, String> systemCodeById,
-                           Set<String> builtinSubjects, String builtinCode) {
+                           Set<String> builtinSubjects, String builtinCode,
+                           List<ApplicationAccessGrantBo> grants) {
         // 已禁用实例一律不放行：决策结果会被门户与登录链直接消费，本服务不依赖调用方另行过滤。
         if (!instance.isEnabled()) {
             return false;
@@ -142,9 +166,9 @@ public class DefaultApplicationAccessDecisionService implements ApplicationAcces
             return true;
         }
         if (SystemApplicationConstant.ADMIN.equals(instanceId)) {
-            return adminAdmitted(employeeNo, builtinSubjects, builtinCode);
+            return adminAdmitted(employeeNo, builtinSubjects, builtinCode, grants);
         }
-        for (var grant : accessRepository.listByInstanceId(instanceId)) {
+        for (var grant : grants) {
             if (matches(grant.getSubject(), instance, employeeNo, directDeptCodes, ancestorDeptCodes,
                     subjectsBySystem, systemCodeById)) {
                 return true;
@@ -158,11 +182,12 @@ public class DefaultApplicationAccessDecisionService implements ApplicationAcces
      * 种子默认行 ROLE:identity-hub:platform-admin 使缺省行为与写死 platform-admin 一致；
      * 行数由授予侧守卫保证至少一行，此处无行仍失败关闭。
      */
-    private boolean adminAdmitted(String employeeNo, Set<String> builtinSubjects, String builtinCode) {
+    private boolean adminAdmitted(String employeeNo, Set<String> builtinSubjects, String builtinCode,
+                                  List<ApplicationAccessGrantBo> grants) {
         if (builtinCode == null) {
             return false;
         }
-        for (var grant : accessRepository.listByInstanceId(SystemApplicationConstant.ADMIN)) {
+        for (var grant : grants) {
             String subjectText = grant.getSubject();
             try {
                 PermissionSubject subject = PermissionSubjectCodec.parse(subjectText);

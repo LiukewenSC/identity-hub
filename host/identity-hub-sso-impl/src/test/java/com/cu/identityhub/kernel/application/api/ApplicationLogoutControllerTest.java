@@ -26,7 +26,7 @@ import com.cu.identityhub.plugin.application.core.model.LogoutAction;
 import com.cu.identityhub.plugin.application.core.model.LogoutSessionView;
 import com.cu.identityhub.plugin.application.core.model.ParsedLogoutRequest;
 import com.cu.identityhub.cache.CacheKeyFactory;
-import com.cu.identityhub.cache.CacheKeyHasher;
+import com.cu.identityhub.core.cache.CacheKeyHasher;
 import com.cu.identityhub.cache.InMemoryCache;
 import com.cu.identityhub.core.cache.CacheEntry;
 import com.cu.identityhub.kernel.application.service.ApplicationLogoutService;

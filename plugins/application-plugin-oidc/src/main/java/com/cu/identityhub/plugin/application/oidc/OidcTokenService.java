@@ -4,6 +4,7 @@ import com.cu.identityhub.plugin.application.core.host.ApplicationUserDirectory;
 import com.cu.identityhub.plugin.application.core.model.ApplicationUserView;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2EndpointException;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
+import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ScopeSupport;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2TokenEndpointService;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -66,8 +67,13 @@ public class OidcTokenService {
         OAuth2TokenEndpointService.TokenExchangeResult result = tokenEndpointService.exchange(
                 applicationPluginId, parameters, authorizationHeader);
 
-        // 2. 从授权码协议数据中取回授权请求携带的 nonce。
+        // 2. 从授权码协议数据中取回授权请求携带的 nonce 与已授予 scope；
+        //    scope 缺失/解析失败回退到 access token 记录的 scope
+        //    （换码处已按配置默认清单回退），标准声明不受过滤影响。
         String nonce = nonce(result.authorizationCode().getProtocolData());
+        String grantedScope = OAuth2ScopeSupport.scopeFromProtocolData(
+                objectMapper, result.authorizationCode().getProtocolData(),
+                result.accessToken().getScope());
         String clientId = result.accessToken().getClientId();
         long userId = result.accessToken().getUserId();
 
@@ -76,9 +82,15 @@ public class OidcTokenService {
                 .orElseThrow(() -> new OAuth2EndpointException("invalid_grant", "User not found", 400));
         Map<String, Object> extraClaims = new LinkedHashMap<>();
         extraClaims.put("preferred_username", user.username());
+        extraClaims.put("name", user.displayName());
         extraClaims.put("employee_no", user.employeeNo());
         extraClaims.put("dept_code", user.primaryDeptCode());
         extraClaims.put("dept_codes", user.deptCodes());
+        extraClaims.put("email", user.email());
+        extraClaims.put("phone_number", user.phone());
+        // 附加声明与 userinfo 共用同一 scope→声明映射，未授予即不写入 id_token。
+        extraClaims.entrySet().removeIf(entry ->
+                !OAuth2ScopeSupport.isClaimGranted(grantedScope, entry.getKey()));
 
         // 4. 用 RS256 签发 id_token，iss/aud/sub/nonce 必须与 SP 请求一致。
         String idToken = keyManager.signIdToken(
@@ -87,7 +99,8 @@ public class OidcTokenService {
         return new TokenResult(
                 result.accessToken().getToken(),
                 protocolSupport.getAccessTokenTtlSeconds(),
-                idToken);
+                idToken,
+                grantedScope);
     }
 
     /** 读取授权码协议数据中的 nonce；缺失或格式非法按 invalid_grant 拒绝。 */
@@ -106,6 +119,6 @@ public class OidcTokenService {
     }
 
     /** token 响应所需字段。 */
-    public record TokenResult(String accessToken, long expiresIn, String idToken) {
+    public record TokenResult(String accessToken, long expiresIn, String idToken, String scope) {
     }
 }

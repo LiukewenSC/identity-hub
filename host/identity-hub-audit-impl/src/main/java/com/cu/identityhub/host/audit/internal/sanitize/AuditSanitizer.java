@@ -73,6 +73,12 @@ public class AuditSanitizer {
     /** 精确敏感键：避免误伤 resultCode/errorCode 等。 */
     private static final List<String> SENSITIVE_EXACT = List.of("code", "pin", "otp", "captcha");
 
+    /**
+     * 详情中须先摘要再落 JSON 的标识键（归一化后精确匹配）：登录态与追踪标识不在敏感键清单中，
+     * 若直接丢弃会损失跨字段关联，故与列语义一致地改存摘要，凭摘要仍可关联同一登录态/轨迹。
+     */
+    private static final List<String> HASHED_IDENTIFIER_EXACT = List.of("loginstateid", "traceid");
+
     /** JSON 序列化器。 */
     private final ObjectMapper objectMapper;
 
@@ -108,8 +114,9 @@ public class AuditSanitizer {
                 truncate(command.targetName(), MAX_NAME),
                 truncate(command.applicationInstanceId(), MAX_IDENTIFIER),
                 truncate(command.authnSourceInstanceId(), MAX_IDENTIFIER),
-                truncate(command.loginStateId(), MAX_IDENTIFIER),
-                truncate(command.traceId(), MAX_IDENTIFIER),
+                // 登录态/追踪标识只存 SHA-256 摘要原文不落库；查询侧用同一摘要函数匹配，过滤能力不变。
+                AuditIdentifierDigest.digest(command.loginStateId()),
+                AuditIdentifierDigest.digest(command.traceId()),
                 truncate(command.ip(), MAX_IP),
                 truncate(command.userAgent(), MAX_USER_AGENT),
                 normalizePath(command.requestPath()),
@@ -160,7 +167,8 @@ public class AuditSanitizer {
                 continue;
             }
             String key = String.valueOf(entry.getKey());
-            if (isSensitiveKey(key)) {
+            // 标识键走摘要保留关联，不按敏感键丢弃；其余敏感键仍按既有语义整键丢弃。
+            if (isSensitiveKey(key) && !isHashedIdentifierKey(key)) {
                 continue;
             }
             if (count++ >= MAX_DETAIL_ENTRIES || budget.exceeded()) {
@@ -182,12 +190,21 @@ public class AuditSanitizer {
             return "[TRUNCATED]";
         }
         if (value instanceof String text) {
+            // 标识键先对完整原文摘要再入账：摘要固定 64 字符，与列摘要一致，不先截断以免关联值漂移。
+            if (isHashedIdentifierKey(key)) {
+                String hashed = AuditIdentifierDigest.digest(text);
+                budget.consume(hashed.length() + key.length());
+                return hashed;
+            }
             String sanitized = truncate(text, MAX_DETAIL_VALUE);
             budget.consume(sanitized.length() + key.length());
             return maskIfNeeded(key, sanitized);
         }
         if (value instanceof Number number) {
             budget.consume(16);
+            if (isHashedIdentifierKey(key)) {
+                return AuditIdentifierDigest.digest(String.valueOf(number));
+            }
             String normalizedKey = normalize(key);
             if (normalizedKey.contains("phone") || normalizedKey.contains("mobile")) {
                 return maskPhone(String.valueOf(number));
@@ -225,9 +242,24 @@ public class AuditSanitizer {
             }
             return items;
         }
+        if (isHashedIdentifierKey(key)) {
+            String hashed = AuditIdentifierDigest.digest(String.valueOf(value));
+            budget.consume(hashed.length());
+            return hashed;
+        }
         String text = truncate(String.valueOf(value), MAX_DETAIL_VALUE);
         budget.consume(text.length());
         return maskIfNeeded(key, text);
+    }
+
+    /**
+     * 判断详情键是否为须摘要保留的登录态/追踪标识键（归一化后精确匹配，覆盖下划线/连字符写法）。
+     *
+     * @param key 详情键原文
+     * @return 归一化后命中标识键清单时为 true
+     */
+    private boolean isHashedIdentifierKey(String key) {
+        return HASHED_IDENTIFIER_EXACT.contains(normalize(key));
     }
 
     private String maskIfNeeded(String key, String text) {

@@ -1,7 +1,7 @@
 package com.cu.identityhub.plugin.authentication.smscode;
 
+import com.cu.identityhub.core.cache.CacheKeyHasher;
 import com.cu.identityhub.plugin.authentication.core.host.PluginBootstrap;
-import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -40,9 +40,10 @@ public class SmsCodePluginAutoConfiguration {
     }
 
     @Bean
-    public SmsCodeChallengeStore smsCodeChallengeStore(PluginBootstrap bootstrap) {
+    public SmsCodeChallengeStore smsCodeChallengeStore(PluginBootstrap bootstrap,
+                                                       CacheKeyHasher keyHasher) {
         return new CacheSmsCodeChallengeStore(
-                bootstrap.cacheFor(SmsCodePlugin.SYSTEM_PLUGIN_SMS_CODE, "v1"));
+                bootstrap.cacheFor(SmsCodePlugin.SYSTEM_PLUGIN_SMS_CODE, "v1"), keyHasher);
     }
 
     /**
@@ -59,14 +60,13 @@ public class SmsCodePluginAutoConfiguration {
      */
     @Bean
     public SmsCodePlugin smsCodePlugin(LocalAccountLookup accountLookup,
-                                       AuthenticationFailureRecorder failureRecorder,
                                        SmsCodeChallengeStore challengeStore,
                                        SmsCodeGenerator codeGenerator,
                                        SmsCodeHasher codeHasher,
                                        SmsCodeSender smsCodeSender,
                                        PhoneNumberNormalizer phoneNumberNormalizer,
                                        PluginBootstrap bootstrap) {
-        SmsCodePlugin plugin = new SmsCodePlugin(accountLookup, failureRecorder, challengeStore,
+        SmsCodePlugin plugin = new SmsCodePlugin(accountLookup, challengeStore,
                 codeGenerator, codeHasher, smsCodeSender, phoneNumberNormalizer);
         plugin.initialize(bootstrap);
         return plugin;

@@ -11,7 +11,9 @@ import com.cu.identityhub.plugin.application.core.model.KeyValue;
 import com.cu.identityhub.plugin.application.core.model.LogoutAction;
 import com.cu.identityhub.plugin.application.core.model.LogoutSessionView;
 import com.cu.identityhub.plugin.application.core.model.ParsedLogoutRequest;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,7 +50,8 @@ class SamlLogoutServiceTest {
         logoutService = new SamlLogoutService(
                 new SamlLogoutRequestParser(),
                 new SamlLogoutResponseBuilder(keyManager),
-                configParser);
+                configParser,
+                SamlTestSupport.userDirectory());
         application = SamlTestSupport.application(
                 "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED);
         registry = SamlTestSupport.registry(application);
@@ -244,6 +247,105 @@ class SamlLogoutServiceTest {
 
         assertThatThrownBy(() -> logoutService.parse(registry,
                 Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec)), view("GET", false)))
+                .isInstanceOf(ApplicationPluginException.class);
+    }
+
+    @Test
+    void verifiedRedirectNameIdFallbackTerminatesSilently() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        ApplicationPluginInstanceView certApplication = SamlTestSupport.application(
+                "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED, spKey.certificate());
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        spec.sessionIndex = null;
+        Map<String, String> parameters = SamlTestSupport.signedRedirectParameters(
+                Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec), "RelayState", "state-1"),
+                spKey.privateKey());
+
+        ParsedLogoutRequest result = logoutService.parse(
+                SamlTestSupport.registry(certApplication), parameters, view("GET", false));
+
+        assertThat(result.action()).isEqualTo(LogoutAction.TERMINATE);
+        LogoutResponse response = SamlTestSupport.parseLogoutResponse(
+                directiveParam(result.redirectAfterLogout(), "SAMLResponse"), true);
+        assertThat(response.getStatus().getStatusCode().getValue()).isEqualTo(StatusCode.SUCCESS);
+    }
+
+    @Test
+    void unsignedWithConfiguredCertificateStillRequiresConfirmation() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        ApplicationPluginInstanceView certApplication = SamlTestSupport.application(
+                "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED, spKey.certificate());
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        spec.sessionIndex = null;
+
+        ParsedLogoutRequest result = logoutService.parse(SamlTestSupport.registry(certApplication),
+                Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec)), view("GET", false));
+
+        assertThat(result.action()).isEqualTo(LogoutAction.REQUIRE_CONFIRMATION);
+        assertThat(result.redirectAfterLogout()).isNull();
+    }
+
+    @Test
+    void redirectTamperedSignatureWithConfiguredCertificateIsRejected() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        ApplicationPluginInstanceView certApplication = SamlTestSupport.application(
+                "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED, spKey.certificate());
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        Map<String, String> parameters = SamlTestSupport.signedRedirectParameters(
+                Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec)),
+                spKey.privateKey());
+        String signature = parameters.get("Signature");
+        parameters.put("Signature", (signature.charAt(0) == 'A' ? 'B' : 'A') + signature.substring(1));
+
+        assertThatThrownBy(() -> logoutService.parse(
+                SamlTestSupport.registry(certApplication), parameters, view("GET", false)))
+                .isInstanceOf(ApplicationPluginException.class);
+    }
+
+    @Test
+    void postXmlSignedWithConfiguredCertificateTerminatesWithSuccess() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        ApplicationPluginInstanceView certApplication = SamlTestSupport.application(
+                "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED, spKey.certificate());
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        spec.redirectBinding = false;
+
+        ParsedLogoutRequest result = logoutService.parse(SamlTestSupport.registry(certApplication),
+                Map.of("SAMLRequest", SamlTestSupport.encodedSignedLogoutRequest(spec, spKey)),
+                view("POST", false));
+
+        assertThat(result.action()).isEqualTo(LogoutAction.TERMINATE);
+        LogoutResponse response = SamlTestSupport.parseLogoutResponse(
+                directiveParam(result.redirectAfterLogout(), "SAMLResponse"), false);
+        assertThat(response.getStatus().getStatusCode().getValue()).isEqualTo(StatusCode.SUCCESS);
+    }
+
+    @Test
+    void postXmlTamperedAfterSigningIsRejected() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        ApplicationPluginInstanceView certApplication = SamlTestSupport.application(
+                "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED, spKey.certificate());
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        spec.redirectBinding = false;
+        String xml = SamlXmlSupport.base64Decode(SamlTestSupport.encodedSignedLogoutRequest(spec, spKey));
+        assertThat(xml).contains(">admin<");
+        String tampered = Base64.getEncoder().encodeToString(
+                xml.replace(">admin<", ">admiN<").getBytes(StandardCharsets.UTF_8));
+
+        assertThatThrownBy(() -> logoutService.parse(SamlTestSupport.registry(certApplication),
+                Map.of("SAMLRequest", tampered), view("POST", false)))
+                .isInstanceOf(ApplicationPluginException.class);
+    }
+
+    @Test
+    void postXmlSignedWithoutCertificateIsRejected() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        spec.redirectBinding = false;
+
+        assertThatThrownBy(() -> logoutService.parse(registry,
+                Map.of("SAMLRequest", SamlTestSupport.encodedSignedLogoutRequest(spec, spKey)),
+                view("POST", false)))
                 .isInstanceOf(ApplicationPluginException.class);
     }
 

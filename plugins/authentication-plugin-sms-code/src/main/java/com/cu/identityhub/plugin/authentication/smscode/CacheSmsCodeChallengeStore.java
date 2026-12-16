@@ -1,16 +1,13 @@
 package com.cu.identityhub.plugin.authentication.smscode;
 
+import com.cu.identityhub.core.cache.CacheKeyHasher;
 import com.cu.identityhub.core.cache.Cache;
 import com.cu.identityhub.core.cache.CacheEntry;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.Base64;
 import java.util.Optional;
 
 /**
@@ -28,16 +25,24 @@ public class CacheSmsCodeChallengeStore implements SmsCodeChallengeStore {
     /** 日期格式。 */
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.BASIC_ISO_DATE;
 
+    /** 目的地失败窗口时长（秒）：自首次失败起固定 1 小时，不随后续失败续命。 */
+    private static final long FAILURE_WINDOW_TTL_SECONDS = 3600L;
+
     /** 插件 scoped cache。 */
     private final Cache cache;
+
+    /** 目的地进入缓存键前的 HMAC 摘要工具；手机号是 PII，禁止裸值或无盐哈希进键。 */
+    private final CacheKeyHasher keyHasher;
 
     /**
      * 构造挑战 Store。
      *
      * @param cache 绑定到短信验证码插件命名空间的缓存
+     * @param keyHasher 目的地 HMAC 键材料工具，密钥来自宿主缓存配置
      */
-    public CacheSmsCodeChallengeStore(Cache cache) {
+    public CacheSmsCodeChallengeStore(Cache cache, CacheKeyHasher keyHasher) {
         this.cache = cache;
+        this.keyHasher = keyHasher;
     }
 
     @Override
@@ -130,16 +135,40 @@ public class CacheSmsCodeChallengeStore implements SmsCodeChallengeStore {
         cache.put(lastSentKey(phone), now, Instant.ofEpochSecond(now + SECONDS_PER_DAY));
     }
 
+    @Override
+    public long failureCountByPhone(String phone) {
+        return cache.get(failureWindowKey(phone), Long.class)
+                .map(CacheEntry::value)
+                .orElse(0L);
+    }
+
+    @Override
+    public long incrementFailuresByPhone(String phone, long now) {
+        // 缓存 increment 在键已存在时保留原过期时间，因此窗口从首次失败起固定 1 小时，
+        // 后续失败不会把窗口无限续命，合法用户最迟 1 小时后即可重新校验。
+        return cache.increment(failureWindowKey(phone), 1,
+                Instant.ofEpochSecond(now + FAILURE_WINDOW_TTL_SECONDS));
+    }
+
+    @Override
+    public void clearFailuresByPhone(String phone) {
+        cache.delete(failureWindowKey(phone));
+    }
+
     private String challengeKey(String traceId) {
         return "challenge:" + traceId;
     }
 
     private String lastSentKey(String phone) {
-        return "last-sent:phone:" + hash(phone);
+        return "last-sent:phone:" + keyHasher.hmacSha256(phone);
     }
 
     private String phoneDailyKey(String instanceId, String phone, long since) {
-        return "daily:phone:" + instanceId + ":" + hash(phone) + ":" + date(since);
+        return "daily:phone:" + instanceId + ":" + keyHasher.hmacSha256(phone) + ":" + date(since);
+    }
+
+    private String failureWindowKey(String phone) {
+        return "failure-window:phone:" + keyHasher.hmacSha256(phone);
     }
 
     private String instanceDailyKey(String instanceId, long since) {
@@ -156,15 +185,5 @@ public class CacheSmsCodeChallengeStore implements SmsCodeChallengeStore {
                 .plusDays(1)
                 .atStartOfDay(ZoneOffset.UTC)
                 .toInstant();
-    }
-
-    private String hash(String value) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(StandardCharsets.UTF_8));
-            return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is not available", e);
-        }
     }
 }

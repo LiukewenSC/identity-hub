@@ -56,7 +56,8 @@ class SamlApplicationPluginTest {
                 new SamlLogoutService(
                         new SamlLogoutRequestParser(),
                         new SamlLogoutResponseBuilder(keyManager),
-                        configParser));
+                        configParser,
+                        SamlTestSupport.userDirectory()));
         SamlTestSupport.setRequestContext(BASE_URL);
     }
 
@@ -194,7 +195,8 @@ class SamlApplicationPluginTest {
                 new SamlLogoutService(
                         new SamlLogoutRequestParser(),
                         new SamlLogoutResponseBuilder(keyManager),
-                        emptyConfigParser));
+                        emptyConfigParser,
+                        SamlTestSupport.userDirectory()));
         ParsedAuthorizationRequest request = emptyUserPlugin.parseAuthorizationRequest(
                 application, requestParameters(null, null));
 

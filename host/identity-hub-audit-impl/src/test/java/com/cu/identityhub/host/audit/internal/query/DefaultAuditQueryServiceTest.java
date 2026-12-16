@@ -6,11 +6,13 @@ import com.cu.identityhub.host.audit.AuditPage;
 import com.cu.identityhub.host.audit.AuditQuery;
 import com.cu.identityhub.host.audit.internal.model.AuditEventPayload;
 import com.cu.identityhub.host.audit.internal.repository.AuditRepository;
+import com.cu.identityhub.host.audit.internal.sanitize.AuditIdentifierDigest;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -54,6 +56,83 @@ class DefaultAuditQueryServiceTest {
         assertThatThrownBy(() -> service.findPage(AuditQuery.builder().page(1, 20).build()))
                 .isInstanceOf(BusinessException.class)
                 .extracting("code").isEqualTo("AUDIT_QUERY_FAILED");
+    }
+
+    @Test
+    void hashesIdentifierFiltersBeforeDelegatingToRepository() {
+        AtomicReference<AuditQuery> captured = new AtomicReference<>();
+        DefaultAuditQueryService service = new DefaultAuditQueryService(new NoopRepository() {
+            @Override
+            public AuditPage findPage(AuditQuery query) {
+                captured.set(query);
+                return new AuditPage(List.of(), 0, query.page(), query.size());
+            }
+        });
+
+        service.findPage(AuditQuery.builder()
+                .actorId("42")
+                .loginStateId("LS_raw-login-state-1234567890")
+                .traceId("TR_raw-trace-1234567890")
+                .page(1, 20)
+                .build());
+
+        assertThat(captured.get().loginStateId())
+                .isEqualTo(AuditIdentifierDigest.digest("LS_raw-login-state-1234567890"))
+                .isNotEqualTo("LS_raw-login-state-1234567890");
+        assertThat(captured.get().traceId())
+                .isEqualTo(AuditIdentifierDigest.digest("TR_raw-trace-1234567890"))
+                .isNotEqualTo("TR_raw-trace-1234567890");
+        assertThat(captured.get().actorId()).isEqualTo("42");
+    }
+
+    @Test
+    void blankIdentifierFilterStaysBlankSoRepositoryDoesNotFilter() {
+        AtomicReference<AuditQuery> captured = new AtomicReference<>();
+        DefaultAuditQueryService service = new DefaultAuditQueryService(new NoopRepository() {
+            @Override
+            public AuditPage findPage(AuditQuery query) {
+                captured.set(query);
+                return new AuditPage(List.of(), 0, query.page(), query.size());
+            }
+        });
+
+        service.findPage(AuditQuery.builder().loginStateId("   ").page(1, 20).build());
+
+        assertThat(captured.get().loginStateId()).isEmpty();
+        assertThat(captured.get().traceId()).isNull();
+    }
+
+    @Test
+    void masksIdentifiersInPageAndDetailViews() {
+        String storedLoginStateId = AuditIdentifierDigest.digest("LS_raw-login-state-1234567890");
+        String storedTraceId = AuditIdentifierDigest.digest("TR_raw-trace-1234567890");
+        AuditEventView view = new AuditEventView(1L, Instant.now(), null, "a", null, null,
+                "42", null, null, null, null, null, null, storedLoginStateId, storedTraceId,
+                null, null, null, null, "{}");
+        DefaultAuditQueryService service = new DefaultAuditQueryService(new NoopRepository() {
+            @Override
+            public AuditPage findPage(AuditQuery query) {
+                return new AuditPage(List.of(view), 1, query.page(), query.size());
+            }
+
+            @Override
+            public Optional<AuditEventView> findById(long eventId) {
+                return Optional.of(view);
+            }
+        });
+
+        AuditEventView pageView = service.findPage(AuditQuery.builder().page(1, 20).build())
+                .items().get(0);
+        AuditEventView detailView = service.findById(1L).orElseThrow();
+
+        assertThat(pageView.loginStateId())
+                .isEqualTo(AuditIdentifierDigest.mask(storedLoginStateId))
+                .isNotEqualTo(storedLoginStateId)
+                .doesNotContain("LS_raw-login-state-1234567890");
+        assertThat(detailView.traceId())
+                .isEqualTo(AuditIdentifierDigest.mask(storedTraceId))
+                .isNotEqualTo(storedTraceId);
+        assertThat(pageView.actorId()).isEqualTo("42");
     }
 
     @Test

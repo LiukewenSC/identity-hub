@@ -3,7 +3,7 @@ package com.cu.identityhub.kernel.login.store;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.cu.identityhub.cache.CacheKeyFactory;
-import com.cu.identityhub.cache.CacheKeyHasher;
+import com.cu.identityhub.core.cache.CacheKeyHasher;
 import com.cu.identityhub.cache.InMemoryCache;
 import com.cu.identityhub.core.cache.CacheEntry;
 import com.cu.identityhub.kernel.config.AppProperties;

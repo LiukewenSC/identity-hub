@@ -1,5 +1,7 @@
 package com.cu.identityhub.plugin.application.saml;
 
+import java.security.cert.X509Certificate;
+
 /**
  * SAML 应用实例的插件私有配置。
  *
@@ -50,18 +52,23 @@ public final class SamlApplicationConfig {
     /** SP 的单点退出服务地址（LogoutResponse 回送目标）；为空时回落 ACS 地址。 */
     private final String sloUrl;
 
+    /** SP 请求签名证书（公钥）；未配置时为空，带签名请求按无可信公钥拒绝。 */
+    private final X509Certificate spSigningCertificate;
+
     public SamlApplicationConfig(String acsUrl,
                                  String nameIdFormat,
                                  String nameIdAttribute,
                                  boolean signResponse,
                                  String audience,
-                                 String sloUrl) {
+                                 String sloUrl,
+                                 X509Certificate spSigningCertificate) {
         this.acsUrl = acsUrl;
         this.nameIdFormat = nameIdFormat;
         this.nameIdAttribute = nameIdAttribute;
         this.signResponse = signResponse;
         this.audience = audience;
         this.sloUrl = sloUrl;
+        this.spSigningCertificate = spSigningCertificate;
     }
 
     /** 返回 SP 的 ACS 地址。 */
@@ -97,6 +104,11 @@ public final class SamlApplicationConfig {
     /** 返回 AudienceRestriction 覆盖值；可能为空。 */
     public String getAudience() {
         return audience;
+    }
+
+    /** 返回 SP 请求签名证书；未配置时返回空。 */
+    public X509Certificate getSpSigningCertificate() {
+        return spSigningCertificate;
     }
 
     /**

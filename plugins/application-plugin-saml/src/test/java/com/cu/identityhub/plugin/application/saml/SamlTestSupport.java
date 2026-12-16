@@ -6,14 +6,22 @@ import com.cu.identityhub.plugin.application.core.host.ApplicationUserDirectory;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
 import com.cu.identityhub.plugin.application.core.model.ApplicationUserView;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.security.PrivateKey;
+import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.opensaml.core.xml.config.XMLObjectProviderRegistrySupport;
+import org.opensaml.core.xml.io.Marshaller;
 import org.opensaml.core.xml.io.Unmarshaller;
 import org.opensaml.core.xml.io.UnmarshallerFactory;
 import org.opensaml.saml.common.SAMLVersion;
+import org.opensaml.saml.common.SignableSAMLObject;
 import org.opensaml.saml.common.xml.SAMLConstants;
 import org.opensaml.saml.saml2.core.AuthnRequest;
 import org.opensaml.saml.saml2.core.Issuer;
@@ -30,13 +38,22 @@ import org.opensaml.saml.saml2.core.impl.NameIDBuilder;
 import org.opensaml.saml.saml2.core.impl.NameIDPolicyBuilder;
 import org.opensaml.saml.saml2.core.impl.SessionIndexBuilder;
 import org.opensaml.saml.security.impl.SAMLSignatureProfileValidator;
+import org.opensaml.security.credential.BasicCredential;
 import org.opensaml.security.x509.BasicX509Credential;
 import org.opensaml.xmlsec.signature.Signature;
+import org.opensaml.xmlsec.signature.impl.KeyInfoBuilder;
+import org.opensaml.xmlsec.signature.impl.SignatureBuilder;
+import org.opensaml.xmlsec.signature.impl.X509CertificateBuilder;
+import org.opensaml.xmlsec.signature.impl.X509DataBuilder;
+import org.opensaml.xmlsec.signature.support.SignatureConstants;
 import org.opensaml.xmlsec.signature.support.SignatureValidator;
+import org.opensaml.xmlsec.signature.support.Signer;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.w3c.dom.Element;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * SAML 应用插件测试夹具：构造 AuthnRequest、应用视图、MySQL 数据源并解析响应。
@@ -45,6 +62,9 @@ import org.w3c.dom.Element;
  * @since 2026-12-07
  */
 final class SamlTestSupport {
+
+    /** Redirect 绑定测试签名算法 URI。 */
+    static final String REDIRECT_SIG_ALG = "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256";
 
     private SamlTestSupport() {
     }
@@ -60,6 +80,25 @@ final class SamlTestSupport {
         return new ApplicationPluginInstanceView("saml-app", key, "saml", "SAML App", attributes);
     }
 
+    /** 带 SP 签名证书的应用视图：attributes 经 Jackson 写出以便 PEM 正确转义。 */
+    static ApplicationPluginInstanceView application(String key, String acsUrl, String nameIdFormat,
+                                                     X509Certificate spCertificate) {
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+            ObjectNode node = mapper.createObjectNode();
+            node.put("acsUrl", acsUrl);
+            node.put("nameIdFormat", nameIdFormat);
+            node.put("nameIdAttribute", SamlApplicationConfig.ATTRIBUTE_USERNAME);
+            if (spCertificate != null) {
+                node.put("spSigningCertificate", spCertificatePem(spCertificate));
+            }
+            return new ApplicationPluginInstanceView(
+                    "saml-app", key, "saml", "SAML App", mapper.writeValueAsString(node));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     static SamlApplicationConfig config(String acsUrl) {
         return new SamlApplicationConfig(
                 acsUrl,
@@ -67,7 +106,83 @@ final class SamlTestSupport {
                 SamlApplicationConfig.ATTRIBUTE_USERNAME,
                 false,
                 null,
+                null,
                 null);
+    }
+
+    static SamlApplicationConfig config(String acsUrl, X509Certificate spCertificate) {
+        return new SamlApplicationConfig(
+                acsUrl,
+                SamlApplicationConfig.FORMAT_UNSPECIFIED,
+                SamlApplicationConfig.ATTRIBUTE_USERNAME,
+                false,
+                null,
+                null,
+                spCertificate);
+    }
+
+    /** 生成一对测试用 SP 签名密钥（复用 IdP 密钥管理器的自签生成路径）。 */
+    static SamlSigningKeyManager.SamlIdpKey spSigningKey() {
+        return new SamlSigningKeyManager(stateService(), new ObjectMapper()).key();
+    }
+
+    static String spCertificatePem(X509Certificate certificate) {
+        try {
+            String base64 = Base64.getMimeEncoder(64, new byte[]{'\n'})
+                    .encodeToString(certificate.getEncoded());
+            return "-----BEGIN CERTIFICATE-----\n" + base64 + "\n-----END CERTIFICATE-----";
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 按 Redirect 绑定规范顺序构造签名原文并回填 SigAlg/Signature 参数。 */
+    static Map<String, String> signedRedirectParameters(Map<String, String> base, PrivateKey privateKey) {
+        try {
+            Map<String, String> parameters = new LinkedHashMap<>(base);
+            StringBuilder content = new StringBuilder();
+            content.append("SAMLRequest=")
+                    .append(URLEncoder.encode(parameters.get("SAMLRequest"), StandardCharsets.UTF_8));
+            if (parameters.containsKey("RelayState") && parameters.get("RelayState") != null) {
+                content.append("&RelayState=")
+                        .append(URLEncoder.encode(parameters.get("RelayState"), StandardCharsets.UTF_8));
+            }
+            content.append("&SigAlg=").append(URLEncoder.encode(REDIRECT_SIG_ALG, StandardCharsets.UTF_8));
+            java.security.Signature signer = java.security.Signature.getInstance("SHA256withRSA");
+            signer.initSign(privateKey);
+            signer.update(content.toString().getBytes(StandardCharsets.UTF_8));
+            parameters.put("SigAlg", REDIRECT_SIG_ALG);
+            parameters.put("Signature", Base64.getEncoder().encodeToString(signer.sign()));
+            return parameters;
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** 对 OpenSAML 对象做 XML 签名（与响应构造器同一算法与 KeyInfo 形态）。 */
+    static void signXml(SignableSAMLObject object, SamlSigningKeyManager.SamlIdpKey key) {
+        try {
+            SamlOpenSamlBootstrap.initialize();
+            Signature signature = new SignatureBuilder().buildObject();
+            signature.setSigningCredential(new BasicCredential(
+                    key.certificate().getPublicKey(), key.privateKey()));
+            signature.setSignatureAlgorithm(SignatureConstants.ALGO_ID_SIGNATURE_RSA_SHA256);
+            signature.setCanonicalizationAlgorithm(SignatureConstants.ALGO_ID_C14N_EXCL_OMIT_COMMENTS);
+            var keyInfo = new KeyInfoBuilder().buildObject();
+            var x509Data = new X509DataBuilder().buildObject();
+            var x509Certificate = new X509CertificateBuilder().buildObject();
+            x509Certificate.setValue(certificateBase64(key));
+            x509Data.getX509Certificates().add(x509Certificate);
+            keyInfo.getX509Datas().add(x509Data);
+            signature.setKeyInfo(keyInfo);
+            object.setSignature(signature);
+            Marshaller marshaller = XMLObjectProviderRegistrySupport.getMarshallerFactory()
+                    .getMarshaller(object);
+            marshaller.marshall(object);
+            Signer.signObject(signature);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     static ApplicationUserView user() {
@@ -107,6 +222,19 @@ final class SamlTestSupport {
     static String encodedAuthnRequest(RequestSpec spec) {
         // Builder 与 Marshaller 都依赖 OpenSAML 全局配置：夹具助手自行初始化，避免测试顺序依赖。
         SamlOpenSamlBootstrap.initialize();
+        return SamlXmlSupport.deflateAndBase64Encode(SamlXmlSupport.marshallToString(buildAuthnRequest(spec)));
+    }
+
+    /** 构造带 XML 签名的 AuthnRequest（Redirect 解码承载，供 XML 签名分支测试）。 */
+    static String encodedSignedAuthnRequest(RequestSpec spec, SamlSigningKeyManager.SamlIdpKey key) {
+        SamlOpenSamlBootstrap.initialize();
+        AuthnRequest request = buildAuthnRequest(spec);
+        signXml(request, key);
+        return SamlXmlSupport.deflateAndBase64Encode(SamlXmlSupport.marshallToString(request));
+    }
+
+    private static AuthnRequest buildAuthnRequest(RequestSpec spec) {
+        SamlOpenSamlBootstrap.initialize();
         AuthnRequest request = new AuthnRequestBuilder().buildObject();
         request.setID(spec.id);
         request.setIssueInstant(spec.issueInstant);
@@ -127,10 +255,29 @@ final class SamlTestSupport {
             policy.setAllowCreate(true);
             request.setNameIDPolicy(policy);
         }
-        return SamlXmlSupport.deflateAndBase64Encode(SamlXmlSupport.marshallToString(request));
+        return request;
     }
 
     static String encodedLogoutRequest(LogoutRequestSpec spec) {
+        SamlOpenSamlBootstrap.initialize();
+        String xml = SamlXmlSupport.marshallToString(buildLogoutRequest(spec));
+        return spec.redirectBinding
+                ? SamlXmlSupport.deflateAndBase64Encode(xml)
+                : Base64.getEncoder().encodeToString(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** 构造带 XML 签名的 LogoutRequest，按 spec 绑定编码。 */
+    static String encodedSignedLogoutRequest(LogoutRequestSpec spec, SamlSigningKeyManager.SamlIdpKey key) {
+        SamlOpenSamlBootstrap.initialize();
+        LogoutRequest request = buildLogoutRequest(spec);
+        signXml(request, key);
+        String xml = SamlXmlSupport.marshallToString(request);
+        return spec.redirectBinding
+                ? SamlXmlSupport.deflateAndBase64Encode(xml)
+                : Base64.getEncoder().encodeToString(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    private static LogoutRequest buildLogoutRequest(LogoutRequestSpec spec) {
         SamlOpenSamlBootstrap.initialize();
         LogoutRequest request = new LogoutRequestBuilder().buildObject();
         request.setID(spec.id);
@@ -152,10 +299,7 @@ final class SamlTestSupport {
             sessionIndex.setValue(spec.sessionIndex);
             request.getSessionIndexes().add(sessionIndex);
         }
-        String xml = SamlXmlSupport.marshallToString(request);
-        return spec.redirectBinding
-                ? SamlXmlSupport.deflateAndBase64Encode(xml)
-                : Base64.getEncoder().encodeToString(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return request;
     }
 
     static LogoutResponse parseLogoutResponse(String encoded, boolean redirectBinding) {

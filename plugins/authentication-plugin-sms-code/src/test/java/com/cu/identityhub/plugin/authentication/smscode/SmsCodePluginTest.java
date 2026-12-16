@@ -8,7 +8,6 @@ import com.cu.identityhub.plugin.authentication.core.model.AuthTraceView;
 import com.cu.identityhub.plugin.authentication.core.model.SendVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.VerifyVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
-import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import org.junit.jupiter.api.Test;
 
@@ -26,6 +25,10 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 /**
  * 验证短信验证码插件的发送、重发冷却、手机号/实例限额、失败清理、
@@ -75,9 +78,9 @@ class SmsCodePluginTest {
     private final InMemoryChallengeStore challenges = new InMemoryChallengeStore();
     private final CapturingSmsCodeSender sender = new CapturingSmsCodeSender();
     private final SmsCodeHasher hasher = new SmsCodeHasher();
-    private final RecordingFailureRecorder failureRecorder = new RecordingFailureRecorder();
+    /** 失败上报替身：验证码未认证失败不得触达账号锁定计数。 */
     private final SmsCodePlugin plugin = new SmsCodePlugin(
-            users, failureRecorder, challenges, new SmsCodeGenerator(), hasher, sender,
+            users, challenges, new SmsCodeGenerator(), hasher, sender,
             new PhoneNumberNormalizer(), clock);
 
     @Test
@@ -255,7 +258,7 @@ class SmsCodePluginTest {
                 verifyRequest("13900000003", wrong), traceView("trace-1")),
                 "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isEqualTo(1);
-        assertThat(failureRecorder.userIds).containsExactly(1L);
+        assertThat(challenges.failureCountByPhone("13900000003")).isEqualTo(1);
     }
 
     @Test
@@ -269,7 +272,6 @@ class SmsCodePluginTest {
                 verifyRequest("13900000003", code), traceView("trace-1")),
                 "VERIFICATION_CODE_EXPIRED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
-        assertThat(failureRecorder.userIds).isEmpty();
     }
 
     @Test
@@ -283,7 +285,6 @@ class SmsCodePluginTest {
                 verifyRequest("13900000003", code), traceView("trace-1")),
                 "USER_IS_LOCKED");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
-        assertThat(failureRecorder.userIds).isEmpty();
     }
 
     @Test
@@ -316,6 +317,56 @@ class SmsCodePluginTest {
                 verifyRequest("13900000004", code), traceView("trace-1")),
                 "VERIFICATION_CODE_INVALID");
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getAttempts()).isEqualTo(1);
+        // 目的地不符只计挑战固化号码的窗口，不得拿提交值污染他人窗口，更不得上报锁定计数。
+        assertThat(challenges.failureCountByPhone("13900000003")).isEqualTo(1);
+        assertThat(challenges.failureCountByPhone("13900000004")).isZero();
+    }
+
+    @Test
+    void destinationFailureWindowAtThresholdRejectsGenericInvalidWithoutConsuming() {
+        users.add(user("13900000003", "kewen", true, false, false));
+        plugin.sendCode(sendRequest("13900000003"), traceView("trace-1"));
+        String wrong = wrongCode(sender.messages.get(0).code());
+
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", wrong), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", wrong), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", wrong), traceView("trace-1")),
+                "VERIFICATION_CODE_ATTEMPTS_EXCEEDED");
+        assertThat(challenges.failureCountByPhone("13900000003")).isEqualTo(3);
+
+        // 新挑战虽未达轨迹尝试上限，目的地窗口已达阈值：正确码也按普通无效码泛化拒绝且不消耗挑战。
+        clock.advanceSeconds(61);
+        plugin.sendCode(sendRequest("13900000003"), traceView("trace-1"));
+        String freshCode = sender.messages.get(1).code();
+
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", freshCode), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
+        SmsCodeChallenge fresh = challenges.findByTraceId("trace-1").orElseThrow();
+        assertThat(fresh.getConsumedAt()).isNull();
+        assertThat(fresh.getAttempts()).isZero();
+    }
+
+    @Test
+    void successfulVerifyClearsDestinationFailureWindow() {
+        users.add(user("13900000003", "kewen", true, false, false));
+        plugin.sendCode(sendRequest("13900000003"), traceView("trace-1"));
+        String code = sender.messages.get(0).code();
+        String wrong = wrongCode(code);
+
+        assertAuthFailure(() -> plugin.verifyCode(
+                verifyRequest("13900000003", wrong), traceView("trace-1")),
+                "VERIFICATION_CODE_INVALID");
+        assertThat(challenges.failureCountByPhone("13900000003")).isEqualTo(1);
+
+        plugin.verifyCode(verifyRequest("13900000003", code), traceView("trace-1"));
+
+        assertThat(challenges.failureCountByPhone("13900000003")).isZero();
     }
 
     @Test
@@ -445,6 +496,10 @@ class SmsCodePluginTest {
         assertThat(challenges.findByTraceId("trace-1").orElseThrow().getConsumedAt()).isNull();
     }
 
+    private String wrongCode(String code) {
+        return "000000".equals(code) ? "111111" : "000000";
+    }
+
     private void assertAuthFailure(ThrowingCallable executable, String expectedCode) {
         assertThatThrownBy(executable)
                 .isInstanceOf(AuthenticationException.class)
@@ -500,18 +555,6 @@ class SmsCodePluginTest {
         return new LocalAccountView(1L, "E_" + username, username,
                 username.substring(0, 1).toUpperCase() + username.substring(1),
                 username + "@example.com", phone, enabled, locked, archived, temporarilyLocked);
-    }
-
-    /** 记录失败上报的用户 ID 列表替身。 */
-    private static final class RecordingFailureRecorder implements AuthenticationFailureRecorder {
-
-        /** 已上报失败的用户数字 ID。 */
-        private final List<Long> userIds = new ArrayList<>();
-
-        @Override
-        public void recordFailure(long userId) {
-            userIds.add(userId);
-        }
     }
 
     private static final class MutableClock extends Clock {
@@ -595,6 +638,8 @@ class SmsCodePluginTest {
 
         private final Map<String, SmsCodeChallenge> challenges = new HashMap<>();
         private final List<SendRecord> sends = new ArrayList<>();
+        /** 按手机号记录的窗口失败计数替身（真实键材料由缓存 Store 测试覆盖）。 */
+        private final Map<String, Long> failuresByPhone = new HashMap<>();
 
         @Override
         public void saveOrReplace(SmsCodeChallenge challenge) {
@@ -665,6 +710,23 @@ class SmsCodePluginTest {
         @Override
         public void recordSend(String instanceId, String phone, long now) {
             sends.add(new SendRecord(instanceId, null, phone, now));
+        }
+
+        @Override
+        public long failureCountByPhone(String phone) {
+            return failuresByPhone.getOrDefault(phone, 0L);
+        }
+
+        @Override
+        public long incrementFailuresByPhone(String phone, long now) {
+            long updated = failureCountByPhone(phone) + 1;
+            failuresByPhone.put(phone, updated);
+            return updated;
+        }
+
+        @Override
+        public void clearFailuresByPhone(String phone) {
+            failuresByPhone.remove(phone);
         }
 
         private record SendRecord(String instanceId, String traceId, String phone, long sentAt) {

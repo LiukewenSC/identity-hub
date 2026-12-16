@@ -47,6 +47,10 @@ public class OidcTokenController {
             body.put("access_token", result.accessToken());
             body.put("token_type", "Bearer");
             body.put("expires_in", result.expiresIn());
+            // 回带已授予 scope（非空才带），与授权码绑定的实际授权范围一致。
+            if (result.scope() != null && !result.scope().isBlank()) {
+                body.put("scope", result.scope());
+            }
             body.put("id_token", result.idToken());
             return ResponseEntity.ok()
                     .contentType(MediaType.APPLICATION_JSON)

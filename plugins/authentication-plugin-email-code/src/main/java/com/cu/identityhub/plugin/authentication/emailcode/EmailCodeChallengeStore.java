@@ -32,4 +32,36 @@ public interface EmailCodeChallengeStore {
 
     /** 删除指定轨迹的挑战，用于发送失败后的清理。 */
     void deleteByTraceId(String traceId);
+
+    /**
+     * 读取某邮箱在失败窗口内的校验失败次数。
+     * 默认实现返回 0，供未实现目的地窗口的测试替身沿用既有契约；真实缓存实现必须覆写。
+     *
+     * @param email 规范化邮箱
+     * @return 窗口内失败次数；无记录时为 0
+     */
+    default long failureCountByEmail(String email) {
+        return 0;
+    }
+
+    /**
+     * 原子累加某邮箱的窗口失败计数，窗口自首次失败起固定 1 小时过期。
+     * 默认实现不计数，仅供未实现目的地窗口的测试替身沿用既有契约；真实缓存实现必须覆写。
+     *
+     * @param email 规范化邮箱
+     * @param now 当前秒级时间戳
+     * @return 累加后的窗口失败次数
+     */
+    default long incrementFailuresByEmail(String email, long now) {
+        return failureCountByEmail(email);
+    }
+
+    /**
+     * 清除某邮箱的窗口失败计数，验证码校验成功后调用。
+     * 默认实现不做任何清理，仅供未实现目的地窗口的测试替身沿用既有契约；真实缓存实现必须覆写。
+     *
+     * @param email 规范化邮箱
+     */
+    default void clearFailuresByEmail(String email) {
+    }
 }

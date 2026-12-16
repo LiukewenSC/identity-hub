@@ -1,5 +1,6 @@
 package com.cu.identityhub.cache;
 
+import com.cu.identityhub.core.cache.CacheKeyHasher;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;

@@ -43,6 +43,8 @@ identity-hub:
   cache:
     provider: memory
     key-prefix: ih
+    # PII（邮箱/手机号）缓存键的 HMAC 密钥：本地基线值仅供开发，禁止用于生产（prod 必须经环境变量提供，空值启动失败）。
+    key-hmac-secret: ${IDENTITY_HUB_CACHE_KEY_HMAC_SECRET:dev-only-cache-key-hmac-secret}
     memory:
       max-entries: 10000
   mq:

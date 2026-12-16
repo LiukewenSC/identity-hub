@@ -49,6 +49,42 @@ class SamlApplicationConfigParserTest {
         assertThat(config.effectiveAudience("sp-test")).isEqualTo("sp-test");
         assertThat(config.getSloUrl()).isNull();
         assertThat(config.effectiveSloUrl()).isEqualTo("https://sp.example.com/saml/acs");
+        assertThat(config.getSpSigningCertificate()).isNull();
+    }
+
+    @Test
+    void parsesSpSigningCertificatePem() {
+        SamlSigningKeyManager.SamlIdpKey key = SamlTestSupport.spSigningKey();
+        String pem = SamlTestSupport.spCertificatePem(key.certificate());
+        // PEM 中的换行在 JSON 属性里以 \n 转义出现，解析须剥离头尾与空白后解码。
+        String jsonPem = pem.replace("\n", "\\n");
+        SamlApplicationConfig config = parser.parse(application("""
+                {"acsUrl":"http://localhost:8080/acs",
+                 "spSigningCertificate":"%s"}
+                """.formatted(jsonPem)));
+
+        assertThat(config.getSpSigningCertificate()).isNotNull();
+        assertThat(config.getSpSigningCertificate().getSubjectX500Principal())
+                .isEqualTo(key.certificate().getSubjectX500Principal());
+        assertThat(config.getSpSigningCertificate().getPublicKey()).isEqualTo(key.certificate().getPublicKey());
+    }
+
+    @Test
+    void blankSpSigningCertificateIsTreatedAsAbsent() {
+        SamlApplicationConfig config = parser.parse(application("""
+                {"acsUrl":"http://localhost:8080/acs",
+                 "spSigningCertificate":"  "}
+                """));
+
+        assertThat(config.getSpSigningCertificate()).isNull();
+    }
+
+    @Test
+    void rejectsInvalidSpSigningCertificate() {
+        assertInvalid("""
+                {"acsUrl":"http://localhost:8080/acs",
+                 "spSigningCertificate":"-----BEGIN CERTIFICATE-----\\nnot-base64-der\\n-----END CERTIFICATE-----"}
+                """);
     }
 
     @Test

@@ -89,6 +89,7 @@ class SamlResponseBuilderTest {
                 SamlApplicationConfig.ATTRIBUTE_USERNAME,
                 true,
                 null,
+                null,
                 null);
 
         Response response = response(config, null, "_request-1");
@@ -165,6 +166,7 @@ class SamlResponseBuilderTest {
                 SamlApplicationConfig.ATTRIBUTE_USERNAME,
                 false,
                 "custom-audience",
+                null,
                 null);
 
         Response response = response(config, null, "_request-1");
@@ -204,7 +206,7 @@ class SamlResponseBuilderTest {
 
     private String nameId(String format, String requestedFormat) {
         Response response = response(new SamlApplicationConfig(
-                ACS, format, SamlApplicationConfig.ATTRIBUTE_USERNAME, false, null, null),
+                ACS, format, SamlApplicationConfig.ATTRIBUTE_USERNAME, false, null, null, null),
                 requestedFormat, "_request-1");
         return response.getAssertions().get(0).getSubject().getNameID().getValue();
     }

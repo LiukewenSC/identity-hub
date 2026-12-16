@@ -9,6 +9,7 @@ import com.cu.identityhub.host.application.internal.repository.mybatis.mapper.Ap
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,6 +45,21 @@ public class MybatisApplicationPluginInstanceRepository implements ApplicationPl
             String applicationPluginInstanceId) {
         return findOne(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
                 .eq(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId, applicationPluginInstanceId));
+    }
+
+    @Override
+    public List<ApplicationPluginInstanceBo> findByApplicationPluginInstanceIdsIncludingDisabled(
+            Collection<String> applicationPluginInstanceIds) {
+        // 空集合短路不查库：批量判定在无目标时连一次往返都不应发出（含禁用口径与单查一致）。
+        if (applicationPluginInstanceIds == null || applicationPluginInstanceIds.isEmpty()) {
+            return List.of();
+        }
+        return mapper.selectList(Wrappers.<ApplicationPluginInstanceEntity>lambdaQuery()
+                        .in(ApplicationPluginInstanceEntity::getApplicationPluginInstanceId,
+                                applicationPluginInstanceIds))
+                .stream()
+                .map(this::toDomain)
+                .toList();
     }
 
     @Override

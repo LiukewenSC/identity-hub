@@ -126,6 +126,76 @@ class AuditSanitizerTest {
     }
 
     @Test
+    void storesLoginStateAndTraceAsSha256DigestNotRaw() {
+        AuditEventCommand command = AuditEventCommand.builder()
+                .category(AuditCategory.AUTHN)
+                .action("authn.first_factor.succeeded")
+                .outcome(AuditOutcome.SUCCESS)
+                .actor(AuditActorType.USER, "42", "alice")
+                .loginStateId("LS_raw-login-state-1234567890")
+                .traceId("TR_raw-trace-1234567890")
+                .build();
+
+        AuditEventPayload payload = sanitizer.sanitize(command, 2001L, Instant.now());
+
+        assertThat(payload.loginStateId())
+                .isEqualTo(AuditIdentifierDigest.digest("LS_raw-login-state-1234567890"))
+                .hasSize(64)
+                .matches("[0-9a-f]{64}")
+                .isNotEqualTo("LS_raw-login-state-1234567890");
+        assertThat(payload.traceId())
+                .isEqualTo(AuditIdentifierDigest.digest("TR_raw-trace-1234567890"))
+                .hasSize(64)
+                .matches("[0-9a-f]{64}")
+                .isNotEqualTo("TR_raw-trace-1234567890");
+        // 其余标识维持既有口径，不进入摘要。
+        assertThat(payload.actorId()).isEqualTo("42");
+    }
+
+    @Test
+    void hashesIdentifierKeysInDetailInsteadOfDroppingOrKeepingRaw() throws Exception {
+        String rawLoginStateId = "LS_detail-raw-1234567890";
+        String rawTraceId = "TR_detail-raw-1234567890";
+        AuditEventCommand command = AuditEventCommand.builder()
+                .category(AuditCategory.AUTHN)
+                .action("authn.first_factor.succeeded")
+                .outcome(AuditOutcome.SUCCESS)
+                .loginStateId(rawLoginStateId)
+                .traceId(rawTraceId)
+                .detail(Map.of(
+                        "loginStateId", rawLoginStateId,
+                        "trace_id", rawTraceId,
+                        "note", "ok"))
+                .build();
+
+        AuditEventPayload payload = sanitizer.sanitize(command, 2002L, Instant.now());
+        JsonNode detail = objectMapper.readTree(payload.detailJson());
+
+        assertThat(payload.detailJson())
+                .doesNotContain(rawLoginStateId)
+                .doesNotContain(rawTraceId);
+        // 详情摘要与列摘要同值，凭摘要仍可关联同一登录态/轨迹；键不被丢弃。
+        assertThat(detail.get("loginStateId").asText()).isEqualTo(payload.loginStateId());
+        assertThat(detail.get("trace_id").asText()).isEqualTo(payload.traceId());
+        assertThat(detail.get("note").asText()).isEqualTo("ok");
+    }
+
+    @Test
+    void keepsNullAndBlankIdentifiersUnfiltered() {
+        AuditEventCommand command = AuditEventCommand.builder()
+                .category(AuditCategory.AUTHN)
+                .action("authn.first_factor.succeeded")
+                .outcome(AuditOutcome.SUCCESS)
+                .loginStateId("   ")
+                .build();
+
+        AuditEventPayload payload = sanitizer.sanitize(command, 2003L, Instant.now());
+
+        assertThat(payload.loginStateId()).isEmpty();
+        assertThat(payload.traceId()).isNull();
+    }
+
+    @Test
     void keepsResultCodeAndErrorCode() throws Exception {
         AuditEventCommand command = AuditEventCommand.builder()
                 .category(AuditCategory.AUTHN)

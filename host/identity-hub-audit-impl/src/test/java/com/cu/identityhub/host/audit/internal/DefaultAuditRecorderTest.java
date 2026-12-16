@@ -13,6 +13,7 @@ import com.cu.identityhub.host.audit.internal.config.AuditProperties;
 import com.cu.identityhub.host.audit.internal.config.AuditRepositoryProvider;
 import com.cu.identityhub.host.audit.internal.dispatch.AuditDispatcher;
 import com.cu.identityhub.host.audit.internal.model.AuditEventPayload;
+import com.cu.identityhub.host.audit.internal.sanitize.AuditIdentifierDigest;
 import com.cu.identityhub.host.audit.internal.sanitize.AuditSanitizer;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -49,9 +50,13 @@ class DefaultAuditRecorderTest {
             OutboundMessage message = publisher.messages.get(0);
             assertThat(message.topic()).isEqualTo("audit.event.v1");
             assertThat(message.context().actorId()).isEqualTo("7");
-            assertThat(message.context().traceId()).isEqualTo("TRACE-1");
+            // 追踪标识在净化时已摘要，MQ 上下文与载荷都只携带摘要，原文不进入消息。
+            assertThat(message.context().traceId())
+                    .isEqualTo(AuditIdentifierDigest.digest("TRACE-1"))
+                    .isNotEqualTo("TRACE-1");
             assertThat(message.payload()).isInstanceOf(AuditEventPayload.class);
             AuditEventPayload payload = (AuditEventPayload) message.payload();
+            assertThat(payload.traceId()).isEqualTo(message.context().traceId());
             assertThat(payload.action()).isEqualTo("admin.user.updated");
             assertThat(payload.category()).isEqualTo(AuditCategory.ADMIN_OP);
             assertThat(payload.detailJson()).contains("\"note\":\"ok\"");

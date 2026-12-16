@@ -17,13 +17,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 应用准入判定单测：五型命中、失败关闭、系统应用特判与管理员不豁免。
+ * 应用准入判定单测：五型命中、失败关闭、系统应用特判与管理员不豁免；批量装载只查一次、内置主体懒装载。
  *
  * @author kewen
  * @since 2026-12-11
@@ -61,6 +64,28 @@ class DefaultApplicationAccessDecisionServiceTest {
         return grant;
     }
 
+    /** 桩批量实例查询：请求集合给定时返回其中已登记的实例（未登记视为不存在）。 */
+    private void stubInstances(ApplicationPluginInstanceBo... instances) {
+        when(instanceRepository.findByApplicationPluginInstanceIdsIncludingDisabled(anyCollection()))
+                .thenAnswer(invocation -> {
+                    java.util.Collection<String> ids = invocation.getArgument(0);
+                    return java.util.Arrays.stream(instances)
+                            .filter(candidate -> ids.contains(candidate.getApplicationPluginInstanceId()))
+                            .toList();
+                });
+    }
+
+    /** 桩批量准入行查询：请求集合给定时返回其中已登记的行（保持登记顺序即同实例内表达式序）。 */
+    private void stubRows(ApplicationAccessGrantBo... rows) {
+        when(accessRepository.listByInstanceIds(anyCollection()))
+                .thenAnswer(invocation -> {
+                    java.util.Collection<String> ids = invocation.getArgument(0);
+                    return java.util.Arrays.stream(rows)
+                            .filter(candidate -> ids.contains(candidate.getApplicationPluginInstanceId()))
+                            .toList();
+                });
+    }
+
     @BeforeEach
     void stubUserInChildDeptAndSystems() {
         when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(
@@ -71,13 +96,12 @@ class DefaultApplicationAccessDecisionServiceTest {
                 .thenReturn(new PermissionSystemView(70001L, "identity-hub", "内置", null, true, true, 1, 1));
         when(permissionSystemService.get(5L))
                 .thenReturn(new PermissionSystemView(5L, "hr", "人力资源", null, false, true, 1, 1));
-        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
-                .thenReturn(Optional.of(instance("corp-app", 5L)));
+        stubInstances(instance("corp-app", 5L));
     }
 
     @Test
     void zeroRowsFailsClosed() {
-        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of());
+        stubRows();
 
         assertThat(service.canAccess("corp-app", "E0001")).isFalse();
     }
@@ -86,43 +110,41 @@ class DefaultApplicationAccessDecisionServiceTest {
     void disabledInstanceFailsClosedEvenWithMatchingRow() {
         ApplicationPluginInstanceBo disabled = instance("corp-app", 5L);
         disabled.setEnabled(false);
-        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("corp-app"))
-                .thenReturn(Optional.of(disabled));
-        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "USER:E0001")));
+        stubInstances(disabled);
+        stubRows(row("corp-app", "USER:E0001"));
 
         assertThat(service.canAccess("corp-app", "E0001")).isFalse();
     }
 
     @Test
     void userRowMatchesOnlySameEmployee() {
-        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "USER:E0001")));
+        stubRows(row("corp-app", "USER:E0001"));
 
         assertThat(service.canAccess("corp-app", "E0001")).isTrue();
 
-        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "USER:E0002")));
+        stubRows(row("corp-app", "USER:E0002"));
         assertThat(service.canAccess("corp-app", "E0001")).isFalse();
     }
 
     @Test
     void deptRowRequiresDirectDepartment() {
-        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "DEPT:D101")));
+        stubRows(row("corp-app", "DEPT:D101"));
         assertThat(service.canAccess("corp-app", "E0001")).isTrue();
 
-        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "DEPT:D001")));
+        stubRows(row("corp-app", "DEPT:D001"));
         assertThat(service.canAccess("corp-app", "E0001")).isFalse();
     }
 
     @Test
     void relationDeptRowMatchesAncestor() {
-        when(accessRepository.listByInstanceId("corp-app"))
-                .thenReturn(List.of(row("corp-app", "RELATIONDEPT:D001")));
+        stubRows(row("corp-app", "RELATIONDEPT:D001"));
 
         assertThat(service.canAccess("corp-app", "E0001")).isTrue();
     }
 
     @Test
     void roleRowRequiresBoundSystemSubjects() {
-        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "ROLE:hr:admin")));
+        stubRows(row("corp-app", "ROLE:hr:admin"));
         when(evaluationService.listSubjects(5L, "E0001")).thenReturn(List.of("USER:E0001", "ROLE:hr:admin"));
 
         assertThat(service.canAccess("corp-app", "E0001")).isTrue();
@@ -134,14 +156,12 @@ class DefaultApplicationAccessDecisionServiceTest {
 
     @Test
     void deptRoleRowRequiresBothDepartmentAndRole() {
-        when(accessRepository.listByInstanceId("corp-app"))
-                .thenReturn(List.of(row("corp-app", "DEPT_ROLE:D001:hr:admin")));
+        stubRows(row("corp-app", "DEPT_ROLE:D001:hr:admin"));
         when(evaluationService.listSubjects(5L, "E0001")).thenReturn(List.of("DEPT_ROLE:D101:hr:admin"));
 
         assertThat(service.canAccess("corp-app", "E0001")).isFalse();
 
-        when(accessRepository.listByInstanceId("corp-app"))
-                .thenReturn(List.of(row("corp-app", "DEPT_ROLE:D101:hr:admin")));
+        stubRows(row("corp-app", "DEPT_ROLE:D101:hr:admin"));
         assertThat(service.canAccess("corp-app", "E0001")).isTrue();
     }
 
@@ -149,17 +169,15 @@ class DefaultApplicationAccessDecisionServiceTest {
     void archivedUserMatchesNothing() {
         when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(
                 new UserView(10L, "E0001", "user1", "User One", null, null, true, false, true, null)));
-        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "USER:E0001")));
+        stubRows(row("corp-app", "USER:E0001"));
 
         assertThat(service.canAccess("corp-app", "E0001")).isFalse();
     }
 
     @Test
     void adminAppAdmitsByConfiguredRoleRows() {
-        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
-                .thenReturn(Optional.of(instance("identity-hub-admin", null)));
-        when(accessRepository.listByInstanceId("identity-hub-admin"))
-                .thenReturn(List.of(row("identity-hub-admin", "ROLE:identity-hub:platform-admin")));
+        stubInstances(instance("identity-hub-admin", null));
+        stubRows(row("identity-hub-admin", "ROLE:identity-hub:platform-admin"));
         when(evaluationService.listSubjects(70001L, "E0001"))
                 .thenReturn(List.of("ROLE:identity-hub:platform-admin"));
 
@@ -170,28 +188,26 @@ class DefaultApplicationAccessDecisionServiceTest {
         assertThat(service.canAccess("identity-hub-admin", "E0001")).isFalse();
 
         // 自定义准入角色行：持有该角色即可进入（分级准入层）。
-        when(accessRepository.listByInstanceId("identity-hub-admin"))
-                .thenReturn(List.of(row("identity-hub-admin", "ROLE:identity-hub:auditor")));
+        stubRows(row("identity-hub-admin", "ROLE:identity-hub:auditor"));
         when(evaluationService.listSubjects(70001L, "E0001"))
                 .thenReturn(List.of("ROLE:identity-hub:auditor"));
         assertThat(service.canAccess("identity-hub-admin", "E0001")).isTrue();
 
         // 无准入行失败关闭。
-        when(accessRepository.listByInstanceId("identity-hub-admin")).thenReturn(List.of());
+        stubRows();
         assertThat(service.canAccess("identity-hub-admin", "E0001")).isFalse();
     }
 
     @Test
     void portalAppAllowsAnyAuthenticatedUser() {
-        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-portal"))
-                .thenReturn(Optional.of(instance("identity-hub-portal", null)));
+        stubInstances(instance("identity-hub-portal", null));
 
         assertThat(service.canAccess("identity-hub-portal", "E0001")).isTrue();
     }
 
     @Test
     void platformAdminIsNotExemptFromOrdinaryApps() {
-        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of());
+        stubRows();
         when(evaluationService.listSubjects(70001L, "E0001"))
                 .thenReturn(List.of("ROLE:identity-hub:platform-admin"));
 
@@ -200,7 +216,7 @@ class DefaultApplicationAccessDecisionServiceTest {
 
     @Test
     void roleRowSubjectLoadingFailureDegradesToDenied() {
-        when(accessRepository.listByInstanceId("corp-app")).thenReturn(List.of(row("corp-app", "ROLE:hr:admin")));
+        stubRows(row("corp-app", "ROLE:hr:admin"));
         when(evaluationService.listSubjects(5L, "E0001")).thenThrow(new com.cu.identityhub.host.permission.PermissionException(
                 com.cu.identityhub.host.permission.PermissionSystemErrors.PERMISSION_SYSTEM_NOT_FOUND,
                 "systemId", "systemId: NOT_FOUND"));
@@ -215,10 +231,8 @@ class DefaultApplicationAccessDecisionServiceTest {
     void builtinSystemMissingDegradesAdminAdmissionToDenied() {
         when(permissionSystemService.findBuiltin())
                 .thenThrow(new IllegalStateException("Built-in permission system is missing"));
-        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
-                .thenReturn(Optional.of(instance("identity-hub-admin", null)));
-        when(accessRepository.listByInstanceId("identity-hub-admin"))
-                .thenReturn(List.of(row("identity-hub-admin", "ROLE:identity-hub:platform-admin")));
+        stubInstances(instance("identity-hub-admin", null));
+        stubRows(row("identity-hub-admin", "ROLE:identity-hub:platform-admin"));
 
         // 内置系统缺失按失败关闭处理（findBuiltin 抛 IllegalState），不得冒泡为错误页。
         assertThat(service.canAccess("identity-hub-admin", "E0001")).isFalse();
@@ -226,17 +240,58 @@ class DefaultApplicationAccessDecisionServiceTest {
 
     @Test
     void evaluateAllGroupsSubjectsBySystem() {
-        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("app-a"))
-                .thenReturn(Optional.of(instance("app-a", 5L)));
-        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("app-b"))
-                .thenReturn(Optional.of(instance("app-b", 5L)));
-        when(accessRepository.listByInstanceId("app-a")).thenReturn(List.of(row("app-a", "ROLE:hr:admin")));
-        when(accessRepository.listByInstanceId("app-b")).thenReturn(List.of(row("app-b", "USER:E0001")));
+        stubInstances(instance("app-a", 5L), instance("app-b", 5L));
+        stubRows(row("app-a", "ROLE:hr:admin"), row("app-b", "USER:E0001"));
         when(evaluationService.listSubjects(5L, "E0001")).thenReturn(List.of("ROLE:hr:admin"));
 
         assertThat(service.evaluateAll(List.of("app-a", "app-b"), "E0001"))
                 .containsEntry("app-a", true)
                 .containsEntry("app-b", true);
         verify(evaluationService, times(1)).listSubjects(5L, "E0001");
+    }
+
+    @Test
+    void evaluateAllLoadsInstancesAndGrantsInOneBatchQueryEach() {
+        stubInstances(instance("app-a", 5L), instance("app-b", 5L));
+        stubRows(row("app-a", "USER:E0001"), row("app-b", "USER:E0001"));
+
+        assertThat(service.evaluateAll(List.of("app-a", "app-b"), "E0001"))
+                .containsEntry("app-a", true)
+                .containsEntry("app-b", true);
+
+        // 批量装载各只查一次，且不再走任何逐实例单查。
+        verify(instanceRepository, times(1))
+                .findByApplicationPluginInstanceIdsIncludingDisabled(anyCollection());
+        verify(instanceRepository, never()).findByApplicationPluginInstanceIdIncludingDisabled(anyString());
+        verify(accessRepository, times(1)).listByInstanceIds(anyCollection());
+        verify(accessRepository, never()).listByInstanceId(anyString());
+    }
+
+    @Test
+    void evaluateAllWithEmptyIdsShortCircuitsWithoutRepositoryQueries() {
+        assertThat(service.evaluateAll(List.of(), "E0001")).isEmpty();
+
+        verify(instanceRepository, never()).findByApplicationPluginInstanceIdsIncludingDisabled(anyCollection());
+        verify(accessRepository, never()).listByInstanceIds(anyCollection());
+        verify(userDirectory, never()).findByEmployeeNo(anyString());
+    }
+
+    @Test
+    void builtinSubjectsLoadedOnlyWhenAdminRequested() {
+        stubRows(row("corp-app", "USER:E0001"));
+
+        // 普通应用判定不装载内置主体：不查内置系统、不取其主体。
+        assertThat(service.canAccess("corp-app", "E0001")).isTrue();
+        verify(permissionSystemService, never()).findBuiltin();
+        verify(evaluationService, never()).listSubjects(70001L, "E0001");
+
+        // 请求含管理端实例时才装载：内置系统查一次且主体按工号取一次。
+        stubInstances(instance("identity-hub-admin", null));
+        stubRows(row("identity-hub-admin", "ROLE:identity-hub:platform-admin"));
+        when(evaluationService.listSubjects(70001L, "E0001"))
+                .thenReturn(List.of("ROLE:identity-hub:platform-admin"));
+        assertThat(service.canAccess("identity-hub-admin", "E0001")).isTrue();
+        verify(permissionSystemService, times(1)).findBuiltin();
+        verify(evaluationService, times(1)).listSubjects(70001L, "E0001");
     }
 }

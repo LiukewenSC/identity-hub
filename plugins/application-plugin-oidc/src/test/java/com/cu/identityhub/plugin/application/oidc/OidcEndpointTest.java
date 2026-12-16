@@ -51,7 +51,7 @@ class OidcEndpointTest {
         keyManager = new OidcSigningKeyManager(new InMemoryApplicationPluginStateService(), objectMapper);
         application = new ApplicationPluginInstanceView("app_oidc", "client", "oidc", "OIDC App",
                 "{\"clientSecret\":\"secret\",\"redirectUris\":[\"http://localhost:8080/callback\"],"
-                        + "\"scopes\":[\"openid\",\"profile\"]}");
+                        + "\"scopes\":[\"openid\",\"profile\",\"email\",\"phone\"]}");
 
         ApplicationRegistry registry = new ApplicationRegistry() {
             @Override
@@ -66,7 +66,7 @@ class OidcEndpointTest {
             }
         };
         OAuth2TokenEndpointService sharedTokenService = new OAuth2TokenEndpointService(
-                protocolSupport, registry, new OAuth2ApplicationConfigParser(objectMapper));
+                protocolSupport, registry, new OAuth2ApplicationConfigParser(objectMapper), objectMapper);
         ApplicationUserDirectory userDirectory = userId -> Optional.of(
                 new ApplicationUserView(1L, "E0001", "admin", "Administrator", "admin@example.com",
                         "13800000001", "D001", List.of("D001")));
@@ -82,7 +82,7 @@ class OidcEndpointTest {
 
     @Test
     void tokenEndpointReturnsVerifiableIdToken() throws Exception {
-        String code = issueCode();
+        String code = issueCode("openid profile email phone");
         String basic = "Basic " + Base64.getEncoder()
                 .encodeToString("client:secret".getBytes(StandardCharsets.UTF_8));
 
@@ -94,18 +94,58 @@ class OidcEndpointTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.access_token").value(org.hamcrest.Matchers.startsWith("AT_")))
                 .andExpect(jsonPath("$.token_type").value("Bearer"))
+                .andExpect(jsonPath("$.scope").value("openid profile email phone"))
                 .andExpect(jsonPath("$.id_token").isString())
                 .andReturn().getResponse().getContentAsString();
+
+        String accessToken = objectMapper.readTree(response).get("access_token").asString();
+        assertThat(protocolSupport.findValidAccessToken(accessToken, "oidc"))
+                .get().extracting("scope").isEqualTo("openid profile email phone");
 
         String idToken = objectMapper.readTree(response).get("id_token").asString();
         SignedJWT jwt = SignedJWT.parse(idToken);
         assertThat(jwt.verify(new RSASSAVerifier(keyManager.publicKey()))).isTrue();
         assertThat(jwt.getJWTClaimsSet().getSubject()).isEqualTo("E0001");
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("preferred_username")).isEqualTo("admin");
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("name")).isEqualTo("Administrator");
         assertThat(jwt.getJWTClaimsSet().getStringClaim("employee_no")).isEqualTo("E0001");
         assertThat(jwt.getJWTClaimsSet().getStringClaim("dept_code")).isEqualTo("D001");
         assertThat(jwt.getJWTClaimsSet().getStringListClaim("dept_codes")).containsExactly("D001");
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("email")).isEqualTo("admin@example.com");
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("phone_number")).isEqualTo("13800000001");
         assertThat(jwt.getJWTClaimsSet().getAudience()).containsExactly("client");
         assertThat(jwt.getJWTClaimsSet().getStringClaim("nonce")).isEqualTo("n1");
+    }
+
+    @Test
+    void idTokenWithoutProfileScopeOmitsExtraClaims() throws Exception {
+        String code = issueCode("openid");
+        String basic = "Basic " + Base64.getEncoder()
+                .encodeToString("client:secret".getBytes(StandardCharsets.UTF_8));
+
+        String response = tokenMvc.perform(post("/application/oidc/token")
+                        .header("Authorization", basic)
+                        .param("grant_type", "authorization_code")
+                        .param("code", code)
+                        .param("redirect_uri", "http://localhost:8080/callback"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope").value("openid"))
+                .andReturn().getResponse().getContentAsString();
+
+        String idToken = objectMapper.readTree(response).get("id_token").asString();
+        SignedJWT jwt = SignedJWT.parse(idToken);
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("employee_no")).isNull();
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("dept_code")).isNull();
+        assertThat(jwt.getJWTClaimsSet().getStringListClaim("dept_codes")).isNull();
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("preferred_username")).isNull();
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("name")).isNull();
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("email")).isNull();
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("phone_number")).isNull();
+        assertThat(jwt.getJWTClaimsSet().getSubject()).isEqualTo("E0001");
+        assertThat(jwt.getJWTClaimsSet().getAudience()).containsExactly("client");
+        assertThat(jwt.getJWTClaimsSet().getStringClaim("nonce")).isEqualTo("n1");
+        assertThat(jwt.getJWTClaimsSet().getExpirationTime()).isNotNull();
+        assertThat(jwt.getJWTClaimsSet().getIssueTime()).isNotNull();
     }
 
     @Test
@@ -154,7 +194,7 @@ class OidcEndpointTest {
 
     @Test
     void userInfoMatchesIdTokenSubject() throws Exception {
-        var token = protocolSupport.issueAccessToken("oidc", "client", 1L, "openid");
+        var token = protocolSupport.issueAccessToken("oidc", "client", 1L, "openid profile");
 
         userInfoMvc.perform(get("/application/oidc/userinfo")
                         .header("Authorization", "Bearer " + token.getToken()))
@@ -200,9 +240,13 @@ class OidcEndpointTest {
     }
 
     private String issueCode() {
+        return issueCode("openid");
+    }
+
+    private String issueCode(String scope) {
         return protocolSupport.issueAuthorizationCode(
                 "oidc", "client", 1L, "http://localhost:8080/callback",
-                "state", "session", "{\"nonce\":\"n1\",\"scope\":\"openid\"}");
+                "state", "session", "{\"nonce\":\"n1\",\"scope\":\"" + scope + "\"}");
     }
 
     @Test

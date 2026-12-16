@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Map;
 import java.util.Optional;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * OAuth2 token 端点共享逻辑：客户端认证、授权码消费、access token 签发。
@@ -25,12 +26,17 @@ public class OAuth2TokenEndpointService {
     /** 应用配置解析器。 */
     private final OAuth2ApplicationConfigParser configParser;
 
+    /** JSON 处理器，用于读取已消费授权码协议数据中的已授予 scope。 */
+    private final ObjectMapper objectMapper;
+
     public OAuth2TokenEndpointService(OAuth2ProtocolSupport protocolSupport,
                                       ApplicationRegistry applicationRegistry,
-                                      OAuth2ApplicationConfigParser configParser) {
+                                      OAuth2ApplicationConfigParser configParser,
+                                      ObjectMapper objectMapper) {
         this.protocolSupport = protocolSupport;
         this.applicationRegistry = applicationRegistry;
         this.configParser = configParser;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -109,9 +115,14 @@ public class OAuth2TokenEndpointService {
         }
         OAuth2AuthorizationCode consumedCode = consumed.get();
 
-        // 7. 签发 access token，并保留授权码中的用户与客户端用于 userinfo。
+        // 7. 已授予 scope 只能来自授权码协议数据（授权时写入），解析失败/缺失
+        //    回退配置默认清单；签发记录存此值，供 token 响应回带与声明过滤。
+        String grantedScope = OAuth2ScopeSupport.scopeFromProtocolData(
+                objectMapper, consumedCode.getProtocolData(), config.scopeString());
+
+        // 8. 签发 access token，并保留授权码中的用户与客户端用于 userinfo。
         OAuth2AccessToken accessToken = protocolSupport.issueAccessToken(
-                applicationPluginId, clientId, consumedCode.getUserId(), null);
+                applicationPluginId, clientId, consumedCode.getUserId(), grantedScope);
         return new TokenExchangeResult(consumedCode, accessToken);
     }
 

@@ -57,8 +57,9 @@ public class SamlPluginAutoConfiguration {
     @Bean
     public SamlLogoutService samlLogoutService(SamlLogoutRequestParser requestParser,
                                                SamlLogoutResponseBuilder responseBuilder,
-                                               SamlApplicationConfigParser configParser) {
-        return new SamlLogoutService(requestParser, responseBuilder, configParser);
+                                               SamlApplicationConfigParser configParser,
+                                               ApplicationUserDirectory userDirectory) {
+        return new SamlLogoutService(requestParser, responseBuilder, configParser, userDirectory);
     }
 
     /** SAML 应用插件 SPI 实现。 */

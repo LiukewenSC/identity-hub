@@ -45,8 +45,9 @@ public class OAuth2PluginAutoConfiguration {
     @Bean
     public OAuth2TokenEndpointService oauth2TokenEndpointService(OAuth2ProtocolSupport protocolSupport,
                                                                  ApplicationRegistry applicationRegistry,
-                                                                 OAuth2ApplicationConfigParser configParser) {
-        return new OAuth2TokenEndpointService(protocolSupport, applicationRegistry, configParser);
+                                                                 OAuth2ApplicationConfigParser configParser,
+                                                                 ObjectMapper objectMapper) {
+        return new OAuth2TokenEndpointService(protocolSupport, applicationRegistry, configParser, objectMapper);
     }
 
     /** userinfo 共享服务。 */

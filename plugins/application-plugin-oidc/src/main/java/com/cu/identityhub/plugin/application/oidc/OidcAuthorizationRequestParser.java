@@ -5,6 +5,7 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanc
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginErrorCode;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginException;
 import com.cu.identityhub.plugin.application.core.model.KeyValue;
+import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ScopeSupport;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +70,9 @@ public class OidcAuthorizationRequestParser {
                     "invalid_scope",
                     "openid scope is required");
         }
+        // openid 必含之上再做子集校验：含未登记取值同样以 invalid_scope 拒绝，
+        // 不得建登录态；openid 本身不在登记清单时也会在此被拒。
+        OAuth2ScopeSupport.resolveGrantedScope(scope, config.getScopes());
 
         String nonce = parameters.get("nonce");
         if (nonce == null || nonce.isBlank()) {

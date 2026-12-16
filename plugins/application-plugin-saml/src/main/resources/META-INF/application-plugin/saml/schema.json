@@ -87,6 +87,14 @@
       "required": false,
       "placeholder": "identity-hub-saml-sp",
       "help": "留空时使用应用实例 key（SP entityID）作为 Audience"
+    },
+    {
+      "key": "spSigningCertificate",
+      "label": "SP Signing Certificate",
+      "type": "textarea",
+      "required": false,
+      "secret": false,
+      "help": "SP 请求签名公钥证书（PEM）；配置后带签名的 AuthnRequest/LogoutRequest 必须验签通过，留空时带签名请求一律拒绝"
     }
   ]
 }

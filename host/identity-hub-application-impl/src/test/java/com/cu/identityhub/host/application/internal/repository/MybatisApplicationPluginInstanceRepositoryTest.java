@@ -42,6 +42,21 @@ class MybatisApplicationPluginInstanceRepositoryTest {
     }
 
     @Test
+    void findsBatchIncludingDisabledAndShortCircuitsEmpty() {
+        MybatisApplicationPluginInstanceRepository repository = repository();
+        repository.updateEnabled("demo-app", false);
+
+        // 批量查询含禁用实例（与单查 IncludingDisabled 同口径），不存在的标识不出现。
+        assertThat(repository.findByApplicationPluginInstanceIdsIncludingDisabled(
+                        java.util.List.of("demo-app", "demo-app-b", "missing-app")))
+                .extracting(ApplicationPluginInstanceBo::getApplicationPluginInstanceId)
+                .containsExactlyInAnyOrder("demo-app", "demo-app-b");
+        // 空集合短路：直接空结果，不查库。
+        assertThat(repository.findByApplicationPluginInstanceIdsIncludingDisabled(java.util.List.of())).isEmpty();
+        assertThat(repository.findByApplicationPluginInstanceIdsIncludingDisabled(null)).isEmpty();
+    }
+
+    @Test
     void findsByPluginAndKeyAndFiltersDisabled() {
         MybatisApplicationPluginInstanceRepository repository = repository();
 

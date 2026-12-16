@@ -35,6 +35,7 @@
           v-if="!iconFailed(app)"
           :src="applicationIconUrl(app)"
           :alt="app.name"
+          loading="lazy"
           class="application-icon"
           @error="markIconFailed(app)"
         />

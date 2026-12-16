@@ -18,8 +18,8 @@ import java.time.Instant;
  * @param targetName             目标展示名快照
  * @param applicationInstanceId  应用实例业务标识
  * @param authnSourceInstanceId  认证源实例业务标识
- * @param loginStateId           登录态标识
- * @param traceId                认证追踪标识
+ * @param loginStateId           登录态标识的掩码摘要（前 8 位 + … + 后 4 位，短值全掩码），原文不返回
+ * @param traceId                认证追踪标识的掩码摘要（前 8 位 + … + 后 4 位，短值全掩码），原文不返回
  * @param ip                     客户端 IP
  * @param userAgent              User-Agent
  * @param requestPath            请求路径

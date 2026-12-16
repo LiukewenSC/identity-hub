@@ -44,6 +44,7 @@ class SamlAuthnRequestParserTest {
         assertThat(request.getAcsUrl()).isEqualTo(ACS);
         assertThat(request.getRelayState()).isEqualTo("state-1");
         assertThat(request.isIdpInitiated()).isFalse();
+        assertThat(request.isSignatureVerified()).isFalse();
     }
 
     @Test
@@ -79,6 +80,79 @@ class SamlAuthnRequestParserTest {
         parameters.put("Signature", "signed");
 
         assertError(() -> parser.parse(application, config, parameters, DESTINATION),
+                ApplicationPluginErrorCode.UNSUPPORTED_RESPONSE_TYPE);
+    }
+
+    @Test
+    void redirectSignedWithConfiguredCertificateIsVerified() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        SamlApplicationConfig certConfig = SamlTestSupport.config(ACS, spKey.certificate());
+        SamlTestSupport.RequestSpec spec = new SamlTestSupport.RequestSpec();
+        spec.destination = DESTINATION;
+        spec.acsUrl = ACS;
+        Map<String, String> signed = SamlTestSupport.signedRedirectParameters(
+                parameters(SamlTestSupport.encodedAuthnRequest(spec), "state-1"), spKey.privateKey());
+
+        SamlAuthnRequest request = parser.parse(application, certConfig, signed, DESTINATION);
+
+        assertThat(request.isSignatureVerified()).isTrue();
+        assertThat(request.getRequestId()).isEqualTo("_request-1");
+    }
+
+    @Test
+    void redirectTamperedSignatureWithConfiguredCertificateIsRejected() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        SamlApplicationConfig certConfig = SamlTestSupport.config(ACS, spKey.certificate());
+        SamlTestSupport.RequestSpec spec = new SamlTestSupport.RequestSpec();
+        spec.destination = DESTINATION;
+        spec.acsUrl = ACS;
+        Map<String, String> signed = SamlTestSupport.signedRedirectParameters(
+                parameters(SamlTestSupport.encodedAuthnRequest(spec), "state-1"), spKey.privateKey());
+        String signature = signed.get("Signature");
+        signed.put("Signature", (signature.charAt(0) == 'A' ? 'B' : 'A') + signature.substring(1));
+
+        assertError(() -> parser.parse(application, certConfig, signed, DESTINATION),
+                ApplicationPluginErrorCode.INVALID_AUTHORIZATION_REQUEST);
+    }
+
+    @Test
+    void redirectUnsupportedSigAlgWithConfiguredCertificateIsRejected() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        SamlApplicationConfig certConfig = SamlTestSupport.config(ACS, spKey.certificate());
+        SamlTestSupport.RequestSpec spec = new SamlTestSupport.RequestSpec();
+        spec.destination = DESTINATION;
+        spec.acsUrl = ACS;
+        Map<String, String> signed = SamlTestSupport.signedRedirectParameters(
+                parameters(SamlTestSupport.encodedAuthnRequest(spec), null), spKey.privateKey());
+        signed.put("SigAlg", "http://example.com/unsupported-alg");
+
+        assertError(() -> parser.parse(application, certConfig, signed, DESTINATION),
+                ApplicationPluginErrorCode.INVALID_AUTHORIZATION_REQUEST);
+    }
+
+    @Test
+    void xmlSignedWithConfiguredCertificateIsVerified() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        SamlApplicationConfig certConfig = SamlTestSupport.config(ACS, spKey.certificate());
+        SamlTestSupport.RequestSpec spec = new SamlTestSupport.RequestSpec();
+        spec.destination = DESTINATION;
+        spec.acsUrl = ACS;
+
+        SamlAuthnRequest request = parser.parse(application, certConfig,
+                parameters(SamlTestSupport.encodedSignedAuthnRequest(spec, spKey), null), DESTINATION);
+
+        assertThat(request.isSignatureVerified()).isTrue();
+    }
+
+    @Test
+    void xmlSignedWithoutCertificateIsRejected() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        SamlTestSupport.RequestSpec spec = new SamlTestSupport.RequestSpec();
+        spec.destination = DESTINATION;
+        spec.acsUrl = ACS;
+
+        assertError(() -> parser.parse(application, config,
+                parameters(SamlTestSupport.encodedSignedAuthnRequest(spec, spKey), null), DESTINATION),
                 ApplicationPluginErrorCode.UNSUPPORTED_RESPONSE_TYPE);
     }
 

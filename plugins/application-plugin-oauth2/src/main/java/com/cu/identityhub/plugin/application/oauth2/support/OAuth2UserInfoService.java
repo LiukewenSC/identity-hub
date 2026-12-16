@@ -50,6 +50,10 @@ public class OAuth2UserInfoService {
         claims.put("name", user.displayName());
         claims.put("email", user.email());
         claims.put("phone_number", user.phone());
+        // 按 token 已授予 scope 过滤（映射表唯一定义在 OAuth2ScopeSupport）：
+        // 存量空 scope token 除 sub 外全部剔除，失败关闭不放行全量声明。
+        claims.entrySet().removeIf(entry ->
+                !OAuth2ScopeSupport.isClaimGranted(accessToken.getScope(), entry.getKey()));
         return claims;
     }
 
