@@ -181,6 +181,8 @@ public class UserAdminService {
      * @throws BusinessException 文件类型/大小不符策略、存储失败或用户不存在时抛出
      */
     public UserDetailResp uploadAvatar(long id, MultipartFile file, Long actorUserId) {
+        // 先确认用户存在再落盘，避免用户不存在时留下无主头像文件（孤儿对象）。
+        userManagement.getUser(id);
         StoredFileView stored;
         try (InputStream content = file.getInputStream()) {
             stored = fileStorageService.store(new StoreFileCommand(

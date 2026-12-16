@@ -1,8 +1,11 @@
 package com.cu.identityhub.kernel.login.service;
 
+import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.kernel.login.domain.LoginSession;
 import com.cu.identityhub.kernel.login.domain.LoginStage;
 import com.cu.identityhub.kernel.login.domain.LoginState;
+import com.cu.identityhub.kernel.login.error.LoginErrors;
 import com.cu.identityhub.kernel.login.store.LoginSessionStore;
 import com.cu.identityhub.host.audit.AuditClientIp;
 import com.cu.identityhub.host.userdirectory.UserView;
@@ -24,6 +27,9 @@ import java.util.UUID;
  * @since 2026-09-25
  */
 public class LoginFlowEngine {
+
+    /** 会话 CAS 更新的最大尝试次数：冲突时重读快照重放变更，超过上限拒绝本次完成。 */
+    private static final int MAX_SESSION_UPDATE_ATTEMPTS = 3;
 
     /** 当前请求正在推进的登录态。 */
     private final LoginState loginState;
@@ -129,8 +135,8 @@ public class LoginFlowEngine {
             return false;
         }
         if (loginState.getBindSessionId() != null) {
-            Optional<LoginSession> bound = loginSessionStore.findById(loginState.getBindSessionId());
-            if (bound.isPresent() && bound.get().getSecondAuthnSourceId() != null) {
+            Optional<CacheEntry<LoginSession>> bound = loginSessionStore.findById(loginState.getBindSessionId());
+            if (bound.isPresent() && bound.get().value().getSecondAuthnSourceId() != null) {
                 return false;
             }
         }
@@ -148,10 +154,17 @@ public class LoginFlowEngine {
      */
     private void initLoginSession() {
         // 优先复用登录态已绑定的会话，典型场景是携带有效 cookie 再次发起 SSO 登录。
+        // 会话更新走 revision CAS：并发登录命中同一会话时只有一方能写成功，失败方重读
+        // 最新快照并重放本次变更（有界 3 次），避免后写者静默冲掉先写者的认证来源；
+        // 每次重试都从全新快照计算列表，防止在已追加过的对象上重复追加。
         if (loginState.getBindSessionId() != null) {
-            Optional<LoginSession> existing = loginSessionStore.findById(loginState.getBindSessionId());
-            if (existing.isPresent()) {
-                LoginSession session = existing.get();
+            for (int attempt = 0; attempt < MAX_SESSION_UPDATE_ATTEMPTS; attempt++) {
+                Optional<CacheEntry<LoginSession>> existing = loginSessionStore.findById(loginState.getBindSessionId());
+                if (existing.isEmpty()) {
+                    break;
+                }
+                CacheEntry<LoginSession> entry = existing.get();
+                LoginSession session = entry.value();
                 // 复制已有认证源列表后再追加，避免直接修改仓储返回的列表对象。
                 List<String> authIds = session.getFinishAuthIds() != null
                         ? new ArrayList<>(session.getFinishAuthIds()) : new ArrayList<>();
@@ -175,9 +188,16 @@ public class LoginFlowEngine {
                 session.setLastLoginIp(getClientIp());
                 session.setTouchTime(Instant.now().getEpochSecond());
                 session.setExpiresAt(Instant.now().getEpochSecond() + sessionTtlSeconds);
-                loginSessionStore.update(session);
-                sessionIdToWrite = session.getSessionId();
-                return;
+                if (loginSessionStore.update(session, entry.revision())) {
+                    sessionIdToWrite = session.getSessionId();
+                    return;
+                }
+            }
+            if (loginSessionStore.findById(loginState.getBindSessionId()).isPresent()) {
+                // 会话仍存在但 CAS 连续冲突：重放耗尽也不能静默覆盖别人的更新，按既有
+                // 登录态 CAS 失败口径拒绝本次完成，留待调用方重新发起登录。
+                throw new BusinessException(LoginErrors.STAGE_NOT_ALLOWED,
+                        "login session update conflict");
             }
             // 绑定的会话已过期或不存在时，不能继续复用，转入下面的新建会话流程。
         }

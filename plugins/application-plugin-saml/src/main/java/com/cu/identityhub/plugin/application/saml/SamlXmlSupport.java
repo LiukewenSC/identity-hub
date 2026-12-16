@@ -29,6 +29,9 @@ import org.w3c.dom.Element;
  */
 public final class SamlXmlSupport {
 
+    /** Redirect 解压后 XML 的字节上限；SAMLRequest 是 SP 构造的小型协议消息，超限按非法请求拒绝，防 zip 炸弹。 */
+    private static final int MAX_INFLATED_BYTES = 256 * 1024;
+
     private SamlXmlSupport() {
     }
 
@@ -107,11 +110,13 @@ public final class SamlXmlSupport {
     /**
      * 解码 SAML HTTP-Redirect binding 的 SAMLRequest。
      *
-     * <p>部分容器会把未编码的 {@code +} 解析成空格，这里先还原再 Base64 解码。</p>
+     * <p>部分容器会把未编码的 {@code +} 解析成空格，这里先还原再 Base64 解码。解压过程设字节上限，
+     * 超出上限即停止并按非法编码处理，避免高压缩比载荷在解压阶段耗尽内存（zip 炸弹）；
+     * AuthnRequest 与 LogoutRequest 两条 Redirect 路径共用本方法，上限对两条路径同时生效。</p>
      *
      * @param input Base64 编码的 Deflate 数据
      * @return 解压后的 XML 文本
-     * @throws IllegalArgumentException Base64 或 Deflate 数据非法时抛出
+     * @throws IllegalArgumentException Base64 或 Deflate 数据非法、解压结果超出上限时抛出
      */
     public static String inflateAndBase64Decode(String input) {
         if (input == null || input.isBlank()) {
@@ -121,7 +126,18 @@ public final class SamlXmlSupport {
             byte[] compressed = Base64.getDecoder().decode(input.replace(' ', '+'));
             try (InflaterInputStream stream = new InflaterInputStream(
                     new ByteArrayInputStream(compressed), new Inflater(true))) {
-                return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                int total = 0;
+                int read;
+                while ((read = stream.read(buffer)) != -1) {
+                    total += read;
+                    if (total > MAX_INFLATED_BYTES) {
+                        throw new IllegalArgumentException("SAMLRequest exceeds size limit");
+                    }
+                    output.write(buffer, 0, read);
+                }
+                return new String(output.toByteArray(), StandardCharsets.UTF_8);
             }
         } catch (Exception e) {
             throw new IllegalArgumentException("Invalid SAMLRequest encoding", e);

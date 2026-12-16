@@ -32,7 +32,8 @@ public final class OAuth2RequestParameters {
 
     /** 解析 Basic 头中的 client_id/client_secret；格式非法返回 null。 */
     public static String[] basicCredentials(String authorizationHeader) {
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Basic ")) {
+        // 认证方案名大小写不敏感（RFC 7235），"basic " 等写法必须同样接受。
+        if (authorizationHeader == null || !authorizationHeader.regionMatches(true, 0, "Basic ", 0, 6)) {
             return null;
         }
         try {

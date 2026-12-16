@@ -21,8 +21,8 @@ import java.util.Set;
  * @param targetId               目标标识过滤，可为空
  * @param applicationInstanceId  应用实例业务标识过滤，可为空
  * @param authnSourceInstanceId  认证源实例业务标识过滤，可为空
- * @param loginStateId           登录态标识过滤，可为空
- * @param traceId                认证追踪标识过滤，可为空
+ * @param loginStateId           登录态标识原文过滤，可为空；查询服务摘要后按存储摘要匹配
+ * @param traceId                认证追踪标识原文过滤，可为空；查询服务摘要后按存储摘要匹配
  * @param ip                     客户端 IP 过滤，可为空
  * @param resultCode             结果码过滤，可为空
  * @param page                   页码，从 1 开始

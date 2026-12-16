@@ -141,7 +141,7 @@ class EmailCodeNotificationIntegrationTest {
         AuthenticationNotificationBridge bridge = new AuthenticationNotificationBridge(resolver, registry);
         DelegateEmailCodeSender sender = new DelegateEmailCodeSender(
                 new AssertingOwnSender(), bridge);
-        return new EmailCodePlugin(users, userId -> { }, challenges, new EmailCodeGenerator(),
+        return new EmailCodePlugin(users, challenges, new EmailCodeGenerator(),
                 new EmailCodeHasher(), sender, CLOCK);
     }
 

@@ -43,7 +43,8 @@ class ApplicationSeedTest {
                             """)
                     .query(String.class)
                     .single())
-                    .contains("identity-hub-admin")
+                    // clientSecret 由测试支持层渲染为确定性测试值（生产由 db-init 随机生成）。
+                    .contains("test-admin-client-secret")
                     .contains("/frontend/admin/#/oidc/callback")
                     .contains("openid");
             assertThat(jdbcClient.sql("""
@@ -53,7 +54,7 @@ class ApplicationSeedTest {
                             """)
                     .query(String.class)
                     .single())
-                    .contains("identity-hub-portal")
+                    .contains("test-portal-client-secret")
                     .contains("/frontend/portal/#/oidc/callback")
                     .contains("openid");
 

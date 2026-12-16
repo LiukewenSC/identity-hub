@@ -51,6 +51,11 @@ public class OAuth2TokenController {
             body.put("access_token", result.accessToken().getToken());
             body.put("token_type", "Bearer");
             body.put("expires_in", protocolSupport.getAccessTokenTtlSeconds());
+            // 回带已授予 scope（非空才带），让 SP 知道本次实际授权范围。
+            String grantedScope = result.accessToken().getScope();
+            if (grantedScope != null && !grantedScope.isBlank()) {
+                body.put("scope", grantedScope);
+            }
             return ResponseEntity.ok()
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body);

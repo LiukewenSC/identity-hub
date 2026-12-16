@@ -34,7 +34,7 @@ class OAuth2TokenEndpointServiceTest {
     void setUp() {
         protocolSupport = new OAuth2ProtocolSupport(new MapCache(), 300, 3600);
         application = new ApplicationPluginInstanceView("app_1", "client", "oauth2", "Demo App",
-                "{\"clientSecret\":\"secret\",\"redirectUris\":[\"/callback\"],\"scopes\":[\"openid\"]}");
+                "{\"clientSecret\":\"secret\",\"redirectUris\":[\"/callback\"],\"scopes\":[\"openid\",\"profile\"]}");
         otherApplication = new ApplicationPluginInstanceView("app_2", "other", "oauth2", "Other App",
                 "{\"clientSecret\":\"other-secret\",\"redirectUris\":[\"/callback\"],\"scopes\":[\"openid\"]}");
         ApplicationRegistry registry = new ApplicationRegistry() {
@@ -55,7 +55,8 @@ class OAuth2TokenEndpointServiceTest {
             }
         };
         tokenService = new OAuth2TokenEndpointService(
-                protocolSupport, registry, new OAuth2ApplicationConfigParser(new ObjectMapper()));
+                protocolSupport, registry, new OAuth2ApplicationConfigParser(new ObjectMapper()),
+                new ObjectMapper());
     }
 
     @Test
@@ -202,8 +203,60 @@ class OAuth2TokenEndpointServiceTest {
         assertThat(protocolSupport.consumeAuthorizationCode(code, "oauth2")).isPresent();
     }
 
+    @Test
+    void propagatesScopeFromConsumedCodeProtocolDataToAccessToken() {
+        String code = issueCodeWithProtocolData("{\"scope\":\"openid\"}");
+
+        var result = tokenService.exchange("oauth2", Map.of(
+                "grant_type", "authorization_code",
+                "code", code,
+                "client_id", "client",
+                "client_secret", "secret",
+                "redirect_uri", "/callback"), null);
+
+        assertThat(result.accessToken().getScope()).isEqualTo("openid");
+        assertThat(protocolSupport.findValidAccessToken(result.accessToken().getToken(), "oauth2"))
+                .get().extracting("scope").isEqualTo("openid");
+    }
+
+    @Test
+    void fallsBackToConfigDefaultScopesWhenCodeProtocolDataHasNoScope() {
+        String code = issueCodeWithProtocolData("{}");
+
+        var result = tokenService.exchange("oauth2", Map.of(
+                "grant_type", "authorization_code",
+                "code", code,
+                "client_id", "client",
+                "client_secret", "secret",
+                "redirect_uri", "/callback"), null);
+
+        assertThat(result.accessToken().getScope()).isEqualTo("openid profile");
+    }
+
+    @Test
+    void fallsBackToConfigDefaultScopesWhenCodeProtocolDataIsMalformed() {
+        String code = issueCodeWithProtocolData("not-json");
+
+        var result = tokenService.exchange("oauth2", Map.of(
+                "grant_type", "authorization_code",
+                "code", code,
+                "client_id", "client",
+                "client_secret", "secret",
+                "redirect_uri", "/callback"), null);
+
+        assertThat(result.accessToken().getScope()).isEqualTo("openid profile");
+    }
+
     private String issueCode(String applicationPluginId, String clientId) {
+        return issueCodeWithProtocolData(applicationPluginId, clientId, "{}");
+    }
+
+    private String issueCodeWithProtocolData(String protocolData) {
+        return issueCodeWithProtocolData("oauth2", "client", protocolData);
+    }
+
+    private String issueCodeWithProtocolData(String applicationPluginId, String clientId, String protocolData) {
         return protocolSupport.issueAuthorizationCode(
-                applicationPluginId, clientId, 1L, "/callback", "state", "session", "{}");
+                applicationPluginId, clientId, 1L, "/callback", "state", "session", protocolData);
     }
 }

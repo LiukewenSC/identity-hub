@@ -55,6 +55,18 @@ class DefaultApplicationInstanceManagementServiceTest {
     }
 
     @Test
+    void createDuplicateKeyOnInsertMapsToAlreadyExists() {
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DuplicateKeyException("duplicate"))
+                .when(repository).insert(any());
+
+        // 先查后插竞态下唯一键冲突映射既有已存在业务错误，并发重复提交不再 500。
+        assertThatThrownBy(() -> service.create(command("corp-app", "oauth2", "client_a")))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("APPLICATION_PLUGIN_INSTANCE_ALREADY_EXISTS"));
+    }
+
+    @Test
     void createRejectsInvalidInstanceId() {
         assertThatThrownBy(() -> service.create(command("Corp App!", "oauth2", "client_a")))
                 .isInstanceOf(BusinessException.class)

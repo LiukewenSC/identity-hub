@@ -10,7 +10,6 @@ import com.cu.identityhub.plugin.authentication.core.model.AuthenticationPluginI
 import com.cu.identityhub.plugin.authentication.core.model.AuthTraceView;
 import com.cu.identityhub.plugin.authentication.core.model.SendVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.VerifyVerificationCodeRequest;
-import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
 import org.slf4j.Logger;
@@ -39,7 +38,6 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     private static final long SECONDS_PER_DAY = 86400L;
 
     private final LocalAccountLookup accountLookup;
-    private final AuthenticationFailureRecorder failureRecorder;
     private final SmsCodeChallengeStore challengeStore;
     private final SmsCodeGenerator codeGenerator;
     private final SmsCodeHasher codeHasher;
@@ -50,18 +48,16 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
     private int traceTtlSeconds = FALLBACK_TRACE_TTL_SECONDS;
 
     public SmsCodePlugin(LocalAccountLookup accountLookup,
-                         AuthenticationFailureRecorder failureRecorder,
                          SmsCodeChallengeStore challengeStore,
                          SmsCodeGenerator codeGenerator,
                          SmsCodeHasher codeHasher,
                          SmsCodeSender smsCodeSender,
                          PhoneNumberNormalizer phoneNumberNormalizer) {
-        this(accountLookup, failureRecorder, challengeStore, codeGenerator, codeHasher, smsCodeSender,
+        this(accountLookup, challengeStore, codeGenerator, codeHasher, smsCodeSender,
                 phoneNumberNormalizer, Clock.systemUTC());
     }
 
     public SmsCodePlugin(LocalAccountLookup accountLookup,
-                         AuthenticationFailureRecorder failureRecorder,
                          SmsCodeChallengeStore challengeStore,
                          SmsCodeGenerator codeGenerator,
                          SmsCodeHasher codeHasher,
@@ -69,7 +65,6 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
                          PhoneNumberNormalizer phoneNumberNormalizer,
                          Clock clock) {
         this.accountLookup = accountLookup;
-        this.failureRecorder = failureRecorder;
         this.challengeStore = challengeStore;
         this.codeGenerator = codeGenerator;
         this.codeHasher = codeHasher;
@@ -241,14 +236,21 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
             phone = challenge.getPhone();
         }
 
+        // 目的地失败窗口按挑战固化的号码计数（验证码真正发往的号码）：
+        // 提交值在证明持有该号码前不可信，若按提交值上报或计数，攻击者可任选他人号码污染其窗口。
+        // 窗口达阈值时在验码前按普通无效码泛化拒绝，不泄露限流状态，也不消耗挑战。
+        if (challengeStore.failureCountByPhone(challenge.getPhone()) >= config.getMaxAttempts()) {
+            throw invalidCode();
+        }
+
         if (!phone.equals(challenge.getPhone())) {
             challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
-            reportFailureByPhone(phone);
+            challengeStore.incrementFailuresByPhone(challenge.getPhone(), now);
             throw attemptsOrInvalid(trace.traceId(), config);
         }
         if (!codeHasher.matches(challenge.getCodeSalt(), code, challenge.getCodeHash())) {
             challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
-            reportFailureByPhone(phone);
+            challengeStore.incrementFailuresByPhone(challenge.getPhone(), now);
             throw attemptsOrInvalid(trace.traceId(), config);
         }
 
@@ -271,6 +273,8 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
         if (challengeStore.consume(trace.traceId(), now) != 1) {
             throw invalidCode();
         }
+        // 校验成功证明持有该号码，立即清零其失败窗口，避免历史失败在窗口内持续阻挡合法登录。
+        challengeStore.clearFailuresByPhone(challenge.getPhone());
         return AuthResult.success(account.username(), account.userId(),
                 account.employeeNo(), account.displayName(), phone);
     }
@@ -288,11 +292,6 @@ public class SmsCodePlugin implements VerificationCodeAuthenticationPlugin {
 
     private AuthenticationException attemptsExceeded() {
         return AuthenticationException.failed(AuthenticationPluginErrors.VERIFICATION_CODE_ATTEMPTS_EXCEEDED);
-    }
-
-    /** 验证码不匹配时按手机号补查用户并上报失败；查不到人则本次不计数。 */
-    private void reportFailureByPhone(String phone) {
-        accountLookup.findByPhone(phone).ifPresent(user -> failureRecorder.recordFailure(user.userId()));
     }
 
     private boolean isAccountUsable(LocalAccountView account) {

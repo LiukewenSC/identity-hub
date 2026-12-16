@@ -147,7 +147,7 @@ class SmsCodeNotificationIntegrationTest {
         AuthenticationNotificationBridge bridge = new AuthenticationNotificationBridge(resolver, registry);
         DelegateSmsCodeSender sender = new DelegateSmsCodeSender(
                 new AssertingOwnSender(), bridge);
-        return new SmsCodePlugin(users, userId -> { }, challenges, new SmsCodeGenerator(),
+        return new SmsCodePlugin(users, challenges, new SmsCodeGenerator(),
                 new SmsCodeHasher(), sender, new PhoneNumberNormalizer(), CLOCK);
     }
 

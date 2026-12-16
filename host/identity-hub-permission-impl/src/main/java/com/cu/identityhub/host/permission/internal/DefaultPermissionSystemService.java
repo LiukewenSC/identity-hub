@@ -8,6 +8,7 @@ import com.cu.identityhub.host.permission.PermissionSystemService;
 import com.cu.identityhub.host.permission.PermissionSystemView;
 import com.cu.identityhub.host.permission.UpdatePermissionSystemCommand;
 import com.cu.identityhub.host.permission.internal.repository.AuthzRepository;
+import org.springframework.dao.DuplicateKeyException;
 
 import java.util.List;
 
@@ -49,7 +50,13 @@ public final class DefaultPermissionSystemService implements PermissionSystemSer
             throw new PermissionException(PermissionSystemErrors.PERMISSION_SYSTEM_ALREADY_EXISTS,
                     "code", "code: ALREADY_EXISTS");
         }
-        return repository.insertPermissionSystem(new CreatePermissionSystemCommand(code, name, description));
+        try {
+            return repository.insertPermissionSystem(new CreatePermissionSystemCommand(code, name, description));
+        } catch (DuplicateKeyException e) {
+            // 先查后插存在竞态窗口，并发重复提交由唯一键兜底，统一映射为既有已存在业务错误而非 500。
+            throw new PermissionException(PermissionSystemErrors.PERMISSION_SYSTEM_ALREADY_EXISTS,
+                    "code", "code: ALREADY_EXISTS");
+        }
     }
 
     @Override

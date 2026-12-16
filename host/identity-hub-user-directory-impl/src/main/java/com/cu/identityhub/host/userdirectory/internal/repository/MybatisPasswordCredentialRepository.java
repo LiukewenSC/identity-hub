@@ -1,7 +1,7 @@
 package com.cu.identityhub.host.userdirectory.internal.repository;
 
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.host.userdirectory.PasswordCredential;
 import com.cu.identityhub.host.userdirectory.internal.entity.UdUserCredentialEntity;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserCredentialMapper;
@@ -25,10 +25,15 @@ public final class MybatisPasswordCredentialRepository implements PasswordCreden
     /** 用户 Mapper，用于凭据写入前的用户存在性校验。 */
     private final UdUserMapper userMapper;
 
+    /** 宿主共享雪花生成器（与 MyBatis 主键生成共用同一 worker/datacenter 配置）。 */
+    private final SnowflakeIdGenerator idGenerator;
+
     public MybatisPasswordCredentialRepository(UdUserCredentialMapper credentialMapper,
-                                               UdUserMapper userMapper) {
+                                               UdUserMapper userMapper,
+                                               SnowflakeIdGenerator idGenerator) {
         this.credentialMapper = credentialMapper;
         this.userMapper = userMapper;
+        this.idGenerator = idGenerator;
     }
 
     @Override
@@ -51,13 +56,13 @@ public final class MybatisPasswordCredentialRepository implements PasswordCreden
     @Override
     public void upsertPassword(long userId, String passwordHash, Long passwordExpiredTime) {
         long now = Instant.now().toEpochMilli();
-        credentialMapper.upsertPassword(IdWorker.getId(), userId, passwordHash, passwordExpiredTime, now, now);
+        credentialMapper.upsertPassword(idGenerator.nextId(), userId, passwordHash, passwordExpiredTime, now, now);
     }
 
     @Override
     public void upsertEnabled(long userId, boolean enabled) {
         long now = Instant.now().toEpochMilli();
-        credentialMapper.upsertEnabled(IdWorker.getId(), userId, enabled, now, now);
+        credentialMapper.upsertEnabled(idGenerator.nextId(), userId, enabled, now, now);
     }
 
     @Override

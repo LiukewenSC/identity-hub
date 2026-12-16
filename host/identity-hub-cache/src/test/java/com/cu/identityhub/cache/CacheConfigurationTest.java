@@ -98,7 +98,17 @@ class CacheConfigurationTest {
         properties.setKeyHmacSecret("secret");
 
         assertThat(configuration.cacheKeyFactory(properties).globalPrefix()).isEqualTo("custom");
-        assertThat(configuration.cacheKeyHasher(properties).hmacSha256("phone")).isNotBlank();
+        assertThat(configuration.cacheKeyHasher(properties, environment(false)).hmacSha256("phone")).isNotBlank();
+    }
+
+    @Test
+    void prodProfileRequiresExplicitHmacSecret() {
+        CacheProperties properties = new CacheProperties();
+        properties.setKeyHmacSecret("");
+
+        // PII HMAC 已进入生产路径（验证码目的地键），prod 空密钥必须启动期失败关闭而非运行时才炸。
+        assertThatThrownBy(() -> configuration.cacheKeyHasher(properties, environment(true)))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     private Environment environment(boolean prod) {

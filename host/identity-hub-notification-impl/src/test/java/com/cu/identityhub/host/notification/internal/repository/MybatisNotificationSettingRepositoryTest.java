@@ -1,5 +1,7 @@
 package com.cu.identityhub.host.notification.internal.repository;
 
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.test.support.MybatisTestSupport;
 import com.cu.identityhub.host.notification.internal.repository.mybatis.mapper.NotificationSettingMapper;
 import org.junit.jupiter.api.Test;
@@ -17,6 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 2026-12-07
  */
 class MybatisNotificationSettingRepositoryTest {
+
+    private static final SnowflakeIdGenerator ID_GENERATOR = new SnowflakeIdGenerator(1, 1);
+    private static final IdentifierGenerator IDENTIFIER_GENERATOR = entity -> ID_GENERATOR.nextId();
 
     @TempDir
     Path tempDir;
@@ -82,7 +87,7 @@ class MybatisNotificationSettingRepositoryTest {
             Path database = Files.createTempFile(tempDir, "notification-setting", ".db");
             MybatisTestSupport.Context context = MybatisTestSupport.mysql(NotificationSettingMapper.class);
             return new MybatisNotificationSettingRepository(
-                    context.mapper(NotificationSettingMapper.class));
+                    context.mapper(NotificationSettingMapper.class), IDENTIFIER_GENERATOR);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

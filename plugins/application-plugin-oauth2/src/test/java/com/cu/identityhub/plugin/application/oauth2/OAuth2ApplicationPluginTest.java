@@ -52,6 +52,27 @@ class OAuth2ApplicationPluginTest {
     }
 
     @Test
+    void rejectsScopeOutsideAllowlistWithInvalidScope() {
+        assertThatThrownBy(() -> plugin.parseAuthorizationRequest(application, Map.of(
+                "response_type", "code",
+                "client_id", "demo_app",
+                "redirect_uri", "/sp/callback",
+                "scope", "openid admin")))
+                .isInstanceOfSatisfying(ApplicationPluginException.class, exception ->
+                        assertThat(exception.getWireCode()).isEqualTo("invalid_scope"));
+    }
+
+    @Test
+    void allowsAuthorizationRequestWithoutScope() {
+        ParsedAuthorizationRequest request = plugin.parseAuthorizationRequest(application, Map.of(
+                "response_type", "code",
+                "client_id", "demo_app",
+                "redirect_uri", "/sp/callback"));
+
+        assertThat(request.redirectUri()).isEqualTo("/sp/callback");
+    }
+
+    @Test
     void rejectsUnregisteredRedirectUri() {
         assertThatThrownBy(() -> plugin.parseAuthorizationRequest(application, Map.of(
                 "response_type", "code",

@@ -2,7 +2,7 @@ package com.cu.identityhub.kernel.web.security;
 
 import com.cu.identityhub.core.exception.AuthorizationException;
 import com.cu.identityhub.core.exception.CommonErrors;
-import com.cu.identityhub.kernel.web.security.SessionCookieManager;
+import com.cu.identityhub.kernel.application.service.ApplicationLogoutService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -40,16 +40,17 @@ public class CsrfFilter extends OncePerRequestFilter {
         if ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method) || "OPTIONS".equalsIgnoreCase(method)) {
             return true;
         }
-        String path = request.getRequestURI();
+        String path = effectivePath(request);
         // 跳过 token 端点（外部客户端调用）：兼容路径与插件路径
         if ("/oauth/token".equals(path)
                 || (path.startsWith("/application/") && path.endsWith("/token"))) {
             return true;
         }
-        // 跳过统一登出端点（外部 RP/SP 以浏览器跳转或表单 POST 抵达，不携带本系统 CSRF 参数）：
-        // 其安全性由插件的 hint/LogoutRequest 校验与无有效凭据时的强制确认保障，不靠双提交校验。
+        // 登出豁免只覆盖到达入口：外部 RP/SP 以浏览器跳转或表单 POST 抵达时不带本系统
+        // CSRF 参数，其安全性由插件参数校验与服务端一次性确认令牌保障；确认页的同源
+        // 提交回带确认令牌参数，必须改走双提交校验，不能继续享受到达豁免。
         if (path.startsWith("/application/") && path.endsWith("/logout")) {
-            return true;
+            return request.getParameter(ApplicationLogoutService.CONFIRMATION_TOKEN_PARAMETER) == null;
         }
         // 跳过插件认证端点
         if (path.startsWith("/api/bff/v2.0/public/authenticate/")) {
@@ -67,12 +68,44 @@ public class CsrfFilter extends OncePerRequestFilter {
         return false;
     }
 
+    /**
+     * 派生匹配用路径：优先 servletPath+pathInfo（容器已剥离上下文与分号参数），
+     * 不可用时回退请求 URI 并按段剥离分号参数，保证带 ;params 的请求与容器分发口径一致，
+     * 不会因原始 URI 形态不同而绕过或误伤豁免判定。
+     */
+    private String effectivePath(HttpServletRequest request) {
+        String servletPath = request.getServletPath() == null ? "" : request.getServletPath();
+        String pathInfo = request.getPathInfo() == null ? "" : request.getPathInfo();
+        String combined = servletPath + pathInfo;
+        String raw;
+        if (combined.startsWith("/")) {
+            raw = combined;
+        } else {
+            raw = request.getRequestURI() == null ? "" : request.getRequestURI();
+            String contextPath = request.getContextPath();
+            if (contextPath != null && !contextPath.isBlank() && raw.startsWith(contextPath)) {
+                raw = raw.substring(contextPath.length());
+            }
+        }
+        StringBuilder normalized = new StringBuilder(raw.length());
+        String[] segments = raw.split("/", -1);
+        for (int i = 0; i < segments.length; i++) {
+            if (i > 0) {
+                normalized.append('/');
+            }
+            int semicolon = segments[i].indexOf(';');
+            normalized.append(semicolon >= 0 ? segments[i].substring(0, semicolon) : segments[i]);
+        }
+        return normalized.length() == 0 ? "/" : normalized.toString();
+    }
+
     /** 比对查询参数与 cookie 中的 CSRF 令牌，不一致时抛出权限异常。 */
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        // __csrf_token 即使 POST 也以查询参数传递（沿用 EO 行为）
+        // __csrf_token 即使 POST 也以查询参数传递（沿用 EO 行为）；确认页表单把同一
+        // 参数写进 action 查询串，Servlet 的 getParameter 同样能读到表单字段，故无差异。
         String paramToken = request.getParameter("__csrf_token");
         String cookieToken = sessionCookieManager.readCsrfToken(request);
 

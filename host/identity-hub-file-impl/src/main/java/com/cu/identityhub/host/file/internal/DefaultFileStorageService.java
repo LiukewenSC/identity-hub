@@ -89,6 +89,11 @@ public class DefaultFileStorageService implements FileStorageService {
      */
     @Override
     public StoredFileView store(StoreFileCommand command) {
+        // 空命令按业务类型未配置拒绝（VALIDATION），禁止在解引用时逸出裸 NPE 变 500。
+        if (command == null || command.bizType() == null) {
+            throw new BusinessException(FileErrors.BIZ_TYPE_NOT_CONFIGURED, ErrorCategory.VALIDATION,
+                    "bizType: REQUIRED");
+        }
         FilePolicy policy = policyResolver.resolve(command.bizType())
                 .orElseThrow(() -> new BusinessException(
                         FileErrors.BIZ_TYPE_NOT_CONFIGURED, ErrorCategory.VALIDATION,
@@ -115,8 +120,10 @@ public class DefaultFileStorageService implements FileStorageService {
 
             long fileId = idGenerator.nextId();
             String storageKey = storageKey(fileId);
-            BlobStorage storage = registry.adapterFor(active);
+            BlobStorage storage;
             try {
+                // 适配器查找一并纳入本 try：未配置适配器时统一译为存储失败，避免裸异常逸出。
+                storage = registry.adapterFor(active);
                 storage.put(fileId, storageKey, tempFile, contentType);
             } catch (IOException | RuntimeException e) {
                 log.warn("file content put failed fileId={} errorType={}", fileId, e.getClass().getSimpleName());

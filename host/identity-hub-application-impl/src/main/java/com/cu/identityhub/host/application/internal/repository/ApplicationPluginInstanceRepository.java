@@ -1,6 +1,7 @@
 package com.cu.identityhub.host.application.internal.repository;
 
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -16,6 +17,16 @@ public interface ApplicationPluginInstanceRepository {
 
     /** 管理面：按实例业务标识查询，包含禁用实例。 */
     Optional<ApplicationPluginInstanceBo> findByApplicationPluginInstanceIdIncludingDisabled(String applicationPluginInstanceId);
+
+    /**
+     * 批量按实例业务标识查询，包含禁用实例（一次 {@code IN} 查询）。
+     * 空集合直接短路返回空列表、不查库；不存在的标识不出现在结果中。
+     *
+     * @param applicationPluginInstanceIds 实例业务标识集合，可为空
+     * @return 命中的实例列表（含禁用），顺序不保证，调用方按业务标识分组使用
+     */
+    List<ApplicationPluginInstanceBo> findByApplicationPluginInstanceIdsIncludingDisabled(
+            Collection<String> applicationPluginInstanceIds);
 
     /** 公开授权：按实例业务标识查询启用实例。 */
     Optional<ApplicationPluginInstanceBo> findByApplicationPluginInstanceId(String applicationPluginInstanceId);
@@ -50,4 +61,7 @@ public interface ApplicationPluginInstanceRepository {
 
     /** 硬删除实例。 */
     void deleteByInstanceId(String applicationPluginInstanceId);
+
+    /** 锁定实例行（FOR UPDATE），供准入删行守卫串行化「至少一行」计数；须在事务内作为首条读执行。 */
+    void lockInstanceRow(String applicationPluginInstanceId);
 }

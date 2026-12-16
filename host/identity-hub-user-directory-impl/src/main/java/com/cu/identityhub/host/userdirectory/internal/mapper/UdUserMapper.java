@@ -40,9 +40,9 @@ public interface UdUserMapper extends BaseMapper<UdUserEntity> {
             LEFT JOIN ud_dept pd ON pd.id = pud.dept_id
             <where>
               <if test="keyword != null">
-                AND (u.employee_no LIKE #{keyword} OR u.username LIKE #{keyword}
-                     OR u.name LIKE #{keyword} OR u.nick_name LIKE #{keyword}
-                     OR u.email LIKE #{keyword} OR u.phone LIKE #{keyword})
+                AND (u.employee_no LIKE #{keyword} ESCAPE '!' OR u.username LIKE #{keyword} ESCAPE '!'
+                     OR u.name LIKE #{keyword} ESCAPE '!' OR u.nick_name LIKE #{keyword} ESCAPE '!'
+                     OR u.email LIKE #{keyword} ESCAPE '!' OR u.phone LIKE #{keyword} ESCAPE '!')
               </if>
               <if test="deptIds != null and deptIds.size() > 0">
                 AND u.id IN (SELECT user_id FROM ud_user_dept
@@ -84,9 +84,9 @@ public interface UdUserMapper extends BaseMapper<UdUserEntity> {
             FROM ud_user u
             <where>
               <if test="keyword != null">
-                AND (u.employee_no LIKE #{keyword} OR u.username LIKE #{keyword}
-                     OR u.name LIKE #{keyword} OR u.nick_name LIKE #{keyword}
-                     OR u.email LIKE #{keyword} OR u.phone LIKE #{keyword})
+                AND (u.employee_no LIKE #{keyword} ESCAPE '!' OR u.username LIKE #{keyword} ESCAPE '!'
+                     OR u.name LIKE #{keyword} ESCAPE '!' OR u.nick_name LIKE #{keyword} ESCAPE '!'
+                     OR u.email LIKE #{keyword} ESCAPE '!' OR u.phone LIKE #{keyword} ESCAPE '!')
               </if>
               <if test="deptIds != null and deptIds.size() > 0">
                 AND u.id IN (SELECT user_id FROM ud_user_dept

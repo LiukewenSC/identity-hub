@@ -8,6 +8,11 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -51,6 +56,54 @@ class InMemoryCacheTest extends CacheContractTest {
     }
 
     @Test
+    void concurrentPutDoesNotExceedCapacity() throws Exception {
+        int capacity = 50;
+        InMemoryCache cache = new InMemoryCache(new ObjectMapper(), capacity,
+                Duration.ZERO, Clock.systemUTC());
+        AtomicInteger succeeded = new AtomicInteger();
+        AtomicInteger rejected = new AtomicInteger();
+        runConcurrently(20, index -> {
+            for (int i = 0; i < 20; i++) {
+                try {
+                    cache.put("key-" + index + "-" + i, "value", Instant.now().plusSeconds(30));
+                    succeeded.incrementAndGet();
+                } catch (CacheException e) {
+                    rejected.incrementAndGet();
+                }
+            }
+        });
+
+        assertThat(cache.size()).isEqualTo(capacity);
+        assertThat(succeeded.get()).isEqualTo(capacity);
+        assertThat(rejected.get()).isEqualTo(400 - capacity);
+    }
+
+    @Test
+    void concurrentPutIfAbsentWithDistinctKeysDoesNotExceedCapacity() throws Exception {
+        int capacity = 30;
+        InMemoryCache cache = new InMemoryCache(new ObjectMapper(), capacity,
+                Duration.ZERO, Clock.systemUTC());
+        AtomicInteger succeeded = new AtomicInteger();
+        AtomicInteger rejected = new AtomicInteger();
+        runConcurrently(12, index -> {
+            for (int i = 0; i < 15; i++) {
+                try {
+                    if (cache.putIfAbsent(
+                            "key-" + index + "-" + i, "value", Instant.now().plusSeconds(30))) {
+                        succeeded.incrementAndGet();
+                    }
+                } catch (CacheException e) {
+                    rejected.incrementAndGet();
+                }
+            }
+        });
+
+        assertThat(cache.size()).isEqualTo(capacity);
+        assertThat(succeeded.get()).isEqualTo(capacity);
+        assertThat(rejected.get()).isEqualTo(180 - capacity);
+    }
+
+    @Test
     void expiredEntriesAreReclaimedBeforeCapacityCheck() throws InterruptedException {
         InMemoryCache cache = new InMemoryCache(new ObjectMapper(), 1,
                 Duration.ZERO, Clock.systemUTC());
@@ -84,5 +137,37 @@ class InMemoryCacheTest extends CacheContractTest {
 
         assertThat(cache.replace("expired", entry.revision(), "new", Instant.now().plusSeconds(30)))
                 .isFalse();
+    }
+
+    /** 并发执行工作：所有线程就绪后同时开始，等待全部完成。 */
+    private static void runConcurrently(int threads, ConcurrentWork work) throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            for (int i = 0; i < threads; i++) {
+                int index = i;
+                executor.submit(() -> {
+                    ready.countDown();
+                    start.await();
+                    work.run(index);
+                    return null;
+                });
+            }
+            ready.await();
+            start.countDown();
+            executor.shutdown();
+            assertThat(executor.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    /** 并发工作单元。 */
+    @FunctionalInterface
+    private interface ConcurrentWork {
+
+        /** 执行编号为 index 的线程工作。 */
+        void run(int index) throws Exception;
     }
 }

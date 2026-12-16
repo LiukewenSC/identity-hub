@@ -1,6 +1,7 @@
 package com.cu.identityhub.cache;
 
 import com.cu.identityhub.core.cache.Cache;
+import com.cu.identityhub.core.cache.CacheKeyHasher;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;

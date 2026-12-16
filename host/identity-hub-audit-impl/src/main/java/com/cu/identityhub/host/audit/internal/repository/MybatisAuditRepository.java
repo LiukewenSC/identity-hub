@@ -11,6 +11,7 @@ import com.cu.identityhub.host.audit.AuditQuery;
 import com.cu.identityhub.host.audit.internal.entity.AuditEventEntity;
 import com.cu.identityhub.host.audit.internal.model.AuditEventPayload;
 import com.cu.identityhub.host.audit.internal.repository.mapper.AuditEventMapper;
+import com.cu.identityhub.host.audit.internal.sanitize.AuditIdentifierDigest;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.time.Instant;
@@ -160,8 +161,9 @@ public class MybatisAuditRepository implements AuditRepository {
                 entity.getTargetName(),
                 entity.getApplicationInstanceId(),
                 entity.getAuthnSourceInstanceId(),
-                entity.getLoginStateId(),
-                entity.getTraceId(),
+                // 视图只给掩码摘要：前 8 位 + … + 后 4 位（短值全掩码），完整摘要与原文均不经接口返回。
+                AuditIdentifierDigest.mask(entity.getLoginStateId()),
+                AuditIdentifierDigest.mask(entity.getTraceId()),
                 entity.getIp(),
                 entity.getUserAgent(),
                 entity.getRequestPath(),

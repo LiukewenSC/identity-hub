@@ -37,6 +37,9 @@ public final class SamlAuthnRequest {
     /** 是否为 IdP 直接发起。 */
     private final boolean idpInitiated;
 
+    /** 请求签名是否已用配置证书验签通过；无签名或未验签时为 false（插件内部信任标记，不进 SPI）。 */
+    private final boolean signatureVerified;
+
     public SamlAuthnRequest(String requestId,
                             String issuer,
                             String destination,
@@ -45,7 +48,8 @@ public final class SamlAuthnRequest {
                             String relayState,
                             String requestedNameIdFormat,
                             Instant issueInstant,
-                            boolean idpInitiated) {
+                            boolean idpInitiated,
+                            boolean signatureVerified) {
         this.requestId = requestId;
         this.issuer = issuer;
         this.destination = destination;
@@ -55,6 +59,7 @@ public final class SamlAuthnRequest {
         this.requestedNameIdFormat = requestedNameIdFormat;
         this.issueInstant = issueInstant;
         this.idpInitiated = idpInitiated;
+        this.signatureVerified = signatureVerified;
     }
 
     /** 返回 AuthnRequest ID；IdP 发起时为 null。 */
@@ -100,5 +105,10 @@ public final class SamlAuthnRequest {
     /** 返回是否为 IdP 直接发起。 */
     public boolean isIdpInitiated() {
         return idpInitiated;
+    }
+
+    /** 返回请求签名是否已验签通过。 */
+    public boolean isSignatureVerified() {
+        return signatureVerified;
     }
 }

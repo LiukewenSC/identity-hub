@@ -75,6 +75,18 @@ class OidcApplicationPluginTest {
     }
 
     @Test
+    void rejectsScopeOutsideAllowlistWithInvalidScope() {
+        assertThatThrownBy(() -> plugin.parseAuthorizationRequest(application, Map.of(
+                "response_type", "code",
+                "client_id", "client",
+                "redirect_uri", "http://localhost:8080/callback",
+                "scope", "openid profile admin",
+                "nonce", "n1")))
+                .isInstanceOfSatisfying(ApplicationPluginException.class, exception ->
+                        assertThat(exception.getWireCode()).isEqualTo("invalid_scope"));
+    }
+
+    @Test
     void rejectsMissingNonce() {
         assertThatThrownBy(() -> plugin.parseAuthorizationRequest(application, Map.of(
                 "response_type", "code",

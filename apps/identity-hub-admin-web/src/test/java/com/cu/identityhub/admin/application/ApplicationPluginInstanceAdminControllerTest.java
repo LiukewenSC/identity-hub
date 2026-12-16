@@ -101,7 +101,8 @@ class ApplicationPluginInstanceAdminControllerTest {
                                 "missing-secret", "oauth2", "missing_secret", true, false,
                                 ApplicationAdminTestFixture.oauth2ConfigWithoutSecret())))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("clientSecret: REQUIRED"));
+                // 响应只回公共消息，字段级 detail（clientSecret: REQUIRED）只进服务端日志。
+                .andExpect(jsonPath("$.message").value("Invalid application plugin instance configuration"));
 
         Map<String, Object> unknownField = ApplicationAdminTestFixture.oauth2Config("secret-1");
         unknownField.put("unknown", "value");
@@ -110,7 +111,8 @@ class ApplicationPluginInstanceAdminControllerTest {
                         .content(ApplicationAdminTestFixture.createBody(
                                 "unknown-field", "oauth2", "unknown_field", true, false, unknownField)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("unknown: UNKNOWN_FIELD"));
+                // 响应只回公共消息，字段级 detail 只进服务端日志。
+                .andExpect(jsonPath("$.message").value("Invalid application plugin instance configuration"));
 
         mvc.perform(post("/api/admin/v1/application-plugin-instances")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -170,7 +172,8 @@ class ApplicationPluginInstanceAdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(ApplicationAdminTestFixture.updateBody("Renamed", clearSecret)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("clientSecret: REQUIRED"));
+                // 响应只回公共消息，字段级 detail（clientSecret: REQUIRED）只进服务端日志。
+                .andExpect(jsonPath("$.message").value("Invalid application plugin instance configuration"));
     }
 
     @Test
@@ -186,7 +189,8 @@ class ApplicationPluginInstanceAdminControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(ApplicationAdminTestFixture.MAPPER.writeValueAsString(body)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("applicationPluginInstanceId: IMMUTABLE"));
+                // 响应只回公共消息，字段级 detail 只进服务端日志。
+                .andExpect(jsonPath("$.message").value("Invalid application plugin instance configuration"));
     }
 
     @Test

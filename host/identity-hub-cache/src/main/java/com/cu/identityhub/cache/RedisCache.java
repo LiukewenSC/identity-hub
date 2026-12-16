@@ -3,8 +3,6 @@ package com.cu.identityhub.cache;
 import com.cu.identityhub.core.cache.Cache;
 import com.cu.identityhub.core.cache.CacheEntry;
 import com.cu.identityhub.core.cache.CacheException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.core.script.RedisScript;
@@ -23,15 +21,13 @@ import java.util.function.Supplier;
  * Redis 缓存实现：使用绝对过期时间、revision CAS 与 Lua 原子操作。
  *
  * <p>流程状态不允许被容量压力淘汰，部署时必须使用 {@code maxmemory-policy noeviction}。
- * Redis 故障按 fail-closed 处理，不自动降级到内存实现。</p>
+ * Redis 故障按 fail-closed 处理，不自动降级到内存实现。缓存值损坏（无法解码）时同样
+ * 失败关闭抛 {@link CacheException}，且不删除该 key，避免读方误删并发写入的新值。</p>
  *
  * @author kewen
  * @since 2026-12-08
  */
 public class RedisCache implements Cache {
-
-    /** 损坏缓存值诊断日志；只记录异常类型，不记录缓存值或完整 key。 */
-    private static final Logger log = LoggerFactory.getLogger(RedisCache.class);
 
     /** 仅当 revision 匹配时替换。 */
     private static final RedisScript<Long> REPLACE_SCRIPT = redisScript("""
@@ -104,15 +100,9 @@ public class RedisCache implements Cache {
         if (raw == null) {
             return Optional.empty();
         }
-        try {
-            return Optional.of(decode(raw, type));
-        } catch (CacheException e) {
-            // 损坏的值按 miss 处理并删除，避免持续阻断同一 key。
-            log.warn("Corrupted cache value treated as miss: operation=get, exception={}",
-                    e.getClass().getSimpleName());
-            withRedis("delete-corrupted", () -> template.delete(key));
-            return Optional.empty();
-        }
+        // 解码失败失败关闭：抛 CacheException 且不删 key。若无条件删 key，另一方
+        // 在读与删之间刚写入的合法新值会被误删；与内存实现的解码抛错语义一致。
+        return Optional.of(decode(raw, type));
     }
 
     @Override
@@ -152,13 +142,9 @@ public class RedisCache implements Cache {
         if (raw == null) {
             return Optional.empty();
         }
-        try {
-            return Optional.of(decode(raw, type).value());
-        } catch (CacheException e) {
-            log.warn("Corrupted cache value treated as miss: operation=get-and-delete, exception={}",
-                    e.getClass().getSimpleName());
-            return Optional.empty();
-        }
+        // 脚本已在服务端原子删除本次读到的原值（非读后无条件删 key）；其解码失败
+        // 同样失败关闭，不得静默当作未命中掩盖损坏。
+        return Optional.of(decode(raw, type).value());
     }
 
     @Override

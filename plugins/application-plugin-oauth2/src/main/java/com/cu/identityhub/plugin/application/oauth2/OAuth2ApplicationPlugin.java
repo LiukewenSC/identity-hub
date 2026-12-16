@@ -11,6 +11,7 @@ import com.cu.identityhub.plugin.application.core.model.KeyValue;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationConfig;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
+import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ScopeSupport;
 import com.cu.identityhub.plugin.application.oauth2.support.SignInUrlLaunchSupport;
 import java.util.ArrayList;
 import java.util.List;
@@ -74,7 +75,8 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
 
     /**
      * 校验 OAuth2 授权参数：只允许 response_type=code，client_id 必须匹配应用键，
-     * redirect_uri 必须已登记。通过后把完整参数交给宿主持久化。
+     * redirect_uri 必须已登记，scope 必须为应用允许清单的子集。
+     * 通过后把完整参数交给宿主持久化。
      */
     @Override
     public ParsedAuthorizationRequest parseAuthorizationRequest(
@@ -114,6 +116,10 @@ public class OAuth2ApplicationPlugin implements ApplicationPlugin {
                     "invalid_request",
                     "redirect_uri is not registered");
         }
+
+        // 5. scope 必须落在应用登记清单内（缺省取默认清单）；越界按 invalid_scope
+        //    拒绝且不建登录态，避免 SP 拿到从未登记的授权范围。
+        OAuth2ScopeSupport.resolveGrantedScope(parameters.get("scope"), config.getScopes());
 
         return new ParsedAuthorizationRequest(redirectUri, "GET", toKeyValues(parameters));
     }

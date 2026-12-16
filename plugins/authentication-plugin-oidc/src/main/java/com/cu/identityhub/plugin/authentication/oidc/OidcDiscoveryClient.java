@@ -33,8 +33,14 @@ public class OidcDiscoveryClient {
     /** 用于调用 Discovery 端点的 HTTP 客户端。 */
     private final RestClient restClient;
 
-    /** 已加载并验证过的 Discovery 文档，按 issuer 隔离。 */
-    private final Map<String, OidcDiscoveryDocument> documentsByIssuer = new ConcurrentHashMap<>();
+    /**
+     * Discovery 缓存有效期（毫秒）：到期后下一次调用重新拉取，使 IdP 轮换端点在可控窗口内生效；
+     * 不设为永久缓存——吊销/换 jwks_uri 的窗口因此不超过本时长。
+     */
+    static final long CACHE_TTL_MILLIS = 10 * 60 * 1000L;
+
+    /** 已加载并验证过的 Discovery 文档缓存，按 issuer 隔离并携带过期时刻。 */
+    private final Map<String, CachedDocument> documentsByIssuer = new ConcurrentHashMap<>();
 
     public OidcDiscoveryClient() {
         this(OidcHttpClients.create());
@@ -44,9 +50,27 @@ public class OidcDiscoveryClient {
         this.restClient = restClient;
     }
 
-    /** 返回当前 issuer 的 Discovery 文档，首次调用时从 IdP 根路径加载并校验 issuer。 */
+    /**
+     * 返回当前 issuer 的 Discovery 文档；缓存未过期时直接返回，过期后重新加载并校验 issuer。
+     * 加载失败按频道失败抛出（不回放过期文档，避免用已被吊销的元数据继续认证）。
+     *
+     * @param config 插件配置（提供 issuer）
+     * @return Discovery 文档
+     */
     public OidcDiscoveryDocument getDocument(OidcPluginConfig config) {
-        return documentsByIssuer.computeIfAbsent(config.getIssuer(), this::load);
+        String issuer = config.getIssuer();
+        CachedDocument cached = documentsByIssuer.get(issuer);
+        if (cached != null && System.currentTimeMillis() < cached.expiresAtMillis()) {
+            return cached.document();
+        }
+        OidcDiscoveryDocument loaded = load(issuer);
+        documentsByIssuer.put(issuer,
+                new CachedDocument(loaded, System.currentTimeMillis() + CACHE_TTL_MILLIS));
+        return loaded;
+    }
+
+    /** Discovery 缓存条目：文档与过期时刻（epoch 毫秒）。 */
+    private record CachedDocument(OidcDiscoveryDocument document, long expiresAtMillis) {
     }
 
     private OidcDiscoveryDocument load(String issuer) {

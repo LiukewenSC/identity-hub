@@ -11,6 +11,7 @@ import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
 import com.cu.identityhub.host.permission.AuthzCode;
+import com.cu.identityhub.host.permission.PermissionException;
 import com.cu.identityhub.host.permission.PermissionSubject;
 import com.cu.identityhub.host.permission.PermissionSubjectCodec;
 import com.cu.identityhub.host.permission.PermissionSubjectType;
@@ -23,6 +24,7 @@ import com.cu.identityhub.host.userdirectory.OrganizationDirectory;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserView;
 import java.util.List;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -96,13 +98,25 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
         ApplicationAccessGrantBo grant = new ApplicationAccessGrantBo();
         grant.setApplicationPluginInstanceId(instance.getApplicationPluginInstanceId());
         grant.setSubject(subject);
-        accessRepository.insert(grant);
+        try {
+            accessRepository.insert(grant);
+        } catch (DuplicateKeyException e) {
+            // 先查后插存在竞态窗口，并发重复提交由唯一键兜底，统一映射为既有已存在业务错误而非 500。
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_ACCESS_GRANT_ALREADY_EXISTS,
+                    "subject: ALREADY_EXISTS");
+        }
         return grant;
     }
 
     @Override
     @Transactional
     public void delete(String applicationPluginInstanceId, long grantId) {
+        // 先锁实例行再做计数读：锁是事务内第一条读（当前读），等待期间获得的快照在锁后建立，
+        // 并发删最后两行时后到事务只能在前事务提交后计数，不会双双读到 2 而删光。
+        if (applicationPluginInstanceId == null || applicationPluginInstanceId.isBlank()) {
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_PLUGIN_INSTANCE_NOT_FOUND);
+        }
+        instanceRepository.lockInstanceRow(applicationPluginInstanceId);
         ApplicationPluginInstanceBo instance = loadInstance(applicationPluginInstanceId);
         if (SystemApplicationConstant.PORTAL.equals(instance.getApplicationPluginInstanceId())) {
             throw new BusinessException(ApplicationInstanceErrors.SYSTEM_APPLICATION_PROTECTED,
@@ -172,9 +186,17 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
         };
     }
 
-    /** 经标准编解码器格式化主体（类型打头），禁止手工拼串。 */
+    /**
+     * 经标准编解码器格式化主体（类型打头），禁止手工拼串。
+     * 编解码器抛出的权限域异常在本域边界翻译为本域业务异常，不向调用方泄漏权限域异常类型。
+     */
     private static String formatSubject(String systemCode, PermissionSubjectType type, String... codes) {
-        return PermissionSubjectCodec.format(new PermissionSubject(systemCode, type, List.of(codes)));
+        try {
+            return PermissionSubjectCodec.format(new PermissionSubject(systemCode, type, List.of(codes)));
+        } catch (PermissionException e) {
+            throw new BusinessException(ApplicationInstanceErrors.APPLICATION_ACCESS_SUBJECT_UNAVAILABLE,
+                    "subject: INVALID_CODE");
+        }
     }
 
     /** 解析用户：须存在且未归档（锁定/禁用用户写入行仍允许，判定阶段不命中）。 */
@@ -187,7 +209,10 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
         if (user.isArchived()) {
             throw subjectUnavailable("subject.user", "ARCHIVED");
         }
-        AuthzCode.requireValid(user.getEmployeeNo(), "subject.user");
+        // 工号进主体表达式须合语法；用本域校验翻译而非直调权限域 requireValid，避免 PermissionException 泄漏。
+        if (!AuthzCode.isValid(user.getEmployeeNo())) {
+            throw subjectUnavailable("subject.user", "INVALID_CODE");
+        }
         return user;
     }
 
@@ -201,7 +226,10 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
         if (dept.archived()) {
             throw subjectUnavailable("subject.dept", "ARCHIVED");
         }
-        AuthzCode.requireValid(dept.deptCode(), "subject.dept");
+        // 部门编码进主体表达式须合语法；同上在本域边界翻译，不泄漏权限域异常。
+        if (!AuthzCode.isValid(dept.deptCode())) {
+            throw subjectUnavailable("subject.dept", "INVALID_CODE");
+        }
         return dept;
     }
 
@@ -210,13 +238,16 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
      * 普通应用须已绑定权限系统，未绑定时拒绝角色型准入。
      */
     private PermissionSystemView roleSystem(ApplicationPluginInstanceBo instance, boolean adminApp) {
-        if (adminApp) {
-            return permissionSystemService.findBuiltin();
-        }
-        if (instance.getSystemId() == null) {
+        if (!adminApp && instance.getSystemId() == null) {
             throw subjectUnavailable("subject.role", "SYSTEM_NOT_BOUND");
         }
-        return permissionSystemService.get(instance.getSystemId());
+        try {
+            return adminApp ? permissionSystemService.findBuiltin()
+                    : permissionSystemService.get(instance.getSystemId());
+        } catch (PermissionException e) {
+            // 绑定系统不存在/已删等权限域失败在本域边界翻译为业务异常，不泄漏权限域异常类型。
+            throw subjectUnavailable("subject.role", "SYSTEM_UNAVAILABLE");
+        }
     }
 
     /** 解析角色：须属于目标系统且启用（roleService.get 校验系统归属）。 */
@@ -224,7 +255,13 @@ public class DefaultApplicationAccessGrantService implements ApplicationAccessGr
         if (roleId == null) {
             throw subjectUnavailable("roleId", "REQUIRED");
         }
-        RoleView role = roleService.get(system.id(), roleId);
+        RoleView role;
+        try {
+            role = roleService.get(system.id(), roleId);
+        } catch (PermissionException e) {
+            // 跨系统或不存在的角色在本域统一表述为不可用，不泄漏权限域异常类型。
+            throw subjectUnavailable("subject.role", "NOT_FOUND");
+        }
         if (!role.enabled()) {
             throw subjectUnavailable("subject.role", "DISABLED");
         }

@@ -128,7 +128,8 @@ async function onSubmit() {
       router.push({ path: '/login', query: { loginStateId } })
     }
   } catch (err) {
-    console.error('[PasswordForm] submit error:', err)
+    // 只记状态与错误码：err 对象携带请求体（含口令），禁止整体输出到控制台。
+    console.error('[PasswordForm] submit error:', err.response?.status, err.response?.data?.code)
     const respData = err.response?.data
     // 准入拒绝是终态：隐藏表单并提示联系管理员，不自动重试。
     if (respData?.code === 'APP_ACCESS_DENIED') {

@@ -66,9 +66,6 @@ public class LoginState {
     /** SP 原始请求载荷的 JSON（SpCodePayload 序列化）；fetch_result 时反序列化以生成 CSRD。 */
     private String spCodePayload;
 
-    /** 是否需要应用权限校验；init 时恒置 true 且全仓无读取方，属预留字段。 */
-    private boolean checkApplicationPermission;
-
     /** 创建时间（epoch 秒）。 */
     private long createdAt;
 
@@ -212,14 +209,6 @@ public class LoginState {
 
     public void setSpCodePayload(String spCodePayload) {
         this.spCodePayload = spCodePayload;
-    }
-
-    public boolean isCheckApplicationPermission() {
-        return checkApplicationPermission;
-    }
-
-    public void setCheckApplicationPermission(boolean checkApplicationPermission) {
-        this.checkApplicationPermission = checkApplicationPermission;
     }
 
     public long getCreatedAt() {

@@ -27,10 +27,12 @@ class OidcDiscoveryAndJwksClientTest {
     void loadsDiscoveryAndRefreshesJwksForUnknownKid() throws Exception {
         RSAKey key = new RSAKeyGenerator(2048).keyID("key-1").generate();
         AtomicInteger jwksRequests = new AtomicInteger();
+        AtomicInteger discoveryRequests = new AtomicInteger();
         HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         String issuer = "http://localhost:" + server.getAddress().getPort();
         String jwksJson = new JWKSet(key.toPublicJWK()).toString();
         server.createContext("/.well-known/openid-configuration", exchange -> {
+            discoveryRequests.incrementAndGet();
             byte[] body = ("""
                     {
                       "issuer": "%s",
@@ -64,10 +66,18 @@ class OidcDiscoveryAndJwksClientTest {
 
             assertThat(discoveryClient.getDocument(config).getAuthorizationEndpoint())
                     .isEqualTo(issuer + "/oauth2/authorize");
+            // TTL 内重复取文档走缓存，不再回源（过期后才重新拉取）。
+            assertThat(discoveryClient.getDocument(config).getAuthorizationEndpoint())
+                    .isEqualTo(issuer + "/oauth2/authorize");
+            assertThat(discoveryRequests).hasValue(1);
             assertThat(jwksClient.getRsaKey(config, "key-1").getKeyID()).isEqualTo("key-1");
             assertThat(jwksRequests).hasValue(1);
 
             assertThatThrownBy(() -> jwksClient.getRsaKey(config, "missing"))
+                    .isInstanceOf(AuthenticationException.class);
+            assertThat(jwksRequests).hasValue(2);
+            // 节流窗口内重复未知 kid 不再回源刷新（防伪造 kid 洪泛打爆 IdP）。
+            assertThatThrownBy(() -> jwksClient.getRsaKey(config, "missing-again"))
                     .isInstanceOf(AuthenticationException.class);
             assertThat(jwksRequests).hasValue(2);
         } finally {

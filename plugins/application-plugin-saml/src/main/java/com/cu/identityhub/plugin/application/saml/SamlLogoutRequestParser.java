@@ -18,7 +18,8 @@ import org.opensaml.saml.saml2.core.SessionIndex;
 import org.w3c.dom.Element;
 
 /**
- * SAML LogoutRequest 解析与校验：接受 HTTP-Redirect 与 HTTP-POST 两种绑定的未签名请求。
+ * SAML LogoutRequest 解析与校验：接受 HTTP-Redirect 与 HTTP-POST 两种绑定，签名按应用配置
+ * 证书分级处理（有签名必验、无证书带签名拒绝、无签名按未验签进入归属判定）。
  *
  * <p>校验失败只抛契约异常，不把 SAMLRequest 原文、RelayState 或请求内容放入错误消息。</p>
  *
@@ -45,15 +46,35 @@ public class SamlLogoutRequestParser {
     }
 
     /**
+     * 从登出参数中解析 Issuer（SP entityID），仅用于定位应用实例与配置证书；
+     * 该值在签名验过之前不产生信任，完整校验在 {@link #parse} 中按配置完成。
+     *
+     * @param parameters 登出请求参数（SAMLRequest、RelayState）
+     * @param httpMethod HTTP 方法（GET 对应 Redirect 绑定，POST 对应 POST 绑定）
+     * @return SP entityID
+     * @throws ApplicationPluginException 请求缺失、绑定不支持或 XML 非法时抛出
+     */
+    public String resolveIssuer(Map<String, String> parameters, String httpMethod) {
+        String samlRequest = parameters.get("SAMLRequest");
+        if (samlRequest == null || samlRequest.isBlank()) {
+            throw invalidRequest();
+        }
+        LogoutRequest request = parseRequest(samlRequest, resolveBinding(httpMethod));
+        return issuer(request);
+    }
+
+    /**
      * 解码并校验 SP 发起的 LogoutRequest。
      *
-     * @param parameters        登出请求参数（SAMLRequest、RelayState、可选签名参数）
-     * @param httpMethod        HTTP 方法（GET 对应 Redirect 绑定，POST 对应 POST 绑定）
+     * @param parameters          登出请求参数（SAMLRequest、RelayState、可选签名参数）
+     * @param httpMethod          HTTP 方法（GET 对应 Redirect 绑定，POST 对应 POST 绑定）
      * @param expectedDestination 当前 identity-hub 的 SAML 登出地址；无请求上下文时可为 null
-     * @return 校验通过的登出请求上下文
-     * @throws ApplicationPluginException 参数缺失、协议校验失败或使用不支持的签名形态时抛出
+     * @param config              应用配置（取 SP 签名证书做信任分级）；为空按未配置证书处理
+     * @return 校验通过的登出请求上下文（携带内部已验签标记）
+     * @throws ApplicationPluginException 参数缺失、协议校验失败、验签失败或无证书带签名时抛出
      */
-    public SamlLogoutRequest parse(Map<String, String> parameters, String httpMethod, String expectedDestination) {
+    public SamlLogoutRequest parse(Map<String, String> parameters, String httpMethod,
+                                   String expectedDestination, SamlApplicationConfig config) {
         // 1. RelayState 先行校验长度，再取请求原文；缺失即拒绝，不进入解码。
         String relayState = parameters.get("RelayState");
         validateRelayState(relayState);
@@ -62,19 +83,13 @@ public class SamlLogoutRequestParser {
             throw invalidRequest();
         }
 
-        // 2. 签名形态明确拒绝：本期验签需要 SP 证书配置（不存在），带签名进来若静默忽略
-        //    等于接受未验签请求，与 AuthnRequest 的既有姿态保持一致。
-        if (parameters.containsKey("Signature") || parameters.containsKey("SigAlg")) {
-            throw unsupportedRequest();
-        }
-
-        // 3. 按请求方法选绑定解码（GET=deflate+base64、POST=普通 base64），
+        // 2. 按请求方法选绑定解码（GET=deflate+base64、POST=普通 base64），
         //    解码结果统一走安全 XML 解析（禁用 DOCTYPE 与外部实体），再反序列化为 LogoutRequest。
         SamlLogoutRequest.Binding binding = resolveBinding(httpMethod);
         LogoutRequest request = parseRequest(samlRequest, binding);
-        if (request.getSignature() != null) {
-            throw unsupportedRequest();
-        }
+
+        // 3. 签名分级先于协议字段校验：验签未过时请求内容不可信，直接拒绝且不终止任何会话。
+        boolean signatureVerified = verifySignature(parameters, config, request);
 
         // 4. 协议字段校验；时间窗同时约束 IssueInstant（防陈旧重放）与 NotOnOrAfter（请求自身过期）。
         validateRequest(request, expectedDestination);
@@ -101,7 +116,27 @@ public class SamlLogoutRequestParser {
                 nameId == null ? null : nameId.getFormat(),
                 sessionIndex,
                 request.getNotOnOrAfter(),
-                binding);
+                binding,
+                signatureVerified);
+    }
+
+    /**
+     * 按配置证书对请求签名分级：验过返回 true，未签名返回 false；
+     * 无证书带签名拒绝（维持既有不支持口径），验签失败按请求格式错误拒绝。
+     */
+    private boolean verifySignature(Map<String, String> parameters,
+                                    SamlApplicationConfig config,
+                                    LogoutRequest request) {
+        SamlRequestSignatureVerifier.Outcome outcome = SamlRequestSignatureVerifier.evaluate(
+                parameters,
+                config == null ? null : config.getSpSigningCertificate(),
+                request.getSignature());
+        return switch (outcome) {
+            case VERIFIED -> true;
+            case UNVERIFIED -> false;
+            case SIGNED_WITHOUT_CERTIFICATE -> throw unsupportedRequest();
+            case VERIFY_FAILED -> throw invalidRequest();
+        };
     }
 
     /** 按 HTTP 方法映射绑定；其它方法（如 PUT）一律不支持。 */

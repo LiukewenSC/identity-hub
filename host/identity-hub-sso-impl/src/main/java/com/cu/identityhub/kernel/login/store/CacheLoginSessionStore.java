@@ -3,7 +3,7 @@ package com.cu.identityhub.kernel.login.store;
 import com.cu.identityhub.core.cache.Cache;
 import com.cu.identityhub.core.cache.CacheEntry;
 import com.cu.identityhub.cache.CacheKeyFactory;
-import com.cu.identityhub.cache.CacheKeyHasher;
+import com.cu.identityhub.core.cache.CacheKeyHasher;
 import com.cu.identityhub.cache.PrefixedCache;
 import com.cu.identityhub.kernel.config.AppProperties;
 import com.cu.identityhub.kernel.login.domain.LoginSession;
@@ -65,47 +65,43 @@ public class CacheLoginSessionStore implements LoginSessionStore {
      * @param sessionId 会话 ID
      * @return 会话；不存在、已过期或已撤销时返回空
      */
-    public Optional<LoginSession> findById(String sessionId) {
+    public Optional<CacheEntry<LoginSession>> findById(String sessionId) {
         Optional<CacheEntry<LoginSession>> entry = sessionCache.get(key(sessionId), LoginSession.class);
         if (entry.isEmpty()) {
             return Optional.empty();
         }
-        LoginSession session = entry.get().value();
-        if (isRevoked(session)) {
+        if (isRevoked(entry.get().value())) {
             deleteById(sessionId);
             return Optional.empty();
         }
-        return Optional.of(session);
+        return entry;
     }
 
     /**
-     * 更新会话；已撤销的会话会被删除而不是写回。
+     * 仅当 revision 匹配时更新会话；已撤销的会话会被删除而不是写回。
      *
-     * @param session 登录会话
+     * @param session  登录会话
+     * @param revision 读取时返回的 revision
+     * @return 替换成功返回 true；不存在、已过期、已撤销或 revision 不匹配返回 false
      */
-    public void update(LoginSession session) {
+    public boolean update(LoginSession session, String revision) {
         if (isRevoked(session)) {
             deleteById(session.getSessionId());
-            return;
+            return false;
         }
-        sessionCache.put(key(session.getSessionId()), session, Instant.ofEpochSecond(session.getExpiresAt()));
+        return sessionCache.replace(key(session.getSessionId()), revision, session,
+                Instant.ofEpochSecond(session.getExpiresAt()));
     }
 
     /**
-     * 刷新最近活跃时间并顺延过期时间。
+     * 仅当 revision 匹配时刷新最近活跃时间并顺延过期时间（调用方先在快照上改好字段）。
      *
-     * @param sessionId 会话 ID
-     * @param newExpiresAt 新的绝对过期时间（epoch 秒）
+     * @param session  已改好 touchTime/expiresAt 的会话快照
+     * @param revision 读取时返回的 revision
+     * @return 替换成功返回 true；不存在、已过期、已撤销或 revision 不匹配返回 false
      */
-    public void touch(String sessionId, long newExpiresAt) {
-        Optional<LoginSession> found = findById(sessionId);
-        if (found.isEmpty()) {
-            return;
-        }
-        LoginSession session = found.get();
-        session.setTouchTime(Instant.now().getEpochSecond());
-        session.setExpiresAt(newExpiresAt);
-        sessionCache.put(key(sessionId), session, Instant.ofEpochSecond(newExpiresAt));
+    public boolean touch(LoginSession session, String revision) {
+        return update(session, revision);
     }
 
     /**

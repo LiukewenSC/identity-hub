@@ -1,12 +1,18 @@
 package com.cu.identityhub.test.support;
 
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import javax.sql.DataSource;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -37,6 +43,22 @@ public final class MySqlTestSchema implements AutoCloseable {
 
     /** 测试 MySQL 密码环境变量。 */
     public static final String PASSWORD_ENV = "IDENTITY_HUB_TEST_MYSQL_PASSWORD";
+
+    /**
+     * 测试种子管理员口令（仅限本地测试 MySQL 的临时 schema，库用后即删，禁止用于任何部署环境）。
+     * 生产口令由 `db-init.sh` 随机生成并渲染，本常量只服务于测试支持层的确定性渲染。
+     */
+    public static final String SEEDED_ADMIN_PASSWORD = "test-admin-password";
+
+    /** 测试种子管理员口令的 bcrypt 哈希体（与 {@link #SEEDED_ADMIN_PASSWORD} 对应，cost 10）。 */
+    private static final String SEEDED_ADMIN_PASSWORD_HASH_BODY =
+            "$2a$10$Vtv9qYC3G5AYRUt.eHGmlurYV5Pe/b6j2xAhczgKy0DDU0feSk3Vu";
+
+    /** 管理端内部应用的测试 clientSecret（仅测试渲染用）。 */
+    private static final String TEST_ADMIN_CLIENT_SECRET = "test-admin-client-secret";
+
+    /** 用户端内部应用的测试 clientSecret（仅测试渲染用）。 */
+    private static final String TEST_PORTAL_CLIENT_SECRET = "test-portal-client-secret";
 
     private static final String CONNECTION_PARAMETERS =
             "useUnicode=true&characterEncoding=utf8&serverTimezone=UTC"
@@ -161,23 +183,43 @@ public final class MySqlTestSchema implements AutoCloseable {
     }
 
     private void runScripts(boolean seedData, boolean sampleData) {
-        ResourceDatabasePopulator populator;
-        if (sampleData) {
-            populator = new ResourceDatabasePopulator(
-                    new ClassPathResource("relation/sql/schema.sql"),
-                    new ClassPathResource("relation/sql/data.sql"),
-                    new ClassPathResource("sample/sample-data.sql"));
-        } else if (seedData) {
-            populator = new ResourceDatabasePopulator(
-                    new ClassPathResource("relation/sql/schema.sql"),
-                    new ClassPathResource("relation/sql/data.sql"));
-        } else {
-            populator = new ResourceDatabasePopulator(
-                    new ClassPathResource("relation/sql/schema.sql"));
+        List<Resource> scripts = new ArrayList<>();
+        scripts.add(new ClassPathResource("relation/sql/schema.sql"));
+        if (seedData) {
+            scripts.add(renderedBaseSeedScript());
         }
+        if (sampleData) {
+            scripts.add(new ClassPathResource("sample/sample-data.sql"));
+        }
+        ResourceDatabasePopulator populator =
+                new ResourceDatabasePopulator(scripts.toArray(Resource[]::new));
         populator.setSqlScriptEncoding(StandardCharsets.UTF_8.name());
         populator.setContinueOnError(false);
         populator.execute(dataSource);
+    }
+
+    /**
+     * 读取中央基础种子脚本并把凭据占位符渲染为确定性测试值。
+     * <p>生产路径由 `scripts/db-init.sh` 随机渲染同一组占位符；测试层只提供固定
+     * 测试值，保证种子断言可重复。占位符残留说明 data.sql 与 db-init/测试渲染口径漂移，立即失败。</p>
+     *
+     * @return 已渲染的基础种子脚本资源
+     */
+    private Resource renderedBaseSeedScript() {
+        String sql;
+        try (InputStream in = new ClassPathResource("relation/sql/data.sql").getInputStream()) {
+            sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("无法读取中央基础种子脚本 relation/sql/data.sql", e);
+        }
+        String rendered = sql
+                .replace("__IH_SEED_ADMIN_CLIENT_SECRET__", TEST_ADMIN_CLIENT_SECRET)
+                .replace("__IH_SEED_PORTAL_CLIENT_SECRET__", TEST_PORTAL_CLIENT_SECRET)
+                .replace("__IH_SEED_ADMIN_PASSWORD_HASH__", SEEDED_ADMIN_PASSWORD_HASH_BODY);
+        if (rendered.contains("__IH_SEED_")) {
+            throw new IllegalStateException("基础种子凭据占位符未完全渲染（与 db-init.sh 口径不一致）");
+        }
+        return new ByteArrayResource(rendered.getBytes(StandardCharsets.UTF_8));
     }
 
     private void seedRootDepartment() {

@@ -19,7 +19,8 @@ import org.opensaml.saml.saml2.core.NameIDPolicy;
 import org.w3c.dom.Element;
 
 /**
- * SAML AuthnRequest 解析与校验：只接受 HTTP-Redirect 绑定、未签名的请求。
+ * SAML AuthnRequest 解析与校验：接受 HTTP-Redirect 绑定请求，签名按配置证书分级处理
+ * （有签名必验、无证书带签名拒绝、无签名按未验签受理）。
  *
  * <p>校验失败只抛契约异常，不把 SAMLRequest 原文、RelayState 或断言内容放入错误消息。</p>
  *
@@ -47,6 +48,7 @@ public class SamlAuthnRequestParser {
 
     /**
      * 从请求参数中解析 SP entityID：SP 发起取 AuthnRequest 的 Issuer，IdP 发起取 sp 参数。
+     * Issuer 仅用于宿主定位应用实例，签名信任在 {@link #parse} 中按该实例配置证书建立。
      *
      * @param parameters 授权请求参数
      * @return SP entityID
@@ -83,11 +85,9 @@ public class SamlAuthnRequestParser {
 
         String samlRequest = parameters.get("SAMLRequest");
         if (samlRequest != null && !samlRequest.isBlank()) {
-            // 本版本不实现签名 AuthnRequest；签名存在时明确拒绝，避免静默忽略。
-            if (parameters.containsKey("Signature") || parameters.containsKey("SigAlg")) {
-                throw unsupportedRequest();
-            }
             AuthnRequest request = parseRequest(samlRequest);
+            // 签名分级先于协议字段校验：验签未过时请求内容不可信，不进入 Issuer/ACS 等判定。
+            boolean signatureVerified = verifySignature(parameters, config, request);
             validateRequest(application, config, request, expectedDestination);
             String acsUrl = resolveAcs(config, request);
             return new SamlAuthnRequest(
@@ -99,7 +99,8 @@ public class SamlAuthnRequestParser {
                     relayState,
                     requestedNameIdFormat(request),
                     request.getIssueInstant(),
-                    false);
+                    false,
+                    signatureVerified);
         }
 
         String sp = parameters.get("sp");
@@ -118,7 +119,27 @@ public class SamlAuthnRequestParser {
                 relayState,
                 null,
                 null,
-                true);
+                true,
+                false);
+    }
+
+    /**
+     * 按配置证书对请求签名分级：验过返回 true，未签名返回 false；
+     * 无证书带签名拒绝（维持既有不支持口径），验签失败按请求格式错误拒绝。
+     */
+    private boolean verifySignature(Map<String, String> parameters,
+                                    SamlApplicationConfig config,
+                                    AuthnRequest request) {
+        SamlRequestSignatureVerifier.Outcome outcome = SamlRequestSignatureVerifier.evaluate(
+                parameters,
+                config == null ? null : config.getSpSigningCertificate(),
+                request.getSignature());
+        return switch (outcome) {
+            case VERIFIED -> true;
+            case UNVERIFIED -> false;
+            case SIGNED_WITHOUT_CERTIFICATE -> throw unsupportedRequest();
+            case VERIFY_FAILED -> throw invalidRequest();
+        };
     }
 
     /** 解码并反序列化 Redirect binding 的 AuthnRequest。 */

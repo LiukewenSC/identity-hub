@@ -1,5 +1,7 @@
 package com.cu.identityhub.host.userdirectory.internal.repository;
 
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdDeptMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdSettingMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserCredentialMapper;
@@ -36,12 +38,14 @@ public class UserDirectoryPersistenceConfiguration {
      *
      * @param credentialMapper 凭据 Mapper
      * @param userMapper       用户 Mapper，用于存在性校验
+     * @param idGenerator      宿主共享雪花生成器
      * @return 密码凭据仓储
      */
     @Bean
     public PasswordCredentialRepository passwordCredentialRepository(
-            UdUserCredentialMapper credentialMapper, UdUserMapper userMapper) {
-        return new MybatisPasswordCredentialRepository(credentialMapper, userMapper);
+            UdUserCredentialMapper credentialMapper, UdUserMapper userMapper,
+            SnowflakeIdGenerator idGenerator) {
+        return new MybatisPasswordCredentialRepository(credentialMapper, userMapper, idGenerator);
     }
 
     /**
@@ -63,12 +67,14 @@ public class UserDirectoryPersistenceConfiguration {
     /**
      * 创建通用配置仓储。
      *
-     * @param settingMapper 设置 Mapper
+     * @param settingMapper         设置 Mapper
+     * @param identifierGenerator   宿主共享雪花主键生成器
      * @return 通用配置仓储
      */
     @Bean
-    public UdSettingRepository udSettingRepository(UdSettingMapper settingMapper) {
-        return new MybatisUdSettingRepository(settingMapper);
+    public UdSettingRepository udSettingRepository(UdSettingMapper settingMapper,
+                                                   IdentifierGenerator identifierGenerator) {
+        return new MybatisUdSettingRepository(settingMapper, identifierGenerator);
     }
 
     /**

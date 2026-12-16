@@ -46,6 +46,9 @@ public final class SamlLogoutRequest {
     /** 请求实际绑定。 */
     private final Binding binding;
 
+    /** 请求签名是否已用配置证书验签通过；无签名或未验签时为 false（插件内部信任标记，不进 SPI）。 */
+    private final boolean signatureVerified;
+
     public SamlLogoutRequest(String requestId,
                              String issuer,
                              String destination,
@@ -54,7 +57,8 @@ public final class SamlLogoutRequest {
                              String nameIdFormat,
                              String sessionIndex,
                              Instant notOnOrAfter,
-                             Binding binding) {
+                             Binding binding,
+                             boolean signatureVerified) {
         this.requestId = requestId;
         this.issuer = issuer;
         this.destination = destination;
@@ -64,6 +68,7 @@ public final class SamlLogoutRequest {
         this.sessionIndex = sessionIndex;
         this.notOnOrAfter = notOnOrAfter;
         this.binding = binding;
+        this.signatureVerified = signatureVerified;
     }
 
     /** 返回 LogoutRequest ID。 */
@@ -109,5 +114,10 @@ public final class SamlLogoutRequest {
     /** 返回请求实际绑定。 */
     public Binding getBinding() {
         return binding;
+    }
+
+    /** 返回请求签名是否已验签通过。 */
+    public boolean isSignatureVerified() {
+        return signatureVerified;
     }
 }

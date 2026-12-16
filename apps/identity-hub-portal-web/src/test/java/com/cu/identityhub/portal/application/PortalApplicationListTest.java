@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -62,6 +63,11 @@ class PortalApplicationListTest {
                 instance("identity-hub-portal", "用户端", "oidc", true),
                 instance("corp-oauth2", "企业 OAuth 应用", "oauth2", true),
                 instance("corp-oidc", "企业 OIDC 应用", "oidc", true)));
+        // 图标单项路径按 ID 取单个启用实例（缺失/禁用由查询服务返回空模拟）。
+        when(repository.findEnabledByInstanceId("corp-oauth2"))
+                .thenReturn(Optional.of(instance("corp-oauth2", "企业 OAuth 应用", "oauth2", true)));
+        when(repository.findEnabledByInstanceId("corp-oidc"))
+                .thenReturn(Optional.of(instance("corp-oidc", "企业 OIDC 应用", "oidc", true)));
 
         ApplicationPluginRegistry pluginRegistry = mock(ApplicationPluginRegistry.class);
         ApplicationPlugin oauth2Plugin = mock(ApplicationPlugin.class);
@@ -74,6 +80,8 @@ class PortalApplicationListTest {
         ApplicationAccessDecisionService decisionService = mock(ApplicationAccessDecisionService.class);
         when(decisionService.evaluateAll(org.mockito.ArgumentMatchers.anyList(), eq("E0002")))
                 .thenReturn(Map.of("corp-oauth2", true, "corp-oidc", false));
+        when(decisionService.canAccess("corp-oauth2", "E0002")).thenReturn(true);
+        when(decisionService.canAccess("corp-oidc", "E0002")).thenReturn(false);
 
         service = new PortalApplicationService(repository, pluginRegistry, decisionService,
                 mock(FileStorageService.class));
@@ -118,10 +126,9 @@ class PortalApplicationListTest {
         ApplicationInstanceQueryService repository = mock(ApplicationInstanceQueryService.class);
         ApplicationPluginInstanceBo withIcon = instance("corp-oauth2", "企业 OAuth 应用", "oauth2", true);
         withIcon.setIconFileId(777L);
-        when(repository.listEnabled()).thenReturn(List.of(withIcon));
+        when(repository.findEnabledByInstanceId("corp-oauth2")).thenReturn(Optional.of(withIcon));
         ApplicationAccessDecisionService decisionService = mock(ApplicationAccessDecisionService.class);
-        when(decisionService.evaluateAll(org.mockito.ArgumentMatchers.anyList(), eq("E0002")))
-                .thenReturn(Map.of("corp-oauth2", true));
+        when(decisionService.canAccess("corp-oauth2", "E0002")).thenReturn(true);
         StoredFileView metadata = new StoredFileView(777L, "icon.png", "image/png", 3L,
                 "iconsha", "application-icon", 9L, "local", 1L);
         when(fileStorageService.getMetadata(777L)).thenReturn(Optional.of(metadata));
@@ -146,8 +153,11 @@ class PortalApplicationListTest {
                         .header().string("ETag", "\"iconsha\""))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
                         .content().bytes(new byte[]{1, 2, 3}));
-        // 取流只解析一次：准入全量判定仅在取元数据时执行，写体阶段不重复判定。
-        verify(decisionService, times(1)).evaluateAll(
+        // 图标走单项路径：只按 ID 查一次实例、只做一次单项准入判定，不触全量列表与批量判定。
+        verify(repository, times(1)).findEnabledByInstanceId("corp-oauth2");
+        verify(repository, never()).listEnabled();
+        verify(decisionService, times(1)).canAccess("corp-oauth2", "E0002");
+        verify(decisionService, never()).evaluateAll(
                 org.mockito.ArgumentMatchers.anyList(), eq("E0002"));
     }
 
@@ -167,13 +177,12 @@ class PortalApplicationListTest {
     @Test
     void iconFallsBackToPluginDefaultForAuthorizedWithoutCustom() throws Exception {
         ApplicationInstanceQueryService repository = mock(ApplicationInstanceQueryService.class);
-        when(repository.listEnabled()).thenReturn(
-                List.of(instance("corp-oauth2", "企业 OAuth 应用", "oauth2", true)));
+        when(repository.findEnabledByInstanceId("corp-oauth2")).thenReturn(
+                Optional.of(instance("corp-oauth2", "企业 OAuth 应用", "oauth2", true)));
         ApplicationPluginRegistry pluginRegistry = mock(ApplicationPluginRegistry.class);
         when(pluginRegistry.findByApplicationPluginId("oauth2")).thenReturn(Optional.of(oauth2PluginStub()));
         ApplicationAccessDecisionService decisionService = mock(ApplicationAccessDecisionService.class);
-        when(decisionService.evaluateAll(org.mockito.ArgumentMatchers.anyList(), eq("E0002")))
-                .thenReturn(Map.of("corp-oauth2", true));
+        when(decisionService.canAccess("corp-oauth2", "E0002")).thenReturn(true);
         PortalApplicationService fallbackService = new PortalApplicationService(
                 repository, pluginRegistry, decisionService, mock(FileStorageService.class));
         MockMvc fallbackMvc = MockMvcBuilders.standaloneSetup(new PortalApplicationController(fallbackService))
@@ -195,13 +204,12 @@ class PortalApplicationListTest {
     void iconForUnauthorizedReturnsNotFoundEvenWhenPluginDefaultExists() throws Exception {
         // corp-oauth2 在默认夹具的准入判定中为 true，这里改判 false：即便所属插件带默认图也不得泄漏。
         ApplicationInstanceQueryService repository = mock(ApplicationInstanceQueryService.class);
-        when(repository.listEnabled()).thenReturn(
-                List.of(instance("corp-oauth2", "企业 OAuth 应用", "oauth2", true)));
+        when(repository.findEnabledByInstanceId("corp-oauth2")).thenReturn(
+                Optional.of(instance("corp-oauth2", "企业 OAuth 应用", "oauth2", true)));
         ApplicationPluginRegistry pluginRegistry = mock(ApplicationPluginRegistry.class);
         when(pluginRegistry.findByApplicationPluginId("oauth2")).thenReturn(Optional.of(oauth2PluginStub()));
         ApplicationAccessDecisionService decisionService = mock(ApplicationAccessDecisionService.class);
-        when(decisionService.evaluateAll(org.mockito.ArgumentMatchers.anyList(), eq("E0002")))
-                .thenReturn(Map.of("corp-oauth2", false));
+        when(decisionService.canAccess("corp-oauth2", "E0002")).thenReturn(false);
         PortalApplicationService deniedService = new PortalApplicationService(
                 repository, pluginRegistry, decisionService, mock(FileStorageService.class));
         MockMvc deniedMvc = MockMvcBuilders.standaloneSetup(new PortalApplicationController(deniedService))

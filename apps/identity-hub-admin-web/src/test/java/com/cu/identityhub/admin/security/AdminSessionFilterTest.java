@@ -94,6 +94,46 @@ class AdminSessionFilterTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    @Test
+    void semicolonPathParamsDoNotBypassSessionCheck() throws Exception {
+        // 分号参数是经典绕过形态：原始 URI 为 /api/admin;/test 时容器仍分发到管理端点，
+        // 过滤器必须按剥离分号后的路径判定受保护范围，无会话时返回 401。
+        mvc().perform(post("/api/admin;/test"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("ADMIN_SESSION_REQUIRED"));
+        mvc().perform(post("/api/admin/test;foo=bar"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("ADMIN_SESSION_REQUIRED"));
+    }
+
+    @Test
+    void semicolonPathWithValidSessionPasses() throws Exception {
+        mvc().perform(post("/api/admin;/test").cookie(sessionCookie()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+    }
+
+    @Test
+    void exchangeWithSemicolonParamsStaysExempt() throws Exception {
+        // 换码端点带分号参数时与容器分发口径一致，仍按换码豁免，不误拦为需会话。
+        mvc().perform(post(EXCHANGE_PATH + ";foo=bar"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+    }
+
+    @Test
+    void encodedSeparatorAnomaliesAreRejectedEvenWithSession() throws Exception {
+        // %3b/%2f 不是合法客户端形态：按拒绝处理，携带有效会话也不能进入业务端点。
+        mvc().perform(post("/api/admin%3b/test").cookie(sessionCookie()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("ADMIN_SESSION_REQUIRED"));
+        mvc().perform(post("/api%2fadmin/test").cookie(sessionCookie()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("ADMIN_SESSION_REQUIRED"));
+        mvc().perform(post("/api/admin%3b/test"))
+                .andExpect(status().isUnauthorized());
+    }
+
     private Cookie sessionCookie() {
         return new Cookie("ih_admin_session", GOOD_SESSION);
     }

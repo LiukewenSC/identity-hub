@@ -1,8 +1,11 @@
 package com.cu.identityhub.kernel.internalclient;
 
+import com.cu.identityhub.plugin.application.core.model.ApplicationPluginException;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
 import com.cu.identityhub.plugin.application.oidc.OidcApplicationConfig;
 import com.cu.identityhub.plugin.application.oidc.OidcApplicationConfigParser;
+import com.cu.identityhub.plugin.application.oidc.OidcIdTokenVerifier;
+import com.cu.identityhub.plugin.application.oidc.VerifiedIdTokenView;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
 import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
@@ -10,12 +13,6 @@ import com.cu.identityhub.kernel.config.AppProperties;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.core.exception.CommonErrors;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.crypto.RSASSAVerifier;
-import com.nimbusds.jose.jwk.JWK;
-import com.nimbusds.jose.jwk.JWKSet;
-import com.nimbusds.jose.jwk.RSAKey;
-import com.nimbusds.jwt.SignedJWT;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -25,7 +22,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.Date;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -36,7 +32,9 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * 内部应用登录客户端：管理端与用户端作为机密客户端，经本机 OIDC 端点回环换码并验签 `id_token`，
- * 校验通过后才建立端内会话。不直调 token 服务 Bean，保证客户端认证与协议校验与外部 SP 一致。
+ * 校验通过后才建立端内会话。不直调 token 服务 Bean，保证客户端认证与协议校验与外部 SP 一致；
+ * 验签的 discovery/JWKS 拉取与校验实现位于 OIDC 插件的验签 Bean，内核不直接使用协议库类型，
+ * 回环换码仍走真实端点的 HTTP 调用。
  *
  * @author kewen
  * @since 2026-12-11
@@ -53,6 +51,9 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
     /** OIDC 应用配置解析器（复用插件对 attributes 的解释）。 */
     private final OidcApplicationConfigParser configParser;
 
+    /** OIDC 插件验签 Bean（discovery/JWKS 拉取与 id_token 校验，装配例外）。 */
+    private final OidcIdTokenVerifier idTokenVerifier;
+
     /** 内部应用登录配置（回环 issuer 基址）。 */
     private final InternalAppProperties properties;
 
@@ -68,7 +69,7 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
     /** 应用配置（会话 TTL）。 */
     private final AppProperties appProperties;
 
-    /** HTTP 客户端（回环调用 token/discovery/JWKS 端点）。 */
+    /** HTTP 客户端（回环调用 token 端点）。 */
     private final HttpClient httpClient;
 
     /**
@@ -76,6 +77,7 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
      *
      * @param instanceQueryService 系统应用实例仓储
      * @param configParser OIDC 应用配置解析器
+     * @param idTokenVerifier OIDC 插件验签 Bean
      * @param properties 内部应用登录配置
      * @param sessionStore 端内会话存储
      * @param userDirectory 本地用户目录
@@ -84,6 +86,7 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
      */
     public DefaultInternalAppLoginClient(ApplicationInstanceQueryService instanceQueryService,
                                   OidcApplicationConfigParser configParser,
+                                  OidcIdTokenVerifier idTokenVerifier,
                                   InternalAppProperties properties,
                                   InternalAppSessionStore sessionStore,
                                   UserDirectory userDirectory,
@@ -91,6 +94,7 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
                                   AppProperties appProperties) {
         this.instanceQueryService = instanceQueryService;
         this.configParser = configParser;
+        this.idTokenVerifier = idTokenVerifier;
         this.properties = properties;
         this.sessionStore = sessionStore;
         this.userDirectory = userDirectory;
@@ -131,15 +135,15 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
         }
 
         String idToken = exchangeToken(resolved, code, redirectUri);
-        SignedJWT jwt = verifyIdToken(resolved, idToken, nonce);
+        VerifiedIdTokenView verified = verifyIdToken(resolved, idToken, nonce);
 
-        String sub = claim(jwt, "sub");
-        String employeeNo = claim(jwt, "employee_no");
+        String sub = verified.subject();
+        String employeeNo = verified.stringClaim("employee_no");
         if (employeeNo == null || employeeNo.isBlank()) {
             employeeNo = sub;
         }
-        String name = claim(jwt, "name");
-        String email = claim(jwt, "email");
+        String name = verified.stringClaim("name");
+        String email = verified.stringClaim("email");
 
         long now = Instant.now().getEpochSecond();
         InternalAppSession session = new InternalAppSession();
@@ -281,96 +285,18 @@ public class DefaultInternalAppLoginClient implements InternalAppLoginClient {
         }
     }
 
-    /** 经 discovery 取得 JWKS 并验签，再逐项校验 iss/aud/exp/nonce。 */
-    private SignedJWT verifyIdToken(ResolvedClient resolved, String idToken, String nonce) {
+    /**
+     * 经 OIDC 插件验签 Bean 校验 id_token：discovery/JWKS 拉取与 iss/aud/exp/nonce 校验在插件内完成。
+     * 插件契约异常译为既有登录失败业务错误，只按其归一化原因码记录诊断日志，不记录令牌原文。
+     */
+    private VerifiedIdTokenView verifyIdToken(ResolvedClient resolved, String idToken, String nonce) {
         try {
-            SignedJWT jwt = SignedJWT.parse(idToken);
-            String kid = jwt.getHeader().getKeyID();
-            if (kid == null || !JWSAlgorithm.RS256.equals(jwt.getHeader().getAlgorithm())) {
-                throw new AuthenticationException(CommonErrors.OIDC_LOGIN_FAILED);
-            }
-            JWK jwk = fetchJwks().getKeyByKeyId(kid);
-            if (!(jwk instanceof RSAKey rsaKey)) {
-                throw new AuthenticationException(CommonErrors.OIDC_LOGIN_FAILED);
-            }
-            // 签名校验在声明校验之前：未验签的声明一律不可信。
-            if (!jwt.verify(new RSASSAVerifier(rsaKey.toRSAPublicKey()))) {
-                throw new AuthenticationException(CommonErrors.OIDC_LOGIN_FAILED);
-            }
-            var claims = jwt.getJWTClaimsSet();
-            String issuer = properties.normalizedIssuerBaseUrl();
-            Date expiresAt = claims.getExpirationTime();
-            if (!issuer.equals(trimTrailingSlash(claims.getIssuer()))
-                    || claims.getAudience() == null
-                    || !claims.getAudience().contains(resolved.clientId())
-                    || expiresAt == null
-                    || expiresAt.toInstant().isBefore(Instant.now())
-                    || !nonce.equals(claims.getStringClaim("nonce"))) {
-                throw new AuthenticationException(CommonErrors.OIDC_LOGIN_FAILED);
-            }
-            return jwt;
-        } catch (AuthenticationException e) {
-            throw e;
-        } catch (Exception e) {
-            log.warn("Internal app id_token verification failed: exception={}",
-                    e.getClass().getSimpleName());
+            return idTokenVerifier.verify(idToken, properties.normalizedIssuerBaseUrl(),
+                    resolved.clientId(), nonce);
+        } catch (ApplicationPluginException e) {
+            log.warn("Internal app id_token verification failed: reason={}", e.getWireCode());
             throw new AuthenticationException(CommonErrors.OIDC_LOGIN_FAILED);
         }
-    }
-
-    /** 经 discovery 文档取得 jwks_uri 后拉取 JWKS。 */
-    private JWKSet fetchJwks() throws Exception {
-        String issuer = properties.normalizedIssuerBaseUrl();
-        HttpRequest discoveryRequest = HttpRequest.newBuilder()
-                .uri(URI.create(issuer + "/.well-known/openid-configuration"))
-                .timeout(Duration.ofSeconds(10))
-                .header("Accept", "application/json")
-                .GET()
-                .build();
-        HttpResponse<String> discovery = httpClient.send(discoveryRequest,
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (discovery.statusCode() != 200) {
-            throw new AuthenticationException(CommonErrors.OIDC_LOGIN_FAILED);
-        }
-        String jwksUri = objectMapper.readTree(discovery.body()).path("jwks_uri").asString(null);
-        if (jwksUri == null || jwksUri.isBlank()) {
-            throw new AuthenticationException(CommonErrors.OIDC_LOGIN_FAILED);
-        }
-        HttpRequest jwksRequest = HttpRequest.newBuilder()
-                .uri(URI.create(jwksUri))
-                .timeout(Duration.ofSeconds(10))
-                .header("Accept", "application/json")
-                .GET()
-                .build();
-        HttpResponse<String> jwksResponse = httpClient.send(jwksRequest,
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (jwksResponse.statusCode() != 200) {
-            throw new AuthenticationException(CommonErrors.OIDC_LOGIN_FAILED);
-        }
-        return JWKSet.parse(jwksResponse.body());
-    }
-
-    /** 读取字符串声明，缺失时返回 null。 */
-    private String claim(SignedJWT jwt, String name) {
-        try {
-            return jwt.getJWTClaimsSet().getStringClaim(name);
-        } catch (Exception e) {
-            log.debug("Internal app id_token claim is unavailable: claim={}, exception={}",
-                    name, e.getClass().getSimpleName());
-            return null;
-        }
-    }
-
-    /** issuer 去尾斜杠后与配置基址同形态比较。 */
-    private String trimTrailingSlash(String value) {
-        if (value == null) {
-            return null;
-        }
-        String result = value;
-        while (result.endsWith("/")) {
-            result = result.substring(0, result.length() - 1);
-        }
-        return result;
     }
 
     /** 表单值编码。 */

@@ -260,6 +260,14 @@ public final class MybatisAuthzRepository implements AuthzRepository {
     }
 
     @Override
+    public void lockPermissionSystemRow(long systemId) {
+        // 当前读锁定系统行：同系统菜单写串行在该行上，持锁后建立的快照读能看到上一个已提交事务的层级变更。
+        systemMapper.selectOne(Wrappers.<AuthzPermissionSystemEntity>lambdaQuery()
+                .eq(AuthzPermissionSystemEntity::getId, systemId)
+                .last("FOR UPDATE"));
+    }
+
+    @Override
     public void deleteUserRoles(long systemId, long userId) {
         userRoleMapper.delete(Wrappers.<AuthzUserRoleEntity>lambdaQuery()
                 .eq(AuthzUserRoleEntity::getSystemId, systemId)

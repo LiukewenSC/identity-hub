@@ -25,7 +25,12 @@ import com.cu.identityhub.plugin.application.core.model.KeyValue;
 import com.cu.identityhub.plugin.application.core.model.LogoutAction;
 import com.cu.identityhub.plugin.application.core.model.LogoutSessionView;
 import com.cu.identityhub.plugin.application.core.model.ParsedLogoutRequest;
+import com.cu.identityhub.cache.CacheKeyFactory;
+import com.cu.identityhub.core.cache.CacheKeyHasher;
+import com.cu.identityhub.cache.InMemoryCache;
+import com.cu.identityhub.core.cache.CacheEntry;
 import com.cu.identityhub.kernel.application.service.ApplicationLogoutService;
+import com.cu.identityhub.kernel.application.store.LogoutConfirmationStore;
 import com.cu.identityhub.kernel.login.domain.LoginSession;
 import com.cu.identityhub.kernel.login.service.LoginService;
 import com.cu.identityhub.kernel.login.store.LoginSessionStore;
@@ -77,8 +82,12 @@ class ApplicationLogoutControllerTest {
         sessionCookieManager = mock(SessionCookieManager.class);
         plugin = mock(ApplicationPlugin.class);
 
+        LogoutConfirmationStore confirmationStore = new LogoutConfirmationStore(
+                new InMemoryCache(new tools.jackson.databind.ObjectMapper(), 1000),
+                new CacheKeyFactory("ih"), new CacheKeyHasher(""));
         ApplicationLogoutService service = new ApplicationLogoutService(
-                pluginRegistry, applicationRegistry, loginService, loginSessionStore, sessionCookieManager);
+                pluginRegistry, applicationRegistry, loginService, loginSessionStore,
+                sessionCookieManager, confirmationStore);
         mockMvc = MockMvcBuilders.standaloneSetup(new ApplicationLogoutController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
@@ -90,7 +99,8 @@ class ApplicationLogoutControllerTest {
         session.setSessionId("SS_1");
         session.setUserId(42L);
         when(sessionCookieManager.readSessionId(any())).thenReturn("SS_1");
-        when(loginSessionStore.findById("SS_1")).thenReturn(Optional.of(session));
+        when(loginSessionStore.findById("SS_1"))
+                .thenReturn(Optional.of(new CacheEntry<>(session, "rev-1")));
     }
 
     @Test
@@ -132,6 +142,73 @@ class ApplicationLogoutControllerTest {
     @Test
     void confirmationRoundTripTerminatesOnlyAfterUserConfirms() throws Exception {
         givenCurrentSession();
+        stubConfirmationPlugin();
+
+        String page = mockMvc.perform(get("/application/oidc/logout").param("client_id", "identity-hub-admin"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("确认退出")))
+                .andReturn().getResponse().getContentAsString();
+        verify(loginService, never()).logout(any(), any());
+        String token = extractConfirmationToken(page);
+
+        // 回带服务端签发的确认令牌（与确认页参数一致）才算确认，终止会话。
+        mockMvc.perform(post("/application/oidc/logout")
+                        .param("client_id", "identity-hub-admin")
+                        .param(ApplicationLogoutService.CONFIRMATION_TOKEN_PARAMETER, token))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("已退出登录")));
+
+        verify(loginService).logout(any(), any());
+    }
+
+    @Test
+    void literalConfirmedMarkerNeverCountsAsConfirmation() throws Exception {
+        givenCurrentSession();
+        stubConfirmationPlugin();
+
+        // 客户端伪造字面 __logout_confirmed=true：必须按未确认处理，重新呈现确认页且不终止。
+        mockMvc.perform(post("/application/oidc/logout")
+                        .param("client_id", "identity-hub-admin")
+                        .param("__logout_confirmed", "true"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("确认退出")));
+        verify(loginService, never()).logout(any(), any());
+
+        // 且伪造标记不得透传为已确认事实传给插件。
+        ArgumentCaptor<LogoutSessionView> captor = ArgumentCaptor.forClass(LogoutSessionView.class);
+        verify(plugin).parseLogoutRequest(eq(applicationRegistry), any(), captor.capture());
+        assertThat(captor.getValue().confirmed()).isFalse();
+    }
+
+    @Test
+    void confirmationTokenIsSingleUseAndBoundToParameters() throws Exception {
+        givenCurrentSession();
+        stubConfirmationPlugin();
+
+        String page = mockMvc.perform(get("/application/oidc/logout").param("client_id", "identity-hub-admin"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = extractConfirmationToken(page);
+
+        // 参数被篡改（client_id 改变）时令牌绑定不匹配，按未确认处理并重新呈现确认页。
+        mockMvc.perform(post("/application/oidc/logout")
+                        .param("client_id", "someone-else")
+                        .param(ApplicationLogoutService.CONFIRMATION_TOKEN_PARAMETER, token))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("确认退出")));
+        verify(loginService, never()).logout(any(), any());
+
+        // 同一令牌已被消费（getAndDelete），即使恢复原参数也不能重放。
+        mockMvc.perform(post("/application/oidc/logout")
+                        .param("client_id", "identity-hub-admin")
+                        .param(ApplicationLogoutService.CONFIRMATION_TOKEN_PARAMETER, token))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("确认退出")));
+        verify(loginService, never()).logout(any(), any());
+    }
+
+    /** 让插件按会话视图的确认标志返回相互对应的处置结论。 */
+    private void stubConfirmationPlugin() {
         when(pluginRegistry.findByApplicationPluginId("oidc")).thenReturn(Optional.of(plugin));
         when(plugin.parseLogoutRequest(eq(applicationRegistry), any(), any(LogoutSessionView.class)))
                 .thenAnswer(invocation -> {
@@ -140,19 +217,15 @@ class ApplicationLogoutControllerTest {
                             ? new ParsedLogoutRequest(LogoutAction.TERMINATE, null)
                             : new ParsedLogoutRequest(LogoutAction.REQUIRE_CONFIRMATION, null);
                 });
+    }
 
-        mockMvc.perform(get("/application/oidc/logout").param("client_id", "identity-hub-admin"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("确认退出")));
-        verify(loginService, never()).logout(any(), any());
-
-        mockMvc.perform(post("/application/oidc/logout")
-                        .param("client_id", "identity-hub-admin")
-                        .param("__logout_confirmed", "true"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("已退出登录")));
-
-        verify(loginService).logout(any(), any());
+    /** 从确认页 HTML 中提取服务端签发的确认令牌（隐藏字段值）。 */
+    private String extractConfirmationToken(String page) {
+        var matcher = java.util.regex.Pattern
+                .compile("name=\"__logout_confirmation_token\" value=\"([^\"]+)\"")
+                .matcher(page);
+        assertThat(matcher.find()).as("确认页应携带服务端签发的确认令牌").isTrue();
+        return matcher.group(1);
     }
 
     @Test

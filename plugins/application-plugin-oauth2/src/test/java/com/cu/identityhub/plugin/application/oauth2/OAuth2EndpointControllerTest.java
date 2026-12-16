@@ -54,7 +54,8 @@ class OAuth2EndpointControllerTest {
             }
         };
         tokenService = new OAuth2TokenEndpointService(
-                protocolSupport, registry, new OAuth2ApplicationConfigParser(new ObjectMapper()));
+                protocolSupport, registry, new OAuth2ApplicationConfigParser(new ObjectMapper()),
+                new ObjectMapper());
         ApplicationUserDirectory userDirectory = userId -> Optional.of(
                 new ApplicationUserView(1L, "E0001", "admin", "Administrator", "admin@example.com",
                         "13800000001", "D001", List.of("D001")));
@@ -80,7 +81,8 @@ class OAuth2EndpointControllerTest {
                         .param("redirect_uri", "/callback"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.access_token").value(org.hamcrest.Matchers.startsWith("AT_")))
-                .andExpect(jsonPath("$.token_type").value("Bearer"));
+                .andExpect(jsonPath("$.token_type").value("Bearer"))
+                .andExpect(jsonPath("$.scope").value("openid"));
     }
 
     @Test
@@ -107,8 +109,9 @@ class OAuth2EndpointControllerTest {
     }
 
     @Test
-    void userInfoReturnsClaimsForValidToken() throws Exception {
-        var token = protocolSupport.issueAccessToken("oauth2", "client", 1L, "openid");
+    void userInfoReturnsFullClaimsWhenProfileEmailPhoneGranted() throws Exception {
+        var token = protocolSupport.issueAccessToken(
+                "oauth2", "client", 1L, "openid profile email phone");
 
         userInfoMvc.perform(get("/oidc/userinfo")
                         .header("Authorization", "Bearer " + token.getToken()))
@@ -118,7 +121,39 @@ class OAuth2EndpointControllerTest {
                 .andExpect(jsonPath("$.dept_code").value("D001"))
                 .andExpect(jsonPath("$.dept_codes[0]").value("D001"))
                 .andExpect(jsonPath("$.preferred_username").value("admin"))
-                .andExpect(jsonPath("$.email").value("admin@example.com"));
+                .andExpect(jsonPath("$.name").value("Administrator"))
+                .andExpect(jsonPath("$.email").value("admin@example.com"))
+                .andExpect(jsonPath("$.phone_number").value("13800000001"));
+    }
+
+    @Test
+    void userInfoReturnsOnlySubWhenOnlyOpenIdGranted() throws Exception {
+        var token = protocolSupport.issueAccessToken("oauth2", "client", 1L, "openid");
+
+        userInfoMvc.perform(get("/oidc/userinfo")
+                        .header("Authorization", "Bearer " + token.getToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sub").value("E0001"))
+                .andExpect(jsonPath("$.employee_no").doesNotExist())
+                .andExpect(jsonPath("$.dept_code").doesNotExist())
+                .andExpect(jsonPath("$.dept_codes").doesNotExist())
+                .andExpect(jsonPath("$.preferred_username").doesNotExist())
+                .andExpect(jsonPath("$.name").doesNotExist())
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.phone_number").doesNotExist());
+    }
+
+    @Test
+    void userInfoReturnsOnlySubForLegacyTokenWithoutScope() throws Exception {
+        var token = protocolSupport.issueAccessToken("oauth2", "client", 1L, null);
+
+        userInfoMvc.perform(get("/oidc/userinfo")
+                        .header("Authorization", "Bearer " + token.getToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sub").value("E0001"))
+                .andExpect(jsonPath("$.employee_no").doesNotExist())
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.phone_number").doesNotExist());
     }
 
     @Test

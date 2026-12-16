@@ -30,8 +30,14 @@ public class OidcJwksClient {
     /** 用于下载 JWKS 的 HTTP 客户端。 */
     private final RestClient restClient;
 
-    /** 最近一次加载的 JWKS，按 jwks_uri 隔离。 */
-    private final Map<String, JWKSet> cachedByJwksUri = new ConcurrentHashMap<>();
+    /** JWKS 缓存有效期（毫秒）：到期后下一次调用重新拉取；吊销的旧钥不会无限期被信任。 */
+    static final long CACHE_TTL_MILLIS = 10 * 60 * 1000L;
+
+    /** 未知 kid 刷新最小间隔（毫秒）：首次未知 kid 立即刷新，后续重复未知 kid 在窗口内不再回源（防伪造 kid 洪泛）。 */
+    static final long UNKNOWN_KID_REFRESH_MIN_INTERVAL_MILLIS = 30 * 1000L;
+
+    /** 最近一次加载的 JWKS 缓存条目，按 jwks_uri 隔离。 */
+    private final Map<String, CachedJwks> cachedByJwksUri = new ConcurrentHashMap<>();
 
     public OidcJwksClient(OidcDiscoveryClient discoveryClient) {
         this(discoveryClient, OidcHttpClients.create());
@@ -49,17 +55,29 @@ public class OidcJwksClient {
      */
     public RSAKey getRsaKey(OidcPluginConfig config, String keyId) {
         String jwksUri = discoveryClient.getDocument(config).getJwksUri();
-        JWKSet current = cachedByJwksUri.computeIfAbsent(jwksUri, this::load);
-        JWK key = current.getKeyByKeyId(keyId);
-        if (key == null) {
-            JWKSet refreshed = load(jwksUri);
+        long now = System.currentTimeMillis();
+        CachedJwks entry = cachedByJwksUri.get(jwksUri);
+        if (entry == null || now >= entry.expiresAtMillis()) {
+            entry = new CachedJwks(load(jwksUri), now + CACHE_TTL_MILLIS, 0L);
+            cachedByJwksUri.put(jwksUri, entry);
+        }
+        JWK key = entry.jwkSet().getKeyByKeyId(keyId);
+        if (key == null && now - entry.lastUnknownKidRefreshAtMillis()
+                >= UNKNOWN_KID_REFRESH_MIN_INTERVAL_MILLIS) {
+            // 首次未知 kid 立即刷新（lastUnknownKidRefreshAtMillis=0），窗口内重复未知 kid 不再回源。
+            CachedJwks refreshed = new CachedJwks(load(jwksUri), now + CACHE_TTL_MILLIS, now);
             cachedByJwksUri.put(jwksUri, refreshed);
-            key = refreshed.getKeyByKeyId(keyId);
+            entry = refreshed;
+            key = entry.jwkSet().getKeyByKeyId(keyId);
         }
         if (!(key instanceof RSAKey rsaKey)) {
             throw AuthenticationException.channelFailure(AuthenticationPluginErrors.OIDC_JWKS_FAILED);
         }
         return rsaKey;
+    }
+
+    /** JWKS 缓存条目：密钥集、过期时刻与最近一次未知 kid 刷新时刻（epoch 毫秒，0 表示尚未因未知 kid 刷新）。 */
+    private record CachedJwks(JWKSet jwkSet, long expiresAtMillis, long lastUnknownKidRefreshAtMillis) {
     }
 
     /** 从 Discovery 返回的 jwks_uri 下载并解析 JWKS。 */

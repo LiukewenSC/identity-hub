@@ -1,5 +1,6 @@
 package com.cu.identityhub.kernel.config;
 
+import com.cu.identityhub.kernel.web.security.SessionCookieSettings;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
@@ -35,6 +36,15 @@ public class AppProperties {
 
     /** 前端静态资源根地址，用于协议回调后跳转。 */
     private String frontendBaseUrl = "http://localhost:9001/frontend/login/";
+
+    /**
+     * 会话类 Cookie 是否设置 Secure（仅经 HTTPS 携带），默认关以便本地 HTTP 开发；
+     * prod profile 下未开启时由 {@link CookieSecurityStartupGuard} 拒绝启动。
+     */
+    private boolean cookieSecure;
+
+    /** 会话类 Cookie 的 SameSite 值，默认 Lax（三处写入方共用同一配置出口）。 */
+    private String cookieSameSite = "Lax";
 
     public String getSpCodeSecret() {
         return spCodeSecret;
@@ -90,6 +100,31 @@ public class AppProperties {
 
     public void setFrontendBaseUrl(String frontendBaseUrl) {
         this.frontendBaseUrl = frontendBaseUrl;
+    }
+
+    public boolean isCookieSecure() {
+        return cookieSecure;
+    }
+
+    public void setCookieSecure(boolean cookieSecure) {
+        this.cookieSecure = cookieSecure;
+    }
+
+    public String getCookieSameSite() {
+        return cookieSameSite;
+    }
+
+    public void setCookieSameSite(String cookieSameSite) {
+        this.cookieSameSite = cookieSameSite;
+    }
+
+    /**
+     * 把扁平配置转换为会话 Cookie 的统一安全设置（规范化 SameSite 并拒绝非法值）。
+     *
+     * @return Cookie 安全设置
+     */
+    public SessionCookieSettings sessionCookieSettings() {
+        return new SessionCookieSettings(cookieSecure, cookieSameSite);
     }
 
 }

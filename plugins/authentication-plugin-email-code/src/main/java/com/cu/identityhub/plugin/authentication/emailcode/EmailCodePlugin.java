@@ -10,7 +10,6 @@ import com.cu.identityhub.plugin.authentication.core.model.AuthenticationPluginI
 import com.cu.identityhub.plugin.authentication.core.model.AuthTraceView;
 import com.cu.identityhub.plugin.authentication.core.model.SendVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.VerifyVerificationCodeRequest;
-import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
 import org.slf4j.Logger;
@@ -39,7 +38,6 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
     private static final int FALLBACK_TRACE_TTL_SECONDS = 3600;
 
     private final LocalAccountLookup accountLookup;
-    private final AuthenticationFailureRecorder failureRecorder;
     private final EmailCodeChallengeStore challengeStore;
     private final EmailCodeGenerator codeGenerator;
     private final EmailCodeHasher codeHasher;
@@ -49,24 +47,21 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
     private int traceTtlSeconds = FALLBACK_TRACE_TTL_SECONDS;
 
     public EmailCodePlugin(LocalAccountLookup accountLookup,
-                           AuthenticationFailureRecorder failureRecorder,
                            EmailCodeChallengeStore challengeStore,
                            EmailCodeGenerator codeGenerator,
                            EmailCodeHasher codeHasher,
                            EmailCodeSender emailCodeSender) {
-        this(accountLookup, failureRecorder, challengeStore, codeGenerator, codeHasher, emailCodeSender,
+        this(accountLookup, challengeStore, codeGenerator, codeHasher, emailCodeSender,
                 Clock.systemUTC());
     }
 
     public EmailCodePlugin(LocalAccountLookup accountLookup,
-                           AuthenticationFailureRecorder failureRecorder,
                            EmailCodeChallengeStore challengeStore,
                            EmailCodeGenerator codeGenerator,
                            EmailCodeHasher codeHasher,
                            EmailCodeSender emailCodeSender,
                            Clock clock) {
         this.accountLookup = accountLookup;
-        this.failureRecorder = failureRecorder;
         this.challengeStore = challengeStore;
         this.codeGenerator = codeGenerator;
         this.codeHasher = codeHasher;
@@ -224,14 +219,21 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
             email = challenge.getEmail();
         }
 
+        // 目的地失败窗口按挑战固化的邮箱计数（验证码真正发往的地址）：
+        // 提交值在证明持有该邮箱前不可信，若按提交值上报或计数，攻击者可任选他人邮箱污染其窗口。
+        // 窗口达阈值时在验码前按普通无效码泛化拒绝，不泄露限流状态，也不消耗挑战。
+        if (challengeStore.failureCountByEmail(challenge.getEmail()) >= config.getMaxAttempts()) {
+            throw invalidCode();
+        }
+
         if (!email.equals(challenge.getEmail())) {
             challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
-            reportFailureByEmail(email);
+            challengeStore.incrementFailuresByEmail(challenge.getEmail(), now);
             throw attemptsOrInvalid(trace.traceId(), config);
         }
         if (!codeHasher.matches(challenge.getCodeSalt(), code, challenge.getCodeHash())) {
             challengeStore.incrementAttempts(trace.traceId(), config.getMaxAttempts(), now);
-            reportFailureByEmail(email);
+            challengeStore.incrementFailuresByEmail(challenge.getEmail(), now);
             throw attemptsOrInvalid(trace.traceId(), config);
         }
 
@@ -254,6 +256,8 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
         if (challengeStore.consume(trace.traceId(), now) != 1) {
             throw invalidCode();
         }
+        // 校验成功证明持有该邮箱，立即清零其失败窗口，避免历史失败在窗口内持续阻挡合法登录。
+        challengeStore.clearFailuresByEmail(challenge.getEmail());
         return AuthResult.success(account.username(), account.userId(),
                 account.employeeNo(), account.displayName(), email);
     }
@@ -271,11 +275,6 @@ public class EmailCodePlugin implements VerificationCodeAuthenticationPlugin {
 
     private AuthenticationException attemptsExceeded() {
         return AuthenticationException.failed(AuthenticationPluginErrors.VERIFICATION_CODE_ATTEMPTS_EXCEEDED);
-    }
-
-    /** 验证码不匹配时按邮箱补查用户并上报失败；查不到人则本次不计数。 */
-    private void reportFailureByEmail(String email) {
-        accountLookup.findByEmail(email).ifPresent(user -> failureRecorder.recordFailure(user.userId()));
     }
 
     private boolean isAccountUsable(LocalAccountView account) {

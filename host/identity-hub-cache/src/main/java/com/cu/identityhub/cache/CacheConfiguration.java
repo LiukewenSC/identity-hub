@@ -2,6 +2,7 @@ package com.cu.identityhub.cache;
 
 import com.cu.identityhub.core.cache.Cache;
 import com.cu.identityhub.core.cache.CacheFactory;
+import com.cu.identityhub.core.cache.CacheKeyHasher;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -74,12 +75,21 @@ public class CacheConfiguration {
 
     /**
      * 创建敏感 key 摘要工具。
+     * <p>prod 环境必须显式配置 HMAC 密钥：验证码目的地等 PII 键已在生产路径上真实使用，
+     * 空密钥到运行时才抛错远不如启动期失败关闭。</p>
      *
-     * @param properties 缓存配置
+     * @param properties  缓存配置
+     * @param environment 运行环境
      * @return 摘要工具
+     * @throws IllegalStateException prod 环境未配置 HMAC 密钥时抛出
      */
     @Bean
-    public CacheKeyHasher cacheKeyHasher(CacheProperties properties) {
+    public CacheKeyHasher cacheKeyHasher(CacheProperties properties, Environment environment) {
+        if (environment.acceptsProfiles(Profiles.of("prod"))
+                && (properties.getKeyHmacSecret() == null || properties.getKeyHmacSecret().isBlank())) {
+            throw new IllegalStateException(
+                    "Production profile requires identity-hub.cache.key-hmac-secret (IDENTITY_HUB_CACHE_KEY_HMAC_SECRET)");
+        }
         return new CacheKeyHasher(properties.getKeyHmacSecret());
     }
 }

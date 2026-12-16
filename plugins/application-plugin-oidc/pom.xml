@@ -16,6 +16,12 @@
     <description>OIDC 应用插件</description>
 
     <dependencies>
+        <!--
+          插件间唯一允许的依赖边（见模块结构规格「插件间允许边单向且唯一」）：OIDC 共享 OAuth2 的
+          授权码/token/userinfo 等基础协议逻辑（OAuth2ProtocolSupport、token 端点服务、配置解析器等）；
+          反向边（oauth2 → oidc）与通往其他插件的边一律禁止，守卫见
+          OidcApplicationPluginArchitectureTest 与 OAuth2ApplicationPluginArchitectureTest。
+        -->
         <dependency>
             <groupId>com.cu</groupId>
             <artifactId>application-plugin-oauth2</artifactId>

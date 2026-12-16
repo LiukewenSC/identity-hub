@@ -88,7 +88,13 @@
             <version>${project.version}</version>
         </dependency>
 
-        <!-- 装配例外：内部应用回环登录复用 OIDC 插件配置解析器 -->
+        <!--
+          装配例外（集中列明，守卫见 KernelModuleBoundaryTest，内核对插件实现的编译期依赖仅限以下三项）：
+          1) application-plugin-oidc：内部应用回环登录复用其配置解析器，并经其 id_token 验签 Bean 验签
+             （discovery/JWKS 拉取与 RS256 校验在插件内实现，内核不直接依赖 Nimbus）；
+          2) authentication-plugin-email-code、3) authentication-plugin-sms-code：
+             内核内验证码通知桥接实现其发送端口（见下方两项依赖）。
+        -->
         <dependency>
             <groupId>com.cu</groupId>
             <artifactId>application-plugin-oidc</artifactId>
@@ -145,10 +151,12 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- 仅测试夹具生成自签证书使用；主源码不依赖 BouncyCastle（编译作用域下无引用） -->
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcpkix-jdk18on</artifactId>
             <version>1.86</version>
+            <scope>test</scope>
         </dependency>
 
         <dependency>

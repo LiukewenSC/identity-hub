@@ -105,10 +105,6 @@ public class OAuth2ProtocolSupport {
         return accessTokenStore.findValid(token, applicationPluginId);
     }
 
-    public int getAuthorizationCodeTtlSeconds() {
-        return authorizationCodeTtlSeconds;
-    }
-
     public int getAccessTokenTtlSeconds() {
         return accessTokenTtlSeconds;
     }

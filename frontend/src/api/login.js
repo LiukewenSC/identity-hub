@@ -116,24 +116,3 @@ export function logout() {
   return http.get('/api/bff/v2.0/public/portal/user/logout')
 }
 
-// ── OAuth2 Token Exchange ───────────────────────────────────────
-
-export function exchangeToken({ code, clientId, clientSecret, redirectUri }) {
-  const params = new URLSearchParams()
-  params.append('grant_type', 'authorization_code')
-  params.append('code', code)
-  params.append('client_id', clientId)
-  params.append('client_secret', clientSecret)
-  params.append('redirect_uri', redirectUri)
-  return http.post('/oauth/token', params, {
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-  })
-}
-
-// ── OIDC UserInfo ───────────────────────────────────────────────
-
-export function getUserInfo(accessToken) {
-  return http.get('/oidc/userinfo', {
-    headers: { Authorization: `Bearer ${accessToken}` }
-  })
-}

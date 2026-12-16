@@ -1,4 +1,4 @@
-package com.cu.identityhub.cache;
+package com.cu.identityhub.core.cache;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -10,6 +10,8 @@ import java.util.Base64;
 
 /**
  * 敏感 key 摘要工具：bearer secret 使用 SHA-256，PII 使用 HMAC-SHA256。
+ * <p>纯 JDK 算法且为内核与插件共用的共享内核能力，故位于 core 而非缓存实现模块：
+ * 插件只能依赖 core，不能反向依赖宿主缓存实现模块。</p>
  *
  * @author kewen
  * @since 2026-12-08
@@ -55,7 +57,7 @@ public final class CacheKeyHasher {
     /**
      * 计算 HMAC-SHA256 摘要，用于邮箱、手机号等 PII，防止离线枚举。
      *
-     * @param value 原始值
+     * @param value 原值
      * @return Base64 URL 编码的摘要
      * @throws IllegalArgumentException value 为 null 时抛出
      * @throws IllegalStateException 未配置 HMAC 密钥时抛出

@@ -50,12 +50,17 @@ public class OAuth2UserInfoService {
         claims.put("name", user.displayName());
         claims.put("email", user.email());
         claims.put("phone_number", user.phone());
+        // 按 token 已授予 scope 过滤（映射表唯一定义在 OAuth2ScopeSupport）：
+        // 存量空 scope token 除 sub 外全部剔除，失败关闭不放行全量声明。
+        claims.entrySet().removeIf(entry ->
+                !OAuth2ScopeSupport.isClaimGranted(accessToken.getScope(), entry.getKey()));
         return claims;
     }
 
     /** 从 Authorization 头提取 Bearer token；格式不符返回 null。 */
     private String bearerToken(String authorizationHeader) {
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+        // 认证方案名大小写不敏感（RFC 7235），"bearer " 等写法必须同样接受。
+        if (authorizationHeader == null || !authorizationHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
             return null;
         }
         String token = authorizationHeader.substring(7).trim();

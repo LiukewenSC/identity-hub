@@ -93,8 +93,10 @@ public class PortalApplicationService {
     }
 
     /**
-     * 解析准入应用的有效图片：自定义图优先，其次所属插件默认图。
-     * 应用不在准入列表时统一按不存在处理且不查默认图，避免借图标端点探测应用或绕过准入看图；
+     * 解析准入应用的有效图片（单项路径）：自定义图优先，其次所属插件默认图。
+     * 只按 ID 查该单个启用实例并做单项准入判定，不再装载当前用户全部准入应用；
+     * 实例不存在/已禁用（公开查询只返回启用实例）/为系统应用/未准入四者统一按不存在处理
+     * 且不查默认图，避免借图标端点探测应用或绕过准入看图；
      * 准入但两者皆无图片时同样按不存在处理。
      *
      * @param employeeNo 当前登录人工号
@@ -102,13 +104,14 @@ public class PortalApplicationService {
      * @return 解析结果（自定义图为元数据引用，默认图携带字节）
      */
     public ResolvedIconImage resolveIcon(String employeeNo, String instanceId) {
-        Optional<ApplicationPluginInstanceBo> found = allowedInstances(employeeNo).stream()
-                .filter(candidate -> candidate.getApplicationPluginInstanceId().equals(instanceId))
-                .findFirst();
-        if (found.isEmpty()) {
+        // 先取单个启用实例并排除系统应用，未命中直接统一不存在，不触发准入判定也不查任何图片来源。
+        ApplicationPluginInstanceBo instance = instanceQueryService.findEnabledByInstanceId(instanceId)
+                .filter(candidate -> !SystemApplicationConstant.isSystem(
+                        candidate.getApplicationPluginInstanceId()))
+                .orElseThrow(PortalApplicationService::iconNotFound);
+        if (!accessDecisionService.canAccess(instanceId, employeeNo)) {
             throw iconNotFound();
         }
-        ApplicationPluginInstanceBo instance = found.get();
         Long iconFileId = instance.getIconFileId();
         if (iconFileId != null) {
             Optional<StoredFileView> metadata = fileStorageService.getMetadata(iconFileId);
@@ -141,7 +144,7 @@ public class PortalApplicationService {
         return new BusinessException(FileErrors.FILE_NOT_FOUND, ErrorCategory.NOT_FOUND, "file: NOT_FOUND");
     }
 
-    /** 当前用户准入的已启用普通应用（列表与图标端点共用同一判定来源）。 */
+    /** 当前用户准入的已启用普通应用（仅列表端走全量批量判定；图标端已改单项路径，见 {@link #resolveIcon}）。 */
     private List<ApplicationPluginInstanceBo> allowedInstances(String employeeNo) {
         List<ApplicationPluginInstanceBo> ordinary = instanceQueryService.listEnabled().stream()
                 .filter(instance -> !SystemApplicationConstant.isSystem(instance.getApplicationPluginInstanceId()))

@@ -262,6 +262,52 @@ class DefaultPermissionEvaluationServiceTest {
         assertThat(evaluation.filterMenus(1L, "E0001")).isEmpty();
     }
 
+    @Test
+    void skipsSubjectWithInvalidEmployeeNoButKeepsValidSubjects() {
+        UserView dirty = new UserView(10L, "E:0001", "user1", "User One", null, null, true, false, false, null);
+        when(repository.findPermissionSystem(1L)).thenReturn(Optional.of(system));
+        when(userDirectory.findByEmployeeNo("E:0001")).thenReturn(Optional.of(dirty));
+        when(repository.listUserRoles(1L, 10L)).thenReturn(List.of(admin));
+        when(organizationDirectory.listUserDepartments(10L)).thenReturn(List.of(dept));
+        when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
+
+        // 存量脏工号只跳过 USER 主体，角色/部门主体照常装载，整次判定不抛错。
+        assertThat(evaluation.listSubjects(1L, "E:0001"))
+                .containsExactlyInAnyOrder("ROLE:hr:admin", "DEPT:D001", "DEPT_ROLE:D001:hr:admin");
+    }
+
+    @Test
+    void skipsSubjectsWithInvalidDeptAndRoleCodes() {
+        stubSystemAndUser();
+        RoleView dirtyRole = new RoleView(22L, 1L, "bad:role", "坏角色", null, true, 1, 1);
+        DepartmentIdentity dirtyDept = new DepartmentIdentity(102L, "D:002", "坏部门", 100L, false);
+        when(repository.listUserRoles(1L, 10L)).thenReturn(List.of(admin, dirtyRole));
+        when(organizationDirectory.listUserDepartments(10L)).thenReturn(List.of(dept, dirtyDept));
+        when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
+        when(organizationDirectory.listAncestors(102L)).thenReturn(List.of(dept));
+
+        assertThat(evaluation.listSubjects(1L, "E0001")).containsExactlyInAnyOrder(
+                "USER:E0001",
+                "ROLE:hr:admin",
+                "DEPT:D001",
+                "RELATIONDEPT:D001",
+                "DEPT_ROLE:D001:hr:admin");
+    }
+
+    @Test
+    void skipsRoleSubjectsWhenSystemCodeInvalid() {
+        PermissionSystemView dirtySystem = new PermissionSystemView(1L, "bad:sys", "坏系统", null, false, true, 1, 1);
+        when(repository.findPermissionSystem(1L)).thenReturn(Optional.of(dirtySystem));
+        when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(user));
+        when(repository.listUserRoles(1L, 10L)).thenReturn(List.of(admin));
+        when(organizationDirectory.listUserDepartments(10L)).thenReturn(List.of(dept));
+        when(organizationDirectory.listAncestors(100L)).thenReturn(List.of());
+
+        // 系统 code 非法时 ROLE/DEPT_ROLE 跳过，无系统段的 USER/DEPT 仍装载。
+        assertThat(evaluation.listSubjects(1L, "E0001"))
+                .containsExactlyInAnyOrder("USER:E0001", "DEPT:D001");
+    }
+
     private void stubSystemAndUser() {
         when(repository.findPermissionSystem(1L)).thenReturn(Optional.of(system));
         when(userDirectory.findByEmployeeNo("E0001")).thenReturn(Optional.of(user));

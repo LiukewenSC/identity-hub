@@ -31,7 +31,7 @@
 
 ### Requirement: OIDC 授权请求必须校验 response_type、openid scope、nonce 与回调地址
 
-系统 SHALL 只接受 Authorization Code 模式。授权请求 MUST 包含 `response_type=code`、`client_id`、已登记的 `redirect_uri`、包含 `openid` 的 `scope` 与 `nonce`。任一条件不满足时 MUST 拒绝授权，且 MUST NOT 创建登录态或签发授权码。
+系统 SHALL 只接受 Authorization Code 模式。授权请求 MUST 包含 `response_type=code`、`client_id`、已登记的 `redirect_uri`、包含 `openid` 的 `scope` 与 `nonce`；`scope` 的每个取值 MUST 属于该应用允许的 scope 清单。任一条件不满足时 MUST 拒绝授权，且 MUST NOT 创建登录态或签发授权码。
 
 #### Scenario: 合法 OIDC 授权请求
 
@@ -44,6 +44,12 @@
 - **WHEN** 授权请求的 `scope` 不包含 `openid`
 - **THEN** 系统 MUST 拒绝该请求
 - **AND** MUST NOT 签发 `id_token`
+
+#### Scenario: scope 包含允许清单之外取值
+
+- **WHEN** 授权请求的 `scope` 含该应用未登记的取值
+- **THEN** 系统 MUST 以 `invalid_scope` 拒绝该请求
+- **AND** MUST NOT 创建登录态或签发授权码
 
 #### Scenario: 缺少 nonce
 
@@ -59,7 +65,7 @@
 
 ### Requirement: OIDC 授权码必须绑定 nonce、scope、客户端与用户
 
-系统 SHALL 为每次 OIDC 登录完成签发一次性授权码，并设置短有效期。授权码 MUST 绑定客户端 ID、用户数字 ID、回跳地址、`state`、`scope` 与 `nonce`。授权码 MUST 在首次成功兑换后被消费，过期或重放 MUST 返回 `invalid_grant`。数字用户 ID MUST 只用于内部兑换关联，MUST NOT 进入对外声明。
+系统 SHALL 为每次 OIDC 登录完成签发一次性授权码，并设置短有效期。授权码 MUST 绑定客户端 ID、用户数字 ID、回跳地址、`state`、`scope` 与 `nonce`。兑换时 MUST 使用码内保存的 `scope` 签发 access token 并决定声明过滤，MUST NOT 以应用默认或空 scope 代替。授权码 MUST 在首次成功兑换后被消费，过期或重放 MUST 返回 `invalid_grant`。数字用户 ID MUST 只用于内部兑换关联，MUST NOT 进入对外声明。
 
 #### Scenario: 合法兑换 OIDC 授权码
 
@@ -81,7 +87,7 @@
 
 ### Requirement: OIDC Token 端点必须签发 access_token 与 id_token
 
-系统 SHALL 提供 OIDC token 端点，支持 `grant_type=authorization_code` 与 `client_secret_basic` / `client_secret_post` 客户端认证。成功响应 MUST 包含 `access_token`、`token_type=Bearer`、`expires_in` 与 `id_token`。`id_token` MUST 使用 RS256 签名，并包含 `iss`、`sub`、`aud`、`exp`、`iat`、`nonce`、`employee_no`、`dept_code` 与 `dept_codes`；`aud` MUST 等于客户端 ID，`sub` MUST 等于登录用户的工号。
+系统 SHALL 提供 OIDC token 端点，支持 `grant_type=authorization_code` 与 `client_secret_basic` / `client_secret_post` 客户端认证。成功响应 MUST 包含 `access_token`、`token_type=Bearer`、`expires_in`、`scope` 与 `id_token`。`id_token` MUST 使用 RS256 签名，并包含 `iss`、`sub`、`aud`、`exp`、`iat`、`nonce`；附加声明（`employee_no`、`dept_code`、`dept_codes`、`preferred_username`、`name`、`email`、`phone_number`）MUST 按授权码绑定的已授予 scope 过滤（`profile` 授予资料类声明、`email` 授予邮箱、`phone` 授予手机号）。`aud` MUST 等于客户端 ID，`sub` MUST 等于登录用户的工号。
 
 #### Scenario: 成功兑换返回可验签的 id_token
 
@@ -93,11 +99,17 @@
 
 #### Scenario: id_token 包含部门和工号
 
-- **WHEN** 用户有一个主部门和一个或多个兼职部门
+- **WHEN** 用户有一个主部门和一个或多个兼职部门，且授权授予了 `profile`
 - **THEN** `id_token` MUST 包含 `employee_no`
 - **AND** MUST 包含主部门编码 `dept_code`
 - **AND** MUST 包含包含主部门和兼职部门的 `dept_codes`
 - **AND** MUST NOT 包含数字用户 ID 或数字部门 ID
+
+#### Scenario: 未授予 profile 时 id_token 不含附加资料声明
+
+- **WHEN** 授权仅授予 `openid` 并完成兑换
+- **THEN** `id_token` MUST NOT 包含 `employee_no`、`dept_code`、`dept_codes`、`email` 或 `phone_number`
+- **AND** `id_token` 标准声明（iss/sub/aud/exp/iat/nonce）MUST 完整
 
 #### Scenario: 客户端密钥错误
 

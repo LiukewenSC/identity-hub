@@ -113,6 +113,37 @@ abstract class AuditRepositoryContractTest {
     }
 
     @Test
+    void masksStoredIdentifiersInViews() {
+        String storedLoginStateId = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        String storedTraceId = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
+        AuditEventPayload event = new AuditEventPayload(5001L, 5_000L, AuditCategory.AUTHN,
+                "test.action", AuditOutcome.SUCCESS, AuditActorType.ADMIN, "7", "actor",
+                "USER", "42", "target", "app-1", "authn-1", storedLoginStateId, storedTraceId,
+                "10.0.0.1", "JUnit", "/api/test", "OK", "{}");
+
+        repository().save(event);
+
+        AuditEventView byId = repository().findById(5001L).orElseThrow();
+        assertThat(byId.loginStateId()).isEqualTo("01234567…cdef");
+        assertThat(byId.traceId()).isEqualTo("fedcba98…3210");
+        assertThat(byId.loginStateId()).isNotEqualTo(storedLoginStateId);
+        assertThat(repository().findPage(AuditQuery.builder().page(1, 20).build())
+                .items().get(0).loginStateId()).isEqualTo("01234567…cdef");
+    }
+
+    @Test
+    void fullyMasksShortStoredIdentifiersInViews() {
+        repository().save(payload(5002L, 5_000L, AuditCategory.AUTHN,
+                AuditOutcome.SUCCESS, "7", "42"));
+
+        AuditEventView view = repository().findById(5002L).orElseThrow();
+
+        // payload 夹具中的 login-1/trace-1 不足 13 字符，视图一律全掩码不保留片段。
+        assertThat(view.loginStateId()).isEqualTo("***");
+        assertThat(view.traceId()).isEqualTo("***");
+    }
+
+    @Test
     void missingEventReturnsEmpty() {
         assertThat(repository().findById(999_999L)).isEmpty();
     }

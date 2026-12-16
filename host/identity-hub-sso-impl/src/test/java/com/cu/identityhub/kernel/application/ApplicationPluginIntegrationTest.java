@@ -63,7 +63,7 @@ class ApplicationPluginIntegrationTest {
     static void insertApplicationFixtures() {
         JdbcClient jdbcClient = JdbcClient.create(SCHEMA.dataSource());
         insertRow(jdbcClient, 10003, "demo-app", "oauth2", "demo_app",
-                "{\"clientSecret\":\"demo_secret\",\"redirectUris\":[\"/sp/callback\"],\"scopes\":[\"openid\"]}");
+                "{\"clientSecret\":\"demo_secret\",\"redirectUris\":[\"/sp/callback\"],\"scopes\":[\"openid\",\"profile\",\"email\"]}");
         insertRow(jdbcClient, 10004, "identity-hub-oidc-demo", "oidc", "identity-hub-oidc-demo",
                 "{\"clientSecret\":\"identity-hub-oidc-secret\",\"redirectUris\":[\"http://localhost:8080/login/oauth2/code/identity-hub-oidc\"],\"scopes\":[\"openid\",\"profile\",\"email\"]}");
         // 准入失败关闭：为夹具应用显式授权种子管理员（E0001），否则签发前被拒。
@@ -124,7 +124,7 @@ class ApplicationPluginIntegrationTest {
         authorizeRequest.addParameter("redirect_uri", "/sp/callback");
         authorizeRequest.addParameter("response_type", "code");
         authorizeRequest.addParameter("state", "test-state");
-        authorizeRequest.addParameter("scope", "openid");
+        authorizeRequest.addParameter("scope", "openid profile email");
         MockHttpServletResponse authorizeResponse = new MockHttpServletResponse();
 
         authorizationService.authorize("oauth2", authorizeRequest, authorizeResponse);

@@ -89,6 +89,40 @@ class MqMessageCodecTest {
     }
 
     @Test
+    void rejectsNullBody() {
+        assertThrows(MqException.class, () -> codec.decode(null, Payload.class));
+    }
+
+    @Test
+    void rejectsEmptyBody() {
+        assertThrows(MqException.class, () -> codec.decode(new byte[0], Payload.class));
+    }
+
+    @Test
+    void rejectsOversizedBodyBeforeParsing() {
+        MqMessageCodec small = new MqMessageCodec(OBJECT_MAPPER, 64);
+        byte[] oversized = ("{\"payload\":\"" + "x".repeat(200) + "\"}")
+                .getBytes(StandardCharsets.UTF_8);
+
+        assertThrows(MqException.class, () -> small.decode(oversized, Payload.class));
+    }
+
+    @Test
+    void acceptsBodyExactlyAtSizeLimitAndRejectsOneByteOver() {
+        MqMessageCodec.EncodedMessage encoded = codec.encode(new OutboundMessage(
+                "audit.login.v1",
+                new Payload("x", 1, Instant.parse("2026-12-14T09:30:00Z"), new Nested("v")),
+                MessageContext.system()));
+        int limit = encoded.body().length;
+
+        InboundMessage<Payload> decoded = new MqMessageCodec(OBJECT_MAPPER, limit)
+                .decode(encoded.body(), Payload.class);
+        assertEquals("x", decoded.payload().name());
+        assertThrows(MqException.class,
+                () -> new MqMessageCodec(OBJECT_MAPPER, limit - 1).decode(encoded.body(), Payload.class));
+    }
+
+    @Test
     void rejectsMalformedMessage() {
         assertThrows(MqException.class,
                 () -> codec.decode("{".getBytes(StandardCharsets.UTF_8), Payload.class));

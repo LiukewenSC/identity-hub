@@ -118,9 +118,72 @@ class DefaultApplicationAccessGrantServiceTest {
         when(roleService.get(5L, 20L)).thenThrow(new PermissionException(
                 PermissionSystemErrors.ROLE_NOT_FOUND, "roleId", "roleId: NOT_FOUND"));
 
+        // 权限域异常必须在本域边界翻译为本域 BusinessException，不得原样泄漏给调用方。
         assertThatThrownBy(() -> service.add("corp-app", new AddApplicationAccessGrantCommand(
                 ApplicationAccessSubjectType.ROLE, null, null, 20L)))
-                .isInstanceOf(PermissionException.class);
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("subject.role: NOT_FOUND")
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("APPLICATION_ACCESS_SUBJECT_UNAVAILABLE"));
+    }
+
+    @Test
+    void addUserWithInvalidEmployeeNoCodeIsRejectedAsBusinessException() {
+        when(userDirectory.findById(10L)).thenReturn(Optional.of(
+                new UserView(10L, "E:0001", "user1", "User One", null, null, true, false, false, null)));
+
+        assertThatThrownBy(() -> service.add("corp-app", new AddApplicationAccessGrantCommand(
+                ApplicationAccessSubjectType.USER, 10L, null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("subject.user: INVALID_CODE");
+    }
+
+    @Test
+    void addDepartmentWithInvalidDeptCodeIsRejectedAsBusinessException() {
+        when(organizationDirectory.findById(100L))
+                .thenReturn(Optional.of(new DepartmentIdentity(100L, "D:001", "研发部", 0L, false)));
+
+        assertThatThrownBy(() -> service.add("corp-app", new AddApplicationAccessGrantCommand(
+                ApplicationAccessSubjectType.DEPT, null, 100L, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("subject.dept: INVALID_CODE");
+    }
+
+    @Test
+    void addRoleWhenBoundSystemMissingIsRejectedAsBusinessException() {
+        when(permissionSystemService.get(5L)).thenThrow(new PermissionException(
+                PermissionSystemErrors.PERMISSION_SYSTEM_NOT_FOUND, "systemId", "systemId: NOT_FOUND"));
+
+        assertThatThrownBy(() -> service.add("corp-app", new AddApplicationAccessGrantCommand(
+                ApplicationAccessSubjectType.ROLE, null, null, 20L)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("subject.role: SYSTEM_UNAVAILABLE");
+    }
+
+    @Test
+    void addRoleWithInvalidRoleCodeIsRejectedAsBusinessException() {
+        when(roleService.get(5L, 20L)).thenReturn(new RoleView(20L, 5L, "bad:role", "管理员", null, true, 1, 1));
+
+        assertThatThrownBy(() -> service.add("corp-app", new AddApplicationAccessGrantCommand(
+                ApplicationAccessSubjectType.ROLE, null, null, 20L)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("subject: INVALID_CODE");
+    }
+
+    @Test
+    void addDuplicateKeyOnInsertMapsToAlreadyExists() {
+        when(userDirectory.findById(10L)).thenReturn(Optional.of(
+                new UserView(10L, "E0002", "user1", "User One", null, null, true, false, false, null)));
+        org.mockito.Mockito.doThrow(new org.springframework.dao.DuplicateKeyException("duplicate"))
+                .when(accessRepository).insert(any());
+
+        // 先查后插竞态下唯一键冲突映射既有已存在业务错误，并发重复提交不再 500。
+        assertThatThrownBy(() -> service.add("corp-app", new AddApplicationAccessGrantCommand(
+                ApplicationAccessSubjectType.USER, 10L, null, null)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("subject: ALREADY_EXISTS")
+                .satisfies(error -> assertThat(((BusinessException) error).getCode())
+                        .isEqualTo("APPLICATION_ACCESS_GRANT_ALREADY_EXISTS"));
     }
 
     @Test
@@ -226,6 +289,29 @@ class DefaultApplicationAccessGrantServiceTest {
         assertThatThrownBy(() -> service.delete("identity-hub-admin", 99L))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("LAST_ROLE_ROW_PROTECTED");
+        // 删最后一行守卫须先锁实例行串行化，计数在锁后复检，并发删最后两行不会双双放行。
+        verify(instanceRepository).lockInstanceRow("identity-hub-admin");
+    }
+
+    @Test
+    void deleteLocksInstanceRowBeforeCountingAndDeletesWhenRowsRemain() {
+        ApplicationPluginInstanceBo admin = boundInstance();
+        admin.setApplicationPluginInstanceId("identity-hub-admin");
+        when(instanceRepository.findByApplicationPluginInstanceIdIncludingDisabled("identity-hub-admin"))
+                .thenReturn(Optional.of(admin));
+        var row = new com.cu.identityhub.host.application.domain.ApplicationAccessGrantBo();
+        row.setId(99L);
+        row.setApplicationPluginInstanceId("identity-hub-admin");
+        row.setSubject("ROLE:identity-hub:auditor");
+        when(accessRepository.listByInstanceId("identity-hub-admin")).thenReturn(java.util.List.of(row));
+        when(accessRepository.countRoleRowsByInstanceId("identity-hub-admin")).thenReturn(2L);
+
+        service.delete("identity-hub-admin", 99L);
+
+        org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(instanceRepository, accessRepository);
+        inOrder.verify(instanceRepository).lockInstanceRow("identity-hub-admin");
+        inOrder.verify(accessRepository).countRoleRowsByInstanceId("identity-hub-admin");
+        verify(accessRepository).deleteById("identity-hub-admin", 99L);
     }
 
 }

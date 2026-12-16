@@ -8,7 +8,7 @@ INSERT IGNORE INTO application_plugin_instance
    name, enabled, application_plugin_attributes, create_time, update_time)
 SELECT 10001, 'identity-hub-admin', 'oidc', 'identity-hub-admin',
   '管理端', 1,
-  '{"clientSecret":"identity-hub-admin-secret","redirectUris":["/frontend/admin/#/oidc/callback"],"postLogoutRedirectUris":["/"],"scopes":["openid","profile","email"]}',
+  '{"clientSecret":"__IH_SEED_ADMIN_CLIENT_SECRET__","redirectUris":["/frontend/admin/#/oidc/callback"],"postLogoutRedirectUris":["/"],"scopes":["openid","profile","email"]}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'internal-applications-v1');
 
@@ -17,7 +17,7 @@ INSERT IGNORE INTO application_plugin_instance
    name, enabled, application_plugin_attributes, create_time, update_time)
 SELECT 10002, 'identity-hub-portal', 'oidc', 'identity-hub-portal',
   '用户端', 1,
-  '{"clientSecret":"identity-hub-portal-secret","redirectUris":["/frontend/portal/#/oidc/callback"],"postLogoutRedirectUris":["/"],"scopes":["openid","profile","email"]}',
+  '{"clientSecret":"__IH_SEED_PORTAL_CLIENT_SECRET__","redirectUris":["/frontend/portal/#/oidc/callback"],"postLogoutRedirectUris":["/"],"scopes":["openid","profile","email"]}',
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'internal-applications-v1');
 
@@ -43,7 +43,7 @@ INSERT IGNORE INTO ud_dept
 SELECT 0, 'ROOT', '根组织', NULL, 0, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM ud_dept WHERE id = 0);
 
--- 种子管理员：admin/admin123。
+-- 种子管理员：admin。口令由 db-init.sh 初始化时随机生成（占位符渲染，见 scripts/db-init.sh），固定口令已废止。
 INSERT IGNORE INTO ud_user
   (id, employee_no, username, name, nick_name, email, phone, gender,
    enabled, locked, archived, create_time, update_time)
@@ -54,7 +54,7 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'user-directory-seed
 
 INSERT IGNORE INTO ud_user_credential
   (id, user_id, password, enabled, create_time, update_time)
-SELECT 10001, 10001, '{bcrypt}$2a$10$rovnGd.duPfoJMJlDETxleyCudoHbHzezyXVUMxTxE1smcrggS7ju', 1,
+SELECT 10001, 10001, '{bcrypt}__IH_SEED_ADMIN_PASSWORD_HASH__', 1,
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'user-directory-seed-v1');
 

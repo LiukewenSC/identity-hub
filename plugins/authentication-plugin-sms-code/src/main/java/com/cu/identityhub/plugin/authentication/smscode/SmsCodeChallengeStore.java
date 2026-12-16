@@ -45,4 +45,36 @@ public interface SmsCodeChallengeStore {
 
     /** 记录一次成功发送，用于手机号与实例维度的限流计数。 */
     void recordSend(String authenticationPluginInstanceId, String phone, long now);
+
+    /**
+     * 读取某手机号在失败窗口内的校验失败次数。
+     * 默认实现返回 0，供未实现目的地窗口的测试替身沿用既有契约；真实缓存实现必须覆写。
+     *
+     * @param phone 规范化手机号
+     * @return 窗口内失败次数；无记录时为 0
+     */
+    default long failureCountByPhone(String phone) {
+        return 0;
+    }
+
+    /**
+     * 原子累加某手机号的窗口失败计数，窗口自首次失败起固定 1 小时过期。
+     * 默认实现不计数，仅供未实现目的地窗口的测试替身沿用既有契约；真实缓存实现必须覆写。
+     *
+     * @param phone 规范化手机号
+     * @param now 当前秒级时间戳
+     * @return 累加后的窗口失败次数
+     */
+    default long incrementFailuresByPhone(String phone, long now) {
+        return failureCountByPhone(phone);
+    }
+
+    /**
+     * 清除某手机号的窗口失败计数，验证码校验成功后调用。
+     * 默认实现不做任何清理，仅供未实现目的地窗口的测试替身沿用既有契约；真实缓存实现必须覆写。
+     *
+     * @param phone 规范化手机号
+     */
+    default void clearFailuresByPhone(String phone) {
+    }
 }

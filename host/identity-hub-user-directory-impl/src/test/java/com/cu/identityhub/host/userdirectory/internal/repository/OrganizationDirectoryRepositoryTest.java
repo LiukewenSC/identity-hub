@@ -59,6 +59,35 @@ class OrganizationDirectoryRepositoryTest {
                 .containsExactly("A", "C", "ROOT");
     }
 
+    @Test
+    void walksAncestorsEquivalentlyThroughDeepCycleSelfAndMissingParent() {
+        MybatisTestSupport.Context context = MybatisTestSupport.mysql(UdDeptMapper.class, UdUserDeptMapper.class);
+        insertDept(context, 81001, "A", 0, false);
+        insertDept(context, 81002, "B", 81001, false);
+        insertDept(context, 81003, "C", 81002, false);
+        insertDept(context, 81007, "F", 81003, false);
+        insertDept(context, 81010, "X", 81011, false);
+        insertDept(context, 81011, "Y", 81010, false);
+        insertDept(context, 81012, "Z", 81012, false);
+        insertDept(context, 81013, "W", 99998, false);
+
+        OrganizationRepository repository = new MybatisOrganizationRepository(
+                context.mapper(UdDeptMapper.class), context.mapper(UdUserDeptMapper.class));
+
+        // 深链仍是根在前、直接上级在后，与逐行走法同一顺序契约。
+        assertThat(repository.listAncestors(81007))
+                .extracting(DepartmentIdentity::deptCode)
+                .containsExactly("A", "B", "C");
+        // 成环只取环内未访问到的上级一次便停（X 的上级 Y，Y 的父已访问不再展开）。
+        assertThat(repository.listAncestors(81010))
+                .extracting(DepartmentIdentity::deptCode)
+                .containsExactly("Y");
+        // 自引用父行不进结果；缺失父行到此为止；不存在的部门为空。
+        assertThat(repository.listAncestors(81012)).isEmpty();
+        assertThat(repository.listAncestors(81013)).isEmpty();
+        assertThat(repository.listAncestors(99999)).isEmpty();
+    }
+
     private void insertDept(MybatisTestSupport.Context context, long id, String code,
                             long parentId, boolean archived) {
         context.jdbcClient().sql("""

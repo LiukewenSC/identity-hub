@@ -13,6 +13,7 @@ import com.cu.identityhub.host.userdirectory.internal.mapper.UdDeptMapper;
 import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserDeptMapper;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -47,6 +48,18 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
     public long findRootDeptId() {
         UdDeptEntity root = deptMapper.selectOne(Wrappers.<UdDeptEntity>lambdaQuery()
                 .eq(UdDeptEntity::getDeptCode, ROOT_DEPT_CODE));
+        if (root == null) {
+            throw new IllegalStateException("ROOT department is missing");
+        }
+        return root.getId();
+    }
+
+    @Override
+    public long lockRootDepartmentRow() {
+        // 当前读锁定根部门行：组织全树共一根，建/改/归档串行在该行上，持锁后建立的快照能看到上一个已提交层级。
+        UdDeptEntity root = deptMapper.selectOne(Wrappers.<UdDeptEntity>lambdaQuery()
+                .eq(UdDeptEntity::getDeptCode, ROOT_DEPT_CODE)
+                .last("FOR UPDATE"));
         if (root == null) {
             throw new IllegalStateException("ROOT department is missing");
         }
@@ -138,28 +151,64 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
 
     @Override
     public List<DepartmentIdentity> listAncestors(long deptId) {
-        UdDeptEntity self = deptMapper.selectById(deptId);
-        if (self == null) {
+        // 逐层批量取行：先整批取起点行，再按层收集父 ID 以 IN 一次取齐整层，
+        // 层内各行父 ID 汇成下一层继续，直至根（parent_id 为空/0）。单部门链每层至多一个父 ID，
+        // 批量取行与逐行单查结果等价，但取数入口统一为批量查询，避免逐行往返形态固化在调用面。
+        List<UdDeptEntity> selfRows = fetchByIds(List.of(deptId));
+        if (selfRows.isEmpty()) {
             return List.of();
         }
-        // 脏数据里 parent_id 可能自引用或成环，visited 保证有限步终止。
+        // 脏数据里 parent_id 可能自引用或成环，visited 保证有限步终止（与逐行走法同一守卫）。
         Set<Long> visited = new HashSet<>();
         visited.add(deptId);
         List<UdDeptEntity> reverseParents = new ArrayList<>();
-        Long currentId = self.getParentId();
-        while (currentId != null && currentId != 0L && visited.add(currentId)) {
-            UdDeptEntity parent = deptMapper.selectById(currentId);
-            if (parent == null) {
-                break;
+        List<Long> currentLevelIds = nextLevelIds(selfRows, visited);
+        while (!currentLevelIds.isEmpty()) {
+            Map<Long, UdDeptEntity> parentsById = new LinkedHashMap<>();
+            for (UdDeptEntity parent : fetchByIds(currentLevelIds)) {
+                parentsById.put(parent.getId(), parent);
             }
-            if (!parent.isArchived()) {
-                reverseParents.add(parent);
+            List<UdDeptEntity> currentLevel = new ArrayList<>();
+            for (Long parentId : currentLevelIds) {
+                UdDeptEntity parent = parentsById.get(parentId);
+                if (parent == null) {
+                    // 父行缺失（脏引用）：该支链到此为止，与逐行走法在取不到行时停止一致。
+                    continue;
+                }
+                // 归档上级不进结果但继续向上走：链上祖先的可见性不因中间层归档而中断。
+                if (!parent.isArchived()) {
+                    reverseParents.add(parent);
+                }
+                currentLevel.add(parent);
             }
-            currentId = parent.getParentId();
+            currentLevelIds = nextLevelIds(currentLevel, visited);
         }
         // 先拿到的是直接上级，反转后变成根在前、直接上级在后。
         Collections.reverse(reverseParents);
         return reverseParents.stream().map(this::toIdentity).toList();
+    }
+
+    /** 按 ID 集合批量取部门行（IN 查询）；空集合短路不查库。 */
+    private List<UdDeptEntity> fetchByIds(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        return deptMapper.selectBatchIds(ids);
+    }
+
+    /**
+     * 收集一层部门行的父 ID 作为下一层：为空、根标记 0 或已访问（成环/自引用）者不再向上。
+     * visited 在此统一登记，保证归档层与成环层都不会被二次展开。
+     */
+    private List<Long> nextLevelIds(List<UdDeptEntity> level, Set<Long> visited) {
+        List<Long> nextLevel = new ArrayList<>();
+        for (UdDeptEntity dept : level) {
+            Long parentId = dept.getParentId();
+            if (parentId != null && parentId != 0L && visited.add(parentId)) {
+                nextLevel.add(parentId);
+            }
+        }
+        return nextLevel;
     }
 
     @Override

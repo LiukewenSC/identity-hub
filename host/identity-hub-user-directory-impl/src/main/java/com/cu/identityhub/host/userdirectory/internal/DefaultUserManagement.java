@@ -2,6 +2,7 @@ package com.cu.identityhub.host.userdirectory.internal;
 
 import com.cu.identityhub.host.file.FileStorageService;
 import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.host.permission.AuthzCode;
 import com.cu.identityhub.host.userdirectory.BindAvatarCommand;
 import com.cu.identityhub.host.userdirectory.UserAvatarBizType;
 import com.cu.identityhub.host.userdirectory.CreateUserCommand;
@@ -99,7 +100,7 @@ public final class DefaultUserManagement implements UserManagement {
         Integer locked = normalized.locked() == null ? null : (normalized.locked() ? 1 : 0);
         int archived = Boolean.TRUE.equals(normalized.archived()) ? 1 : 0;
         UserListQuery criteria = new UserListQuery(
-                keyword == null ? null : "%" + keyword + "%",
+                keyword == null ? null : "%" + escapeLikeKeyword(keyword) + "%",
                 deptIds,
                 Boolean.TRUE.equals(normalized.primaryOnly()),
                 enabled,
@@ -129,6 +130,10 @@ public final class DefaultUserManagement implements UserManagement {
             throw fieldError("request", "REQUIRED");
         }
         String employeeNo = requireText(command.employeeNo(), "employeeNo", 64);
+        // 工号将拼入授权主体表达式（USER:<employeeNo>），必须与主体语法同字符集，写侧先拒绝避免脏数据入装载侧。
+        if (!AuthzCode.isValid(employeeNo)) {
+            throw fieldError("employeeNo", "INVALID_CODE");
+        }
         String username = requireText(command.username(), "username", 64);
         String name = trimToNull(command.name());
         String nickName = trimToNull(command.nickName());
@@ -413,8 +418,23 @@ public final class DefaultUserManagement implements UserManagement {
         return new UserDirectoryException(UserErrors.INVALID_USER_FIELD, field, field + ": " + error);
     }
 
+    /**
+     * 转义 LIKE 通配符（! % _），使关键字按字面子串匹配（Mapper 侧 ESCAPE '!'）。
+     * <p>不用反斜杠作转义符：MySQL 驱动对 SQL 文本中 `'\'` 的引号解析会把后续占位符吞进字符串字面量。</p>
+     */
+    private String escapeLikeKeyword(String keyword) {
+        return keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    }
+
     private UserDirectoryException mapConstraint(DataAccessException exception) {
         String message = exception.getMessage() == null ? "" : exception.getMessage().toLowerCase();
+        // 仅重复键才映射为「已存在」；其它数据异常（连接、约束外错误）原样上抛走 500，
+        // 避免把真实故障误报成字段冲突而掩盖根因。
+        boolean duplicateKey = exception instanceof org.springframework.dao.DuplicateKeyException
+                || message.contains("duplicate entry");
+        if (!duplicateKey) {
+            throw exception;
+        }
         if (message.contains("employee_no")) {
             return new UserDirectoryException(UserErrors.USER_ALREADY_EXISTS,
                     "employeeNo", "employeeNo already exists");

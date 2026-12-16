@@ -41,6 +41,13 @@ public interface OrganizationRepository {
     long findRootDeptId();
 
     /**
+     * 锁定根部门行（FOR UPDATE）并返回其 ID，供建/改/归档串行化父子层级校验；须在事务内作为首条读执行。
+     *
+     * @return 根部门 ID
+     */
+    long lockRootDepartmentRow();
+
+    /**
      * 查询部门详情。
      *
      * @param id 部门 ID

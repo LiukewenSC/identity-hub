@@ -286,7 +286,8 @@ class NotificationSourceAdminControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_NOTIFICATION_SOURCE_CONFIG"))
-                .andExpect(jsonPath("$.message").value("notificationPluginInstanceId: IMMUTABLE"));
+                // 响应只回公共消息，字段级 detail 只进服务端日志。
+                .andExpect(jsonPath("$.message").value("Notification source configuration is invalid"));
     }
 
     @Test

@@ -33,6 +33,15 @@ public class OidcPluginAutoConfiguration {
         return new OidcApplicationConfigParser(oauth2ConfigParser, objectMapper);
     }
 
+    /**
+     * id_token 客户端验签器（装配例外：宿主内核内部应用回环登录经此 Bean 验签，
+     * discovery/JWKS 的拉取与 RS256 校验实现位于本插件，内核不直接使用 Nimbus 类型）。
+     */
+    @Bean
+    public OidcIdTokenVerifier oidcIdTokenVerifier(ObjectMapper objectMapper) {
+        return new OidcIdTokenVerifier(objectMapper);
+    }
+
     /** OIDC 授权请求解析器。 */
     @Bean
     public OidcAuthorizationRequestParser oidcAuthorizationRequestParser(OidcApplicationConfigParser configParser) {

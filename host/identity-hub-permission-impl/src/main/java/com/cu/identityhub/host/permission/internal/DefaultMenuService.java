@@ -12,12 +12,16 @@ import com.cu.identityhub.host.permission.PermissionException;
 import com.cu.identityhub.host.permission.PermissionSystemErrors;
 import com.cu.identityhub.host.permission.UpdateMenuCommand;
 import com.cu.identityhub.host.permission.internal.repository.AuthzRepository;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 菜单管理的默认实现：层级校验、类型规则和 function + operation 可见性关联。
@@ -25,7 +29,8 @@ import java.util.Optional;
  * @author kewen
  * @since 2026-12-10
  */
-public final class DefaultMenuService implements MenuService {
+// 非 final 是刻意为之：create/update/delete 的方法级 @Transactional 需要 CGLIB 代理子类。
+public class DefaultMenuService implements MenuService {
 
     /** 授权仓储。 */
     private final AuthzRepository repository;
@@ -56,7 +61,11 @@ public final class DefaultMenuService implements MenuService {
     }
 
     @Override
+    @Transactional
     public MenuView create(long systemId, CreateMenuCommand command) {
+        // 父子/成环校验须在锁内复检：先锁系统行串行化同系统菜单写，后续快照读建立在锁之后，
+        // 并发对调父子关系时后到事务看到的是先到事务提交后的层级，不会双双通过校验成环。
+        repository.lockPermissionSystemRow(systemId);
         requireSystem(systemId);
         if (command == null) {
             throw invalid("request", "REQUIRED");
@@ -82,11 +91,20 @@ public final class DefaultMenuService implements MenuService {
                 component, icon, command.sortOrder() == null ? 0 : command.sortOrder(),
                 command.hidden() != null && command.hidden(), meta, link.functionId(), link.operationCode(),
                 description, false, 0, 0);
-        return repository.insertMenu(view);
+        try {
+            return repository.insertMenu(view);
+        } catch (DuplicateKeyException e) {
+            // 先查后插存在竞态窗口，并发重复提交由唯一键兜底，统一映射为既有已存在业务错误而非 500。
+            throw new PermissionException(PermissionSystemErrors.MENU_ALREADY_EXISTS,
+                    "code", "code: ALREADY_EXISTS");
+        }
     }
 
     @Override
+    @Transactional
     public MenuView update(long systemId, long menuId, UpdateMenuCommand command) {
+        // 同 create：锁系统行在前、层级校验在后，移动菜单的成环判定固定在已提交层级上复检。
+        repository.lockPermissionSystemRow(systemId);
         MenuView current = get(systemId, menuId);
         if (current.deleted()) {
             throw menuNotFound(menuId);
@@ -122,7 +140,10 @@ public final class DefaultMenuService implements MenuService {
     }
 
     @Override
+    @Transactional
     public void delete(long systemId, long menuId) {
+        // 与建/改同锁串行：子节点有无的判定不能与并发新建子节点交错。
+        repository.lockPermissionSystemRow(systemId);
         MenuView current = get(systemId, menuId);
         if (current.deleted()) {
             return;
@@ -166,10 +187,16 @@ public final class DefaultMenuService implements MenuService {
         for (MenuView menu : repository.listMenus(systemId, false)) {
             parents.put(menu.id(), menu.parentId() == null ? 0L : menu.parentId());
         }
+        // visited 防存量脏环死循环：沿父链重复访问任一节点即视为已有环（或本次将成环），直接拒绝。
+        Set<Long> visited = new HashSet<>();
         Long cursor = parentId;
         while (cursor != null && cursor != 0L) {
             if (cursor == menuId) {
                 throw new PermissionException(PermissionSystemErrors.MENU_CYCLE, "parentId", "parentId: CYCLE");
+            }
+            if (!visited.add(cursor)) {
+                throw new PermissionException(PermissionSystemErrors.MENU_CYCLE,
+                        "parentId", "parentId: EXISTING_CYCLE");
             }
             cursor = parents.get(cursor);
         }

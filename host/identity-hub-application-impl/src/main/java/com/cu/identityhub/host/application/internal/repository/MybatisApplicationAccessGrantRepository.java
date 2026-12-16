@@ -7,6 +7,7 @@ import com.cu.identityhub.host.application.internal.repository.mybatis.mapper.Ap
 import com.cu.identityhub.host.permission.PermissionSubject;
 import com.cu.identityhub.host.permission.PermissionSubjectType;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.stereotype.Repository;
 
@@ -36,6 +37,22 @@ public class MybatisApplicationAccessGrantRepository implements ApplicationAcces
     public List<ApplicationAccessGrantBo> listByInstanceId(String applicationPluginInstanceId) {
         return mapper.selectList(Wrappers.<ApplicationAccessGrantEntity>lambdaQuery()
                         .eq(ApplicationAccessGrantEntity::getApplicationPluginInstanceId, applicationPluginInstanceId)
+                        .orderByAsc(ApplicationAccessGrantEntity::getSubject))
+                .stream()
+                .map(this::toDomain)
+                .toList();
+    }
+
+    @Override
+    public List<ApplicationAccessGrantBo> listByInstanceIds(Collection<String> applicationPluginInstanceIds) {
+        // 空集合短路不查库：与单查同一排序口径（实例内按表达式升序），服务层据此分组后逐行语义不变。
+        if (applicationPluginInstanceIds == null || applicationPluginInstanceIds.isEmpty()) {
+            return List.of();
+        }
+        return mapper.selectList(Wrappers.<ApplicationAccessGrantEntity>lambdaQuery()
+                        .in(ApplicationAccessGrantEntity::getApplicationPluginInstanceId,
+                                applicationPluginInstanceIds)
+                        .orderByAsc(ApplicationAccessGrantEntity::getApplicationPluginInstanceId)
                         .orderByAsc(ApplicationAccessGrantEntity::getSubject))
                 .stream()
                 .map(this::toDomain)

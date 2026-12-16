@@ -1,6 +1,7 @@
 package com.cu.identityhub.host.application.internal.repository;
 
 import com.cu.identityhub.host.application.domain.ApplicationAccessGrantBo;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -13,6 +14,15 @@ public interface ApplicationAccessGrantRepository {
 
     /** 按应用列出准入行（按表达式稳定排序）。 */
     List<ApplicationAccessGrantBo> listByInstanceId(String applicationPluginInstanceId);
+
+    /**
+     * 按应用集合批量列出准入行（一次 {@code IN} 查询，按实例标识与表达式稳定排序）。
+     * 空集合直接短路返回空列表、不查库；无准入行的实例不出现在结果中。
+     *
+     * @param applicationPluginInstanceIds 实例业务标识集合，可为空
+     * @return 准入行列表（同一实例内按表达式升序，与单查语义一致）
+     */
+    List<ApplicationAccessGrantBo> listByInstanceIds(Collection<String> applicationPluginInstanceIds);
 
     /** 同一应用下表达式是否已存在。 */
     boolean existsByInstanceIdAndSubject(String applicationPluginInstanceId, String subject);

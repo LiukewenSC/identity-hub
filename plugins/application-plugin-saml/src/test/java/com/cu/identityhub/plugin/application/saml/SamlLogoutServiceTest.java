@@ -11,7 +11,9 @@ import com.cu.identityhub.plugin.application.core.model.KeyValue;
 import com.cu.identityhub.plugin.application.core.model.LogoutAction;
 import com.cu.identityhub.plugin.application.core.model.LogoutSessionView;
 import com.cu.identityhub.plugin.application.core.model.ParsedLogoutRequest;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -120,18 +122,23 @@ class SamlLogoutServiceTest {
     }
 
     @Test
-    void nameIdFallbackMatchesWithoutSessionIndex() {
+    void unsignedNameIdMatchWithoutSessionIndexRequiresConfirmationThenPartialLogout() {
+        // 未签名请求以确定性 NameID（夹具默认 admin 即当前用户名）复算命中、但无 SessionIndex 强绑定时，
+        // 不得静默终止：先确认，确认后终止并回 PartialLogout。
         SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
         spec.sessionIndex = null;
+        Map<String, String> parameters = Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec));
 
-        ParsedLogoutRequest result = logoutService.parse(registry,
-                Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec)),
-                view("GET", false));
+        ParsedLogoutRequest beforeConfirm = logoutService.parse(registry, parameters, view("GET", false));
+        assertThat(beforeConfirm.action()).isEqualTo(LogoutAction.REQUIRE_CONFIRMATION);
+        assertThat(beforeConfirm.redirectAfterLogout()).isNull();
 
-        assertThat(result.action()).isEqualTo(LogoutAction.TERMINATE);
+        ParsedLogoutRequest afterConfirm = logoutService.parse(registry, parameters, view("GET", true));
+        assertThat(afterConfirm.action()).isEqualTo(LogoutAction.TERMINATE);
         LogoutResponse response = SamlTestSupport.parseLogoutResponse(
-                directiveParam(result.redirectAfterLogout(), "SAMLResponse"), true);
-        assertThat(response.getStatus().getStatusCode().getValue()).isEqualTo(StatusCode.SUCCESS);
+                directiveParam(afterConfirm.redirectAfterLogout(), "SAMLResponse"), true);
+        assertThat(response.getStatus().getStatusCode().getValue())
+                .isEqualTo("urn:oasis:names:tc:SAML:2.0:status:PartialLogout");
     }
 
     @Test
@@ -240,6 +247,105 @@ class SamlLogoutServiceTest {
 
         assertThatThrownBy(() -> logoutService.parse(registry,
                 Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec)), view("GET", false)))
+                .isInstanceOf(ApplicationPluginException.class);
+    }
+
+    @Test
+    void verifiedRedirectNameIdFallbackTerminatesSilently() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        ApplicationPluginInstanceView certApplication = SamlTestSupport.application(
+                "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED, spKey.certificate());
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        spec.sessionIndex = null;
+        Map<String, String> parameters = SamlTestSupport.signedRedirectParameters(
+                Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec), "RelayState", "state-1"),
+                spKey.privateKey());
+
+        ParsedLogoutRequest result = logoutService.parse(
+                SamlTestSupport.registry(certApplication), parameters, view("GET", false));
+
+        assertThat(result.action()).isEqualTo(LogoutAction.TERMINATE);
+        LogoutResponse response = SamlTestSupport.parseLogoutResponse(
+                directiveParam(result.redirectAfterLogout(), "SAMLResponse"), true);
+        assertThat(response.getStatus().getStatusCode().getValue()).isEqualTo(StatusCode.SUCCESS);
+    }
+
+    @Test
+    void unsignedWithConfiguredCertificateStillRequiresConfirmation() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        ApplicationPluginInstanceView certApplication = SamlTestSupport.application(
+                "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED, spKey.certificate());
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        spec.sessionIndex = null;
+
+        ParsedLogoutRequest result = logoutService.parse(SamlTestSupport.registry(certApplication),
+                Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec)), view("GET", false));
+
+        assertThat(result.action()).isEqualTo(LogoutAction.REQUIRE_CONFIRMATION);
+        assertThat(result.redirectAfterLogout()).isNull();
+    }
+
+    @Test
+    void redirectTamperedSignatureWithConfiguredCertificateIsRejected() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        ApplicationPluginInstanceView certApplication = SamlTestSupport.application(
+                "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED, spKey.certificate());
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        Map<String, String> parameters = SamlTestSupport.signedRedirectParameters(
+                Map.of("SAMLRequest", SamlTestSupport.encodedLogoutRequest(spec)),
+                spKey.privateKey());
+        String signature = parameters.get("Signature");
+        parameters.put("Signature", (signature.charAt(0) == 'A' ? 'B' : 'A') + signature.substring(1));
+
+        assertThatThrownBy(() -> logoutService.parse(
+                SamlTestSupport.registry(certApplication), parameters, view("GET", false)))
+                .isInstanceOf(ApplicationPluginException.class);
+    }
+
+    @Test
+    void postXmlSignedWithConfiguredCertificateTerminatesWithSuccess() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        ApplicationPluginInstanceView certApplication = SamlTestSupport.application(
+                "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED, spKey.certificate());
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        spec.redirectBinding = false;
+
+        ParsedLogoutRequest result = logoutService.parse(SamlTestSupport.registry(certApplication),
+                Map.of("SAMLRequest", SamlTestSupport.encodedSignedLogoutRequest(spec, spKey)),
+                view("POST", false));
+
+        assertThat(result.action()).isEqualTo(LogoutAction.TERMINATE);
+        LogoutResponse response = SamlTestSupport.parseLogoutResponse(
+                directiveParam(result.redirectAfterLogout(), "SAMLResponse"), false);
+        assertThat(response.getStatus().getStatusCode().getValue()).isEqualTo(StatusCode.SUCCESS);
+    }
+
+    @Test
+    void postXmlTamperedAfterSigningIsRejected() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        ApplicationPluginInstanceView certApplication = SamlTestSupport.application(
+                "sp-test", ACS, SamlApplicationConfig.FORMAT_UNSPECIFIED, spKey.certificate());
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        spec.redirectBinding = false;
+        String xml = SamlXmlSupport.base64Decode(SamlTestSupport.encodedSignedLogoutRequest(spec, spKey));
+        assertThat(xml).contains(">admin<");
+        String tampered = Base64.getEncoder().encodeToString(
+                xml.replace(">admin<", ">admiN<").getBytes(StandardCharsets.UTF_8));
+
+        assertThatThrownBy(() -> logoutService.parse(SamlTestSupport.registry(certApplication),
+                Map.of("SAMLRequest", tampered), view("POST", false)))
+                .isInstanceOf(ApplicationPluginException.class);
+    }
+
+    @Test
+    void postXmlSignedWithoutCertificateIsRejected() {
+        SamlSigningKeyManager.SamlIdpKey spKey = SamlTestSupport.spSigningKey();
+        SamlTestSupport.LogoutRequestSpec spec = new SamlTestSupport.LogoutRequestSpec();
+        spec.redirectBinding = false;
+
+        assertThatThrownBy(() -> logoutService.parse(registry,
+                Map.of("SAMLRequest", SamlTestSupport.encodedSignedLogoutRequest(spec, spKey)),
+                view("POST", false)))
                 .isInstanceOf(ApplicationPluginException.class);
     }
 

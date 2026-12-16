@@ -1,6 +1,6 @@
 package com.cu.identityhub.host.notification.internal.repository;
 
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.cu.identityhub.host.notification.internal.entity.NotificationSettingEntity;
 import com.cu.identityhub.host.notification.internal.repository.mybatis.mapper.NotificationSettingMapper;
@@ -22,8 +22,13 @@ public class MybatisNotificationSettingRepository implements NotificationSetting
     /** 通知设置 Mapper。 */
     private final NotificationSettingMapper mapper;
 
-    public MybatisNotificationSettingRepository(NotificationSettingMapper mapper) {
+    /** 宿主共享雪花主键生成器（由共享 SnowflakeIdGenerator 派生，与多实例 worker/datacenter 配置一致）。 */
+    private final IdentifierGenerator identifierGenerator;
+
+    public MybatisNotificationSettingRepository(NotificationSettingMapper mapper,
+                                                IdentifierGenerator identifierGenerator) {
         this.mapper = mapper;
+        this.identifierGenerator = identifierGenerator;
     }
 
     @Override
@@ -82,7 +87,7 @@ public class MybatisNotificationSettingRepository implements NotificationSetting
     private void saveValue(String key, String value) {
         long now = Instant.now().toEpochMilli();
         NotificationSettingEntity entity = new NotificationSettingEntity();
-        entity.setId(IdWorker.getId());
+        entity.setId(identifierGenerator.nextId(entity).longValue());
         entity.setSettingKey(key);
         entity.setSettingValue(value);
         entity.setCreateTime(now);

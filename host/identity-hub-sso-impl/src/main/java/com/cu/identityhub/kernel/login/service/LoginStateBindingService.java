@@ -2,9 +2,11 @@ package com.cu.identityhub.kernel.login.service;
 
 import com.cu.identityhub.kernel.login.domain.LoginState;
 import com.cu.identityhub.kernel.login.store.LoginBindingStore;
+import com.cu.identityhub.kernel.web.security.SessionCookieSettings;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -32,8 +34,30 @@ public class LoginStateBindingService {
     /** 绑定哈希缓存。 */
     private final LoginBindingStore bindingStore;
 
+    /** Cookie 安全属性（与会话 Cookie 共用同一配置出口）。 */
+    private final SessionCookieSettings cookieSettings;
+
+    /**
+     * 构造绑定服务（本地默认 Cookie 设置，供独立单元测试装配）。
+     *
+     * @param bindingStore 绑定哈希缓存
+     */
     public LoginStateBindingService(LoginBindingStore bindingStore) {
+        this(bindingStore, SessionCookieSettings.defaults());
+    }
+
+    /**
+     * 构造绑定服务。
+     *
+     * @param bindingStore   绑定哈希缓存
+     * @param cookieSettings Cookie 安全属性
+     */
+    @Autowired
+    public LoginStateBindingService(LoginBindingStore bindingStore,
+                                    SessionCookieSettings cookieSettings) {
         this.bindingStore = bindingStore;
+        this.cookieSettings = cookieSettings == null
+                ? SessionCookieSettings.defaults() : cookieSettings;
     }
 
     /**
@@ -85,13 +109,13 @@ public class LoginStateBindingService {
         writeCookie(response, "", 0);
     }
 
-    /** 写入带 SameSite=Lax 的 HttpOnly 绑定 Cookie。 */
+    /** 写入 HttpOnly 绑定 Cookie，安全属性走统一出口（写入与清理共用同一方法）。 */
     private void writeCookie(HttpServletResponse response, String value, int maxAge) {
         Cookie cookie = new Cookie(COOKIE_NAME, value);
         cookie.setHttpOnly(true);
         cookie.setPath("/");
         cookie.setMaxAge(maxAge);
-        cookie.setAttribute("SameSite", "Lax");
+        cookieSettings.applyTo(cookie);
         response.addCookie(cookie);
     }
 

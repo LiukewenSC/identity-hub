@@ -8,7 +8,21 @@
  * Note: EO's `if (param.key && param.value)` silently drops params with empty value.
  * We replicate this behavior intentionally.
  */
+// 仅允许 http/https（含相对路径的同源解析结果）；javascript:/data: 等协议一律拒绝，
+// 防止服务端字段被污染时把脚本 URL 写进 location 或表单 action。
+function isSafeAction(action) {
+  try {
+    const u = new URL(action, window.location.origin)
+    return u.protocol === 'http:' || u.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 export function handleCsrdRedirect(csrd) {
+  if (!csrd?.action || !isSafeAction(csrd.action)) {
+    return
+  }
   if (csrd.method === 'GET' || !csrd.method) {
     const url = new URL(csrd.action, window.location.origin)
     if (csrd.parameters) {

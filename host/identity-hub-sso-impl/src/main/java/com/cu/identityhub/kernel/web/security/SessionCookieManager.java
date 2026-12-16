@@ -3,11 +3,14 @@ package com.cu.identityhub.kernel.web.security;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
  * 会话 cookie 管理器：负责登录会话 cookie 与 CSRF 令牌 cookie 的写入、读取与清理。
  * 会话 cookie 为 HttpOnly、路径 /、会话级（maxAge=-1）；CSRF cookie 需被前端读取，故不设 HttpOnly。
+ * Secure 与 SameSite 由统一的 {@link SessionCookieSettings} 出口提供，写入与清理共用，
+ * 避免清理 Cookie 属性不一致导致浏览器不删除原 Cookie。
  *
  * @author kewen
  * @since 2026-09-25
@@ -21,12 +24,32 @@ public class SessionCookieManager {
     /** CSRF 令牌 cookie 名。 */
     private static final String CSRF_COOKIE_NAME = "idaas_csrf_token";
 
+    /** Cookie 安全属性（三处写入方共用的同一配置出口）。 */
+    private final SessionCookieSettings cookieSettings;
+
+    /** 无参构造：本地默认设置（不设 Secure、SameSite=Lax），供独立单元测试装配。 */
+    public SessionCookieManager() {
+        this(SessionCookieSettings.defaults());
+    }
+
+    /**
+     * 构造会话 cookie 管理器。
+     *
+     * @param cookieSettings Cookie 安全属性
+     */
+    @Autowired
+    public SessionCookieManager(SessionCookieSettings cookieSettings) {
+        this.cookieSettings = cookieSettings == null
+                ? SessionCookieSettings.defaults() : cookieSettings;
+    }
+
     /** 写入登录会话 cookie（HttpOnly，会话级）。 */
     public void writeSessionCookie(HttpServletResponse response, String sessionId) {
         Cookie cookie = new Cookie(SESSION_COOKIE_NAME, sessionId);
         cookie.setHttpOnly(true);
         cookie.setPath("/");
         cookie.setMaxAge(-1);
+        cookieSettings.applyTo(cookie);
         response.addCookie(cookie);
     }
 
@@ -41,6 +64,7 @@ public class SessionCookieManager {
         cookie.setHttpOnly(true);
         cookie.setPath("/");
         cookie.setMaxAge(0);
+        cookieSettings.applyTo(cookie);
         response.addCookie(cookie);
     }
 
@@ -50,6 +74,7 @@ public class SessionCookieManager {
         cookie.setHttpOnly(false);
         cookie.setPath("/");
         cookie.setMaxAge(-1);
+        cookieSettings.applyTo(cookie);
         response.addCookie(cookie);
     }
 
@@ -65,6 +90,7 @@ public class SessionCookieManager {
         csrfCookie.setHttpOnly(false);
         csrfCookie.setPath("/");
         csrfCookie.setMaxAge(0);
+        cookieSettings.applyTo(csrfCookie);
         response.addCookie(csrfCookie);
     }
 

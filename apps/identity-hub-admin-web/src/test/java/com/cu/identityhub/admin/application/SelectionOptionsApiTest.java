@@ -96,7 +96,9 @@ class SelectionOptionsApiTest {
                                         mock(ApplicationPluginInstanceAdminService.class))),
                         new UserAdminController(userService))
                 .setControllerAdvice(new GlobalExceptionHandler())
-                .addInterceptors(new AdminFunctionInterceptor(systemService, evaluation))
+                .addInterceptors(new AdminFunctionInterceptor(systemService, evaluation,
+                        mock(com.cu.identityhub.host.userdirectory.UserManagement.class),
+                        new tools.jackson.databind.ObjectMapper()))
                 .build();
 
         mvc.perform(get("/api/admin/v1/application-access/user-options")

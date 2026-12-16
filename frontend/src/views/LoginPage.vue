@@ -163,7 +163,7 @@ async function bootstrap() {
     // 5. 根据 stage 执行对应处理
     await handleStage()
   } catch (err) {
-    console.error('[LoginPage] bootstrap error:', err)
+    console.error('[LoginPage] bootstrap error:', err.response?.status, err.response?.data?.code)
     const msg = err.response?.data?.message || err.message || '初始化失败'
     // loginStateId 无效时清理并允许重试
     if (err.response?.status === 400 || err.response?.status === 404) {
@@ -261,6 +261,10 @@ async function beginAuth(src, beginFn) {
       bindOidcState(data.locationURL)
       bindSamlRelayState(data.locationURL)
     }
+    // 只允许 http/https 跳转，拒绝 javascript: 等协议（跳转地址来自服务端响应）。
+    if (!/^https?:\/\//i.test(data.locationURL)) {
+      throw new Error('认证返回了不安全的跳转地址，请稍后重试。')
+    }
     window.location.href = data.locationURL
   } catch (err) {
     error.value = err.response?.data?.message || '发起认证失败，请稍后重试。'
@@ -271,7 +275,11 @@ async function beginAuth(src, beginFn) {
 function bindOidcState(locationUrl) {
   const state = new URL(locationUrl, window.location.origin).searchParams.get('state')
   if (state) {
-    document.cookie = `oidc_state=${encodeURIComponent(state)}; Path=/; SameSite=Lax`
+    // HTTPS 下必须带 Secure（与 SAML RelayState 同型）；本地 HTTP 回退 Lax。
+    const attributes = window.location.protocol === 'https:'
+      ? '; Path=/; SameSite=Lax; Secure'
+      : '; Path=/; SameSite=Lax'
+    document.cookie = `oidc_state=${encodeURIComponent(state)}${attributes}`
   }
 }
 
@@ -301,7 +309,7 @@ async function doFetchResult() {
       router.push('/loginSuccess')
     }
   } catch (err) {
-    console.error('[LoginPage] fetchResult error:', err)
+    console.error('[LoginPage] fetchResult error:', err.response?.status, err.response?.data?.code)
     // 准入拒绝是终态：停留在拒绝页，不重试、不回跳（重试只会重复拒绝）。
     if (err.response?.data?.code === 'APP_ACCESS_DENIED') {
       stage.value = 'ACCESS_DENIED'

@@ -57,10 +57,6 @@ public class NotificationPluginConfigSchemaCatalog {
                 new PluginConfigSchemaDescriptor(PluginConfigSchemaStatus.MISSING, null, "plugin not loaded"));
     }
 
-    public Map<String, PluginConfigSchemaDescriptor> all() {
-        return descriptors;
-    }
-
     /** 使用插件自己的 ClassLoader 读取资源，确保可执行 JAR 内的嵌套资源也能找到。 */
     private PluginConfigSchemaDescriptor load(NotificationPlugin plugin, ObjectMapper objectMapper) {
         String location = plugin.configSchemaLocation();

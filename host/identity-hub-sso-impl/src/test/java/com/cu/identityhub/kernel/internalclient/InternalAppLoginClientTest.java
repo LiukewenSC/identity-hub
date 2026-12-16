@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.identityhub.plugin.application.oidc.OidcApplicationConfigParser;
+import com.cu.identityhub.plugin.application.oidc.OidcIdTokenVerifier;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.host.application.domain.ApplicationPluginInstanceBo;
 import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
@@ -184,6 +185,7 @@ class InternalAppLoginClientTest {
         client = new DefaultInternalAppLoginClient(
                 repository,
                 new OidcApplicationConfigParser(new OAuth2ApplicationConfigParser(objectMapper), objectMapper),
+                new OidcIdTokenVerifier(objectMapper),
                 properties,
                 sessionStore,
                 userDirectory,

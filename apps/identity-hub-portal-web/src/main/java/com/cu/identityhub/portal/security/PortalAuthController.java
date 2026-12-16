@@ -5,6 +5,7 @@ import com.cu.identityhub.kernel.internalclient.InternalAppEnd;
 import com.cu.identityhub.kernel.internalclient.InternalAppLoginClient;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import com.cu.identityhub.kernel.internalclient.InternalAppSessionCookies;
+import com.cu.identityhub.kernel.web.security.SessionCookieSettings;
 import com.cu.identityhub.portal.security.dto.PortalExchangeReq;
 import com.cu.identityhub.portal.security.dto.PortalLogoutResp;
 import com.cu.identityhub.portal.security.dto.PortalMeResp;
@@ -12,6 +13,7 @@ import com.cu.identityhub.portal.user.PortalAvatarService;
 import com.cu.identityhub.core.web.ApiResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,15 +37,33 @@ public class PortalAuthController {
     /** 门户头像服务（仅供 /me 与换码响应携带头像引用）。 */
     private final PortalAvatarService avatarService;
 
+    /** 会话 Cookie 安全属性（与 SSO 会话共用同一配置出口，清理路径同样适用）。 */
+    private final SessionCookieSettings cookieSettings;
+
     /**
-     * 构造鉴权控制器。
+     * 构造鉴权控制器（本地默认 Cookie 设置，供独立单元测试装配）。
      *
      * @param loginClient   内部应用登录客户端
      * @param avatarService 门户头像服务
      */
     public PortalAuthController(InternalAppLoginClient loginClient, PortalAvatarService avatarService) {
+        this(loginClient, avatarService, SessionCookieSettings.defaults());
+    }
+
+    /**
+     * 构造鉴权控制器。
+     *
+     * @param loginClient    内部应用登录客户端
+     * @param avatarService  门户头像服务
+     * @param cookieSettings 会话 Cookie 安全属性
+     */
+    @Autowired
+    public PortalAuthController(InternalAppLoginClient loginClient, PortalAvatarService avatarService,
+                                SessionCookieSettings cookieSettings) {
         this.loginClient = loginClient;
         this.avatarService = avatarService;
+        this.cookieSettings = cookieSettings == null
+                ? SessionCookieSettings.defaults() : cookieSettings;
     }
 
     /**
@@ -59,7 +79,7 @@ public class PortalAuthController {
         ExchangeResult result = loginClient.exchange(InternalAppEnd.PORTAL,
                 request.code(), request.redirectUri(), request.nonce(),
                 request.state(), request.expectedState());
-        InternalAppSessionCookies.write(response, InternalAppEnd.PORTAL, result.sessionId());
+        InternalAppSessionCookies.write(response, InternalAppEnd.PORTAL, result.sessionId(), cookieSettings);
         return ApiResult.ok(new PortalMeResp(result.sub(), result.name(),
                 avatarService.avatarFileIdByEmployeeNo(result.sub())));
     }
@@ -96,7 +116,7 @@ public class PortalAuthController {
 
         // 2. 再撤销本端会话并清 Cookie；另一端会话不受影响。
         loginClient.revoke(InternalAppEnd.PORTAL, sessionId);
-        InternalAppSessionCookies.clear(response, InternalAppEnd.PORTAL);
+        InternalAppSessionCookies.clear(response, InternalAppEnd.PORTAL, cookieSettings);
         return ApiResult.ok(new PortalLogoutResp(redirectUri));
     }
 }

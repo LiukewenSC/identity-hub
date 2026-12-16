@@ -1,6 +1,8 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.host.userdirectory.PasswordVerificationResult;
 import com.cu.identityhub.host.userdirectory.UpdateUserPolicyCommand;
 import com.cu.identityhub.host.userdirectory.UserDirectoryException;
@@ -28,6 +30,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * @since 2026-12-08
  */
 class DefaultPasswordCredentialManagerTest {
+
+    private static final SnowflakeIdGenerator ID_GENERATOR = new SnowflakeIdGenerator(1, 1);
+    private static final IdentifierGenerator IDENTIFIER_GENERATOR = entity -> ID_GENERATOR.nextId();
 
     @TempDir
     Path tempDir;
@@ -155,14 +160,14 @@ class DefaultPasswordCredentialManagerTest {
 
     private DefaultUserPolicyService policyService(MybatisTestSupport.Context context) {
         return new DefaultUserPolicyService(
-                new MybatisUdSettingRepository(context.mapper(UdSettingMapper.class)),
+                new MybatisUdSettingRepository(context.mapper(UdSettingMapper.class), IDENTIFIER_GENERATOR),
                 context.transactionManager());
     }
 
     private MybatisPasswordCredentialRepository store(MybatisTestSupport.Context context) {
         return new MybatisPasswordCredentialRepository(
                 context.mapper(UdUserCredentialMapper.class),
-                context.mapper(UdUserMapper.class));
+                context.mapper(UdUserMapper.class), ID_GENERATOR);
     }
 
     private long insertUser(JdbcClient jdbcClient, String employeeNo, String username) {
