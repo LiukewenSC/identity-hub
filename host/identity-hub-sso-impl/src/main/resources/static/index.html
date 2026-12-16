@@ -465,6 +465,7 @@ mvn -pl identity-hub-starter -am spring-boot:run</code></pre>
             在 Hub 登录后经协议回调返回，SP 接口显示当前用户。它启动时会拉取 Hub 的 OIDC discovery 与 SAML metadata，
             所以启动顺序固定为 IdP → Hub → SP。
             源码：<a href="https://gitee.com/LiuKewenSc/kewen-framework" target="_blank" rel="noopener noreferrer">https://gitee.com/LiuKewenSc/kewen-framework</a>
+            （<code>sample/login-boot-sample</code>）
           </p>
           <p class="guide-hint">
             两个应用方向相反：9010 替 Hub 验证「外部账号登录进来」，8081 验证「Hub 把登录结果发给外部应用」，

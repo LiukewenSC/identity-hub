@@ -2,8 +2,10 @@
 
 可选的本地演示环境，用于验证两类能力：
 
-- **identity-hub 作为 SP**：使用 OIDC / SAML 认证源对接 `kw-idp-simple`。
-- **identity-hub 作为 IdP**：使用 OIDC / OAuth2 / SAML 应用实例对接 `login-boot-sample`。
+- **identity-hub 作为 SP**：使用 OIDC / SAML 认证源对接 [kw-idp-simple](https://gitee.com/LiuKewenSc/kw-idp-simple)（IdP 演示账号 `admin / admin123`）。
+- **identity-hub 作为 IdP**：使用 OIDC / OAuth2 / SAML 应用实例对接 [kewen-framework](https://gitee.com/LiuKewenSc/kewen-framework) 仓库下的 `sample/login-boot-sample`。
+
+两个示例应用来自独立开源项目：`kw-idp-simple`（上游 IdP 示例）与 `kewen-framework` 的 `sample/login-boot-sample`（下游 SP 示例）；本目录的 `idpdemo/`、`spdemo/` 提供已打包 jar 与精简配置，无需另行下载源码编译。
 
 启动顺序固定为 **IdP → Hub → SP**。SP 的 OIDC discovery 和 SAML metadata 在启动期拉取，所以 Hub 必须先就绪。
 

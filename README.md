@@ -144,6 +144,18 @@ mvn -q -DskipTests package
 
 `sample-run.sh` 会先执行 `db-init.sh --include-sample`（删除并重建 `identity_hub` 与 `kw_idp_simple`，写入基础种子与演示用户、部门、认证源、三个演示应用），再依次启动外部 IdP 示例、Hub 与演示 SP；前台 Ctrl+C 或 `./scripts/sample-stop.sh` 停止，`--detach` 后台运行。演示账号、部门与对接配置见 `sample/README.md`。
 
+sample 环境的两个示例应用来自独立开源项目：
+
+- **上游 IdP 示例**：[kw-idp-simple](https://gitee.com/LiuKewenSc/kw-idp-simple)，启动在 `http://localhost:9010/`，IdP 演示账号 `admin / admin123`。
+- **下游 SP 示例**：[kewen-framework](https://gitee.com/LiuKewenSc/kewen-framework) 仓库下的 `sample/login-boot-sample`，启动在 `http://localhost:8081/`，从登录页选择 Hub 入口发起授权。
+
+| 组件 | 地址 | 演示账号 |
+|---|---|---|
+| IdP 示例（kw-idp-simple） | `http://localhost:9010/` | `admin / admin123` |
+| Hub 管理端 | `http://localhost:9001/frontend/admin/` | `admin`（初始化时打印的一次性口令） |
+| Hub 用户门户 | `http://localhost:9001/frontend/portal/` | `admin`（同上）、`user1 / password1`、`kewen / kewen123` |
+| 演示 SP（login-boot-sample） | `http://localhost:8081/` | 从登录页选择 Hub 入口 |
+
 ### 仅启动 Hub（接入自己的数据库）
 
 ```bash
@@ -177,7 +189,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 | 管理后台 | `/frontend/admin/` | 需持有管理端准入角色；种子管理员 `admin`（口令为初始化时打印的一次性随机值，见上文） |
 | 统一登录页 | `/frontend/login/` | **不可直接打开**，必须从应用授权进入 |
 
-演示账号、演示部门与对接配置见 `sample/README.md`；三端 sample 环境按上方「最快启动」一条命令拉起。
+sample 三端环境的演示账号见上方表格与 `sample/README.md`（三端 sample 环境按上方「最快启动」一条命令拉起）。
 
 ### 前端开发
 
