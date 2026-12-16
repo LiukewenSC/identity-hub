@@ -15,12 +15,16 @@ param(
     [string]$IdentityHubBaseUrl = "http://localhost:9001",
     [string]$SampleBaseUrl = "http://localhost:8081",
     [string]$Username = "admin",
-    [string]$Password = "admin123",
+    [string]$Password = $env:IH_SAML_E2E_PASSWORD,
     [string]$SpEntityId = "identity-hub-saml-sp",
     [string]$RegistrationId = "identity-hub-saml"
 )
 
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($Password)) {
+    throw "Pass -Password (or set IH_SAML_E2E_PASSWORD) with the one-time admin password printed by db-init.sh"
+}
 
 function New-WebSession {
     return New-Object Microsoft.PowerShell.Commands.WebRequestSession

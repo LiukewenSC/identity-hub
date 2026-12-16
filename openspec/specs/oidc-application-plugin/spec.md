@@ -260,7 +260,7 @@
 
 - **WHEN** identity-hub 已启动且已登记与 sample 匹配的应用实例，sample 使用 `http://localhost:9001` 作为 issuer 启动并访问 OIDC 登录入口
 - **THEN** sample MUST 能拉取 discovery 并跳转到 identity-hub 登录页
-- **AND** 使用 `admin / admin123` 完成登录后 MUST 回到 sample 并建立本地会话
+- **AND** 使用种子管理员 `admin` 与初始化时打印的一次性口令完成登录后 MUST 回到 sample 并建立本地会话
 - **AND** sample 的 `/api/me` MUST 返回 `admin`
 
 #### Scenario: 已登录用户再次进入 OIDC 应用

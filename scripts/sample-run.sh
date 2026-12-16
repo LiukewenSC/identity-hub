@@ -172,7 +172,7 @@ cat <<EOF
 
 sample 环境已启动：
   IdP          http://localhost:${IDP_PORT}/          (admin / admin123)
-  Hub 管理端    http://localhost:${HUB_PORT}/frontend/admin/   (admin / admin123)
+  Hub 管理端    http://localhost:${HUB_PORT}/frontend/admin/   (admin / db-init.sh 打印的一次性口令)
   Hub 门户      http://localhost:${HUB_PORT}/frontend/portal/
   SP           http://localhost:${SP_PORT}/           (从登录页选择 Hub 入口)
 

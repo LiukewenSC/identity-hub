@@ -55,7 +55,7 @@ application_plugin_attributes =
    http://localhost:8081/login/oauth2/code/demo-oidc
    ```
 
-4. 打开 `http://localhost:8081/login.html`，点击 OIDC 登录入口，使用 identity-hub 的 `admin / admin123` 完成登录。sample 会用 discovery 拉取端点、用 JWKS 验签 `id_token`、校验 `nonce`，再通过 userinfo 把 `preferred_username=admin` 映射到本地示例用户。
+4. 打开 `http://localhost:8081/login.html`，点击 OIDC 登录入口，使用 identity-hub 种子管理员 `admin`（口令为 `db-init.sh` 初始化时打印的一次性口令）完成登录。sample 会用 discovery 拉取端点、用 JWKS 验签 `id_token`、校验 `nonce`，再通过 userinfo 把 `preferred_username=admin` 映射到本地示例用户。
 5. 验证 sample 当前用户：
 
    ```bash

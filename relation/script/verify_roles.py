@@ -3,12 +3,13 @@
 
 前置（详见同目录 README.md）：
   1. 用 db-init.sh 建全新库并种入基础种子；
-  2. 把 seed_test_users.sql 种入该库（admin 之外的五个测试用户，口令同为 admin123）；
+  2. 把 seed_test_users.sql 种入该库（admin 之外的五个测试用户，口令均为 admin123）；
   3. 以该库连接启动 identity-hub（建议端口 9111 避免与已有实例冲突）；
-  4. 在仓库根目录执行：python relation/script/verify_roles.py [用户名]
+  4. 在仓库根目录执行：IH_VERIFY_ADMIN_PASSWORD=<种子管理员一次性口令> python relation/script/verify_roles.py [用户名]
 环境变量：
   IH_VERIFY_BASE_URL   应用基址，默认 http://127.0.0.1:9111
   IH_VERIFY_USER_PASSWORD  测试用户口令，默认 admin123
+  IH_VERIFY_ADMIN_PASSWORD 种子管理员 admin 口令（db-init.sh 初始化时打印的一次性口令）；未设时回退 IH_VERIFY_USER_PASSWORD
 """
 import http.cookiejar
 import json
@@ -24,6 +25,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 BASE = os.environ.get("IH_VERIFY_BASE_URL", "http://127.0.0.1:9111")
 PASSWORD = os.environ.get("IH_VERIFY_USER_PASSWORD", "admin123")
+ADMIN_PASSWORD = os.environ.get("IH_VERIFY_ADMIN_PASSWORD", PASSWORD)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -209,7 +211,7 @@ def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
     failures = []
     # 前置自举：先以系统管理员登录并给测试用户分配角色，否则分工用户会被准入拒绝。
-    admin_client, msg = login("admin", PASSWORD)
+    admin_client, msg = login("admin", ADMIN_PASSWORD)
     if msg != "OK":
         failures.append(f"bootstrap admin login failed: {msg}")
         print("bootstrap admin login:", msg)
@@ -222,7 +224,7 @@ def main():
     for username, label in USERS:
         if only and username != only:
             continue
-        c, msg = login(username, PASSWORD)
+        c, msg = login(username, ADMIN_PASSWORD if username == "admin" else PASSWORD)
         print(f"== {username} ({label}) login: {msg}")
         if msg != "OK":
             if username not in LOGIN_MUST_FAIL:

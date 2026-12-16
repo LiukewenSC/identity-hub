@@ -385,8 +385,8 @@
             <tbody>
               <tr>
                 <td><code>admin</code></td>
-                <td><code>admin123</code></td>
-                <td>平台管理员（内置系统管理员角色）</td>
+                <td><code>初始化时打印的一次性口令</code></td>
+                <td>平台管理员（内置系统管理员角色；口令由 <code>db-init.sh</code> 初始化时随机生成并只打印一次）</td>
               </tr>
               <tr>
                 <td><code>user1</code></td>
@@ -401,7 +401,8 @@
             </tbody>
           </table>
           <p>
-            管理端与用户门户在登录页选择 <strong>密码认证源</strong> 后使用上述口令登录，
+            管理端与用户门户在登录页选择 <strong>密码认证源</strong> 后使用上述口令登录
+            （<code>admin</code> 口令为 <code>db-init.sh</code> 初始化时打印的一次性随机值），
             登录后定位到当前用户；邮箱 / 短信验证码登录按下方初始化说明用 <code>kewen</code> 账号联调。
           </p>
           <p class="guide-hint">
@@ -432,7 +433,7 @@ mvn -pl identity-hub-starter -am spring-boot:run</code></pre>
             </li>
             <li>
               在登录页选择 <strong>密码认证源</strong>，输入
-              <code>admin / admin123</code>（或 <code>user1 / password1</code>）完成登录。
+              <code>admin</code> + 初始化时打印的一次性口令（或 <code>user1 / password1</code>）完成登录。
             </li>
             <li>
               登录成功后会回到进入前的页面，并能看到当前登录用户；

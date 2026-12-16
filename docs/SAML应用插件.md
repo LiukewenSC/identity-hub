@@ -116,13 +116,13 @@ GET /application/saml/authorize?sp=<SP entityID>&RelayState=<optional>
 先启动 identity-hub（9001）和 `login-boot-sample`（8080），再执行：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/saml-application-live-e2e.ps1
+powershell -ExecutionPolicy Bypass -File scripts/saml-application-live-e2e.ps1 -Password '<db-init.sh 初始化时打印的种子管理员一次性口令>'
 ```
 
 脚本会自动完成：
 
 1. 从示例 SP 的 `/saml2/authenticate/identity-hub-saml` 发起 SP 流程；
-2. 在 identity-hub 用 `admin/admin123` 完成密码登录；
+2. 在 identity-hub 用种子管理员 `admin` 与传入的口令完成密码登录；
 3. 把返回的 `SAMLResponse` POST 到示例 SP 的 ACS，并断言 `/api/me = admin`；
 4. 用 identity-hub 已有会话访问 IdP 发起入口，再把未请求响应 POST 到示例 ACS；
 5. 再次断言 `/api/me = admin`。
