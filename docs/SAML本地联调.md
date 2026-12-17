@@ -7,7 +7,7 @@
 - `kw-idp-simple` 已启动：`http://localhost:9010`。
 - identity-hub 已构建并启动：`http://localhost:9001`。
 - 本地已安装 MySQL 客户端 `mysql`，或准备一个可执行的 mysql 路径。
-- IdP 测试账号：`admin / admin123`；identity-hub 本地种子账号 `admin` 已存在（口令为 `db-init.sh` 初始化时打印的一次性口令）。
+- IdP 测试账号：`admin / admin123`；identity-hub 本地种子账号 `admin / admin123` 已存在（默认口令，首次登录后请立即修改）。
 
 ## 2. 在 kw-idp-simple 创建 SAML 应用
 
@@ -51,7 +51,7 @@ curl "http://localhost:9010/saml/metadata?id=<applicationId>"
 
 日常修改优先使用管理端：
 
-1. 启动 identity-hub 后通过管理端登录（种子账号 `admin`，口令为初始化时打印的一次性口令）。
+1. 启动 identity-hub 后通过管理端登录（种子账号 `admin / admin123`，首次登录后请立即修改默认口令）。
 2. 打开 `/frontend/admin/`，选择 `saml` 实例点击“修改”。
 3. 按 SAML schema 修改 IdP EntityID、SSO URL、SP EntityID、ACS URL、签名证书、NameID 格式或展示名属性并保存。
 

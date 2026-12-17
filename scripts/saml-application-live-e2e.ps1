@@ -23,7 +23,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 if ([string]::IsNullOrWhiteSpace($Password)) {
-    throw "Pass -Password (or set IH_SAML_E2E_PASSWORD) with the one-time admin password printed by db-init.sh"
+    $Password = "admin123"
 }
 
 function New-WebSession {

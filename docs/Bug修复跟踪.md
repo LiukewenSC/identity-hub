@@ -71,7 +71,7 @@
 | BUG-062 | 初始化联调发现 | Low | MySQL 客户端搬家后初始化脚本仍按旧路径找客户端且报错文案误导 | 已修复 |
 | BUG-063 | 登录页图标联调发现 | Low | 登录页认证源未展示插件默认图且 SAML/短信回退占位同图标 | 已修复 |
 | BUG-064 | 全量扫描 S1 | High | 真实凭据文件入库并已推送远程（需求方自行轮转） | 暂缓 |
-| BUG-065 | 全量扫描 H1 | High | 基础种子默认管理员口令与可预测 clientSecret 无条件执行 | 已修复 |
+| BUG-065 | 全量扫描 H1 | High | 基础种子默认管理员口令与可预测 clientSecret 无条件执行（管理员默认口令按需求恢复 admin123，首次登录须改密） | 已修复（部分，见条目） |
 | BUG-066 | 全量扫描 H2 | High | RabbitMQ 不可路由消息可能静默丢失 | 已修复 |
 | BUG-067 | 全量扫描 H3 | High | SSO 会话 ID 明文放入 JSON 响应绕过 HttpOnly | 已修复 |
 | BUG-068 | 全量扫描 H4 | High | 平台管理员持有者保护可被改邮箱/手机号绕过 | 已修复 |
@@ -579,13 +579,13 @@
 - 现象/根因：文件含非空的本地联调凭据，自历史提交起被跟踪且已在远程主分支；多处文档宣称其「已 gitignore」与实际不符。只在 HEAD 删除文件不能消除历史泄漏。
 - 修复：暂缓（需求方已确认自行轮转该文件内全部凭据，轮转后旧值失效即关风险）；本变更不改代码、不动 git 历史。再次处理触发：凭据轮转完成 → `git rm --cached` 并补真正忽略规则，再评估是否 `git filter-repo` 清历史强推（需确认无其他协作者本地副本）。
 
-#### BUG-065（High，已修复）基础种子默认管理员口令与可预测 clientSecret
+#### BUG-065（High，已修复（部分））基础种子默认管理员口令与可预测 clientSecret
 
 - 位置：`relation/sql/data.sql`（种子管理员与两个内部应用）、`scripts/db-init.sh`（无条件执行基础种子）、`README.md`
 - 现象/根因：按文档初始化的任意环境都存在已知口令的平台管理员与固定 clientSecret，基础种子无条件执行、不带 sample 也生效，且无轮换指引。
-- 修复：`data.sql` 三处凭据改为占位符，`db-init.sh` 初始化时渲染（clientSecret 用 `/dev/urandom`+`od` 生成或环境变量预置；管理员口令优先环境变量预置的完整存储形态或 bcrypt 哈希体，否则随机生成一次性明文并只打印一次，默认以 `{noop}` 存储、不依赖 python3/htpasswd），占位符未完全替换则中止；`seed_state` 守卫保证重跑不覆盖既有凭据；README 新增「种子凭据与轮换」清单。已初始化库靠清单手工轮换（开发阶段删库重建亦可）。
-- 后续调整（2026-12-17）：管理员口令占位符改为完整存储值 `__IH_SEED_ADMIN_PASSWORD__`，渲染改用 Bash 变量替换避免凭据进入进程命令行，`MySqlTestSchema` 同步为完整 bcrypt 存储形态，README 与 sample 配置同步口径。验证：`bash -n scripts/db-init.sh` 通过；无 python3/bcrypt/htpasswd 的 Git Bash 渲染实测通过（默认 `{noop}` 随机值、环境变量 bcrypt 体/完整形态均正确渲染且无占位符残留）；`mvn -q -pl :identity-hub-test-support -am test-compile` 通过。
-- 验证：`bash -n` 语法通过；渲染单元实测（含 `$` 的 bcrypt 体、前缀剥离、双 secret 互异、占位符清零）；真实 MySQL scratch 库端到端初始化后核验管理员哈希形态与两个 secret 均为随机值且无旧固定值（scratch 库已删）。另以 `sample-run.sh --reset --yes --detach` 三端栈实测：Hub 健康检查通过，经 OIDC 授权→登录→一步密码认证全链路跑通（种子管理员口令登录成功）。
+- 修复：两个内部应用（管理端、用户端）的 `clientSecret` 改为占位符，`db-init.sh` 初始化时用 `/dev/urandom`+`od` 随机渲染（可用环境变量预置），占位符未完全替换则中止；`seed_state` 守卫保证重跑不覆盖既有凭据；README 新增「种子凭据与轮换」清单。
+- 按需求调整（2026-12-17）：种子管理员恢复以前默认演示口令 `admin123`（固定 bcrypt 哈希写回 `data.sql`），`db-init.sh` 不再随机生成或打印管理员口令、初始化无需 python3/htpasswd 等外部工具；使用方必须在首次登录后立即修改，禁止在生产环境保留默认口令。同步清理 `MySqlTestSchema` 的管理员口令占位符渲染并更新 README、sample、联调文档与脚本。管理员默认口令部分风险按需求由使用方首次改密流程承担，本条目状态为已修复（部分）。
+- 验证：`bash -n scripts/db-init.sh` 与 `render_base_seed_sql` 渲染实测通过（仅替换两个随机 clientSecret、无占位符残留、无外部哈希工具依赖）；`mvn -q -pl :identity-hub-test-support -am test-compile` 通过；`BCryptPasswordEncoder.matches("admin123", data.sql 固定哈希)` 为 true；`mvn -q -DskipTests package` 后 `sample-run.sh --reset --yes --detach` 重建三端环境，以 `admin/admin123` 走完授权→密码认证→换码登录链路实测 OK。
 
 #### BUG-066（High，已修复）RabbitMQ 不可路由消息可能静默丢失
 

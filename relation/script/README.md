@@ -29,14 +29,14 @@ IDENTITY_HUB_DB_USERNAME=<user> IDENTITY_HUB_DB_PASSWORD=<密码> \
 
 # 4) 跑全矩阵（脚本会先以 admin 登录自举分配四分工角色；可加用户名参数只跑一人，
 #    如 python relation/script/verify_roles.py hruser）
-#    admin 口令为步骤 1 中 db-init.sh 打印的一次性随机值，用 IH_VERIFY_ADMIN_PASSWORD 传入
-IH_VERIFY_ADMIN_PASSWORD='<db-init.sh 打印的 admin 一次性口令>' python relation/script/verify_roles.py
+#    admin 默认口令 admin123（首次登录后必须修改）；如已改密用 IH_VERIFY_ADMIN_PASSWORD 传入新口令
+python relation/script/verify_roles.py
 
 # 5) 跑菜单授权替换链路（清空/恢复 audit 角色授权 + 平台授权保护）
-IH_VERIFY_ADMIN_PASSWORD='<db-init.sh 打印的 admin 一次性口令>' python relation/script/verify_replace_grants.py
+python relation/script/verify_replace_grants.py
 ```
 
-应用不在 9111 或改了测试口令时，用环境变量覆盖：`IH_VERIFY_BASE_URL`（应用基址）、`IH_VERIFY_USER_PASSWORD`（测试用户口令，默认 admin123）、`IH_VERIFY_ADMIN_PASSWORD`（种子管理员 admin 口令，即 db-init.sh 初始化时打印的一次性口令）。也可以在步骤 1 初始化前设 `IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH` 把种子管理员口令固定为已知值。
+应用不在 9111 或改了测试口令时，用环境变量覆盖：`IH_VERIFY_BASE_URL`（应用基址）、`IH_VERIFY_USER_PASSWORD`（测试用户口令，默认 admin123）、`IH_VERIFY_ADMIN_PASSWORD`（种子管理员 admin 口令，默认 admin123；首次登录改密后须传入新口令）。
 
 ## 预期结果
 

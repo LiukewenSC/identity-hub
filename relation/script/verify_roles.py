@@ -5,11 +5,11 @@
   1. 用 db-init.sh 建全新库并种入基础种子；
   2. 把 seed_test_users.sql 种入该库（admin 之外的五个测试用户，口令均为 admin123）；
   3. 以该库连接启动 identity-hub（建议端口 9111 避免与已有实例冲突）；
-  4. 在仓库根目录执行：IH_VERIFY_ADMIN_PASSWORD=<种子管理员一次性口令> python relation/script/verify_roles.py [用户名]
+  4. 在仓库根目录执行：python relation/script/verify_roles.py [用户名]（admin 已改密时用 IH_VERIFY_ADMIN_PASSWORD 传入新口令）
 环境变量：
   IH_VERIFY_BASE_URL   应用基址，默认 http://127.0.0.1:9111
   IH_VERIFY_USER_PASSWORD  测试用户口令，默认 admin123
-  IH_VERIFY_ADMIN_PASSWORD 种子管理员 admin 口令（db-init.sh 初始化时打印的一次性口令）；未设时回退 IH_VERIFY_USER_PASSWORD
+  IH_VERIFY_ADMIN_PASSWORD 种子管理员 admin 口令，默认 admin123（首次登录后改过密则须传入新口令）
 """
 import http.cookiejar
 import json

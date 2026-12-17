@@ -152,8 +152,8 @@ sample 环境的两个示例应用来自独立开源项目：
 | 组件 | 地址 | 演示账号 |
 |---|---|---|
 | IdP 示例（kw-idp-simple） | `http://localhost:9010/` | `admin / admin123` |
-| Hub 管理端 | `http://localhost:9001/frontend/admin/` | `admin`（初始化时打印的一次性口令） |
-| Hub 用户门户 | `http://localhost:9001/frontend/portal/` | `admin`（同上）、`user1 / password1`、`kewen / kewen123` |
+| Hub 管理端 | `http://localhost:9001/frontend/admin/` | `admin / admin123`（首次登录后请立即改密） |
+| Hub 用户门户 | `http://localhost:9001/frontend/portal/` | `admin / admin123`（同上）、`user1 / password1`、`kewen / kewen123` |
 | 演示 SP（login-boot-sample） | `http://localhost:8081/` | 从登录页选择 Hub 入口 |
 
 ### 仅启动 Hub（接入自己的数据库）
@@ -174,9 +174,9 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 ### 种子凭据与轮换
 
-基础种子不再有固定口令：`db-init.sh` 初始化时随机生成种子管理员 `admin` 的口令与两个内部应用（管理端、用户端）的 `clientSecret`，以占位符替换渲染后写入；管理员口令默认以 `{noop}` 存随机一次性口令，明文只在初始化时打印一次，请立即登录并改密。需要固定值或更强存储形态时可用环境变量预置：`IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH`（bcrypt 哈希体或完整 `{bcrypt}...` 等存储形态）、`IDENTITY_HUB_SEED_ADMIN_CLIENT_SECRET`、`IDENTITY_HUB_SEED_PORTAL_CLIENT_SECRET`。`seed_state` 守卫保证重复执行不覆盖已有凭据。
+基础种子管理员 `admin` 的默认口令为 `admin123`（首次登录后必须立即修改，禁止在生产环境保留默认口令）；两个内部应用（管理端、用户端）的 `clientSecret` 仍由 `db-init.sh` 初始化时随机生成并以占位符渲染写入，可用环境变量 `IDENTITY_HUB_SEED_ADMIN_CLIENT_SECRET`、`IDENTITY_HUB_SEED_PORTAL_CLIENT_SECRET` 预置。`seed_state` 守卫保证重复执行不覆盖已有凭据。
 
-已初始化数据库的轮换清单（脚本渲染不回溯存量库）：①登录管理端重置 `admin` 口令（重置后按 bcrypt 保存）；②在应用插件实例管理中轮换管理端/用户端内部应用的 `clientSecret` 并同步部署侧配置；③轮换部署级 `IDENTITY_HUB_SP_CODE_SECRET`（32 字节）并重启（无状态、无在途工单问题）；④prod 环境必须显式提供上列环境变量，缺失时启动失败；初始化生产库时建议通过 `IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH` 传入预计算 bcrypt 存储形态，避免默认 `{noop}` 明文落库。
+已初始化数据库的轮换清单（脚本渲染不回溯存量库）：①首次登录管理端立即修改 `admin` 的默认口令 `admin123`（修改后按 bcrypt 保存）；②在应用插件实例管理中轮换管理端/用户端内部应用的 `clientSecret` 并同步部署侧配置；③轮换部署级 `IDENTITY_HUB_SP_CODE_SECRET`（32 字节）并重启（无状态、无在途工单问题）；④prod 环境必须显式提供上列环境变量，缺失时启动失败，且不得保留默认管理员口令。
 
 ### 访问入口
 
@@ -186,7 +186,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 |---|---|---|
 | 首页 | `/` | 无需认证 |
 | 用户门户 | `/frontend/portal/` | 登录后仅展示准入命中的应用（含演示应用） |
-| 管理后台 | `/frontend/admin/` | 需持有管理端准入角色；种子管理员 `admin`（口令为初始化时打印的一次性随机值，见上文） |
+| 管理后台 | `/frontend/admin/` | 需持有管理端准入角色；种子管理员 `admin / admin123`（首次登录后请立即改密，见上文） |
 | 统一登录页 | `/frontend/login/` | **不可直接打开**，必须从应用授权进入 |
 
 sample 三端环境的演示账号见上方表格与 `sample/README.md`（三端 sample 环境按上方「最快启动」一条命令拉起）。

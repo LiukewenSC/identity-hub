@@ -81,10 +81,9 @@ random_hex() {
     fi
 }
 
-# 渲染基础种子 SQL：把 data.sql 中的种子凭据占位符替换为本次初始化随机值（或环境变量预置值）。
-# 管理员口令默认随机生成并以 {noop} 存储（委托编码器原生支持，避免初始化依赖 python/htpasswd）；
-# 可用 IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH 传入完整存储形态（如 {bcrypt}...）或 bcrypt 哈希体覆盖。
-# 固定口令已废止；seed_state 守卫保证重复执行不覆盖既有种子行（渲染值在重跑时被守卫丢弃）。
+# 渲染基础种子 SQL：把 data.sql 中的内部应用 clientSecret 占位符替换为本次初始化随机值（或环境变量预置值）。
+# 种子管理员默认口令 admin123 固定在 data.sql（首次登录后必须立即改密）；
+# seed_state 守卫保证重复执行不覆盖既有种子行（渲染值在重跑时被守卫丢弃）。
 render_base_seed_sql() {
     local out="$1"
     local admin_secret="${IDENTITY_HUB_SEED_ADMIN_CLIENT_SECRET:-}"
@@ -92,34 +91,16 @@ render_base_seed_sql() {
     [[ -n "$admin_secret" ]] || admin_secret="$(random_hex 24)"
     [[ -n "$portal_secret" ]] || portal_secret="$(random_hex 24)"
 
-    local password_value plain=""
-    if [[ -n "${IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH:-}" ]]; then
-        password_value="${IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH}"
-        # 兼容只传 bcrypt 哈希体的写法（存储形态需要编码器前缀）；已带 {id}... 前缀的原样使用。
-        if [[ "$password_value" != \{* ]]; then
-            password_value="{bcrypt}${password_value}"
-        fi
-    else
-        plain="$(random_hex 16)"
-        password_value="{noop}${plain}"
-    fi
-
     # 用 Bash 变量替换完成渲染，避免在进程命令行参数中携带种子凭据。
     local content
     content="$(<"$HUB_SQL_DIR/data.sql")"
     content="${content//__IH_SEED_ADMIN_CLIENT_SECRET__/$admin_secret}"
     content="${content//__IH_SEED_PORTAL_CLIENT_SECRET__/$portal_secret}"
-    content="${content//__IH_SEED_ADMIN_PASSWORD__/$password_value}"
     printf '%s\n' "$content" > "$out"
     if grep -q '__IH_SEED_' "$out"; then
         die "种子凭据占位符未完全替换，已中止（请勿直接执行未渲染的 data.sql）"
     fi
 
-    if [[ -n "$plain" ]]; then
-        log "种子管理员 admin 一次性口令（仅本次显示，请立即登录并改密）: $plain"
-    else
-        log "种子凭据使用环境变量预置值渲染"
-    fi
     log "已初始化的数据库不受本次渲染影响（守卫跳过）；既有默认凭据的轮换见 README"
 }
 

@@ -1,5 +1,5 @@
 -- 内置 RBAC 验收测试用户（仅供全新验证库使用，勿在生产库执行）。
--- 测试用户口令均为 admin123（独立 bcrypt 哈希；与基础种子管理员的一次性随机口令无关）。
+-- 测试用户口令均为 admin123（bcrypt 哈希；用于管理端 RBAC 验收的普通测试用户）。
 -- 用户 id 使用 200001 段，不与基础种子（10001 段）/样例种子（100001 段）冲突。
 INSERT IGNORE INTO ud_user (id, employee_no, username, name, nick_name, email, phone, gender, enabled, locked, archived, create_time, update_time) VALUES
 (200001, 'E1001', 'hruser', '人力测试用户', 'HR', 'hr@example.com', '13800001001', 1, 1, 0, 0, UNIX_TIMESTAMP()*1000, UNIX_TIMESTAMP()*1000),

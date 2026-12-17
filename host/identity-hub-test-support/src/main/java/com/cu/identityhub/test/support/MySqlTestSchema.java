@@ -45,14 +45,10 @@ public final class MySqlTestSchema implements AutoCloseable {
     public static final String PASSWORD_ENV = "IDENTITY_HUB_TEST_MYSQL_PASSWORD";
 
     /**
-     * 测试种子管理员口令（仅限本地测试 MySQL 的临时 schema，库用后即删，禁止用于任何部署环境）。
-     * 生产口令由 `db-init.sh` 随机生成并渲染，本常量只服务于测试支持层的确定性渲染。
+     * 种子管理员默认口令（与 `relation/sql/data.sql` 中固定 bcrypt 哈希对应）。
+     * 仅限本地测试/演示使用，部署后必须立即修改。
      */
-    public static final String SEEDED_ADMIN_PASSWORD = "test-admin-password";
-
-    /** 测试种子管理员口令的完整存储形态（bcrypt，与 {@link #SEEDED_ADMIN_PASSWORD} 对应）。 */
-    private static final String SEEDED_ADMIN_PASSWORD_ENCODED =
-            "{bcrypt}$2a$10$Vtv9qYC3G5AYRUt.eHGmlurYV5Pe/b6j2xAhczgKy0DDU0feSk3Vu";
+    public static final String SEEDED_ADMIN_PASSWORD = "admin123";
 
     /** 管理端内部应用的测试 clientSecret（仅测试渲染用）。 */
     private static final String TEST_ADMIN_CLIENT_SECRET = "test-admin-client-secret";
@@ -199,8 +195,9 @@ public final class MySqlTestSchema implements AutoCloseable {
     }
 
     /**
-     * 读取中央基础种子脚本并把凭据占位符渲染为确定性测试值。
-     * <p>生产路径由 `scripts/db-init.sh` 随机渲染同一组占位符；测试层只提供固定
+     * 读取中央基础种子脚本并把内部应用 clientSecret 占位符渲染为确定性测试值。
+     * <p>生产路径由 `scripts/db-init.sh` 随机渲染同一组占位符；种子管理员口令为
+     * data.sql 中的固定默认值 admin123（首次登录后必须立即修改）。测试层只提供固定
      * 测试值，保证种子断言可重复。占位符残留说明 data.sql 与 db-init/测试渲染口径漂移，立即失败。</p>
      *
      * @return 已渲染的基础种子脚本资源
@@ -214,8 +211,7 @@ public final class MySqlTestSchema implements AutoCloseable {
         }
         String rendered = sql
                 .replace("__IH_SEED_ADMIN_CLIENT_SECRET__", TEST_ADMIN_CLIENT_SECRET)
-                .replace("__IH_SEED_PORTAL_CLIENT_SECRET__", TEST_PORTAL_CLIENT_SECRET)
-                .replace("__IH_SEED_ADMIN_PASSWORD__", SEEDED_ADMIN_PASSWORD_ENCODED);
+                .replace("__IH_SEED_PORTAL_CLIENT_SECRET__", TEST_PORTAL_CLIENT_SECRET);
         if (rendered.contains("__IH_SEED_")) {
             throw new IllegalStateException("基础种子凭据占位符未完全渲染（与 db-init.sh 口径不一致）");
         }
