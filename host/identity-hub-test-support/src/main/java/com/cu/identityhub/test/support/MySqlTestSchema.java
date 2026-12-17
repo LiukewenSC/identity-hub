@@ -50,9 +50,9 @@ public final class MySqlTestSchema implements AutoCloseable {
      */
     public static final String SEEDED_ADMIN_PASSWORD = "test-admin-password";
 
-    /** 测试种子管理员口令的 bcrypt 哈希体（与 {@link #SEEDED_ADMIN_PASSWORD} 对应，cost 10）。 */
-    private static final String SEEDED_ADMIN_PASSWORD_HASH_BODY =
-            "$2a$10$Vtv9qYC3G5AYRUt.eHGmlurYV5Pe/b6j2xAhczgKy0DDU0feSk3Vu";
+    /** 测试种子管理员口令的完整存储形态（bcrypt，与 {@link #SEEDED_ADMIN_PASSWORD} 对应）。 */
+    private static final String SEEDED_ADMIN_PASSWORD_ENCODED =
+            "{bcrypt}$2a$10$Vtv9qYC3G5AYRUt.eHGmlurYV5Pe/b6j2xAhczgKy0DDU0feSk3Vu";
 
     /** 管理端内部应用的测试 clientSecret（仅测试渲染用）。 */
     private static final String TEST_ADMIN_CLIENT_SECRET = "test-admin-client-secret";
@@ -215,7 +215,7 @@ public final class MySqlTestSchema implements AutoCloseable {
         String rendered = sql
                 .replace("__IH_SEED_ADMIN_CLIENT_SECRET__", TEST_ADMIN_CLIENT_SECRET)
                 .replace("__IH_SEED_PORTAL_CLIENT_SECRET__", TEST_PORTAL_CLIENT_SECRET)
-                .replace("__IH_SEED_ADMIN_PASSWORD_HASH__", SEEDED_ADMIN_PASSWORD_HASH_BODY);
+                .replace("__IH_SEED_ADMIN_PASSWORD__", SEEDED_ADMIN_PASSWORD_ENCODED);
         if (rendered.contains("__IH_SEED_")) {
             throw new IllegalStateException("基础种子凭据占位符未完全渲染（与 db-init.sh 口径不一致）");
         }

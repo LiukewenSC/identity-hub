@@ -583,7 +583,8 @@
 
 - 位置：`relation/sql/data.sql`（种子管理员与两个内部应用）、`scripts/db-init.sh`（无条件执行基础种子）、`README.md`
 - 现象/根因：按文档初始化的任意环境都存在已知口令的平台管理员与固定 clientSecret，基础种子无条件执行、不带 sample 也生效，且无轮换指引。
-- 修复：`data.sql` 三处凭据改为占位符，`db-init.sh` 初始化时渲染（clientSecret 用 `/dev/urandom`+`od` 生成或环境变量预置；管理员口令优先环境变量预计算哈希，否则生成一次性明文经 python3-bcrypt/htpasswd 计算并只打印一次），占位符未完全替换则中止；`seed_state` 守卫保证重跑不覆盖既有凭据；README 新增「种子凭据与轮换」清单。已初始化库靠清单手工轮换（开发阶段删库重建亦可）。
+- 修复：`data.sql` 三处凭据改为占位符，`db-init.sh` 初始化时渲染（clientSecret 用 `/dev/urandom`+`od` 生成或环境变量预置；管理员口令优先环境变量预置的完整存储形态或 bcrypt 哈希体，否则随机生成一次性明文并只打印一次，默认以 `{noop}` 存储、不依赖 python3/htpasswd），占位符未完全替换则中止；`seed_state` 守卫保证重跑不覆盖既有凭据；README 新增「种子凭据与轮换」清单。已初始化库靠清单手工轮换（开发阶段删库重建亦可）。
+- 后续调整（2026-12-17）：管理员口令占位符改为完整存储值 `__IH_SEED_ADMIN_PASSWORD__`，渲染改用 Bash 变量替换避免凭据进入进程命令行，`MySqlTestSchema` 同步为完整 bcrypt 存储形态，README 与 sample 配置同步口径。验证：`bash -n scripts/db-init.sh` 通过；无 python3/bcrypt/htpasswd 的 Git Bash 渲染实测通过（默认 `{noop}` 随机值、环境变量 bcrypt 体/完整形态均正确渲染且无占位符残留）；`mvn -q -pl :identity-hub-test-support -am test-compile` 通过。
 - 验证：`bash -n` 语法通过；渲染单元实测（含 `$` 的 bcrypt 体、前缀剥离、双 secret 互异、占位符清零）；真实 MySQL scratch 库端到端初始化后核验管理员哈希形态与两个 secret 均为随机值且无旧固定值（scratch 库已删）。另以 `sample-run.sh --reset --yes --detach` 三端栈实测：Hub 健康检查通过，经 OIDC 授权→登录→一步密码认证全链路跑通（种子管理员口令登录成功）。
 
 #### BUG-066（High，已修复）RabbitMQ 不可路由消息可能静默丢失

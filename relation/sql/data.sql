@@ -44,6 +44,7 @@ SELECT 0, 'ROOT', '根组织', NULL, 0, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTA
 WHERE NOT EXISTS (SELECT 1 FROM ud_dept WHERE id = 0);
 
 -- 种子管理员：admin。口令由 db-init.sh 初始化时随机生成（占位符渲染，见 scripts/db-init.sh），固定口令已废止。
+-- 默认以 {noop} 存随机一次性口令；可用环境变量预置完整存储形态（如 {bcrypt}...）。
 INSERT IGNORE INTO ud_user
   (id, employee_no, username, name, nick_name, email, phone, gender,
    enabled, locked, archived, create_time, update_time)
@@ -54,7 +55,7 @@ WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'user-directory-seed
 
 INSERT IGNORE INTO ud_user_credential
   (id, user_id, password, enabled, create_time, update_time)
-SELECT 10001, 10001, '{bcrypt}__IH_SEED_ADMIN_PASSWORD_HASH__', 1,
+SELECT 10001, 10001, '__IH_SEED_ADMIN_PASSWORD__', 1,
   UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'user-directory-seed-v1');
 

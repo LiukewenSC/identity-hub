@@ -37,7 +37,7 @@ Hub 自身的 jar 默认取 `apps/identity-hub-starter/target/identity-hub-start
 | Hub 用户门户 | http://localhost:9001/frontend/portal/ | `admin`（同上）、`user1 / password1`、`kewen / kewen123` |
 | SP | http://localhost:8081/ | 从登录页选择 Hub 入口 |
 
-Hub 种子管理员 `admin` 的口令在 `db-init.sh` 初始化时随机生成并只打印一次；需要固定值时可在初始化前设 `IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH`（bcrypt 哈希）。IdP 的 `admin / admin123` 是 kw-idp-simple 的固定演示账号。
+Hub 种子管理员 `admin` 的口令在 `db-init.sh` 初始化时随机生成并只打印一次，默认以 `{noop}` 存储（不依赖 Python/htpasswd）；需要固定值或 bcrypt 存储时可在初始化前设 `IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH`（完整存储形态或 bcrypt 哈希体）。IdP 的 `admin / admin123` 是 kw-idp-simple 的固定演示账号。
 
 SP 默认使用 `8081`，避免与本机常见的 `8080` 服务冲突。如要改端口，需要同时改 `sample/spdemo/application.yml` 与 `sample/sample-data.sql` 中的回调地址。
 

@@ -174,9 +174,9 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 ### 种子凭据与轮换
 
-基础种子不再有固定口令：`db-init.sh` 初始化时随机生成种子管理员 `admin` 的口令与两个内部应用（管理端、用户端）的 `clientSecret`，以占位符替换渲染后写入；管理员口令明文只在初始化时打印一次，请立即登录并改密。需要固定值时可用环境变量预置：`IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH`（bcrypt 哈希体或完整 `{bcrypt}...` 存储形态）、`IDENTITY_HUB_SEED_ADMIN_CLIENT_SECRET`、`IDENTITY_HUB_SEED_PORTAL_CLIENT_SECRET`。`seed_state` 守卫保证重复执行不覆盖已有凭据。
+基础种子不再有固定口令：`db-init.sh` 初始化时随机生成种子管理员 `admin` 的口令与两个内部应用（管理端、用户端）的 `clientSecret`，以占位符替换渲染后写入；管理员口令默认以 `{noop}` 存随机一次性口令，明文只在初始化时打印一次，请立即登录并改密。需要固定值或更强存储形态时可用环境变量预置：`IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH`（bcrypt 哈希体或完整 `{bcrypt}...` 等存储形态）、`IDENTITY_HUB_SEED_ADMIN_CLIENT_SECRET`、`IDENTITY_HUB_SEED_PORTAL_CLIENT_SECRET`。`seed_state` 守卫保证重复执行不覆盖已有凭据。
 
-已初始化数据库的轮换清单（脚本渲染不回溯存量库）：①登录管理端重置 `admin` 口令；②在应用插件实例管理中轮换管理端/用户端内部应用的 `clientSecret` 并同步部署侧配置；③轮换部署级 `IDENTITY_HUB_SP_CODE_SECRET`（32 字节）并重启（无状态、无在途工单问题）；④prod 环境必须显式提供上列环境变量，缺失时启动失败。
+已初始化数据库的轮换清单（脚本渲染不回溯存量库）：①登录管理端重置 `admin` 口令（重置后按 bcrypt 保存）；②在应用插件实例管理中轮换管理端/用户端内部应用的 `clientSecret` 并同步部署侧配置；③轮换部署级 `IDENTITY_HUB_SP_CODE_SECRET`（32 字节）并重启（无状态、无在途工单问题）；④prod 环境必须显式提供上列环境变量，缺失时启动失败；初始化生产库时建议通过 `IDENTITY_HUB_SEED_ADMIN_PASSWORD_HASH` 传入预计算 bcrypt 存储形态，避免默认 `{noop}` 明文落库。
 
 ### 访问入口
 

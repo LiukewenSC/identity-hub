@@ -257,17 +257,37 @@ async function beginAuth(src, beginFn) {
     if (!data.locationURL) {
       throw new Error('认证未返回跳转地址，请稍后重试。')
     }
+    // 跳转地址来自服务端响应：允许绝对 http/https（OIDC/SAML 外跳）或同源站内路径
+    // （密码/邮箱/短信内联表单页），拒绝 javascript:/data:、协议相对 //host 等不安全地址。
+    if (!isSafeNavigationUrl(data.locationURL)) {
+      throw new Error('认证返回了不安全的跳转地址，请稍后重试。')
+    }
     if (src.authType === 'REDIRECT') {
       bindOidcState(data.locationURL)
       bindSamlRelayState(data.locationURL)
     }
-    // 只允许 http/https 跳转，拒绝 javascript: 等协议（跳转地址来自服务端响应）。
-    if (!/^https?:\/\//i.test(data.locationURL)) {
-      throw new Error('认证返回了不安全的跳转地址，请稍后重试。')
-    }
     window.location.href = data.locationURL
   } catch (err) {
-    error.value = err.response?.data?.message || '发起认证失败，请稍后重试。'
+    error.value = err.response?.data?.message || err.message || '发起认证失败，请稍后重试。'
+  }
+}
+
+function isSafeNavigationUrl(raw) {
+  if (typeof raw !== 'string' || !raw) {
+    return false
+  }
+  const absoluteHttp = /^https?:\/\//i.test(raw)
+  if (!absoluteHttp && !raw.startsWith('/')) {
+    return false
+  }
+  try {
+    const target = new URL(raw, window.location.origin)
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+      return false
+    }
+    return absoluteHttp || target.origin === window.location.origin
+  } catch {
+    return false
   }
 }
 
