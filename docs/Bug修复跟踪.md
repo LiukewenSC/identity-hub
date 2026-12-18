@@ -70,7 +70,7 @@
 | BUG-061 | 三线合并复查 | Low | 应用授权页应用标识与插件名展示字段无数据来源，恒为空白 | 已修复 |
 | BUG-062 | 初始化联调发现 | Low | MySQL 客户端搬家后初始化脚本仍按旧路径找客户端且报错文案误导 | 已修复 |
 | BUG-063 | 登录页图标联调发现 | Low | 登录页认证源未展示插件默认图且 SAML/短信回退占位同图标 | 已修复 |
-| BUG-064 | 全量扫描 S1 | High | 真实凭据文件入库并已推送远程（需求方自行轮转） | 暂缓 |
+| BUG-064 | 全量扫描 S1 | High | 真实凭据文件入库并已推送远程（已原地脱敏并清理历史；旧凭据需轮换） | 已修复 |
 | BUG-065 | 全量扫描 H1 | High | 基础种子默认管理员口令与可预测 clientSecret 无条件执行（管理员默认口令按需求恢复 admin123，首次登录须改密） | 已修复（部分，见条目） |
 | BUG-066 | 全量扫描 H2 | High | RabbitMQ 不可路由消息可能静默丢失 | 已修复 |
 | BUG-067 | 全量扫描 H3 | High | SSO 会话 ID 明文放入 JSON 响应绕过 HttpOnly | 已修复 |
@@ -573,11 +573,12 @@
 
 来源：全量初始化代码扫描（97 条发现）逐项复核后在本变更（`fix-security-and-correctness-findings`）内修复；其中 M6/M8/M21/M23/M24 移交后续变更 `harden-protocol-and-audit-contracts`（下以暂缓登记、触发条件为该变更启动）。复核下调三条：M2 的 HTTP 层已映射 400 而非 500（域边界泄漏）；M11 回拨是抛错停摆而非无限循环（忙等仅序列溢出分支）；M18 无未认证数据访问实证（危害为 500 与新端点继承风险）。
 
-#### BUG-064（High，暂缓）真实凭据文件入库并已推送远程
+#### BUG-064（High，已修复）真实凭据文件入库并已推送远程
 
-- 位置：`sample/config-dev.properties`（已跟踪）、`.gitignore`（对应行仅为注释、无实际忽略规则）
+- 位置：`sample/config-dev.properties`（已脱敏并保留入库）、`.gitignore`（注释说明）
 - 现象/根因：文件含非空的本地联调凭据，自历史提交起被跟踪且已在远程主分支；多处文档宣称其「已 gitignore」与实际不符。只在 HEAD 删除文件不能消除历史泄漏。
-- 修复：暂缓（需求方已确认自行轮转该文件内全部凭据，轮转后旧值失效即关风险）；本变更不改代码、不动 git 历史。再次处理触发：凭据轮转完成 → `git rm --cached` 并补真正忽略规则，再评估是否 `git filter-repo` 清历史强推（需确认无其他协作者本地副本）。
+- 修复（2026-12-18）：保留 `sample/config-dev.properties` 为入库脱敏模板，四个 `enabled` 均为 `false`，SMTP 用户名/密码、发件地址、ServerChan SendKey 与默认系统收件人统一为 `xxxxx`；使用 `git filter-repo --replace-text` 替换全部历史中的真实 SMTP 密码、SendKey 与旧邮箱（保留提交信息、日期与 merge 拓扑，`ec674a9` 起提交哈希重算），演示用户邮箱统一改为 `kewen@example.com`；同步更新 README、sample 文档与 OpenSpec `sample-environment` 规格（config-dev 改为入库脱敏模板，真实值经 `IDENTITY_HUB_CONFIG_DEV` 指向仓库外文件）；旧凭据由需求方轮换，不再依赖 `git rm --cached` 与忽略规则。
+- 验证：全仓当前文件与可达历史检索旧密码/SendKey/旧邮箱均为 0；`bash -n scripts/lib/common.sh scripts/db-init.sh scripts/sample-run.sh` 与 `openspec validate sanitize-sample-config-dev` 通过；`UserDirectoryAutoConfigurationTest` 已编译，测试断言同步为 `kewen@example.com`，因本机未配置 `IDENTITY_HUB_TEST_MYSQL_URL` 未执行（环境依赖，不视为通过）。
 
 #### BUG-065（High，已修复（部分））基础种子默认管理员口令与可预测 clientSecret
 

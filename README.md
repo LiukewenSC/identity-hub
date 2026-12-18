@@ -170,7 +170,7 @@ mvn -q -DskipTests package
 java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
 ```
 
-数据库连接默认 `localhost:3306/identity_hub`、`root/root`，用环境变量 `IDENTITY_HUB_DB_URL` / `IDENTITY_HUB_DB_USERNAME` / `IDENTITY_HUB_DB_PASSWORD` 覆盖。Windows 下脚本在 Git Bash / WSL 中执行；数据库、端口、jar 路径等配置集中在 `sample/config.properties`，真实密钥放已 gitignore 的 `sample/config-dev.properties`。
+数据库连接默认 `localhost:3306/identity_hub`、`root/root`，用环境变量 `IDENTITY_HUB_DB_URL` / `IDENTITY_HUB_DB_USERNAME` / `IDENTITY_HUB_DB_PASSWORD` 覆盖。Windows 下脚本在 Git Bash / WSL 中执行；数据库、端口、jar 路径等配置集中在 `sample/config.properties`；`sample/config-dev.properties` 是入库脱敏模板（敏感项为 `xxxxx`、默认关闭），本地真实密钥请通过 `IDENTITY_HUB_CONFIG_DEV` 指向仓库外配置文件，不得提交。
 
 ### 种子凭据与轮换
 

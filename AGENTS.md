@@ -13,7 +13,7 @@
 ## 运行与测试前置
 
 - 数据库只支持 MySQL 8：`IDENTITY_HUB_DB_URL/USERNAME/PASSWORD`（默认 `localhost:3306/identity_hub`、`root/root`）。应用启动不执行 SQL；数据库只由 `scripts/db-init.sh` 执行 `relation/sql/{schema,data,sample-data}.sql` 写入，无自动迁移，改表直接删库重建。
-- sample 环境：`scripts/db-init.sh --include-sample`、`scripts/sample-run.sh`、`sample/idpdemo/`、`sample/spdemo/`；默认端口 IdP 9010、Hub 9001、SP 8081，启动顺序 IdP → Hub → SP。用户配置在 `sample/config.properties`，本地真实密钥放 `sample/config-dev.properties`（已 gitignore）；sample jar 入库，`sample/run/`、`sample/logs/` 忽略。
+- sample 环境：`scripts/db-init.sh --include-sample`、`scripts/sample-run.sh`、`sample/idpdemo/`、`sample/spdemo/`；默认端口 IdP 9010、Hub 9001、SP 8081，启动顺序 IdP → Hub → SP。用户配置在 `sample/config.properties`，`sample/config-dev.properties` 是入库脱敏模板（`enabled=false`、敏感项为 `xxxxx`），本地真实密钥通过 `IDENTITY_HUB_CONFIG_DEV` 指向仓库外文件且不得提交；sample jar 入库，`sample/run/`、`sample/logs/` 忽略。
 - DB 测试需固定 MySQL 实例的 `IDENTITY_HUB_TEST_MYSQL_URL`（只到服务器、不含 schema）/`_USER`/`_PASSWORD`，账号须能 CREATE/DROP 数据库；`MySqlTestSchema` 会为每个测试类建随机 `ih_test_*` 库并执行中央脚本。未配会直接报错，不要指望 H2/嵌入式替代。
 - Redis 契约测试用 Testcontainers，无 Docker 自动跳过（`disabledWithoutDocker`），本地跳过不等于通过。
 - 默认缓存为进程内 memory，仅单机本地开发；登录态、认证轨迹、会话等权威状态存缓存而非 DB 表，进程重启即丢失需重新登录。生产走 `prod` profile 用 Redis（`IDENTITY_HUB_CACHE_REDIS_*`、`IDENTITY_HUB_CACHE_KEY_HMAC_SECRET`），Redis 故障 fail-closed、不自动降级到内存。

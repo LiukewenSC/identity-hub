@@ -14,7 +14,7 @@
 ```
 sample/
   config.properties               提交的模板：数据库/客户端/端口/jar/邮箱/通知
-  config-dev.properties           本地覆盖（gitignored）：真实 SMTP/ServerChan/测试库值
+  config-dev.properties           脱敏覆盖模板（enabled=false、敏感项 xxxxx）；真实值通过仓库外文件指定
   sample-data.sql                 Hub 演示种子（--include-sample 执行）
   idpdemo/
     kw-idp-simple-1.0.0.jar       MySQL 版 IdP
@@ -92,7 +92,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 ## 配置
 
-脚本先读取 `sample/config.properties`，再读取 `sample/config-dev.properties`（存在时覆盖；该文件已 gitignore，用于放真实 SMTP/ServerChan 密钥和本地测试值）；命令行参数只用于临时覆盖。
+脚本先读取 `sample/config.properties`，再读取 `sample/config-dev.properties`（仓库内为脱敏模板，敏感项 `xxxxx`、`enabled=false`）；本地真实密钥可用环境变量 `IDENTITY_HUB_CONFIG_DEV` 指向仓库外配置文件（存在时替代仓库内模板加载）；命令行参数只用于临时覆盖。
 
 | 配置项 | 说明 |
 |---|---|
@@ -117,22 +117,22 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 `email-code` 认证源默认关闭，登录页不会出现 `QQ邮箱认证源示例`。需要时：
 
-1. 在 `sample/config.properties` 填 `sample.email.smtp-*` 与 `sample.email.from-address`；
-2. 把 `sample.email.enabled` 改为 `true`；
+1. 在本地配置（`sample/config-dev.properties` 或 `IDENTITY_HUB_CONFIG_DEV` 指向的仓库外配置文件）填 `sample.email.smtp-*` 与 `sample.email.from-address`；
+2. 把同一配置文件中的 `sample.email.enabled` 改为 `true`；
 3. 重新执行 `./scripts/db-init.sh --include-sample`（不需要 `--reset`，脚本会更新 `email-code` 实例并启用）。
 
 SMTP 密码是敏感信息，提交前确认不要把它带入版本库。未启用时 `QQ邮箱认证源示例` 不出现；启用但 SMTP 配置不完整时，`db-init.sh` 会直接报错。
 
 ## 通知源（可选）
 
-`Email`、`SMS`、`ServerChan` 通知源默认都不写入；`scripts/db-init.sh --include-sample` 按 `sample/config-dev.properties` 中的 `sample.notification.*` 决定是否写入/启用：
+`Email`、`SMS`、`ServerChan` 通知源默认都不写入；`scripts/db-init.sh --include-sample` 按本地配置（默认加载仓库内脱敏模板，可用 `IDENTITY_HUB_CONFIG_DEV` 指定仓库外配置）中的 `sample.notification.*` 决定是否写入/启用：
 
 - `email` 写入 `qq-notify`（名称/实例 id 可在 config-dev 改），配置 SMTP、发件人；
 - `sms` 目前只支持 `mock` / `CN`，不需要外部凭据；
 - `serverchan` 写入 `serverchan`，配置 SendKey、tags、timeout；
 - `default-user-plugin`、`default-system-plugin`、`default-system-recipient` 写入 `notification_setting`。
 
-`sample/config-dev.properties` 已按旧库数据回填：`qq-notify`（QQ 邮箱）、`serverchan`（ServerChan）、`sms`（mock）以及默认通知设置。它不会提交到 Git。修改后重新执行：
+仓库内 `sample/config-dev.properties` 为脱敏模板（`qq-notify`、`serverchan`、`sms` 等示例结构，敏感项为 `xxxxx`、`enabled=false`），不含真实凭据；本地配置真实值时请勿提交。修改后重新执行：
 
 ```bash
 ./scripts/db-init.sh --include-sample
@@ -197,6 +197,6 @@ sha256sum -c SHA256SUMS
 ## 安全说明
 
 - 本目录中的账号、OIDC 客户端密钥、SAML 私钥与证书**仅用于本地演示**，不得用于生产。
-- `sample/config-dev.properties` 已加入 `.gitignore`，用于放真实 SMTP 密码、ServerChan SendKey 与测试库配置；不要把其中的内容复制回 `config.properties` 提交。
+- `sample/config-dev.properties` 是入库脱敏模板（敏感项为 `xxxxx`、`enabled=false`），不得写入真实 SMTP 密码、ServerChan SendKey 等凭据；本地真实值请放在仓库外文件并通过 `IDENTITY_HUB_CONFIG_DEV` 指定。
 - `sample/idpdemo/init.sql` 包含演示用 SAML 私钥；生产 IdP 必须使用自己的初始化与密钥管理流程。
 - 应用启动不再执行任何建表或种子 SQL；数据库只由 `scripts/db-init.sh` 写入。

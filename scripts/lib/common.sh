@@ -181,8 +181,8 @@ load_config_file() {
     log "loaded config: $file"
 }
 
-# Load sample/config.properties, then sample/config-dev.properties if present.
-# config-dev.properties is gitignored and overrides the main file for local testing.
+# Load sample/config.properties, then sample/config-dev.properties (tracked redacted template)
+# or the external file specified by IDENTITY_HUB_CONFIG_DEV, which overrides the main file for local testing.
 load_config() {
     if [[ ! -f "$CONFIG_FILE" ]]; then
         warn "config file not found: $CONFIG_FILE; using defaults"
