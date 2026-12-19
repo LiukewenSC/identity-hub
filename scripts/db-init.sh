@@ -104,36 +104,34 @@ render_base_seed_sql() {
     log "已初始化的数据库不受本次渲染影响（守卫跳过）；既有默认凭据的轮换见 README"
 }
 
-apply_sample_email_config() {
+SAMPLE_EMAIL_CONFIG_SQL=""
+SAMPLE_NOTIFICATION_CONFIG_SQL=""
+
+# 构建 sample 邮箱验证码认证源更新 SQL（只校验与拼装，不写库）。
+build_sample_email_config_sql() {
     if [[ "${SAMPLE_EMAIL_ENABLED,,}" != "true" ]]; then
-        log "sample email disabled; disabling email-code source"
-        mysql_exec "$DB_NAME" -e "UPDATE authentication_plugin_instance SET enabled=0, update_time=UNIX_TIMESTAMP()*1000 WHERE authentication_plugin_instance_id='email-code';"
+        SAMPLE_EMAIL_CONFIG_SQL="UPDATE authentication_plugin_instance SET enabled=0, update_time=UNIX_TIMESTAMP()*1000 WHERE authentication_plugin_instance_id='email-code';"
         return 0
     fi
-    [[ -n "$SAMPLE_EMAIL_SMTP_HOST" && -n "$SAMPLE_EMAIL_SMTP_USERNAME" \
-        && -n "$SAMPLE_EMAIL_SMTP_PASSWORD" && -n "$SAMPLE_EMAIL_FROM_ADDRESS" ]] \
-        || die "sample.email.enabled=true，但 smtp-host/smtp-username/smtp-password/from-address 未填完整"
-    [[ "$SAMPLE_EMAIL_SMTP_PORT" =~ ^[0-9]+$ ]] || die "sample.email.smtp-port 必须是数字"
-    case "$SAMPLE_EMAIL_SMTP_SSL" in true|false) ;; *) die "sample.email.smtp-ssl 必须是 true 或 false" ;; esac
-    case "$SAMPLE_EMAIL_SMTP_STARTTLS" in true|false) ;; *) die "sample.email.smtp-starttls 必须是 true 或 false" ;; esac
+    require_real_value "$SAMPLE_EMAIL_SMTP_HOST" "sample.email.smtp-host"
+    require_real_value "$SAMPLE_EMAIL_SMTP_USERNAME" "sample.email.smtp-username"
+    require_real_value "$SAMPLE_EMAIL_SMTP_PASSWORD" "sample.email.smtp-password"
+    require_real_value "$SAMPLE_EMAIL_FROM_ADDRESS" "sample.email.from-address"
+    require_number "$SAMPLE_EMAIL_SMTP_PORT" "sample.email.smtp-port"
+    require_bool "$SAMPLE_EMAIL_SMTP_SSL" "sample.email.smtp-ssl"
+    require_bool "$SAMPLE_EMAIL_SMTP_STARTTLS" "sample.email.smtp-starttls"
     local json
     json="$(printf '{"deliveryMode":"own","smtpHost":"%s","smtpPort":%s,"smtpSsl":%s,"smtpStarttls":%s,"smtpUsername":"%s","smtpPassword":"%s","smtpTimeoutMillis":5000,"fromAddress":"%s","fromName":"%s","subject":"%s","codeLength":6,"codeTtlSeconds":300,"resendIntervalSeconds":60,"maxAttempts":5}' \
         "$(json_escape "$SAMPLE_EMAIL_SMTP_HOST")" \
         "$SAMPLE_EMAIL_SMTP_PORT" \
-        "$SAMPLE_EMAIL_SMTP_SSL" \
-        "$SAMPLE_EMAIL_SMTP_STARTTLS" \
+        "${SAMPLE_EMAIL_SMTP_SSL,,}" \
+        "${SAMPLE_EMAIL_SMTP_STARTTLS,,}" \
         "$(json_escape "$SAMPLE_EMAIL_SMTP_USERNAME")" \
         "$(json_escape "$SAMPLE_EMAIL_SMTP_PASSWORD")" \
         "$(json_escape "$SAMPLE_EMAIL_FROM_ADDRESS")" \
         "$(json_escape "$SAMPLE_EMAIL_FROM_NAME")" \
         "$(json_escape "$SAMPLE_EMAIL_SUBJECT")")"
-    local sql="UPDATE authentication_plugin_instance SET enabled=1, auth_plugin_attributes='$(sql_escape "$json")', update_time=UNIX_TIMESTAMP()*1000 WHERE authentication_plugin_instance_id='email-code';"
-    local tmp
-    tmp="$(mktemp "${TMPDIR:-/tmp}/identity-hub-email.XXXXXX")"
-    printf '%s\n' "$sql" > "$tmp"
-    run_sql_file "$DB_NAME" "$tmp"
-    rm -f "$tmp"
-    log "sample email enabled: $SAMPLE_EMAIL_SMTP_HOST"
+    SAMPLE_EMAIL_CONFIG_SQL="UPDATE authentication_plugin_instance SET enabled=1, auth_plugin_attributes='$(sql_escape "$json")', update_time=UNIX_TIMESTAMP()*1000 WHERE authentication_plugin_instance_id='email-code';"
 }
 
 require_bool() {
@@ -145,6 +143,14 @@ require_bool() {
 
 require_number() {
     [[ "$1" =~ ^[0-9]+$ ]] || die "$2 必须是数字"
+}
+
+# 空值或模板占位哨兵 xxxxx 视为未填；只在显式启用配置或写入非空默认设置时拒绝。
+require_real_value() {
+    local value="$1" key="$2"
+    if [[ -z "$value" || "$value" == "xxxxx" ]]; then
+        die "$key 未填写或仍为占位值（xxxxx）"
+    fi
 }
 
 notification_instance_sql() {
@@ -173,18 +179,21 @@ notification_setting_sql() {
         "$numeric_id" "$key_sql" "$value_sql" "$value_sql"
 }
 
-apply_sample_notification_config() {
+# 构建 sample 通知源与默认设置 SQL（只校验与拼装，不写库）。
+build_sample_notification_config_sql() {
     local sql=""
     [[ -n "$SAMPLE_NOTIFY_EMAIL_INSTANCE_ID" ]] || die "sample.notification.email.instance-id 不能为空"
     [[ -n "$SAMPLE_NOTIFY_SMS_INSTANCE_ID" ]] || die "sample.notification.sms.instance-id 不能为空"
     [[ -n "$SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID" ]] || die "sample.notification.serverchan.instance-id 不能为空"
 
     if [[ "${SAMPLE_NOTIFY_EMAIL_ENABLED,,}" == "true" ]]; then
-        [[ -n "$SAMPLE_NOTIFY_EMAIL_SMTP_HOST" ]] || die "sample.notification.email.smtp-host 未填"
-        [[ -n "$SAMPLE_NOTIFY_EMAIL_FROM_ADDRESS" ]] || die "sample.notification.email.from-address 未填"
-        if [[ -n "$SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME" && -z "$SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD" ]] \
-            || [[ -z "$SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME" && -n "$SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD" ]]; then
-            die "sample.notification.email 的 smtp-username 与 smtp-password 必须同时配置或同时留空"
+        require_real_value "$SAMPLE_NOTIFY_EMAIL_SMTP_HOST" "sample.notification.email.smtp-host"
+        require_real_value "$SAMPLE_NOTIFY_EMAIL_FROM_ADDRESS" "sample.notification.email.from-address"
+        if [[ -n "$SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME" || -n "$SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD" ]]; then
+            [[ -n "$SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME" && -n "$SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD" ]] \
+                || die "sample.notification.email 的 smtp-username 与 smtp-password 必须同时配置或同时留空"
+            require_real_value "$SAMPLE_NOTIFY_EMAIL_SMTP_USERNAME" "sample.notification.email.smtp-username"
+            require_real_value "$SAMPLE_NOTIFY_EMAIL_SMTP_PASSWORD" "sample.notification.email.smtp-password"
         fi
         require_number "$SAMPLE_NOTIFY_EMAIL_SMTP_PORT" "sample.notification.email.smtp-port"
         require_number "$SAMPLE_NOTIFY_EMAIL_SMTP_TIMEOUT_MILLIS" "sample.notification.email.smtp-timeout-millis"
@@ -219,6 +228,7 @@ apply_sample_notification_config() {
     fi
 
     if [[ "${SAMPLE_NOTIFY_SERVERCHAN_ENABLED,,}" == "true" ]]; then
+        require_real_value "$SAMPLE_NOTIFY_SERVERCHAN_SEND_KEY" "sample.notification.serverchan.send-key"
         [[ "$SAMPLE_NOTIFY_SERVERCHAN_SEND_KEY" =~ ^scx-[0-9]+-[A-Za-z0-9]{24}$ ]] \
             || die "sample.notification.serverchan.send-key 格式不合法（应为 scx-<uid>-<24位base62>）"
         require_number "$SAMPLE_NOTIFY_SERVERCHAN_TIMEOUT_MILLIS" "sample.notification.serverchan.timeout-millis"
@@ -233,16 +243,42 @@ apply_sample_notification_config() {
         sql+="$(notification_instance_sql 100003 "$SAMPLE_NOTIFY_SERVERCHAN_INSTANCE_ID" system_notify_serverchan "$SAMPLE_NOTIFY_SERVERCHAN_NAME" 0 "")"$'\n'
     fi
 
+    if [[ -n "$SAMPLE_NOTIFY_DEFAULT_USER_PLUGIN" ]]; then
+        require_real_value "$SAMPLE_NOTIFY_DEFAULT_USER_PLUGIN" "sample.notification.default-user-plugin"
+    fi
+    if [[ -n "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_PLUGIN" ]]; then
+        require_real_value "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_PLUGIN" "sample.notification.default-system-plugin"
+    fi
+    if [[ -n "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_RECIPIENT" ]]; then
+        require_real_value "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_RECIPIENT" "sample.notification.default-system-recipient"
+    fi
     sql+="$(notification_setting_sql 100001 default_user_notification_plugin_id "$SAMPLE_NOTIFY_DEFAULT_USER_PLUGIN")"$'\n'
     sql+="$(notification_setting_sql 100002 default_system_notification_plugin_id "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_PLUGIN")"$'\n'
     sql+="$(notification_setting_sql 100003 default_system_notification_recipient "$SAMPLE_NOTIFY_DEFAULT_SYSTEM_RECIPIENT")"$'\n'
 
-    if [[ -n "${sql//[$'\n' ]/}" ]]; then
-        local tmp
-        tmp="$(mktemp "${TMPDIR:-/tmp}/identity-hub-notify.XXXXXX")"
-        printf '%s' "$sql" > "$tmp"
-        run_sql_file "$DB_NAME" "$tmp"
-        rm -f "$tmp"
+    SAMPLE_NOTIFICATION_CONFIG_SQL="$sql"
+}
+
+run_config_sql() {
+    local sql="$1"
+    [[ -n "${sql//[$'\n' ]/}" ]] || return 0
+    local tmp
+    tmp="$(mktemp "${TMPDIR:-/tmp}/identity-hub-config.XXXXXX")"
+    printf '%s\n' "$sql" > "$tmp"
+    run_sql_file "$DB_NAME" "$tmp"
+    rm -f "$tmp"
+}
+
+# 邮箱验证码与通知源 SQL 均已完成校验与构建后才统一执行，失败时不留半套数据。
+apply_sample_config() {
+    run_config_sql "$SAMPLE_EMAIL_CONFIG_SQL"
+    if [[ "${SAMPLE_EMAIL_ENABLED,,}" == "true" ]]; then
+        log "sample email enabled: $SAMPLE_EMAIL_SMTP_HOST"
+    else
+        log "sample email disabled; disabling email-code source"
+    fi
+    run_config_sql "$SAMPLE_NOTIFICATION_CONFIG_SQL"
+    if [[ -n "${SAMPLE_NOTIFICATION_CONFIG_SQL//[$'\n' ]/}" ]]; then
         log "sample notification sources applied"
     fi
 }
@@ -277,8 +313,10 @@ run_sql_file "$DB_NAME" "$RENDERED_SEED_SQL"
 if (( INCLUDE_SAMPLE )); then
     log "写入 sample 种子: $SAMPLE_SQL"
     run_sql_file "$DB_NAME" "$SAMPLE_SQL"
-    apply_sample_email_config
-    apply_sample_notification_config
+    # 先完成邮箱与通知配置的全部校验和 SQL 构建，再统一写库，避免失败留下半套数据。
+    build_sample_email_config_sql
+    build_sample_notification_config_sql
+    apply_sample_config
 
     if database_exists "$IDP_DB_NAME"; then
         legacy_apps="$(mysql_exec -N -B "$IDP_DB_NAME" -e \

@@ -1,6 +1,9 @@
-# 本地配置脱敏模板：覆盖 sample/config.properties；仓库内仅保留占位值，默认全部关闭。
-# 请勿在此提交真实 SMTP/ServerChan 密钥；本地真实值通过 IDENTITY_HUB_CONFIG_DEV 指向仓库外文件。
-# 数据库如与 sample/config.properties 一致，无需重复配置。
+# 本地配置模板：复制为 sample/config-dev.properties（已 gitignore，不提交到版本库）后按需填写。
+# 仓库内仅保留占位值，模板默认全部关闭（enabled=false）、默认通知设置留空；
+# 未创建本地文件或原样复制模板时脚本仍会正常初始化，只跳过这些可选数据。
+# 启用任意配置时请把对应 enabled 改为 true 并替换/填满所有必填项（xxxxx 与空值视为未填，启用后会报错）。
+# 请勿在此提交真实 SMTP/ServerChan 密钥或真实邮箱；本地真实值可通过 IDENTITY_HUB_CONFIG_DEV 指向仓库外文件。
+# 数据库连接与端口等公共项由 sample/config.properties 提供，如与之一致无需重复配置。
 
 # 邮箱验证码认证源（email-code）
 sample.email.enabled=false
@@ -43,7 +46,7 @@ sample.notification.serverchan.send-key=xxxxx
 sample.notification.serverchan.tags=测试
 sample.notification.serverchan.timeout-millis=5000
 
-# 默认通知源与系统通知收件人（旧库 notification_setting）
-sample.notification.default-user-plugin=system_notify_email
-sample.notification.default-system-plugin=system_notify_email
-sample.notification.default-system-recipient=xxxxx
+# 默认通知源与系统通知收件人（旧库 notification_setting；留空不写入）
+sample.notification.default-user-plugin=
+sample.notification.default-system-plugin=
+sample.notification.default-system-recipient=

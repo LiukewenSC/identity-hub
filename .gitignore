@@ -14,7 +14,7 @@ logs
 # Sample 环境：jar 入库，本地运行产物忽略
 !sample/idpdemo/*.jar
 !sample/spdemo/*.jar
-# sample/config-dev.properties 为入库脱敏模板（enabled=false、敏感项 xxxxx），真实密钥通过 IDENTITY_HUB_CONFIG_DEV 指向仓库外文件
+# sample/config-dev.properties 为本地覆盖配置（已 gitignore、不提交，缺失时脚本跳过可选数据）；仓库仅提供脱敏模板 sample/config-dev.properties.template，真实密钥不得入库
 sample/run/
 sample/logs/
 sample/*/data/
@@ -53,3 +53,5 @@ data/notification-sms-outbox/
 # Frontend
 frontend/dist/
 node_modules/
+
+sample/config-dev.properties

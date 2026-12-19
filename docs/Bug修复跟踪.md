@@ -115,6 +115,7 @@
 | BUG-106 | 全量扫描低危 | Low | CacheProperties 双 Bean 注册陷阱 | 已修复 |
 | BUG-107 | 集成联调发现 | Low | 种子占位符测试渲染缺位与 sample 期望漂移致既有测试失败 | 已修复 |
 | BUG-108 | 全量扫描低危 | Low | 性能与结构类低危余项（选择器全表扫描、脚本密码进命令行等） | 暂缓 |
+| BUG-109 | sample 配置模板复查 | Low | 占位配置可被当作有效凭据写入且多步校验失败留下半套数据 | 已修复 |
 
 ## 详情
 
@@ -577,7 +578,7 @@
 
 - 位置：`sample/config-dev.properties`（已脱敏并保留入库）、`.gitignore`（注释说明）
 - 现象/根因：文件含非空的本地联调凭据，自历史提交起被跟踪且已在远程主分支；多处文档宣称其「已 gitignore」与实际不符。只在 HEAD 删除文件不能消除历史泄漏。
-- 修复（2026-12-18）：保留 `sample/config-dev.properties` 为入库脱敏模板，四个 `enabled` 均为 `false`，SMTP 用户名/密码、发件地址、ServerChan SendKey 与默认系统收件人统一为 `xxxxx`；使用 `git filter-repo --replace-text` 替换全部历史中的真实 SMTP 密码、SendKey 与旧邮箱（保留提交信息、日期与 merge 拓扑，`ec674a9` 起提交哈希重算），演示用户邮箱统一改为 `kewen@example.com`；同步更新 README、sample 文档与 OpenSpec `sample-environment` 规格（config-dev 改为入库脱敏模板，真实值经 `IDENTITY_HUB_CONFIG_DEV` 指向仓库外文件）；旧凭据由需求方轮换，不再依赖 `git rm --cached` 与忽略规则。
+- 修复（2026-12-18）：曾按当时方案保留 `sample/config-dev.properties` 为脱敏模板入库（2026-12-19 已改回仅模板入库），四个 `enabled` 均为 `false`，SMTP 用户名/密码、发件地址、ServerChan SendKey 与默认系统收件人统一为 `xxxxx`；使用 `git filter-repo --replace-text` 替换全部历史中的真实 SMTP 密码、SendKey 与旧邮箱（保留提交信息、日期与 merge 拓扑，`ec674a9` 起提交哈希重算），演示用户邮箱统一改为 `kewen@example.com`；同步更新 README、sample 文档与 OpenSpec `sample-environment` 规格（config-dev 曾改为脱敏模板入库，真实值经 `IDENTITY_HUB_CONFIG_DEV` 指向仓库外文件）；旧凭据由需求方轮换，不再依赖 `git rm --cached` 与忽略规则。后续（2026-12-19，变更 `sample-config-dev-template` / BUG-109）：改为仓库仅保留 `sample/config-dev.properties.template` 脱敏模板，本地 `sample/config-dev.properties` 已 gitignore 且不提交。
 - 验证：全仓当前文件与可达历史检索旧密码/SendKey/旧邮箱均为 0；`bash -n scripts/lib/common.sh scripts/db-init.sh scripts/sample-run.sh` 与 `openspec validate sanitize-sample-config-dev` 通过；`UserDirectoryAutoConfigurationTest` 已编译，测试断言同步为 `kewen@example.com`，因本机未配置 `IDENTITY_HUB_TEST_MYSQL_URL` 未执行（环境依赖，不视为通过）。
 
 #### BUG-065（High，已修复（部分））基础种子默认管理员口令与可预测 clientSecret
@@ -894,3 +895,13 @@
 - 位置：选择器全量内存过滤、权限预览三重装载、S3 客户端不关闭、本地路径符号链接、前端 Element Plus 全量引入与路由无懒加载、脚本把口令放进程命令行、目录 Resp 内嵌内部模型、通知默认设置悬空等（报告低危清单中超出「同文件同类」边界者）
 - 修复：暂缓。原因：需独立设计或跨端改造（连接生命周期、路径规范化、构建分包、脚本凭据传递方式、Resp 分层），与本批安全/正确性修复正交。再次处理触发：后续变更按域拆分；其中脚本口令命令行一项在下次动 `scripts/lib/common.sh` 时顺手改为环境传递。
 - 后续处置（2026-12-16，变更2）：其中 SAML 完整验签（原 BUG-091 的后续部分）已在变更2 落地（证书配置 + 分级验签，样本 SP 不签名保持无证书路径）；本条其余余项仍暂缓，触发条件不变。
+
+### 2026-12-19 sample 配置模板复查（BUG-109）
+
+#### BUG-109（Low，已修复）占位配置可被当作有效凭据写入且多步校验失败留下半套数据
+
+- 位置：`scripts/db-init.sh`（sample 配置构建/校验与写库）、`sample/config-dev.properties.template`、`scripts/lib/common.sh`（`load_config`）
+- 现象/根因：`apply_sample_email_config` 校验通过后立即执行 `UPDATE`，后续 `apply_sample_notification_config` 校验失败时已落库 email-code 更新，形成半套数据；模板敏感项使用 `xxxxx` 占位，邮箱/通知邮箱必填字段只检查非空，`enabled=true` 且未替换占位时占位值会被当作有效凭据写入（ServerChan 由正则挡住才失败）；模板底部 `default-*` 非空时即使全部通知源禁用也会写入指向不存在实例的 `notification_setting`。
+- 修复：拆为“校验并构建 SQL（不写库）”与“统一执行”两阶段，任一配置校验失败不产生任何配置写入；显式 `enabled=true` 时对必填/敏感字段及非空默认设置拒绝空值与 `xxxxx` 占位并指出配置键；模板恢复全部 `enabled=false`、占位值保留、`default-*` 留空；未创建本地 `sample/config-dev.properties` 时提示可从 `sample/config-dev.properties.template` 复制，正常初始化并跳过可选数据。
+- 验证：Git Bash 下 `bash -n scripts/lib/common.sh scripts/db-init.sh scripts/sample-run.sh` 通过；隔离 MySQL 8.4 库实测：缺失本地配置与外部原样复制模板均退出 0、无通知实例/设置/占位凭据写入且 `email-code` 保持禁用、`email-code-notification` 仍启用；外部配置启用邮箱+ServerChan 且 `send-key=xxxxx`、启用邮箱且 `smtp-username=xxxxx` 均非 0 退出并指出配置键，失败后 `email-code` 仍禁用且无通知实例/设置；合法 dummy 配置启用后 `notification_plugin_instance` 100001–100003 均 `enabled=1`、JSON 合法，`notification_setting` 与 `email-code` SMTP 按配置写入。
+- 状态：已修复（随 OpenSpec 变更 `sample-config-dev-template`）。

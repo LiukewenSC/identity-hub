@@ -497,8 +497,10 @@ mvn -q -DskipTests package
             </li>
             <li>
               <strong>脚本配置层（<code>db-init.sh</code> 按本机配置现写现启）</strong>：按 <code>sample/config.properties</code>
-              （本机可通过 <code>config-dev.properties</code> 或 <code>IDENTITY_HUB_CONFIG_DEV</code> 覆盖密钥，真实值勿提交）把 QQ 邮箱 SMTP 写入并启停 <strong>QQ邮箱认证源示例</strong>；
-              按通知配置写入邮件 / 短信 / ServerChan 通知源与默认通知——这就是 <strong>邮箱认证源（复用通知源）</strong> 能直接发送的前提。
+              与可选的本地 <code>config-dev.properties</code>（从 <code>sample/config-dev.properties.template</code> 复制填写，
+              模板默认全部关闭，真实值勿提交；也可用 <code>IDENTITY_HUB_CONFIG_DEV</code> 指向仓库外文件）把 QQ 邮箱 SMTP
+              写入并启停 <strong>QQ邮箱认证源示例</strong>；按通知配置写入邮件 / 短信 / ServerChan 通知源与默认通知——
+              这就是 <strong>邮箱认证源（复用通知源）</strong> 能直接发送的前提；未创建本地覆盖文件或保持默认关闭时脚本照常初始化，只跳过这些可选数据。
             </li>
           </ol>
           <p>

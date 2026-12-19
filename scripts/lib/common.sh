@@ -181,8 +181,10 @@ load_config_file() {
     log "loaded config: $file"
 }
 
-# Load sample/config.properties, then sample/config-dev.properties (tracked redacted template)
-# or the external file specified by IDENTITY_HUB_CONFIG_DEV, which overrides the main file for local testing.
+# Load sample/config.properties, then optional local override sample/config-dev.properties
+# (gitignored; copy from sample/config-dev.properties.template) or the file specified by
+# IDENTITY_HUB_CONFIG_DEV. A missing override file is allowed and only skips optional
+# sample email/notification config data.
 load_config() {
     if [[ ! -f "$CONFIG_FILE" ]]; then
         warn "config file not found: $CONFIG_FILE; using defaults"
@@ -191,6 +193,8 @@ load_config() {
     local dev_file="${IDENTITY_HUB_CONFIG_DEV:-$SAMPLE_DIR/config-dev.properties}"
     if [[ -f "$dev_file" ]]; then
         load_config_file "$dev_file"
+    else
+        log "optional dev config not found: $dev_file; skipping optional sample email/notification data (copy sample/config-dev.properties.template to sample/config-dev.properties to enable)"
     fi
 }
 

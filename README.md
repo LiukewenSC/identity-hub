@@ -170,7 +170,7 @@ mvn -q -DskipTests package
 java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar
 ```
 
-数据库连接默认 `localhost:3306/identity_hub`、`root/root`，用环境变量 `IDENTITY_HUB_DB_URL` / `IDENTITY_HUB_DB_USERNAME` / `IDENTITY_HUB_DB_PASSWORD` 覆盖。Windows 下脚本在 Git Bash / WSL 中执行；数据库、端口、jar 路径等配置集中在 `sample/config.properties`；`sample/config-dev.properties` 是入库脱敏模板（敏感项为 `xxxxx`、默认关闭），本地真实密钥请通过 `IDENTITY_HUB_CONFIG_DEV` 指向仓库外配置文件，不得提交。
+数据库连接默认 `localhost:3306/identity_hub`、`root/root`，用环境变量 `IDENTITY_HUB_DB_URL` / `IDENTITY_HUB_DB_USERNAME` / `IDENTITY_HUB_DB_PASSWORD` 覆盖。Windows 下脚本在 Git Bash / WSL 中执行；数据库、端口、jar 路径等公共配置集中在 `sample/config.properties`。仓库仅提供脱敏模板 `sample/config-dev.properties.template`（默认全部 `enabled=false`、敏感项为 `xxxxx`、默认通知设置留空）；本地 `sample/config-dev.properties` 已 gitignore 且不提交，按需执行 `cp sample/config-dev.properties.template sample/config-dev.properties` 后填写并替换占位值。未创建该文件时脚本仍可正常初始化，只跳过可选的邮箱验证码 SMTP、通知源实例与通知设置数据；真实密钥请放在本地文件或通过 `IDENTITY_HUB_CONFIG_DEV` 指向的仓库外文件，不得提交。
 
 ### 种子凭据与轮换
 
