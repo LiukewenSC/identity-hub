@@ -3,6 +3,8 @@ package com.cu.identityhub.starter;
 import com.cu.identityhub.admin.user.UserAdminController;
 import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.host.audit.AuditRecorder;
+import com.cu.identityhub.host.crypto.AsymmetricEncryptionService;
+import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.kernel.login.service.LoginService;
 import com.cu.identityhub.test.support.MySqlTestSchema;
 import org.junit.jupiter.api.AfterAll;
@@ -70,5 +72,14 @@ class IdentityHubStarterContextTest {
                 .toList();
         assertThat(paths).contains("/application/{applicationPluginId}/authorize");
         assertThat(paths).anyMatch(path -> path.startsWith("/api/admin/v1"));
+    }
+
+    @Test
+    void unifiedCryptoBeansLoadFromApplicationYml() {
+        SymmetricEncryptionService symmetric = applicationContext.getBean(SymmetricEncryptionService.class);
+        assertThat(applicationContext.getBean(AsymmetricEncryptionService.class)).isNotNull();
+        String ciphertext = symmetric.encryptText("dictionary", "application-yml-smoke");
+        assertThat(ciphertext).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
+        assertThat(symmetric.decryptText("dictionary", ciphertext)).isEqualTo("application-yml-smoke");
     }
 }
