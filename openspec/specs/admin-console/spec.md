@@ -636,12 +636,12 @@
 
 ### Requirement: 数据字典页面必须具备定义管理能力
 
-管理端 SHALL 在账号管理下提供数据字典正式页面（`/accounts/dictionary`），在卡片顶部以横向 Tab 展示“用户 / 部门 / 角色”三个类型（分别对应 `USER` / `DEPT` / `ROLE`，默认选中“用户”），分页展示当前类型定义并支持新增、编辑与删除；操作按钮 MUST 按 `data-dictionary` 操作显隐，页面 MUST 提供加载态、空态与后端业务错误提示，且 MUST NOT 提供“全部类型”筛选、类型下拉、查询、重置或关键字搜索。
+管理端 SHALL 在设置下提供数据字典正式页面（`/settings/dictionary`），在卡片顶部以横向 Tab 展示“用户 / 部门 / 角色”三个类型（分别对应 `USER` / `DEPT` / `ROLE`，默认选中“用户”），分页展示当前类型定义并支持新增、编辑与删除；操作按钮 MUST 按 `data-dictionary` 操作显隐，页面 MUST 提供加载态、空态与后端业务错误提示，且 MUST NOT 提供“全部类型”筛选、类型下拉、查询、重置或关键字搜索。
 
 #### Scenario: 打开数据字典页面
 
-- **WHEN** 持有 `data-dictionary.read` 的管理员点击账号管理下的数据字典菜单
-- **THEN** 侧栏 MUST 高亮账号管理与数据字典菜单
+- **WHEN** 持有 `data-dictionary.read` 的管理员点击设置下的数据字典菜单
+- **THEN** 侧栏 MUST 高亮设置与数据字典菜单
 - **AND** 页面 MUST 默认选中“用户”Tab 并请求 `page`、`size` 与 `type=USER`
 - **AND** Tab 工具栏 MUST 显示“当前：用户字典 · 共 N 条”与“新增字典”操作
 - **AND** 表格 MUST 展示字典编码、名称、值类型、大小限制、加密标记、默认值、备注、创建时间、修改时间与操作列，且 MUST NOT 展示类型列

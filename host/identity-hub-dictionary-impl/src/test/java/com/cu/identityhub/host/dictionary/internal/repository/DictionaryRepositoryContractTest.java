@@ -136,9 +136,12 @@ class DictionaryRepositoryContractTest {
         assertThat(jdbc.sql("SELECT COUNT(*) FROM authz_function WHERE id = 10016 AND code = 'data-dictionary'")
                 .query(Integer.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM authz_menu WHERE code IN "
-                        + "('accounts-dictionary','accounts-dictionary.create',"
-                        + "'accounts-dictionary.update','accounts-dictionary.delete')")
+                        + "('settings-dictionary','settings-dictionary.create',"
+                        + "'settings-dictionary.update','settings-dictionary.delete')")
                 .query(Integer.class).single()).isEqualTo(4);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM authz_menu WHERE id = 10076 AND parent_id = 10006 "
+                        + "AND path = '/settings/dictionary' AND sort_order = 4")
+                .query(Integer.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM authz_function_grant WHERE function_id = 10016")
                 .query(Integer.class).single()).isEqualTo(3);
         assertThat(jdbc.sql("SELECT operation_code FROM authz_function_grant "

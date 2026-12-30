@@ -494,16 +494,16 @@ INSERT IGNORE INTO authz_function (id, system_id, code, name, description, opera
 SELECT 10016, 10001, 'data-dictionary', '数据字典', '数据字典定义管理', '[{"code": "read", "name": "查看", "endpoint": "GET /api/admin/v1/dictionary-definitions"}, {"code": "create", "name": "新建", "endpoint": "POST /api/admin/v1/dictionary-definitions"}, {"code": "update", "name": "编辑", "endpoint": "PUT /api/admin/v1/dictionary-definitions/{id}"}, {"code": "delete", "name": "删除", "endpoint": "DELETE /api/admin/v1/dictionary-definitions/{id}"}]', 1, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE EXISTS (SELECT 1 FROM authz_permission_system WHERE id = 10001 AND builtin = 1) AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-data-dictionary-v1');
 INSERT IGNORE INTO authz_menu (id, system_id, parent_id, code, name, type, path, redirect, component, icon, sort_order, hidden, meta, function_id, operation_code, description, deleted, create_time, update_time)
-SELECT 10076, 10001, 10001, 'accounts-dictionary', '数据字典', 'MENU', '/accounts/dictionary', NULL, NULL, NULL, 3, 0, NULL, 10016, 'read', NULL, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+SELECT 10076, 10001, 10006, 'settings-dictionary', '数据字典', 'MENU', '/settings/dictionary', NULL, NULL, NULL, 4, 0, NULL, 10016, 'read', NULL, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE EXISTS (SELECT 1 FROM authz_permission_system WHERE id = 10001 AND builtin = 1) AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-data-dictionary-v1');
 INSERT IGNORE INTO authz_menu (id, system_id, parent_id, code, name, type, path, redirect, component, icon, sort_order, hidden, meta, function_id, operation_code, description, deleted, create_time, update_time)
-SELECT 10077, 10001, 10076, 'accounts-dictionary.create', '新增字典', 'BUTTON', NULL, NULL, NULL, NULL, 1, 1, NULL, 10016, 'create', NULL, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+SELECT 10077, 10001, 10076, 'settings-dictionary.create', '新增字典', 'BUTTON', NULL, NULL, NULL, NULL, 1, 1, NULL, 10016, 'create', NULL, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE EXISTS (SELECT 1 FROM authz_permission_system WHERE id = 10001 AND builtin = 1) AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-data-dictionary-v1');
 INSERT IGNORE INTO authz_menu (id, system_id, parent_id, code, name, type, path, redirect, component, icon, sort_order, hidden, meta, function_id, operation_code, description, deleted, create_time, update_time)
-SELECT 10078, 10001, 10076, 'accounts-dictionary.update', '编辑字典', 'BUTTON', NULL, NULL, NULL, NULL, 2, 1, NULL, 10016, 'update', NULL, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+SELECT 10078, 10001, 10076, 'settings-dictionary.update', '编辑字典', 'BUTTON', NULL, NULL, NULL, NULL, 2, 1, NULL, 10016, 'update', NULL, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE EXISTS (SELECT 1 FROM authz_permission_system WHERE id = 10001 AND builtin = 1) AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-data-dictionary-v1');
 INSERT IGNORE INTO authz_menu (id, system_id, parent_id, code, name, type, path, redirect, component, icon, sort_order, hidden, meta, function_id, operation_code, description, deleted, create_time, update_time)
-SELECT 10079, 10001, 10076, 'accounts-dictionary.delete', '删除字典', 'BUTTON', NULL, NULL, NULL, NULL, 3, 1, NULL, 10016, 'delete', NULL, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
+SELECT 10079, 10001, 10076, 'settings-dictionary.delete', '删除字典', 'BUTTON', NULL, NULL, NULL, NULL, 3, 1, NULL, 10016, 'delete', NULL, 0, UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000
 WHERE EXISTS (SELECT 1 FROM authz_permission_system WHERE id = 10001 AND builtin = 1) AND NOT EXISTS (SELECT 1 FROM seed_state WHERE seed_key = 'builtin-data-dictionary-v1');
 INSERT IGNORE INTO authz_function_grant (id, system_id, function_id, operation_code, subject, description, create_time, update_time)
 SELECT 10029, 10001, 10016, '*', 'ROLE:identity-hub:platform-admin', '系统管理员种子授权', UNIX_TIMESTAMP() * 1000, UNIX_TIMESTAMP() * 1000

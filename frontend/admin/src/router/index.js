@@ -60,16 +60,6 @@ const routes = [
     }
   },
   {
-    path: '/accounts/dictionary',
-    name: 'accounts-dictionary',
-    component: DataDictionaryPage,
-    meta: {
-      title: '数据字典',
-      group: '账号管理',
-      description: '维护用户、部门、角色的扩展字段定义'
-    }
-  },
-  {
     path: '/authentication/sources',
     name: 'authentication-sources',
     component: AuthenticationSourcesPage,
@@ -242,6 +232,16 @@ const routes = [
     name: 'settings-system',
     component: AdminPlaceholder,
     meta: { title: '系统设置', group: '设置' }
+  },
+  {
+    path: '/settings/dictionary',
+    name: 'settings-dictionary',
+    component: DataDictionaryPage,
+    meta: {
+      title: '数据字典',
+      group: '设置',
+      description: '维护用户、部门、角色的扩展字段定义'
+    }
   },
   {
     path: '/:pathMatch(.*)*',
