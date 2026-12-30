@@ -1,7 +1,7 @@
 package com.cu.identityhub.host.dictionary.internal;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.cu.identityhub.host.crypto.EncryptionService;
+import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionService;
 import com.cu.identityhub.host.dictionary.DictionaryValueService;
 import com.cu.identityhub.host.dictionary.DictionaryValueStrategy;
@@ -44,7 +44,7 @@ public class DictionaryAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(TextCipher.class)
-    public TextCipher textCipher(EncryptionService encryptionService) {
+    public TextCipher textCipher(SymmetricEncryptionService encryptionService) {
         return new CryptoTextCipher(encryptionService);
     }
 

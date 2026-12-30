@@ -79,9 +79,9 @@ class DictionaryAutoConfigurationTest {
 
             runner.withPropertyValues(
                             "mybatis-plus.global-config.banner=false",
-                            "identity-hub.crypto.keys.dictionary.algorithm=AES_256_GCM",
-                            "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
-                            "identity-hub.crypto.keys.dictionary.required=false")
+                            "identity-hub.crypto.symmetric.keys.dictionary.algorithm=AES_256_GCM",
+                            "identity-hub.crypto.symmetric.keys.dictionary.active-key-id=dict-v1",
+                            "identity-hub.crypto.symmetric.keys.dictionary.required=false")
                     .run(context -> {
                         assertThat(context.getStartupFailure()).isNull();
                         TextCipher cipher = context.getBean(TextCipher.class);
@@ -161,10 +161,10 @@ class DictionaryAutoConfigurationTest {
     private String[] validProperties() {
         return new String[] {
                 "mybatis-plus.global-config.banner=false",
-                "identity-hub.crypto.keys.dictionary.algorithm=AES_256_GCM",
-                "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
-                "identity-hub.crypto.keys.dictionary.required=false",
-                "identity-hub.crypto.keys.dictionary.materials.dict-v1=" + KEY
+                "identity-hub.crypto.symmetric.keys.dictionary.algorithm=AES_256_GCM",
+                "identity-hub.crypto.symmetric.keys.dictionary.active-key-id=dict-v1",
+                "identity-hub.crypto.symmetric.keys.dictionary.required=false",
+                "identity-hub.crypto.symmetric.keys.dictionary.materials.dict-v1=" + KEY
         };
     }
 }

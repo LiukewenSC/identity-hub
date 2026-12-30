@@ -2,7 +2,7 @@ package com.cu.identityhub.host.dictionary.internal;
 
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
-import com.cu.identityhub.host.crypto.EncryptionService;
+import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.host.dictionary.CreateDictionaryDefinitionCommand;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionView;
 import com.cu.identityhub.host.dictionary.DictionaryErrors;
@@ -172,7 +172,7 @@ class DefaultDictionaryValueServiceTest {
     void failsClosedWhenCipherKeyIsMissingOnlyForEncryptedDefinitions() {
         InMemoryDictionaryRepository localRepository = new InMemoryDictionaryRepository();
         DefaultDictionaryValueStrategy localDefault = new DefaultDictionaryValueStrategy(localRepository);
-        TextCipher missingKeyCipher = new CryptoTextCipher(new EncryptionService() {
+        TextCipher missingKeyCipher = new CryptoTextCipher(new SymmetricEncryptionService() {
             @Override
             public String encryptText(String keyName, String plaintext) {
                 throw new CryptoException(CryptoErrors.KEY_UNAVAILABLE, "key version is unavailable");

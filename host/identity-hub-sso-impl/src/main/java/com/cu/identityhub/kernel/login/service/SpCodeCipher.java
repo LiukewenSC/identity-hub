@@ -1,7 +1,7 @@
 package com.cu.identityhub.kernel.login.service;
 
 import com.cu.identityhub.host.crypto.CryptoException;
-import com.cu.identityhub.host.crypto.EncryptionService;
+import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.kernel.login.domain.SpCodePayload;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
@@ -24,7 +24,7 @@ public class SpCodeCipher {
     public static final String KEY_NAME = "sp-code";
 
     /** 宿主统一加密服务。 */
-    private final EncryptionService encryptionService;
+    private final SymmetricEncryptionService encryptionService;
 
     /** JSON 序列化器，负责 SpCodePayload 与明文的互转。 */
     private final ObjectMapper objectMapper;
@@ -35,7 +35,7 @@ public class SpCodeCipher {
      * @param encryptionService 宿主统一加密服务
      * @param objectMapper      JSON 序列化器
      */
-    public SpCodeCipher(EncryptionService encryptionService, ObjectMapper objectMapper) {
+    public SpCodeCipher(SymmetricEncryptionService encryptionService, ObjectMapper objectMapper) {
         this.encryptionService = encryptionService;
         this.objectMapper = objectMapper;
     }

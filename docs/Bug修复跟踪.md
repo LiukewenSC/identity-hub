@@ -116,6 +116,7 @@
 | BUG-107 | 集成联调发现 | Low | 种子占位符测试渲染缺位与 sample 期望漂移致既有测试失败 | 已修复 |
 | BUG-108 | 全量扫描低危 | Low | 性能与结构类低危余项（选择器全表扫描、脚本密码进命令行等） | 暂缓 |
 | BUG-109 | sample 配置模板复查 | Low | 占位配置可被当作有效凭据写入且多步校验失败留下半套数据 | 已修复 |
+| BUG-110 | 变更实施测试发现 | Low | 密文篡改测试替换尾字符可能只改 Base64URL 填充位导致偶发失败 | 已修复 |
 
 ## 详情
 
@@ -905,3 +906,13 @@
 - 修复：拆为“校验并构建 SQL（不写库）”与“统一执行”两阶段，任一配置校验失败不产生任何配置写入；显式 `enabled=true` 时对必填/敏感字段及非空默认设置拒绝空值与 `xxxxx` 占位并指出配置键；模板恢复全部 `enabled=false`、占位值保留、`default-*` 留空；未创建本地 `sample/config-dev.properties` 时提示可从 `sample/config-dev.properties.template` 复制，正常初始化并跳过可选数据。
 - 验证：Git Bash 下 `bash -n scripts/lib/common.sh scripts/db-init.sh scripts/sample-run.sh` 通过；隔离 MySQL 8.4 库实测：缺失本地配置与外部原样复制模板均退出 0、无通知实例/设置/占位凭据写入且 `email-code` 保持禁用、`email-code-notification` 仍启用；外部配置启用邮箱+ServerChan 且 `send-key=xxxxx`、启用邮箱且 `smtp-username=xxxxx` 均非 0 退出并指出配置键，失败后 `email-code` 仍禁用且无通知实例/设置；合法 dummy 配置启用后 `notification_plugin_instance` 100001–100003 均 `enabled=1`、JSON 合法，`notification_setting` 与 `email-code` SMTP 按配置写入。
 - 状态：已修复（随 OpenSpec 变更 `sample-config-dev-template`）。
+
+### 2026-12-31 对称加密边界整理（BUG-110）
+
+#### BUG-110（Low，已修复）密文篡改测试替换尾字符可能只改 Base64URL 填充位导致偶发失败
+
+- 位置：`host/identity-hub-crypto-impl/src/test/java/com/cu/identityhub/host/crypto/internal/symmetric/DefaultSymmetricEncryptionServiceTest.java`（`rejectsTamperedHeaderAndPayload`）
+- 现象/根因：篡改载荷时替换 Base64URL 字符串最后一个字符；当载荷字节数不能被 3 整除时，最后一个字符包含未使用的填充位，替换为 `A`/`B` 可能不改变解码后的载荷字节，导致 `decryptText` 不抛认证失败，测试随随机 IV 偶发通过或失败。
+- 修复：改为替换载荷首个 Base64URL 字符，确保解码后的载荷字节必然改变；断言仍为 `CRYPTO_DECRYPT_FAILED`。
+- 验证：`mvn -q -pl :identity-hub-crypto-api,:identity-hub-crypto-impl -am test` 与全量 `mvn -q verify`（带本地测试 MySQL）通过。
+- 状态：已修复（随 OpenSpec 变更 `reorganize-symmetric-crypto-service`）。

@@ -1,6 +1,6 @@
 package com.cu.identityhub.kernel.login.service;
 
-import com.cu.identityhub.host.crypto.EncryptionService;
+import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.host.crypto.internal.CryptoAutoConfiguration;
 import com.cu.identityhub.kernel.login.domain.SpCodePayload;
 import org.junit.jupiter.api.Test;
@@ -27,7 +27,7 @@ class SpCodeCipherTest {
     @Test
     void encryptsPayloadIntoUnifiedEnvelopeAndDecryptsBack() {
         runner.withPropertyValues(spCodeProperties()).run(context -> {
-            EncryptionService service = context.getBean(EncryptionService.class);
+            SymmetricEncryptionService service = context.getBean(SymmetricEncryptionService.class);
             SpCodeCipher cipher = new SpCodeCipher(service, new ObjectMapper());
             SpCodePayload payload = payload();
 
@@ -47,7 +47,7 @@ class SpCodeCipherTest {
     @Test
     void rejectsTamperedEnvelopeWithFixedSafeMessage() {
         runner.withPropertyValues(spCodeProperties()).run(context -> {
-            EncryptionService service = context.getBean(EncryptionService.class);
+            SymmetricEncryptionService service = context.getBean(SymmetricEncryptionService.class);
             SpCodeCipher cipher = new SpCodeCipher(service, new ObjectMapper());
             String spCode = cipher.encrypt(payload());
             String tampered = spCode.substring(0, spCode.length() - 1)
@@ -74,10 +74,10 @@ class SpCodeCipherTest {
 
     private String[] spCodeProperties() {
         return new String[] {
-                "identity-hub.crypto.keys.sp-code.algorithm=AES_256_GCM",
-                "identity-hub.crypto.keys.sp-code.active-key-id=spcode-v1",
-                "identity-hub.crypto.keys.sp-code.required=true",
-                "identity-hub.crypto.keys.sp-code.materials.spcode-v1="
+                "identity-hub.crypto.symmetric.keys.sp-code.algorithm=AES_256_GCM",
+                "identity-hub.crypto.symmetric.keys.sp-code.active-key-id=spcode-v1",
+                "identity-hub.crypto.symmetric.keys.sp-code.required=true",
+                "identity-hub.crypto.symmetric.keys.sp-code.materials.spcode-v1="
                         + "YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODk="
         };
     }

@@ -176,7 +176,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 基础种子管理员 `admin` 的默认口令为 `admin123`（首次登录后必须立即修改，禁止在生产环境保留默认口令）；两个内部应用（管理端、用户端）的 `clientSecret` 仍由 `db-init.sh` 初始化时随机生成并以占位符渲染写入，可用环境变量 `IDENTITY_HUB_SEED_ADMIN_CLIENT_SECRET`、`IDENTITY_HUB_SEED_PORTAL_CLIENT_SECRET` 预置。`seed_state` 守卫保证重复执行不覆盖已有凭据。
 
-已初始化数据库的轮换清单（脚本渲染不回溯存量库）：①首次登录管理端立即修改 `admin` 的默认口令 `admin123`（修改后按 bcrypt 保存）；②在应用插件实例管理中轮换管理端/用户端内部应用的 `clientSecret` 并同步部署侧配置；③轮换部署级统一加密密钥（`identity-hub.crypto.keys.*`，如 `IDENTITY_HUB_CRYPTO_KEY_SP_CODE_V1`、`IDENTITY_HUB_CRYPTO_KEY_DICTIONARY_V1`，Base64 编码且长度按所声明算法要求，当前 `AES_256_GCM` 为 32 字节）并重启，可保留旧 keyId 版本材料用于解密历史密文；④prod 环境必须显式提供上列环境变量，缺失时启动失败，且不得保留默认管理员口令。
+已初始化数据库的轮换清单（脚本渲染不回溯存量库）：①首次登录管理端立即修改 `admin` 的默认口令 `admin123`（修改后按 bcrypt 保存）；②在应用插件实例管理中轮换管理端/用户端内部应用的 `clientSecret` 并同步部署侧配置；③轮换部署级对称加密密钥（`identity-hub.crypto.symmetric.keys.*`，如 `IDENTITY_HUB_CRYPTO_SYMMETRIC_KEY_SP_CODE_V1`、`IDENTITY_HUB_CRYPTO_SYMMETRIC_KEY_DICTIONARY_V1`，Base64 编码且长度按所声明算法要求，当前 `AES_256_GCM` 为 32 字节）并重启，可保留旧 keyId 版本材料用于解密历史密文；④prod 环境必须显式提供上列环境变量，缺失时启动失败，且不得保留默认管理员口令。
 
 ### 访问入口
 
@@ -216,8 +216,8 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 | 文件存储 | `identity-hub.file.provider` = database / local / s3 | 生产推荐 s3：`IDENTITY_HUB_FILE_S3_ENDPOINT/_REGION/_BUCKET/_ACCESS_KEY/_SECRET_KEY` |
 | 雪花 ID（多实例必填） | `IDENTITY_HUB_SNOWFLAKE_WORKER_ID/_DATACENTER_ID` | 每实例必须不同 |
 | Issuer 基地址 | `IDENTITY_HUB_ISSUER_BASE_URL` | 经反向代理部署时须改为对外地址 |
-| 统一加密密钥（数据字典） | `IDENTITY_HUB_CRYPTO_KEY_DICTIONARY_V1` | 逻辑密钥 `identity-hub.crypto.keys.dictionary`（`required: false`）的 Base64 编码 32 字节 AES-256 密钥，用于加密字典值与默认值落库（读取时解密），密文为 `ihc1.` 统一信封；可用 `openssl rand -base64 32` 生成；未使用加密定义时不依赖密钥，但缺失/非法或解密失败按失败关闭处理，不回退明文；接口与页面始终明文展示，加密仅保护落库 |
-| 统一加密密钥（sp_code） | `IDENTITY_HUB_CRYPTO_KEY_SP_CODE_V1` | 逻辑密钥 `identity-hub.crypto.keys.sp-code`（`required: true`）的 Base64 编码 32 字节 AES-256 密钥，用于 `sp_code` 载荷加密；可用 `openssl rand -base64 32` 生成；缺失/非法启动失败；密文为 `ihc1.` 统一信封，旧 `login-demo.sp-code-secret` 与旧密文不再兼容 |
+| 对称加密密钥（数据字典） | `IDENTITY_HUB_CRYPTO_SYMMETRIC_KEY_DICTIONARY_V1` | 逻辑密钥 `identity-hub.crypto.symmetric.keys.dictionary`（`required: false`）的 Base64 编码 32 字节 AES-256 密钥，用于加密字典值与默认值落库（读取时解密），密文为 `ihc1.` 统一信封；可用 `openssl rand -base64 32` 生成；未使用加密定义时不依赖密钥，但缺失/非法或解密失败按失败关闭处理，不回退明文；接口与页面始终明文展示，加密仅保护落库 |
+| 对称加密密钥（sp_code） | `IDENTITY_HUB_CRYPTO_SYMMETRIC_KEY_SP_CODE_V1` | 逻辑密钥 `identity-hub.crypto.symmetric.keys.sp-code`（`required: true`）的 Base64 编码 32 字节 AES-256 密钥，用于 `sp_code` 载荷加密；可用 `openssl rand -base64 32` 生成；缺失/非法启动失败；密文为 `ihc1.` 统一信封，旧 `login-demo.sp-code-secret` 与旧密文不再兼容 |
 
 统一加密服务同时内置可选算法 `AES_128_GCM`（JDK 原生，16 字节密钥）、`SM4_GCM`（国密，BouncyCastle 轻量 API，16 字节密钥）与 `CHACHA20_POLY1305`（JDK 原生，32 字节密钥），仅通过新逻辑密钥的 `algorithm` 选用；现有 `dictionary` / `sp-code` 仍保持 `AES_256_GCM` 与 32 字节密钥材料。密钥生成按算法长度选择 `openssl rand -base64 32` 或 `openssl rand -base64 16`，详见 `docs/统一加密服务.md`。
 

@@ -29,21 +29,22 @@ identity-hub:
     key-prefix: ih
     key-hmac-secret: ${IDENTITY_HUB_CACHE_KEY_HMAC_SECRET:}
   crypto:
-    keys:
-      dictionary:
-        # 加密字典值与默认值的落库密钥：Base64 编码 32 字节；未配置时启用加密定义会失败关闭。
-        algorithm: AES_256_GCM
-        active-key-id: dict-v1
-        required: false
-        materials:
-          dict-v1: ${IDENTITY_HUB_CRYPTO_KEY_DICTIONARY_V1:}
-      sp-code:
-        # sp_code 载荷加密密钥：Base64 编码 32 字节，required=true 缺失即启动失败，禁止使用本地基线值。
-        algorithm: AES_256_GCM
-        active-key-id: spcode-v1
-        required: true
-        materials:
-          spcode-v1: ${IDENTITY_HUB_CRYPTO_KEY_SP_CODE_V1:}
+    symmetric:
+      keys:
+        dictionary:
+          # 加密字典值与默认值的落库密钥：Base64 编码 32 字节；未配置时启用加密定义会失败关闭。
+          algorithm: AES_256_GCM
+          active-key-id: dict-v1
+          required: false
+          materials:
+            dict-v1: ${IDENTITY_HUB_CRYPTO_SYMMETRIC_KEY_DICTIONARY_V1:}
+        sp-code:
+          # sp_code 载荷加密密钥：Base64 编码 32 字节，required=true 缺失即启动失败，禁止使用本地基线值。
+          algorithm: AES_256_GCM
+          active-key-id: spcode-v1
+          required: true
+          materials:
+            spcode-v1: ${IDENTITY_HUB_CRYPTO_SYMMETRIC_KEY_SP_CODE_V1:}
   mq:
     provider: rabbitmq
   file:

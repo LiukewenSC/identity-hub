@@ -2,13 +2,13 @@ package com.cu.identityhub.host.crypto.internal;
 
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
-import com.cu.identityhub.host.crypto.EncryptionService;
-import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmProvider;
-import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmRegistry;
-import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes.Aes128GcmAlgorithm;
-import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes.AesGcmAlgorithm;
-import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.chacha.ChaCha20Poly1305Algorithm;
-import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.sm4.Sm4GcmAlgorithm;
+import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
+import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.SymmetricAlgorithmProvider;
+import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.SymmetricAlgorithmRegistry;
+import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.aes.Aes128GcmAlgorithm;
+import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.aes.AesGcmAlgorithm;
+import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.chacha.ChaCha20Poly1305Algorithm;
+import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.sm4.Sm4GcmAlgorithm;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -37,11 +37,11 @@ class CryptoAutoConfigurationTest {
             .withConfiguration(AutoConfigurations.of(CryptoAutoConfiguration.class));
 
     @Test
-    void registersDefaultEncryptionServiceWithAesProvider() {
+    void registersDefaultSymmetricEncryptionServiceWithAesProvider() {
         runner.withPropertyValues(validProperties())
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
-                    assertThat(context).hasSingleBean(EncryptionService.class);
+                    assertThat(context).hasSingleBean(SymmetricEncryptionService.class);
                     assertThat(context).hasSingleBean(AesGcmAlgorithm.class);
                     assertThat(context).hasSingleBean(Aes128GcmAlgorithm.class);
                     assertThat(context).hasSingleBean(Sm4GcmAlgorithm.class);
@@ -53,7 +53,7 @@ class CryptoAutoConfigurationTest {
                             .containsExactlyInAnyOrder("AES_256_GCM", "AES_128_GCM", "SM4_GCM",
                                     "CHACHA20_POLY1305");
 
-                    EncryptionService service = context.getBean(EncryptionService.class);
+                    SymmetricEncryptionService service = context.getBean(SymmetricEncryptionService.class);
                     String encrypted = service.encryptText("dictionary", "value");
                     assertThat(encrypted).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
                     assertThat(service.decryptText("dictionary", encrypted)).isEqualTo("value");
@@ -63,56 +63,56 @@ class CryptoAutoConfigurationTest {
     @Test
     void newAlgorithmsRoundTripAndValidateKeyLength() {
         runner.withPropertyValues(
-                        "identity-hub.crypto.keys.aes128.algorithm=AES_128_GCM",
-                        "identity-hub.crypto.keys.aes128.active-key-id=aes128-v1",
-                        "identity-hub.crypto.keys.aes128.required=true",
-                        "identity-hub.crypto.keys.aes128.materials.aes128-v1=" + KEY_16,
-                        "identity-hub.crypto.keys.sm4.algorithm=SM4_GCM",
-                        "identity-hub.crypto.keys.sm4.active-key-id=sm4-v1",
-                        "identity-hub.crypto.keys.sm4.required=true",
-                        "identity-hub.crypto.keys.sm4.materials.sm4-v1=" + KEY_16,
-                        "identity-hub.crypto.keys.chacha.algorithm=CHACHA20_POLY1305",
-                        "identity-hub.crypto.keys.chacha.active-key-id=chacha-v1",
-                        "identity-hub.crypto.keys.chacha.required=true",
-                        "identity-hub.crypto.keys.chacha.materials.chacha-v1=" + KEY_SP_CODE)
+                        "identity-hub.crypto.symmetric.keys.aes128.algorithm=AES_128_GCM",
+                        "identity-hub.crypto.symmetric.keys.aes128.active-key-id=aes128-v1",
+                        "identity-hub.crypto.symmetric.keys.aes128.required=true",
+                        "identity-hub.crypto.symmetric.keys.aes128.materials.aes128-v1=" + KEY_16,
+                        "identity-hub.crypto.symmetric.keys.sm4.algorithm=SM4_GCM",
+                        "identity-hub.crypto.symmetric.keys.sm4.active-key-id=sm4-v1",
+                        "identity-hub.crypto.symmetric.keys.sm4.required=true",
+                        "identity-hub.crypto.symmetric.keys.sm4.materials.sm4-v1=" + KEY_16,
+                        "identity-hub.crypto.symmetric.keys.chacha.algorithm=CHACHA20_POLY1305",
+                        "identity-hub.crypto.symmetric.keys.chacha.active-key-id=chacha-v1",
+                        "identity-hub.crypto.symmetric.keys.chacha.required=true",
+                        "identity-hub.crypto.symmetric.keys.chacha.materials.chacha-v1=" + KEY_SP_CODE)
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
-                    EncryptionService service = context.getBean(EncryptionService.class);
+                    SymmetricEncryptionService service = context.getBean(SymmetricEncryptionService.class);
                     assertAlgorithmRoundTrip(service, "aes128", "ihc1.AES_128_GCM.aes128.aes128-v1.");
                     assertAlgorithmRoundTrip(service, "sm4", "ihc1.SM4_GCM.sm4.sm4-v1.");
                     assertAlgorithmRoundTrip(service, "chacha", "ihc1.CHACHA20_POLY1305.chacha.chacha-v1.");
                 });
 
         assertStartupFailure(new String[] {
-                        "identity-hub.crypto.keys.aes128.algorithm=AES_128_GCM",
-                        "identity-hub.crypto.keys.aes128.active-key-id=aes128-v1",
-                        "identity-hub.crypto.keys.aes128.required=true",
-                        "identity-hub.crypto.keys.aes128.materials.aes128-v1=" + KEY_DICT
+                        "identity-hub.crypto.symmetric.keys.aes128.algorithm=AES_128_GCM",
+                        "identity-hub.crypto.symmetric.keys.aes128.active-key-id=aes128-v1",
+                        "identity-hub.crypto.symmetric.keys.aes128.required=true",
+                        "identity-hub.crypto.symmetric.keys.aes128.materials.aes128-v1=" + KEY_DICT
                 }, CryptoErrors.KEY_INVALID.code());
         assertStartupFailure(new String[] {
-                        "identity-hub.crypto.keys.sm4.algorithm=SM4_GCM",
-                        "identity-hub.crypto.keys.sm4.active-key-id=sm4-v1",
-                        "identity-hub.crypto.keys.sm4.required=true",
-                        "identity-hub.crypto.keys.sm4.materials.sm4-v1=" + KEY_DICT
+                        "identity-hub.crypto.symmetric.keys.sm4.algorithm=SM4_GCM",
+                        "identity-hub.crypto.symmetric.keys.sm4.active-key-id=sm4-v1",
+                        "identity-hub.crypto.symmetric.keys.sm4.required=true",
+                        "identity-hub.crypto.symmetric.keys.sm4.materials.sm4-v1=" + KEY_DICT
                 }, CryptoErrors.KEY_INVALID.code());
         assertStartupFailure(new String[] {
-                        "identity-hub.crypto.keys.chacha.algorithm=CHACHA20_POLY1305",
-                        "identity-hub.crypto.keys.chacha.active-key-id=chacha-v1",
-                        "identity-hub.crypto.keys.chacha.required=true",
-                        "identity-hub.crypto.keys.chacha.materials.chacha-v1=" + KEY_16
+                        "identity-hub.crypto.symmetric.keys.chacha.algorithm=CHACHA20_POLY1305",
+                        "identity-hub.crypto.symmetric.keys.chacha.active-key-id=chacha-v1",
+                        "identity-hub.crypto.symmetric.keys.chacha.required=true",
+                        "identity-hub.crypto.symmetric.keys.chacha.materials.chacha-v1=" + KEY_16
                 }, CryptoErrors.KEY_INVALID.code());
     }
 
     @Test
     void optionalKeyWithWrongLengthFailsLazily() {
         runner.withPropertyValues(
-                        "identity-hub.crypto.keys.dictionary.algorithm=SM4_GCM",
-                        "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
-                        "identity-hub.crypto.keys.dictionary.required=false",
-                        "identity-hub.crypto.keys.dictionary.materials.dict-v1=" + KEY_DICT)
+                        "identity-hub.crypto.symmetric.keys.dictionary.algorithm=SM4_GCM",
+                        "identity-hub.crypto.symmetric.keys.dictionary.active-key-id=dict-v1",
+                        "identity-hub.crypto.symmetric.keys.dictionary.required=false",
+                        "identity-hub.crypto.symmetric.keys.dictionary.materials.dict-v1=" + KEY_DICT)
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
-                    EncryptionService service = context.getBean(EncryptionService.class);
+                    SymmetricEncryptionService service = context.getBean(SymmetricEncryptionService.class);
                     assertThatThrownBy(() -> service.encryptText("dictionary", "value"))
                             .isInstanceOf(CryptoException.class)
                             .extracting(e -> ((CryptoException) e).getCode())
@@ -123,12 +123,12 @@ class CryptoAutoConfigurationTest {
     @Test
     void startsWithoutOptionalDictionaryKeyAndFailsOnlyOnUse() {
         runner.withPropertyValues(
-                        "identity-hub.crypto.keys.dictionary.algorithm=AES_256_GCM",
-                        "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
-                        "identity-hub.crypto.keys.dictionary.required=false")
+                        "identity-hub.crypto.symmetric.keys.dictionary.algorithm=AES_256_GCM",
+                        "identity-hub.crypto.symmetric.keys.dictionary.active-key-id=dict-v1",
+                        "identity-hub.crypto.symmetric.keys.dictionary.required=false")
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
-                    EncryptionService service = context.getBean(EncryptionService.class);
+                    SymmetricEncryptionService service = context.getBean(SymmetricEncryptionService.class);
                     assertThatThrownBy(() -> service.encryptText("dictionary", "value"))
                             .isInstanceOf(CryptoException.class)
                             .extracting(e -> ((CryptoException) e).getCode())
@@ -139,22 +139,52 @@ class CryptoAutoConfigurationTest {
     @Test
     void requiredKeyMissingOrInvalidRejectsStartup() {
         assertStartupFailure(new String[] {
-                        "identity-hub.crypto.keys.sp-code.algorithm=AES_256_GCM",
-                        "identity-hub.crypto.keys.sp-code.active-key-id=spcode-v1",
-                        "identity-hub.crypto.keys.sp-code.required=true",
-                        "identity-hub.crypto.keys.sp-code.materials.spcode-v1="
+                        "identity-hub.crypto.symmetric.keys.sp-code.algorithm=AES_256_GCM",
+                        "identity-hub.crypto.symmetric.keys.sp-code.active-key-id=spcode-v1",
+                        "identity-hub.crypto.symmetric.keys.sp-code.required=true",
+                        "identity-hub.crypto.symmetric.keys.sp-code.materials.spcode-v1="
                 }, CryptoErrors.KEY_UNAVAILABLE.code());
         assertStartupFailure(new String[] {
-                        "identity-hub.crypto.keys.sp-code.algorithm=AES_256_GCM",
-                        "identity-hub.crypto.keys.sp-code.active-key-id=spcode-v1",
-                        "identity-hub.crypto.keys.sp-code.required=true",
-                        "identity-hub.crypto.keys.sp-code.materials.spcode-v1=not-base64!"
+                        "identity-hub.crypto.symmetric.keys.sp-code.algorithm=AES_256_GCM",
+                        "identity-hub.crypto.symmetric.keys.sp-code.active-key-id=spcode-v1",
+                        "identity-hub.crypto.symmetric.keys.sp-code.required=true",
+                        "identity-hub.crypto.symmetric.keys.sp-code.materials.spcode-v1=not-base64!"
                 }, CryptoErrors.KEY_INVALID.code());
     }
 
     @Test
-    void backsOffForCustomEncryptionServiceBean() {
-        EncryptionService custom = new EncryptionService() {
+    void oldConfigPrefixIsNotBoundAndFailsOnUse() {
+        runner.withPropertyValues(
+                        "identity-hub.crypto.keys.sp-code.algorithm=AES_256_GCM",
+                        "identity-hub.crypto.keys.sp-code.active-key-id=spcode-v1",
+                        "identity-hub.crypto.keys.sp-code.required=true",
+                        "identity-hub.crypto.keys.sp-code.materials.spcode-v1=" + KEY_SP_CODE)
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    SymmetricEncryptionService service = context.getBean(SymmetricEncryptionService.class);
+                    assertThatThrownBy(() -> service.encryptText("sp-code", "value"))
+                            .isInstanceOf(CryptoException.class)
+                            .extracting(e -> ((CryptoException) e).getCode())
+                            .isEqualTo(CryptoErrors.KEY_UNAVAILABLE.code());
+                });
+
+        runner.withPropertyValues(
+                        "identity-hub.crypto.symmetric.keys.dictionary.algorithm=AES_256_GCM",
+                        "identity-hub.crypto.symmetric.keys.dictionary.active-key-id=dict-v1",
+                        "identity-hub.crypto.symmetric.keys.dictionary.required=false",
+                        "identity-hub.crypto.symmetric.keys.dictionary.materials.dict-v1=" + KEY_DICT)
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    SymmetricEncryptionService service = context.getBean(SymmetricEncryptionService.class);
+                    String encrypted = service.encryptText("dictionary", "value");
+                    assertThat(encrypted).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
+                    assertThat(service.decryptText("dictionary", encrypted)).isEqualTo("value");
+                });
+    }
+
+    @Test
+    void backsOffForCustomSymmetricEncryptionServiceBean() {
+        SymmetricEncryptionService custom = new SymmetricEncryptionService() {
             @Override
             public String encryptText(String keyName, String plaintext) {
                 return "custom:" + keyName + ":" + plaintext;
@@ -166,12 +196,12 @@ class CryptoAutoConfigurationTest {
             }
         };
 
-        runner.withBean(EncryptionService.class, () -> custom)
+        runner.withBean(SymmetricEncryptionService.class, () -> custom)
                 .withPropertyValues(validProperties())
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
-                    assertThat(context.getBean(EncryptionService.class)).isSameAs(custom);
-                    assertThat(context.getBean(EncryptionService.class).encryptText("dictionary", "x"))
+                    assertThat(context.getBean(SymmetricEncryptionService.class)).isSameAs(custom);
+                    assertThat(context.getBean(SymmetricEncryptionService.class).encryptText("dictionary", "x"))
                             .isEqualTo("custom:dictionary:x");
                 });
     }
@@ -202,21 +232,21 @@ class CryptoAutoConfigurationTest {
         };
 
         String[] properties = new String[] {
-                "identity-hub.crypto.keys.dictionary.algorithm=AES_256_GCM",
-                "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
-                "identity-hub.crypto.keys.dictionary.required=false",
-                "identity-hub.crypto.keys.dictionary.materials.dict-v1=" + KEY_DICT,
-                "identity-hub.crypto.keys.alt.algorithm=AES_ALT",
-                "identity-hub.crypto.keys.alt.active-key-id=alt-v1",
-                "identity-hub.crypto.keys.alt.required=true",
-                "identity-hub.crypto.keys.alt.materials.alt-v1=" + KEY_SP_CODE
+                "identity-hub.crypto.symmetric.keys.dictionary.algorithm=AES_256_GCM",
+                "identity-hub.crypto.symmetric.keys.dictionary.active-key-id=dict-v1",
+                "identity-hub.crypto.symmetric.keys.dictionary.required=false",
+                "identity-hub.crypto.symmetric.keys.dictionary.materials.dict-v1=" + KEY_DICT,
+                "identity-hub.crypto.symmetric.keys.alt.algorithm=AES_ALT",
+                "identity-hub.crypto.symmetric.keys.alt.active-key-id=alt-v1",
+                "identity-hub.crypto.symmetric.keys.alt.required=true",
+                "identity-hub.crypto.symmetric.keys.alt.materials.alt-v1=" + KEY_SP_CODE
         };
         runner.withBean(SymmetricAlgorithmProvider.class, () -> alternate)
                 .withPropertyValues(properties)
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
                     assertThat(context.getBeansOfType(SymmetricAlgorithmProvider.class)).hasSize(5);
-                    EncryptionService service = context.getBean(EncryptionService.class);
+                    SymmetricEncryptionService service = context.getBean(SymmetricEncryptionService.class);
                     String alternateEnvelope = service.encryptText("alt", "hello");
                     assertThat(alternateEnvelope).startsWith("ihc1.AES_ALT.alt.alt-v1.");
                     assertThat(service.decryptText("alt", alternateEnvelope)).isEqualTo("hello");
@@ -238,7 +268,7 @@ class CryptoAutoConfigurationTest {
                 .isEqualTo(CryptoErrors.CONFIG_INVALID.code());
     }
 
-    private void assertAlgorithmRoundTrip(EncryptionService service, String keyName, String prefix) {
+    private void assertAlgorithmRoundTrip(SymmetricEncryptionService service, String keyName, String prefix) {
         String encrypted = service.encryptText(keyName, "hello");
         assertThat(encrypted).startsWith(prefix);
         assertThat(service.decryptText(keyName, encrypted)).isEqualTo("hello");
@@ -246,14 +276,14 @@ class CryptoAutoConfigurationTest {
 
     private String[] validProperties() {
         return new String[] {
-                "identity-hub.crypto.keys.dictionary.algorithm=AES_256_GCM",
-                "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
-                "identity-hub.crypto.keys.dictionary.required=false",
-                "identity-hub.crypto.keys.dictionary.materials.dict-v1=" + KEY_DICT,
-                "identity-hub.crypto.keys.sp-code.algorithm=AES_256_GCM",
-                "identity-hub.crypto.keys.sp-code.active-key-id=spcode-v1",
-                "identity-hub.crypto.keys.sp-code.required=true",
-                "identity-hub.crypto.keys.sp-code.materials.spcode-v1=" + KEY_SP_CODE
+                "identity-hub.crypto.symmetric.keys.dictionary.algorithm=AES_256_GCM",
+                "identity-hub.crypto.symmetric.keys.dictionary.active-key-id=dict-v1",
+                "identity-hub.crypto.symmetric.keys.dictionary.required=false",
+                "identity-hub.crypto.symmetric.keys.dictionary.materials.dict-v1=" + KEY_DICT,
+                "identity-hub.crypto.symmetric.keys.sp-code.algorithm=AES_256_GCM",
+                "identity-hub.crypto.symmetric.keys.sp-code.active-key-id=spcode-v1",
+                "identity-hub.crypto.symmetric.keys.sp-code.required=true",
+                "identity-hub.crypto.symmetric.keys.sp-code.materials.spcode-v1=" + KEY_SP_CODE
         };
     }
 

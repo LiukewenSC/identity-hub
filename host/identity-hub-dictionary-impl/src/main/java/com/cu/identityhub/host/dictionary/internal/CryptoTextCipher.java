@@ -1,7 +1,7 @@
 package com.cu.identityhub.host.dictionary.internal;
 
 import com.cu.identityhub.host.crypto.CryptoException;
-import com.cu.identityhub.host.crypto.EncryptionService;
+import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.host.dictionary.DictionaryErrors;
 import com.cu.identityhub.host.dictionary.DictionaryException;
 import com.cu.identityhub.host.dictionary.TextCipher;
@@ -22,14 +22,14 @@ public final class CryptoTextCipher implements TextCipher {
     public static final String KEY_NAME = "dictionary";
 
     /** 宿主统一加密服务。 */
-    private final EncryptionService encryptionService;
+    private final SymmetricEncryptionService encryptionService;
 
     /**
      * 创建字典文本加解密适配器。
      *
      * @param encryptionService 宿主统一加密服务
      */
-    public CryptoTextCipher(EncryptionService encryptionService) {
+    public CryptoTextCipher(SymmetricEncryptionService encryptionService) {
         this.encryptionService = encryptionService;
     }
 
