@@ -1,0 +1,194 @@
+package com.cu.identityhub.host.crypto.internal;
+
+import com.cu.identityhub.host.crypto.CryptoErrors;
+import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.EncryptionService;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * 验证统一加密自动装配：默认 Bean、自定义 Bean 回退、required 启动校验与算法扩展注册。
+ *
+ * @author kewen
+ * @since 2026-12-30
+ */
+class CryptoAutoConfigurationTest {
+
+    private static final String KEY_DICT = key("0123456789abcdef0123456789abcdef");
+    private static final String KEY_SP_CODE = key("fedcba9876543210fedcba9876543210");
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(CryptoAutoConfiguration.class));
+
+    @Test
+    void registersDefaultEncryptionServiceWithAesProvider() {
+        runner.withPropertyValues(validProperties())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context).hasSingleBean(EncryptionService.class);
+                    assertThat(context).hasSingleBean(AesGcmAlgorithm.class);
+
+                    EncryptionService service = context.getBean(EncryptionService.class);
+                    String encrypted = service.encryptText("dictionary", "value");
+                    assertThat(encrypted).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
+                    assertThat(service.decryptText("dictionary", encrypted)).isEqualTo("value");
+                });
+    }
+
+    @Test
+    void startsWithoutOptionalDictionaryKeyAndFailsOnlyOnUse() {
+        runner.withPropertyValues(
+                        "identity-hub.crypto.keys.dictionary.algorithm=AES_256_GCM",
+                        "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
+                        "identity-hub.crypto.keys.dictionary.required=false")
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    EncryptionService service = context.getBean(EncryptionService.class);
+                    assertThatThrownBy(() -> service.encryptText("dictionary", "value"))
+                            .isInstanceOf(CryptoException.class)
+                            .extracting(e -> ((CryptoException) e).getCode())
+                            .isEqualTo(CryptoErrors.KEY_UNAVAILABLE.code());
+                });
+    }
+
+    @Test
+    void requiredKeyMissingOrInvalidRejectsStartup() {
+        assertStartupFailure(new String[] {
+                        "identity-hub.crypto.keys.sp-code.algorithm=AES_256_GCM",
+                        "identity-hub.crypto.keys.sp-code.active-key-id=spcode-v1",
+                        "identity-hub.crypto.keys.sp-code.required=true",
+                        "identity-hub.crypto.keys.sp-code.materials.spcode-v1="
+                }, CryptoErrors.KEY_UNAVAILABLE.code());
+        assertStartupFailure(new String[] {
+                        "identity-hub.crypto.keys.sp-code.algorithm=AES_256_GCM",
+                        "identity-hub.crypto.keys.sp-code.active-key-id=spcode-v1",
+                        "identity-hub.crypto.keys.sp-code.required=true",
+                        "identity-hub.crypto.keys.sp-code.materials.spcode-v1=not-base64!"
+                }, CryptoErrors.KEY_INVALID.code());
+    }
+
+    @Test
+    void backsOffForCustomEncryptionServiceBean() {
+        EncryptionService custom = new EncryptionService() {
+            @Override
+            public String encryptText(String keyName, String plaintext) {
+                return "custom:" + keyName + ":" + plaintext;
+            }
+
+            @Override
+            public String decryptText(String keyName, String ciphertext) {
+                return ciphertext.substring(("custom:" + keyName + ":").length());
+            }
+        };
+
+        runner.withBean(EncryptionService.class, () -> custom)
+                .withPropertyValues(validProperties())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context.getBean(EncryptionService.class)).isSameAs(custom);
+                    assertThat(context.getBean(EncryptionService.class).encryptText("dictionary", "x"))
+                            .isEqualTo("custom:dictionary:x");
+                });
+    }
+
+    @Test
+    void dispatchesRegisteredAdditionalAlgorithmWithoutChangingAesBehavior() {
+        AesGcmAlgorithm delegate = new AesGcmAlgorithm();
+        CryptoAlgorithmProvider alternate = new CryptoAlgorithmProvider() {
+            @Override
+            public String algorithmId() {
+                return "AES_ALT";
+            }
+
+            @Override
+            public int keyLengthBytes() {
+                return delegate.keyLengthBytes();
+            }
+
+            @Override
+            public byte[] encrypt(byte[] keyMaterial, byte[] plaintext, byte[] aad) {
+                return delegate.encrypt(keyMaterial, plaintext, aad);
+            }
+
+            @Override
+            public byte[] decrypt(byte[] keyMaterial, byte[] payload, byte[] aad) {
+                return delegate.decrypt(keyMaterial, payload, aad);
+            }
+        };
+
+        String[] properties = new String[] {
+                "identity-hub.crypto.keys.dictionary.algorithm=AES_256_GCM",
+                "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
+                "identity-hub.crypto.keys.dictionary.required=false",
+                "identity-hub.crypto.keys.dictionary.materials.dict-v1=" + KEY_DICT,
+                "identity-hub.crypto.keys.alt.algorithm=AES_ALT",
+                "identity-hub.crypto.keys.alt.active-key-id=alt-v1",
+                "identity-hub.crypto.keys.alt.required=true",
+                "identity-hub.crypto.keys.alt.materials.alt-v1=" + KEY_SP_CODE
+        };
+        runner.withBean(CryptoAlgorithmProvider.class, () -> alternate)
+                .withPropertyValues(properties)
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    EncryptionService service = context.getBean(EncryptionService.class);
+                    String alternateEnvelope = service.encryptText("alt", "hello");
+                    assertThat(alternateEnvelope).startsWith("ihc1.AES_ALT.alt.alt-v1.");
+                    assertThat(service.decryptText("alt", alternateEnvelope)).isEqualTo("hello");
+
+                    String aesEnvelope = service.encryptText("dictionary", "world");
+                    assertThat(aesEnvelope).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
+                    assertThat(service.decryptText("dictionary", aesEnvelope)).isEqualTo("world");
+                });
+
+        assertThatThrownBy(() -> new CryptoAlgorithmRegistry(
+                List.of(new AesGcmAlgorithm(), new AesGcmAlgorithm())))
+                .isInstanceOf(CryptoException.class)
+                .extracting(e -> ((CryptoException) e).getCode())
+                .isEqualTo(CryptoErrors.CONFIG_INVALID.code());
+    }
+
+    private String[] validProperties() {
+        return new String[] {
+                "identity-hub.crypto.keys.dictionary.algorithm=AES_256_GCM",
+                "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
+                "identity-hub.crypto.keys.dictionary.required=false",
+                "identity-hub.crypto.keys.dictionary.materials.dict-v1=" + KEY_DICT,
+                "identity-hub.crypto.keys.sp-code.algorithm=AES_256_GCM",
+                "identity-hub.crypto.keys.sp-code.active-key-id=spcode-v1",
+                "identity-hub.crypto.keys.sp-code.required=true",
+                "identity-hub.crypto.keys.sp-code.materials.spcode-v1=" + KEY_SP_CODE
+        };
+    }
+
+    private void assertStartupFailure(String[] properties, String expectedCode) {
+        runner.withPropertyValues(properties).run(context -> {
+            assertThat(context.getStartupFailure()).isNotNull();
+            CryptoException cryptoException = findCryptoException(context.getStartupFailure());
+            assertThat(cryptoException).isNotNull();
+            assertThat(cryptoException.getCode()).isEqualTo(expectedCode);
+        });
+    }
+
+    private CryptoException findCryptoException(Throwable throwable) {
+        Throwable current = throwable;
+        while (current != null) {
+            if (current instanceof CryptoException cryptoException) {
+                return cryptoException;
+            }
+            current = current.getCause();
+        }
+        return null;
+    }
+
+    private static String key(String raw) {
+        return Base64.getEncoder().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    }
+}

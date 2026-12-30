@@ -1,0 +1,65 @@
+package com.cu.identityhub.host.crypto;
+
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+/**
+ * 约束统一加密域边界：api 无框架依赖、公网契约不引用 internal 实现、实现不依赖业务域与插件。
+ *
+ * @author kewen
+ * @since 2026-12-30
+ */
+@AnalyzeClasses(packages = "com.cu.identityhub.host.crypto", importOptions = ImportOption.DoNotIncludeTests.class)
+class CryptoArchitectureTest {
+
+    /** api 包只承载契约与值对象，不得依赖 Spring/MyBatis/Jackson/Servlet 或算法库。 */
+    @ArchTest
+    static final ArchRule apiMustStayFrameworkFree =
+            noClasses()
+                    .that().resideInAPackage("com.cu.identityhub.host.crypto..")
+                    .and().resideOutsideOfPackage("com.cu.identityhub.host.crypto.internal..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage(
+                            "org.springframework..",
+                            "com.baomidou..",
+                            "tools.jackson..",
+                            "jakarta.servlet..",
+                            "javax.sql..",
+                            "org.bouncycastle..")
+                    .allowEmptyShould(true);
+
+    /** 公网可见的 api 类型不得引用 internal 实现。 */
+    @ArchTest
+    static final ArchRule publicApiMustNotDependOnInternal =
+            noClasses()
+                    .that().resideOutsideOfPackage("com.cu.identityhub.host.crypto.internal..")
+                    .and().haveNameNotMatching(".*Test")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.cu.identityhub.host.crypto.internal..")
+                    .allowEmptyShould(true);
+
+    /** 统一加密实现是被依赖的底座，不得反向依赖业务域、内核、应用端或插件。 */
+    @ArchTest
+    static final ArchRule implementationMustNotDependOnOtherModules =
+            noClasses()
+                    .that().resideInAPackage("com.cu.identityhub.host.crypto.internal..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage(
+                            "com.cu.identityhub.host.userdirectory..",
+                            "com.cu.identityhub.host.permission..",
+                            "com.cu.identityhub.host.application..",
+                            "com.cu.identityhub.host.authentication..",
+                            "com.cu.identityhub.host.notification..",
+                            "com.cu.identityhub.host.dictionary..",
+                            "com.cu.identityhub.host.audit..",
+                            "com.cu.identityhub.host.file..",
+                            "com.cu.identityhub.kernel..",
+                            "com.cu.identityhub.admin..",
+                            "com.cu.identityhub.portal..",
+                            "com.cu.identityhub.plugin..")
+                    .allowEmptyShould(true);
+}

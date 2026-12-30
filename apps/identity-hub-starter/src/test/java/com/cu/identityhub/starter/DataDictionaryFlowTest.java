@@ -96,7 +96,8 @@ class DataDictionaryFlowTest {
         String storedSecret = jdbc.sql(
                         "SELECT target_value FROM dict_value WHERE dict_id = ? AND target_id = ?")
                 .param(secret.id()).param(user.id()).query(String.class).single();
-        assertThat(storedSecret).startsWith("v1:").doesNotContain("my-secret");
+        assertThat(storedSecret).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.")
+                .doesNotContain("my-secret");
         assertThat(definitions.list("USER")).filteredOn(item -> item.id() == secret.id()).singleElement()
                 .extracting(DictionaryDefinitionView::defaultValue).isEqualTo("default-secret");
 

@@ -29,6 +29,12 @@
         </dependency>
 
         <dependency>
+            <groupId>com.cu</groupId>
+            <artifactId>identity-hub-crypto-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
             <version>${mybatis-plus.version}</version>
@@ -47,6 +53,13 @@
         <dependency>
             <groupId>com.cu</groupId>
             <artifactId>identity-hub-test-support</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
+            <artifactId>identity-hub-crypto-impl</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

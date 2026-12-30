@@ -16,9 +16,6 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "login-demo")
 public class AppProperties {
 
-    /** sp_code 的 AES-256 密钥，必须为 32 字节；SpCodeCipher 启动时校验。 */
-    private String spCodeSecret;
-
     /** 登录态有效期（秒），默认 1800。 */
     private int loginStateTtlSeconds = 1800;
 
@@ -45,14 +42,6 @@ public class AppProperties {
 
     /** 会话类 Cookie 的 SameSite 值，默认 Lax（三处写入方共用同一配置出口）。 */
     private String cookieSameSite = "Lax";
-
-    public String getSpCodeSecret() {
-        return spCodeSecret;
-    }
-
-    public void setSpCodeSecret(String spCodeSecret) {
-        this.spCodeSecret = spCodeSecret;
-    }
 
     public int getLoginStateTtlSeconds() {
         return loginStateTtlSeconds;

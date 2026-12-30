@@ -1,5 +1,8 @@
 package com.cu.identityhub.host.dictionary.internal;
 
+import com.cu.identityhub.host.crypto.CryptoErrors;
+import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.EncryptionService;
 import com.cu.identityhub.host.dictionary.CreateDictionaryDefinitionCommand;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionView;
 import com.cu.identityhub.host.dictionary.DictionaryErrors;
@@ -7,6 +10,7 @@ import com.cu.identityhub.host.dictionary.DictionaryException;
 import com.cu.identityhub.host.dictionary.DictionaryOption;
 import com.cu.identityhub.host.dictionary.DictionaryTypes;
 import com.cu.identityhub.host.dictionary.DictionaryValueStrategy;
+import com.cu.identityhub.host.dictionary.TextCipher;
 import com.cu.identityhub.host.dictionary.internal.repository.DictionaryDefinitionUpdate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -168,10 +172,21 @@ class DefaultDictionaryValueServiceTest {
     void failsClosedWhenCipherKeyIsMissingOnlyForEncryptedDefinitions() {
         InMemoryDictionaryRepository localRepository = new InMemoryDictionaryRepository();
         DefaultDictionaryValueStrategy localDefault = new DefaultDictionaryValueStrategy(localRepository);
+        TextCipher missingKeyCipher = new CryptoTextCipher(new EncryptionService() {
+            @Override
+            public String encryptText(String keyName, String plaintext) {
+                throw new CryptoException(CryptoErrors.KEY_UNAVAILABLE, "key version is unavailable");
+            }
+
+            @Override
+            public String decryptText(String keyName, String ciphertext) {
+                throw new CryptoException(CryptoErrors.KEY_UNAVAILABLE, "key version is unavailable");
+            }
+        });
         DefaultDictionaryValueService missingKeyService = new DefaultDictionaryValueService(
-                localRepository, localDefault, List.of(localDefault), new AesGcmCipher(null));
+                localRepository, localDefault, List.of(localDefault), missingKeyCipher);
         DefaultDictionaryDefinitionService localDefinitions = new DefaultDictionaryDefinitionService(
-                localRepository, missingKeyService, new AesGcmCipher(null));
+                localRepository, missingKeyService, missingKeyCipher);
 
         DictionaryDefinitionView plain = localDefinitions.create(command("USER", "plain", "TEXT", 5,
                 null, null, false, null));

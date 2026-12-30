@@ -3,7 +3,12 @@ package com.cu.identityhub.host.dictionary.internal;
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.cu.identityhub.core.id.SnowflakeIdGenerator;
+import com.cu.identityhub.host.crypto.internal.CryptoAutoConfiguration;
+import com.cu.identityhub.host.dictionary.CreateDictionaryDefinitionCommand;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionService;
+import com.cu.identityhub.host.dictionary.DictionaryDefinitionView;
+import com.cu.identityhub.host.dictionary.DictionaryErrors;
+import com.cu.identityhub.host.dictionary.DictionaryException;
 import com.cu.identityhub.host.dictionary.DictionaryValueService;
 import com.cu.identityhub.host.dictionary.DictionaryValueStrategy;
 import com.cu.identityhub.host.dictionary.TextCipher;
@@ -17,14 +22,17 @@ import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.ObjectMapper;
 
 import javax.sql.DataSource;
-import java.util.Collection;
-import java.util.Map;
+import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 验证数据字典自动装配：默认 Bean 注册、默认 AES 加解密可用、自定义加解密与原策略 Bean 可接管。
+ * 验证数据字典自动装配：默认 Bean 注册、默认委托统一加密服务、缺少字典密钥时的失败关闭与自定义 Bean 接管。
  *
  * @author kewen
  * @since 2026-12-30
@@ -32,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DictionaryAutoConfigurationTest {
 
     private static final String KEY = Base64.getEncoder().encodeToString(
-            "0123456789abcdef0123456789abcdef".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            "0123456789abcdef0123456789abcdef".getBytes(StandardCharsets.UTF_8));
 
     @Test
     void registersDefaultsAndBacksOffForCustomBeans() {
@@ -46,21 +54,20 @@ class DictionaryAutoConfigurationTest {
                     .withBean(JdbcClient.class, () -> JdbcClient.create(dataSource))
                     .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
                     .withBean(ObjectMapper.class, ObjectMapper::new)
-                    .withPropertyValues(
-                            "mybatis-plus.global-config.banner=false",
-                            "identity-hub.dictionary.text-cipher-key=" + KEY)
                     .withConfiguration(AutoConfigurations.of(
                             MybatisPlusAutoConfiguration.class,
+                            CryptoAutoConfiguration.class,
                             DictionaryAutoConfiguration.class));
 
-            runner.run(context -> {
+            runner.withPropertyValues(validProperties()).run(context -> {
+                assertThat(context.getStartupFailure()).isNull();
                 assertThat(context).hasSingleBean(DictionaryDefinitionService.class);
                 assertThat(context).hasSingleBean(DictionaryValueService.class);
                 assertThat(context).hasSingleBean(TextCipher.class);
                 TextCipher cipher = context.getBean(TextCipher.class);
-                assertThat(cipher).isInstanceOf(AesGcmCipher.class);
+                assertThat(cipher).isInstanceOf(CryptoTextCipher.class);
                 String encrypted = cipher.encrypt("secret");
-                assertThat(encrypted).startsWith("v1:");
+                assertThat(encrypted).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
                 assertThat(cipher.decrypt(encrypted)).isEqualTo("secret");
 
                 DictionaryValueService values = context.getBean(DictionaryValueService.class);
@@ -69,6 +76,30 @@ class DictionaryAutoConfigurationTest {
                 DictionaryDefinitionService definitions = context.getBean(DictionaryDefinitionService.class);
                 assertThat(definitions.list(null)).isEmpty();
             });
+
+            runner.withPropertyValues(
+                            "mybatis-plus.global-config.banner=false",
+                            "identity-hub.crypto.keys.dictionary.algorithm=AES_256_GCM",
+                            "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
+                            "identity-hub.crypto.keys.dictionary.required=false")
+                    .run(context -> {
+                        assertThat(context.getStartupFailure()).isNull();
+                        TextCipher cipher = context.getBean(TextCipher.class);
+                        assertThat(cipher).isInstanceOf(CryptoTextCipher.class);
+                        assertThatThrownBy(() -> cipher.encrypt("secret"))
+                                .isInstanceOf(DictionaryException.class)
+                                .satisfies(error -> assertThat(((DictionaryException) error).getCode())
+                                        .isEqualTo(DictionaryErrors.CIPHER_FAILED.code()));
+
+                        DictionaryDefinitionService definitions = context.getBean(DictionaryDefinitionService.class);
+                        DictionaryValueService values = context.getBean(DictionaryValueService.class);
+                        DictionaryDefinitionView plain = definitions.create(new CreateDictionaryDefinitionCommand(
+                                "USER", "plain", "Plain", "TEXT", 5, null, null, false, null, null));
+                        values.replaceValues("USER", 1L, Map.of("plain", "abc"));
+                        assertThat(values.mapValuesByTargets("USER", List.of(1L)).get(1L))
+                                .containsEntry("plain", "abc");
+                        assertThat(plain.encrypted()).isFalse();
+                    });
 
             TextCipher customCipher = new TextCipher() {
                 @Override
@@ -115,7 +146,8 @@ class DictionaryAutoConfigurationTest {
                 }
             };
 
-            runner.withBean(TextCipher.class, () -> customCipher)
+            runner.withPropertyValues(validProperties())
+                    .withBean(TextCipher.class, () -> customCipher)
                     .withBean(DictionaryValueStrategy.class, () -> customStrategy)
                     .run(context -> {
                         assertThat(context.getBean(TextCipher.class)).isSameAs(customCipher);
@@ -124,5 +156,15 @@ class DictionaryAutoConfigurationTest {
                         assertThat(context.getBean(DictionaryValueService.class).supportsType("USER")).isTrue();
                     });
         }
+    }
+
+    private String[] validProperties() {
+        return new String[] {
+                "mybatis-plus.global-config.banner=false",
+                "identity-hub.crypto.keys.dictionary.algorithm=AES_256_GCM",
+                "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
+                "identity-hub.crypto.keys.dictionary.required=false",
+                "identity-hub.crypto.keys.dictionary.materials.dict-v1=" + KEY
+        };
     }
 }

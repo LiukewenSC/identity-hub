@@ -1,6 +1,7 @@
 package com.cu.identityhub.host.dictionary.internal;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.cu.identityhub.host.crypto.EncryptionService;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionService;
 import com.cu.identityhub.host.dictionary.DictionaryValueService;
 import com.cu.identityhub.host.dictionary.DictionaryValueStrategy;
@@ -12,7 +13,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.util.List;
@@ -21,7 +21,7 @@ import java.util.List;
  * 数据字典自动装配：注册默认加解密、默认值存储策略、定义服务与值服务。
  *
  * <p>宿主声明自定义 {@link TextCipher} 或 {@link DictionaryValueStrategy} Bean 即可替换/接管对应行为；
- * 默认加解密实现仅在首次使用加密定义时校验密钥。</p>
+ * 默认加解密实现委托宿主统一加密服务的 {@code dictionary} 逻辑密钥，密钥缺失或非法时按失败关闭处理。</p>
  *
  * @author kewen
  * @since 2026-12-30
@@ -29,25 +29,23 @@ import java.util.List;
 @AutoConfiguration(afterName = {
         "org.springframework.boot.jdbc.autoconfigure.JdbcClientAutoConfiguration",
         "com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration",
-        "org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration"
+        "org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration",
+        "com.cu.identityhub.host.crypto.internal.CryptoAutoConfiguration"
 })
 @ConditionalOnClass({JdbcClient.class, BaseMapper.class})
 @Import(DictionaryPersistenceConfiguration.class)
 public class DictionaryAutoConfiguration {
 
-    /** 数据字典文本加解密密钥配置项。 */
-    public static final String CIPHER_KEY_PROPERTY = "identity-hub.dictionary.text-cipher-key";
-
     /**
-     * 默认文本加解密实现：AES-256-GCM，密钥来自配置项或环境变量，缺失时在加密定义使用时失败关闭。
+     * 默认文本加解密实现：委托统一加密服务并固定使用逻辑密钥 {@code dictionary}。
      *
-     * @param environment 环境配置
+     * @param encryptionService 宿主统一加密服务
      * @return 文本加解密实现
      */
     @Bean
     @ConditionalOnMissingBean(TextCipher.class)
-    public TextCipher textCipher(Environment environment) {
-        return new AesGcmCipher(environment.getProperty(CIPHER_KEY_PROPERTY));
+    public TextCipher textCipher(EncryptionService encryptionService) {
+        return new CryptoTextCipher(encryptionService);
     }
 
     /**

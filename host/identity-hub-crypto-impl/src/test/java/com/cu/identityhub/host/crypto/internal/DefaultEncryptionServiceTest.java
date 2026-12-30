@@ -1,0 +1,189 @@
+package com.cu.identityhub.host.crypto.internal;
+
+import com.cu.identityhub.host.crypto.CryptoErrors;
+import com.cu.identityhub.host.crypto.CryptoException;
+import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * 验证统一文本加解密服务：信封字段、AAD 防篡改、版本轮转、跨密钥隔离与异常脱敏。
+ *
+ * @author kewen
+ * @since 2026-12-30
+ */
+class DefaultEncryptionServiceTest {
+
+    private static final String KEY_DICT_V1 = key("0123456789abcdef0123456789abcdef");
+    private static final String KEY_DICT_V2 = key("abcdef0123456789abcdef0123456789");
+    private static final String KEY_SP_CODE = key("fedcba9876543210fedcba9876543210");
+    private static final String PLAINTEXT = "super-secret-明文";
+
+    @Test
+    void encryptsWithEnvelopeAndDecryptsBack() {
+        DefaultEncryptionService service = service(activeDictionaryV2());
+
+        String encrypted = service.encryptText("dictionary", PLAINTEXT);
+
+        assertThat(encrypted).startsWith("ihc1.AES_256_GCM.dictionary.dict-v2.");
+        assertThat(encrypted).doesNotContain(PLAINTEXT);
+        assertThat(service.decryptText("dictionary", encrypted)).isEqualTo(PLAINTEXT);
+
+        String first = service.encryptText("dictionary", PLAINTEXT);
+        String second = service.encryptText("dictionary", PLAINTEXT);
+        assertThat(first).isNotEqualTo(second);
+        assertThat(service.decryptText("dictionary", first)).isEqualTo(PLAINTEXT);
+        assertThat(service.decryptText("dictionary", second)).isEqualTo(PLAINTEXT);
+    }
+
+    @Test
+    void keepsHistoricalVersionDecryptableAndFailsAfterRemoval() {
+        DefaultEncryptionService v1Service = service(activeDictionaryV1());
+        String oldCiphertext = v1Service.encryptText("dictionary", PLAINTEXT);
+        assertThat(oldCiphertext).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
+
+        DefaultEncryptionService rotated = service(activeDictionaryV2());
+        assertThat(rotated.decryptText("dictionary", oldCiphertext)).isEqualTo(PLAINTEXT);
+        assertThat(rotated.encryptText("dictionary", PLAINTEXT))
+                .startsWith("ihc1.AES_256_GCM.dictionary.dict-v2.");
+
+        Map<String, String> onlyV2 = Map.of("dict-v2", KEY_DICT_V2);
+        DefaultEncryptionService removedOld = service(Map.of(
+                "dictionary", definition("AES_256_GCM", "dict-v2", false, onlyV2),
+                "sp-code", definition("AES_256_GCM", "spcode-v1", true, Map.of("spcode-v1", KEY_SP_CODE))));
+        assertFailure(() -> removedOld.decryptText("dictionary", oldCiphertext),
+                CryptoErrors.KEY_UNAVAILABLE.code());
+    }
+
+    @Test
+    void rejectsTamperedHeaderAndPayload() {
+        DefaultEncryptionService service = service(activeDictionaryV2());
+        String encrypted = service.encryptText("dictionary", PLAINTEXT);
+        String[] parts = encrypted.split("\\.", -1);
+
+        String wrongKeyName = String.join(".", "ihc1", parts[1], "sp-code", parts[3], parts[4]);
+        assertFailure(() -> service.decryptText("sp-code", wrongKeyName), CryptoErrors.KEY_UNAVAILABLE.code());
+        assertFailure(() -> service.decryptText("dictionary", wrongKeyName), CryptoErrors.ENVELOPE_INVALID.code());
+
+        String wrongAlgorithm = String.join(".", "ihc1", "OTHER_ALG", parts[2], parts[3], parts[4]);
+        assertFailure(() -> service.decryptText("dictionary", wrongAlgorithm), CryptoErrors.ALGORITHM_UNSUPPORTED.code());
+
+        String wrongKeyId = String.join(".", "ihc1", parts[1], parts[2], "removed-v1", parts[4]);
+        assertFailure(() -> service.decryptText("dictionary", wrongKeyId), CryptoErrors.KEY_UNAVAILABLE.code());
+
+        String payload = parts[4];
+        char last = payload.charAt(payload.length() - 1);
+        char replacement = last == 'A' ? 'B' : 'A';
+        String tamperedPayload = payload.substring(0, payload.length() - 1) + replacement;
+        String tampered = String.join(".", parts[0], parts[1], parts[2], parts[3], tamperedPayload);
+        assertFailure(() -> service.decryptText("dictionary", tampered), CryptoErrors.DECRYPT_FAILED.code());
+    }
+
+    @Test
+    void headerIsBoundAsAadEvenWhenVersionKeysReuseMaterial() {
+        Map<String, String> sharedMaterial = new LinkedHashMap<>();
+        sharedMaterial.put("dict-v1", KEY_DICT_V1);
+        sharedMaterial.put("dict-v2", KEY_DICT_V1);
+        DefaultEncryptionService service = service(Map.of(
+                "dictionary", definition("AES_256_GCM", "dict-v1", false, sharedMaterial),
+                "sp-code", definition("AES_256_GCM", "spcode-v1", true, Map.of("spcode-v1", KEY_SP_CODE))));
+        String encrypted = service.encryptText("dictionary", PLAINTEXT);
+        String[] parts = encrypted.split("\\.", -1);
+        String forged = String.join(".", parts[0], parts[1], parts[2], "dict-v2", parts[4]);
+
+        assertFailure(() -> service.decryptText("dictionary", forged), CryptoErrors.DECRYPT_FAILED.code());
+    }
+
+    @Test
+    void isolatesLogicalKeysAndRejectsEmptyPlaintext() {
+        DefaultEncryptionService service = service(activeDictionaryV2());
+        String spCodeEnvelope = service.encryptText("sp-code", "payload");
+        assertThat(spCodeEnvelope).startsWith("ihc1.AES_256_GCM.sp-code.spcode-v1.");
+        assertThat(service.decryptText("sp-code", spCodeEnvelope)).isEqualTo("payload");
+        assertFailure(() -> service.decryptText("dictionary", spCodeEnvelope), CryptoErrors.ENVELOPE_INVALID.code());
+
+        assertFailure(() -> service.encryptText("dictionary", ""), CryptoErrors.ENCRYPT_FAILED.code());
+        assertFailure(() -> service.encryptText("dictionary", null), CryptoErrors.ENCRYPT_FAILED.code());
+        assertFailure(() -> service.encryptText("unknown", "value"), CryptoErrors.KEY_UNAVAILABLE.code());
+    }
+
+    @Test
+    void errorMessagesDoNotLeakSecrets() {
+        DefaultEncryptionService service = service(activeDictionaryV2());
+        String encrypted = service.encryptText("dictionary", PLAINTEXT);
+        String tampered = encrypted.substring(0, encrypted.length() - 2) + "AA";
+
+        CryptoException exception = catchCrypto(() -> service.decryptText("dictionary", tampered));
+        assertThat(exception.getCode()).isEqualTo(CryptoErrors.DECRYPT_FAILED.code());
+        assertThat(exception.getMessage())
+                .doesNotContain(PLAINTEXT)
+                .doesNotContain(KEY_DICT_V2)
+                .doesNotContain(encrypted)
+                .doesNotContain(tampered);
+    }
+
+    private DefaultEncryptionService service(Map<String, CryptoKeyProperties.KeyDefinition> definitions) {
+        CryptoKeyProperties properties = new CryptoKeyProperties();
+        properties.setKeys(new LinkedHashMap<>(definitions));
+        CryptoAlgorithmRegistry registry = new CryptoAlgorithmRegistry(List.of(new AesGcmAlgorithm()));
+        return new DefaultEncryptionService(new CryptoKeyRing(properties, registry), registry);
+    }
+
+    private Map<String, CryptoKeyProperties.KeyDefinition> activeDictionaryV1() {
+        return definitions("dict-v1", Map.of("dict-v1", KEY_DICT_V1));
+    }
+
+    private Map<String, CryptoKeyProperties.KeyDefinition> activeDictionaryV2() {
+        Map<String, String> materials = new LinkedHashMap<>();
+        materials.put("dict-v1", KEY_DICT_V1);
+        materials.put("dict-v2", KEY_DICT_V2);
+        return definitions("dict-v2", materials);
+    }
+
+    private Map<String, CryptoKeyProperties.KeyDefinition> definitions(String activeKeyId,
+                                                                       Map<String, String> dictionaryMaterials) {
+        Map<String, CryptoKeyProperties.KeyDefinition> definitions = new LinkedHashMap<>();
+        definitions.put("dictionary",
+                definition("AES_256_GCM", activeKeyId, false, dictionaryMaterials));
+        definitions.put("sp-code",
+                definition("AES_256_GCM", "spcode-v1", true, Map.of("spcode-v1", KEY_SP_CODE)));
+        return definitions;
+    }
+
+    private CryptoKeyProperties.KeyDefinition definition(String algorithm, String activeKeyId, boolean required,
+                                                          Map<String, String> materials) {
+        CryptoKeyProperties.KeyDefinition definition = new CryptoKeyProperties.KeyDefinition();
+        definition.setAlgorithm(algorithm);
+        definition.setActiveKeyId(activeKeyId);
+        definition.setRequired(required);
+        definition.setMaterials(new LinkedHashMap<>(materials));
+        return definition;
+    }
+
+    private CryptoException catchCrypto(Runnable action) {
+        try {
+            action.run();
+        } catch (CryptoException e) {
+            return e;
+        }
+        throw new AssertionError("Expected CryptoException");
+    }
+
+    private void assertFailure(Runnable action, String expectedCode) {
+        assertThatThrownBy(action::run)
+                .isInstanceOf(CryptoException.class)
+                .extracting(e -> ((CryptoException) e).getCode())
+                .isEqualTo(expectedCode);
+    }
+
+    private static String key(String raw) {
+        return Base64.getEncoder().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+    }
+}

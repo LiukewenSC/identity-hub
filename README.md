@@ -176,7 +176,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 基础种子管理员 `admin` 的默认口令为 `admin123`（首次登录后必须立即修改，禁止在生产环境保留默认口令）；两个内部应用（管理端、用户端）的 `clientSecret` 仍由 `db-init.sh` 初始化时随机生成并以占位符渲染写入，可用环境变量 `IDENTITY_HUB_SEED_ADMIN_CLIENT_SECRET`、`IDENTITY_HUB_SEED_PORTAL_CLIENT_SECRET` 预置。`seed_state` 守卫保证重复执行不覆盖已有凭据。
 
-已初始化数据库的轮换清单（脚本渲染不回溯存量库）：①首次登录管理端立即修改 `admin` 的默认口令 `admin123`（修改后按 bcrypt 保存）；②在应用插件实例管理中轮换管理端/用户端内部应用的 `clientSecret` 并同步部署侧配置；③轮换部署级 `IDENTITY_HUB_SP_CODE_SECRET`（32 字节）并重启（无状态、无在途工单问题）；④prod 环境必须显式提供上列环境变量，缺失时启动失败，且不得保留默认管理员口令。
+已初始化数据库的轮换清单（脚本渲染不回溯存量库）：①首次登录管理端立即修改 `admin` 的默认口令 `admin123`（修改后按 bcrypt 保存）；②在应用插件实例管理中轮换管理端/用户端内部应用的 `clientSecret` 并同步部署侧配置；③轮换部署级统一加密密钥（`identity-hub.crypto.keys.*`，如 `IDENTITY_HUB_CRYPTO_KEY_SP_CODE_V1`、`IDENTITY_HUB_CRYPTO_KEY_DICTIONARY_V1`，Base64 编码 32 字节）并重启，可保留旧 keyId 版本材料用于解密历史密文；④prod 环境必须显式提供上列环境变量，缺失时启动失败，且不得保留默认管理员口令。
 
 ### 访问入口
 
@@ -216,7 +216,8 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 | 文件存储 | `identity-hub.file.provider` = database / local / s3 | 生产推荐 s3：`IDENTITY_HUB_FILE_S3_ENDPOINT/_REGION/_BUCKET/_ACCESS_KEY/_SECRET_KEY` |
 | 雪花 ID（多实例必填） | `IDENTITY_HUB_SNOWFLAKE_WORKER_ID/_DATACENTER_ID` | 每实例必须不同 |
 | Issuer 基地址 | `IDENTITY_HUB_ISSUER_BASE_URL` | 经反向代理部署时须改为对外地址 |
-| 数据字典加密密钥 | `IDENTITY_HUB_DICTIONARY_TEXT_CIPHER_KEY` | Base64 编码的 32 字节 AES-256 密钥，用于加密字典值与默认值落库（读取时解密）；可用 `openssl rand -base64 32` 生成；未使用加密定义时不依赖密钥，但缺失/非法或解密失败按失败关闭处理，不回退明文；接口与页面始终明文展示，加密仅保护落库 |
+| 统一加密密钥（数据字典） | `IDENTITY_HUB_CRYPTO_KEY_DICTIONARY_V1` | 逻辑密钥 `identity-hub.crypto.keys.dictionary`（`required: false`）的 Base64 编码 32 字节 AES-256 密钥，用于加密字典值与默认值落库（读取时解密），密文为 `ihc1.` 统一信封；可用 `openssl rand -base64 32` 生成；未使用加密定义时不依赖密钥，但缺失/非法或解密失败按失败关闭处理，不回退明文；接口与页面始终明文展示，加密仅保护落库 |
+| 统一加密密钥（sp_code） | `IDENTITY_HUB_CRYPTO_KEY_SP_CODE_V1` | 逻辑密钥 `identity-hub.crypto.keys.sp-code`（`required: true`）的 Base64 编码 32 字节 AES-256 密钥，用于 `sp_code` 载荷加密；可用 `openssl rand -base64 32` 生成；缺失/非法启动失败；密文为 `ihc1.` 统一信封，旧 `login-demo.sp-code-secret` 与旧密文不再兼容 |
 
 细节（缓存/消息/文件语义、业务类型策略、密钥注入约定）见 `docs/开发与运维参考.md`、`docs/消息队列.md`、`application-prod.yml`。
 
@@ -224,7 +225,8 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 ```text
 identity-hub （聚合父工程）
-├── host/        平台契约(core，零框架依赖) + 缓存/消息实现 + 八个宿主域(api/impl)
+├── host/        平台契约(core，零框架依赖) + 缓存/消息实现 + 九个宿主域(api/impl)
+│                （含统一加密域 crypto：信封/密钥环/AES-256-GCM）
 │                + SSO 内核(api/impl)：登录编排、统一授权入口、会话与轨迹
 ├── apps/        admin-web（管理端）· portal-web（用户门户）· starter（唯一装配入口）
 └── plugins/     authentication-* · application-* · notification-*（三族插件 + 各自 core）
@@ -241,6 +243,7 @@ identity-hub （聚合父工程）
 
 - 密钥字段（SMTP 密码、client_secret、ServerChan SendKey 等）一律只写不回显；`secret: true` 字段禁止声明默认值。
 - 数据字典的落库加密只保护数据库存储列，接口、定义列表与对象表单明文展示；字段级隐藏/脱敏不在此能力范围内。
+- 统一加密服务使用 `ihc1.<algorithm>.<keyName>.<keyId>.<payload>` 自描述信封，密钥按用途隔离并支持多版本轮转；密钥材料只经配置或环境变量注入，开发占位密钥不得用于生产，错误与日志不输出密钥、明文或密文。
 - 授权码、令牌、`state`、`nonce`、验证码等 bearer 凭据作缓存键前统一 SHA-256；含个人信息的数据用 HMAC。
 - 应用准入与第二步认证均失败关闭：无准入行、无可用第二步方式、Redis 不可用（生产）——宁可拒绝登录，不放行。
 - 审计事件不落任何口令/令牌/验证码原文；审计队列满时丢弃并告警，原始 IP、结果码、稳定错误码齐备可回溯。
@@ -264,6 +267,7 @@ identity-hub （聚合父工程）
 | `docs/开发与运维参考.md` | 依赖归属、插件配置字段、管理接口、缓存/消息/文件语义 |
 | `docs/权限配置指南.md` / `docs/内置权限关联总表.md` | 权限系统、内置角色分工与授权矩阵 |
 | `docs/审计.md` / `docs/密钥管理.md` | 审计模型与留存、签名密钥轮转操作 |
+| `docs/统一加密服务.md` / `host/identity-hub-crypto-api/README.md` | 统一加密能力、密钥配置/使用/轮转，以及代码实现流程、调用关系与流程图 |
 | `docs/OIDC应用插件.md` / `docs/SAML应用插件.md` / `docs/SAML本地联调.md` | 协议端点清单与联调步骤 |
 | `docs/消息队列.md` / `docs/cache.md` | 消息主题与 DLQ、缓存契约 |
 | `openspec/specs/` | 42 项已发布能力契约；`openspec/changes/` 进行中变更 |
