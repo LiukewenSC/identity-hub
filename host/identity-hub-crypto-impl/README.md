@@ -454,7 +454,7 @@ CryptoException → DictionaryException(DictionaryErrors.CIPHER_FAILED, field=nu
 
 - `DictionaryAutoConfiguration` 的 `@AutoConfiguration(afterName = ...)` 列表包含 `com.cu.identityhub.host.crypto.internal.CryptoAutoConfiguration`，保证装配顺序可预期；
 - 如果宿主自定义了 `TextCipher` Bean，`@ConditionalOnMissingBean(TextCipher.class)` 使默认 `CryptoTextCipher` 不创建，字典服务完全使用自定义实现；
-- `dictionary` 是 `required=false`，所以字典模块在未配置密钥时也能启动，但一旦读写 `encrypted=true` 的定义/值，`CryptoTextCipher` 会接收 `CryptoException` 并转为 `DICTIONARY_CIPHER_FAILED`；
+- `dictionary` 是 `required=false`，所以字典模块在未配置密钥时也能启动，但一旦读写 `storageEncrypted=true` 的定义/值，`CryptoTextCipher` 会接收 `CryptoException` 并转为 `DICTIONARY_CIPHER_FAILED`；
 - 非加密定义不经过 `TextCipher`，因此缺少字典密钥不影响普通字典功能。
 
 调用流程图：

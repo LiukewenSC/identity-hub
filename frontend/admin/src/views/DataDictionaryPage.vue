@@ -81,15 +81,27 @@
               <span>{{ formatLimit(row) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="加密" width="90">
+          <el-table-column label="存储加密" width="100">
             <template #default="{ row }">
               <el-tag
                 size="small"
-                :type="row.encrypted ? 'primary' : 'info'"
+                :type="row.storageEncrypted ? 'primary' : 'info'"
                 effect="plain"
                 round
               >
-                {{ row.encrypted ? '加密' : '不加密' }}
+                {{ row.storageEncrypted ? '加密' : '不加密' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="展示加密" min-width="140" show-overflow-tooltip>
+            <template #default="{ row }">
+              <el-tag
+                size="small"
+                :type="row.displayEncrypted ? 'primary' : 'info'"
+                effect="plain"
+                round
+              >
+                {{ formatMaskConfig(row) }}
               </el-tag>
             </template>
           </el-table-column>
@@ -286,12 +298,59 @@
           </div>
         </el-form-item>
 
-        <el-form-item label="加密保存">
+        <el-form-item label="存储加密">
           <div class="encrypt-field">
-            <el-switch v-model="addForm.encrypted" />
-            <span class="admin-hint">开启后字典值与默认值加密落库，读取与界面仍展示明文</span>
+            <el-switch v-model="addForm.storageEncrypted" />
+            <span class="admin-hint">开启后字典值与默认值加密落库，读取时解密</span>
           </div>
         </el-form-item>
+
+        <template v-if="addCanDisplayEncrypt">
+          <el-form-item label="展示加密">
+            <div class="encrypt-field">
+              <el-switch v-model="addForm.displayEncrypted" />
+              <span class="admin-hint">开启后普通读取返回脱敏值，不改变落库加密</span>
+            </div>
+          </el-form-item>
+          <el-form-item
+            v-if="addForm.displayEncrypted"
+            label="脱敏规则"
+            required
+            :error="addErrors.maskConfig"
+          >
+            <div class="mask-editor">
+              <el-select
+                v-model="addForm.maskType"
+                class="dictionary-field-control"
+                placeholder="请选择脱敏规则"
+                @change="handleAddMaskTypeChange"
+              >
+                <el-option
+                  v-for="item in maskRuleOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+              <div v-if="isCustomMaskType(addForm.maskType)" class="mask-custom-row">
+                <div class="mask-custom-field">
+                  <span class="mask-custom-label">保留首字符数</span>
+                  <el-input v-model="addForm.maskPrefix" inputmode="numeric" placeholder="例如 1" />
+                </div>
+                <div class="mask-custom-field">
+                  <span class="mask-custom-label">保留尾字符数</span>
+                  <el-input v-model="addForm.maskSuffix" inputmode="numeric" placeholder="例如 2" />
+                </div>
+              </div>
+              <p class="admin-hint">
+                <template v-if="isCustomMaskType(addForm.maskType)">
+                  自定义规则要求首尾保留位数均为非负整数，且两者之和大于 0。
+                </template>
+                <template v-else>仅用户字典的文本与数字类型支持展示加密。</template>
+              </p>
+            </div>
+          </el-form-item>
+        </template>
 
         <el-form-item label="默认值" :error="addErrors.defaultValue">
           <template v-if="addForm.valueType === 'TEXT'">
@@ -458,8 +517,69 @@
           </div>
         </el-form-item>
 
-        <el-form-item label="加密保存">
-          <el-input :model-value="editForm.encrypted ? '加密' : '不加密'" disabled />
+        <el-form-item label="存储加密">
+          <el-input :model-value="editForm.storageEncrypted ? '加密' : '不加密'" disabled />
+        </el-form-item>
+
+        <template v-if="editCanDisplayEncrypt">
+          <el-form-item label="展示加密">
+            <div class="encrypt-field">
+              <el-switch v-model="editForm.displayEncrypted" />
+              <span class="admin-hint">可随时开关，立即影响后续读取的展示形态</span>
+            </div>
+          </el-form-item>
+          <el-form-item
+            v-if="editForm.displayEncrypted"
+            label="脱敏规则"
+            required
+            :error="editErrors.maskConfig"
+          >
+            <div class="mask-editor">
+              <el-select
+                v-model="editForm.maskType"
+                class="dictionary-field-control"
+                placeholder="请选择脱敏规则"
+                @change="handleEditMaskTypeChange"
+              >
+                <el-option
+                  v-for="item in editMaskRuleOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+              <div v-if="isCustomMaskType(editForm.maskType)" class="mask-custom-row">
+                <div class="mask-custom-field">
+                  <span class="mask-custom-label">保留首字符数</span>
+                  <el-input
+                    v-model="editForm.maskPrefix"
+                    inputmode="numeric"
+                    placeholder="例如 1"
+                  />
+                </div>
+                <div class="mask-custom-field">
+                  <span class="mask-custom-label">保留尾字符数</span>
+                  <el-input
+                    v-model="editForm.maskSuffix"
+                    inputmode="numeric"
+                    placeholder="例如 2"
+                  />
+                </div>
+              </div>
+              <p class="admin-hint">
+                <template v-if="isCustomMaskType(editForm.maskType)">
+                  自定义规则要求首尾保留位数均为非负整数，且两者之和大于 0。
+                </template>
+                <template v-else>修改规则后，详情读取将按新规则脱敏展示。</template>
+              </p>
+            </div>
+          </el-form-item>
+        </template>
+        <el-form-item v-else label="展示加密">
+          <div class="display-unsupported">
+            <el-input :model-value="editForm.displayEncrypted ? '已开启' : '不支持'" disabled />
+            <p class="admin-hint">仅“用户”类型的文本、数字字典支持展示加密。</p>
+          </div>
         </el-form-item>
 
         <el-form-item label="默认值" :error="editErrors.defaultValue">
@@ -508,7 +628,7 @@
           />
         </el-form-item>
         <p class="admin-hint edit-hint">
-          类型、字典编码、值类型与加密标记建档后不可修改；其余配置修改只影响后续保存。
+          类型、字典编码、值类型与存储加密建档后不可修改；展示加密可随时开关并立即影响后续读取的展示形态，其余配置修改只影响后续保存。
         </p>
       </el-form>
       <template #footer>
@@ -534,21 +654,29 @@ import {
 } from '../api.js'
 import {
   DICTIONARY_TYPE_OPTIONS,
+  MASK_RULE_OPTIONS,
+  MASK_RULE_TYPES,
   VALUE_TYPES,
   VALUE_TYPE_OPTIONS,
   compareDecimal,
   dictionaryTypeLabel,
   formatDefaultDisplay,
   formatLimit,
+  formatMaskConfig,
   isBlank,
+  isDisplayEncryptionAllowed,
   isValidDecimal,
+  maskRuleLabel,
   normalizeDecimal,
+  normalizeMaskConfig,
   normalizeValueType,
+  validateMaskConfig,
   valueTypeLabel
 } from '../utils/dictionary.js'
 
 const typeOptions = DICTIONARY_TYPE_OPTIONS
 const valueTypeOptions = VALUE_TYPE_OPTIONS
+const maskRuleOptions = MASK_RULE_OPTIONS
 
 const loading = ref(false)
 const error = ref('')
@@ -576,6 +704,28 @@ const addDialogTitle = computed(
   () => `新增${dictionaryTypeLabel(addForm.value.type || pageQuery.type)}字典`
 )
 
+const addCanDisplayEncrypt = computed(() =>
+  isDisplayEncryptionAllowed(addForm.value.type || pageQuery.type, addForm.value.valueType)
+)
+
+const editCanDisplayEncrypt = computed(() =>
+  isDisplayEncryptionAllowed(editForm.value.type, editForm.value.valueType)
+)
+
+const editMaskRuleOptions = computed(() => {
+  const options = MASK_RULE_OPTIONS.slice()
+  const currentType = isBlank(editForm.value.maskType)
+    ? ''
+    : String(editForm.value.maskType).trim()
+  if (
+    currentType &&
+    !options.some((item) => item.value.toUpperCase() === currentType.toUpperCase())
+  ) {
+    options.push({ value: currentType, label: maskRuleLabel(currentType) })
+  }
+  return options
+})
+
 let optionKeySeed = 0
 
 function createOptionRow(source = {}) {
@@ -594,7 +744,8 @@ function emptyErrors() {
     maxLength: '',
     maxValue: '',
     options: '',
-    defaultValue: ''
+    defaultValue: '',
+    maskConfig: ''
   }
 }
 
@@ -607,7 +758,11 @@ function emptyAddForm(type = 'USER') {
     maxLength: '',
     maxValue: '',
     options: [],
-    encrypted: false,
+    storageEncrypted: false,
+    displayEncrypted: false,
+    maskType: '',
+    maskPrefix: '',
+    maskSuffix: '',
     defaultValue: '',
     remark: ''
   }
@@ -623,7 +778,11 @@ function emptyEditForm() {
     maxLength: '',
     maxValue: '',
     options: [],
-    encrypted: false,
+    storageEncrypted: false,
+    displayEncrypted: false,
+    maskType: '',
+    maskPrefix: '',
+    maskSuffix: '',
     defaultValue: '',
     remark: ''
   }
@@ -645,6 +804,28 @@ function normalizeOptionRows(options) {
     value: isBlank(option.value) ? '' : String(option.value).trim(),
     label: isBlank(option.label) ? '' : String(option.label).trim()
   }))
+}
+
+function isCustomMaskType(type) {
+  return String(type || '').trim().toUpperCase() === MASK_RULE_TYPES.CUSTOM
+}
+
+function handleAddMaskTypeChange(type) {
+  addForm.value.maskType = type
+  if (!isCustomMaskType(type)) {
+    addForm.value.maskPrefix = ''
+    addForm.value.maskSuffix = ''
+  }
+  addErrors.value.maskConfig = ''
+}
+
+function handleEditMaskTypeChange(type) {
+  editForm.value.maskType = type
+  if (!isCustomMaskType(type)) {
+    editForm.value.maskPrefix = ''
+    editForm.value.maskSuffix = ''
+  }
+  editErrors.value.maskConfig = ''
 }
 
 function isPositiveIntegerText(value) {
@@ -671,7 +852,7 @@ function defaultOptionsFor(options) {
   return result
 }
 
-function validateDefinitionForm(form, errors, isAdd) {
+function validateDefinitionForm(form, errors, isAdd, canDisplayEncrypt) {
   Object.assign(errors, emptyErrors())
   if (isAdd) {
     const code = String(form.code || '').trim()
@@ -686,6 +867,13 @@ function validateDefinitionForm(form, errors, isAdd) {
     errors.name = '请输入字典名称'
   } else if (name.length > 128) {
     errors.name = '名称不能超过 128 个字符'
+  }
+  if (canDisplayEncrypt && form.displayEncrypted) {
+    errors.maskConfig = validateMaskConfig({
+      type: form.maskType,
+      prefix: form.maskPrefix,
+      suffix: form.maskSuffix
+    })
   }
   const valueType = normalizeValueType(form.valueType)
   const rawDefault =
@@ -766,12 +954,38 @@ function buildDefaultPayload(form) {
   return raw
 }
 
-function buildPayload(form, isEdit) {
+function buildMaskConfigPayload(form, displayEncrypted) {
+  if (!displayEncrypted) {
+    return null
+  }
+  const config = normalizeMaskConfig({
+    type: form.maskType,
+    prefix: form.maskPrefix,
+    suffix: form.maskSuffix
+  })
+  if (!config) {
+    return null
+  }
+  const payload = { type: config.type }
+  if (config.prefix !== null) {
+    payload.prefix = config.prefix
+  }
+  if (config.suffix !== null) {
+    payload.suffix = config.suffix
+  }
+  return payload
+}
+
+function buildPayload(form, isEdit, canDisplayEncrypt) {
   const valueType = normalizeValueType(form.valueType)
+  const displayEncrypted = Boolean(canDisplayEncrypt && form.displayEncrypted)
+  const maskConfig = buildMaskConfigPayload(form, displayEncrypted)
   const payload = isEdit
     ? {
         name: String(form.name || '').trim(),
         remark: form.remark === null || form.remark === undefined ? '' : String(form.remark),
+        displayEncrypted,
+        maskConfig,
         defaultValue: buildDefaultPayload(form)
       }
     : {
@@ -779,7 +993,9 @@ function buildPayload(form, isEdit) {
         code: String(form.code || '').trim(),
         name: String(form.name || '').trim(),
         valueType,
-        encrypted: Boolean(form.encrypted),
+        storageEncrypted: Boolean(form.storageEncrypted),
+        displayEncrypted,
+        maskConfig,
         remark: form.remark === null || form.remark === undefined ? '' : String(form.remark),
         defaultValue: buildDefaultPayload(form)
       }
@@ -851,6 +1067,12 @@ function handleAddValueTypeChange(valueType) {
   addForm.value.maxValue = ''
   addForm.value.options = valueType === VALUE_TYPES.LIST ? [createOptionRow()] : []
   addForm.value.defaultValue = ''
+  if (!isDisplayEncryptionAllowed(addForm.value.type || pageQuery.type, valueType)) {
+    addForm.value.displayEncrypted = false
+    addForm.value.maskType = ''
+    addForm.value.maskPrefix = ''
+    addForm.value.maskSuffix = ''
+  }
   addErrors.value = emptyErrors()
 }
 
@@ -873,7 +1095,7 @@ function moveOption(options, index, delta) {
 async function submitAdd() {
   if (addSaving.value) return
   const errors = emptyErrors()
-  if (!validateDefinitionForm(addForm.value, errors, true)) {
+  if (!validateDefinitionForm(addForm.value, errors, true, addCanDisplayEncrypt.value)) {
     addErrors.value = { ...errors }
     return
   }
@@ -881,7 +1103,7 @@ async function submitAdd() {
   addError.value = ''
   addSaving.value = true
   try {
-    await createDictionaryDefinition(buildPayload(addForm.value, false))
+    await createDictionaryDefinition(buildPayload(addForm.value, false, addCanDisplayEncrypt.value))
     ElMessage.success('新增成功')
     addVisible.value = false
     await fetchDictionaries()
@@ -897,6 +1119,10 @@ async function submitAdd() {
 function openEditDialog(row) {
   const valueType = normalizeValueType(row.valueType)
   const options = Array.isArray(row.options) ? row.options.map((option) => createOptionRow(option)) : []
+  const maskConfig =
+    row.maskConfig && typeof row.maskConfig === 'object' ? row.maskConfig : null
+  const maskType =
+    maskConfig && !isBlank(maskConfig.type) ? String(maskConfig.type).trim() : ''
   editForm.value = {
     id: row.id,
     type: row.type || '',
@@ -906,7 +1132,17 @@ function openEditDialog(row) {
     maxLength: row.maxLength === null || row.maxLength === undefined ? '' : String(row.maxLength),
     maxValue: row.maxValue === null || row.maxValue === undefined ? '' : String(row.maxValue),
     options: valueType === VALUE_TYPES.LIST ? options : [],
-    encrypted: Boolean(row.encrypted),
+    storageEncrypted: Boolean(row.storageEncrypted),
+    displayEncrypted: Boolean(row.displayEncrypted),
+    maskType,
+    maskPrefix:
+      maskConfig && maskConfig.prefix !== null && maskConfig.prefix !== undefined
+        ? String(maskConfig.prefix)
+        : '',
+    maskSuffix:
+      maskConfig && maskConfig.suffix !== null && maskConfig.suffix !== undefined
+        ? String(maskConfig.suffix)
+        : '',
     defaultValue:
       row.defaultValue === null || row.defaultValue === undefined
         ? ''
@@ -922,7 +1158,7 @@ function openEditDialog(row) {
 async function submitEdit() {
   if (editSaving.value) return
   const errors = emptyErrors()
-  if (!validateDefinitionForm(editForm.value, errors, false)) {
+  if (!validateDefinitionForm(editForm.value, errors, false, editCanDisplayEncrypt.value)) {
     editErrors.value = { ...errors }
     return
   }
@@ -930,7 +1166,10 @@ async function submitEdit() {
   editError.value = ''
   editSaving.value = true
   try {
-    await updateDictionaryDefinition(editForm.value.id, buildPayload(editForm.value, true))
+    await updateDictionaryDefinition(
+      editForm.value.id,
+      buildPayload(editForm.value, true, editCanDisplayEncrypt.value)
+    )
     ElMessage.success('修改成功')
     editVisible.value = false
     await fetchDictionaries()
@@ -1068,6 +1307,41 @@ onMounted(fetchDictionaries)
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.mask-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.mask-custom-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.mask-custom-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.mask-custom-label {
+  font-size: 12px;
+  color: var(--admin-text-secondary);
+}
+
+.display-unsupported {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
 }
 
 .edit-hint {

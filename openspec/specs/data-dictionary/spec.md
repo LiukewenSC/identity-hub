@@ -8,12 +8,12 @@
 
 ### Requirement: 字典定义管理接口
 
-系统 SHALL 在 `/api/admin/v1/dictionary-definitions` 提供字典定义列表、分页、新增、修改和删除接口；请求与响应 MUST 使用独立模型，包含类型、编码、名称、值类型、大小限制、选项、加密标记、明文默认值、备注与毫秒时间戳。
+系统 SHALL 在 `/api/admin/v1/dictionary-definitions` 提供字典定义列表、分页、新增、修改和删除接口；请求与响应 MUST 使用独立模型，包含类型、编码、名称、值类型、大小限制、选项、存储加密标记、展示加密标记、脱敏规则配置、明文默认值、备注与毫秒时间戳。
 
 #### Scenario: 新增 TEXT 定义成功
 
-- **WHEN** 管理员提交有效的 `type`、`code`、`name`、`valueType=TEXT`、`maxLength`、`encrypted` 与 `defaultValue`
-- **THEN** 系统 MUST 持久化该字典定义并返回包含值类型、大小限制、加密标记与明文默认值的响应
+- **WHEN** 管理员提交有效的 `type`、`code`、`name`、`valueType=TEXT`、`maxLength`、`storageEncrypted`、`displayEncrypted`、`maskConfig` 与 `defaultValue`
+- **THEN** 系统 MUST 持久化该字典定义并返回包含值类型、大小限制、加密标记、脱敏规则配置与明文默认值的响应
 
 #### Scenario: 新增 LIST 定义保持选项顺序
 
@@ -38,7 +38,7 @@
 
 ### Requirement: 字典定义唯一性与建档字段不可变
 
-同一 `(type, code)` MUST 全局唯一且不按权限系统隔离；`type`、`code`、`valueType` 与 `encrypted` 建档后 MUST 不可修改。修改接口可更新 `name`、`remark`、大小限制、`options` 与 `defaultValue`，持久化后的建档字段 MUST 保持原值。
+同一 `(type, code)` MUST 全局唯一且不按权限系统隔离；`type`、`code`、`valueType` 与 `storageEncrypted` 建档后 MUST 不可修改。修改接口可更新 `name`、`remark`、大小限制、`options`、`displayEncrypted`、`maskConfig` 与 `defaultValue`，持久化后的建档字段 MUST 保持原值。
 
 #### Scenario: 重复类型与编码被拒绝
 
@@ -47,13 +47,13 @@
 
 #### Scenario: 修改可编辑字段成功
 
-- **WHEN** 管理员对已有定义提交新的名称、备注、大小限制、选项或默认值
+- **WHEN** 管理员对已有定义提交新的名称、备注、大小限制、选项、展示加密配置或默认值
 - **THEN** 系统 MUST 保存允许修改的字段
-- **AND** `type`、`code`、`valueType` 与 `encrypted` MUST 保持建档值
+- **AND** `type`、`code`、`valueType` 与 `storageEncrypted` MUST 保持建档值
 
 #### Scenario: 修改请求携带不可变字段
 
-- **WHEN** 修改请求试图变更 `type`、`code`、`valueType` 或 `encrypted`
+- **WHEN** 修改请求试图变更 `type`、`code`、`valueType` 或 `storageEncrypted`
 - **THEN** 系统 MUST NOT 改变这些建档字段
 
 ### Requirement: 字典编码与名称校验
@@ -82,7 +82,7 @@
 
 ### Requirement: 类型专属配置必须合法
 
-`TEXT` MUST 提供正整数 `maxLength`；`NUMBER` MUST 提供合法十进制 `maxValue`；`LIST` MUST 提供至少一个选项，选项 `value` 与 `label` 去空白后非空且 `value` 唯一并保持顺序；`BOOLEAN` 不要求大小限制，`LIST` 与 `BOOLEAN` 的大小限制 MUST 归一化为空；`encrypted` 缺省为 `false`。
+`TEXT` MUST 提供正整数 `maxLength`；`NUMBER` MUST 提供合法十进制 `maxValue`；`LIST` MUST 提供至少一个选项，选项 `value` 与 `label` 去空白后非空且 `value` 唯一并保持顺序；`BOOLEAN` 不要求大小限制，`LIST` 与 `BOOLEAN` 的大小限制 MUST 归一化为空；`storageEncrypted` 与 `displayEncrypted` 缺省均为 `false`。展示加密的适用范围与规则配置按展示加密相关要求校验。
 
 #### Scenario: TEXT 缺少或提交非法最大长度被拒绝
 
@@ -106,7 +106,7 @@
 
 ### Requirement: 默认值必须符合当前定义
 
-非空 `defaultValue` MUST 通过当前值类型、大小限制与选项校验并规范化；`null` 或空白默认值 MUST 归一化为未配置。加密定义的默认值 MUST 加密落库，查询定义响应 MUST 返回可读明文默认值。
+非空 `defaultValue` MUST 通过当前值类型、大小限制与选项校验并规范化；`null` 或空白默认值 MUST 归一化为未配置。`storageEncrypted=true` 的定义，其默认值 MUST 加密落库，查询定义响应 MUST 返回可读明文默认值；展示加密只影响对象读取的展示形态，不改变默认值落库形态与定义响应的明文语义。
 
 #### Scenario: 默认值不符合定义被拒绝
 
@@ -120,9 +120,9 @@
 
 #### Scenario: 加密默认值落库为密文并返回明文
 
-- **WHEN** 管理员创建 `encrypted=true` 且配置了默认值的定义
+- **WHEN** 管理员创建 `storageEncrypted=true` 且配置了默认值的定义
 - **THEN** 数据库中默认值列 MUST 不是该明文
-- **AND** 定义查询响应与未配置值对象的有效字典值 MUST 返回原明文
+- **AND** 定义查询响应与未配置值对象的有效字典值 MUST 返回原明文（同时开启展示加密时对象读取按展示脱敏要求处理）
 
 ### Requirement: 定义修改语义与后续保存约束
 
@@ -292,18 +292,18 @@
 
 ### Requirement: 字典值读取默认值兜底
 
-对象有效字典值映射 MUST 以已保存值优先，否则采用非空默认值；既无已保存值也无非空默认值的定义 MUST NOT 出现；默认值 MUST NOT 回写值表。映射 MUST 只包含与对象类型匹配的定义，键 MUST 为字典 `code`。
+对象有效字典值映射 MUST 以已保存值优先，否则采用非空默认值；既无已保存值也无非空默认值的定义 MUST NOT 出现；默认值 MUST NOT 回写值表。映射 MUST 只包含与对象类型匹配的定义，键 MUST 为字典 `code`。开启展示加密的定义，其普通读取返回的生效值 MUST 按展示脱敏要求转换为脱敏形态。
 
 #### Scenario: 已保存值优先返回
 
 - **WHEN** 用户存在已保存的 USER 类型字典值且该定义同时配置了默认值
-- **THEN** 用户详情 `dicts` MUST 返回已保存值
+- **THEN** 用户详情 `dicts` MUST 返回已保存值（开启展示加密时为其脱敏形态）
 - **AND** `DEPT`、`ROLE` 类型定义 MUST NOT 出现在该映射中
 
 #### Scenario: 未设置值时返回默认值
 
 - **WHEN** USER 类型定义配置了非空默认值但用户没有对应已保存值
-- **THEN** 用户详情 `dicts` MUST 包含 `code -> 默认值`
+- **THEN** 用户详情 `dicts` MUST 包含 `code -> 默认值`（开启展示加密时为默认值的脱敏形态）
 - **AND** MUST NOT 因此产生该用户的字典值记录
 
 #### Scenario: 无值且默认值为空时不出现
@@ -340,7 +340,7 @@
 
 ### Requirement: 修改对象按需全量替换字典值
 
-修改对象时 `dicts` 缺失或为 `null` MUST 保持已存值不变；传入映射（含空映射）时 MUST 按当前对象类型全量替换：出现的 `code` 经校验规范化后保存或覆盖，未出现的已存 `code` 删除，值为空白或规范化后等于当前默认值的 `code` MUST 清除显式值。未知或跨类型 `code`、不合法值 MUST 抛业务错误并回滚主对象与全部值变更。
+修改对象时 `dicts` 缺失或为 `null` MUST 保持已存值不变；传入映射（含空映射）时 MUST 按当前对象类型全量替换：出现的 `code` 经校验规范化后保存或覆盖，未出现的已存 `code` 删除，值为空白或规范化后等于当前默认值的 `code` MUST 清除显式值；开启展示加密的定义提交脱敏回写值时按“脱敏值回写视为未修改”要求处理。未知或跨类型 `code`、不合法值 MUST 抛业务错误并回滚主对象与全部值变更。
 
 #### Scenario: 不传字典值保持原值
 
@@ -363,7 +363,7 @@
 
 - **WHEN** 修改请求把已有显式值的字段提交为空字符串且定义存在非空默认值
 - **THEN** 该字段的显式值记录 MUST 被删除
-- **AND** 之后读取 MUST 返回该默认值
+- **AND** 之后读取 MUST 返回该默认值（开启展示加密时为默认值的脱敏形态）
 
 #### Scenario: 保存值等于默认值按未覆盖处理
 
@@ -378,17 +378,17 @@
 
 ### Requirement: 落库加密与可替换加解密
 
-`encrypted=true` 的定义，其字典值与默认值落库前 MUST 加密，读取时解密；默认实现 MUST 委托宿主统一加密服务，使用逻辑密钥 `dictionary` 与 `ihc1` 信封格式的 AES-256-GCM，加解密 MUST 经独立且可替换的实现完成。密钥缺失、非法、密文损坏或解密失败 MUST 报错且 MUST NOT 回退明文或返回密文；接口与页面 MUST 返回明文，不做掩码或字段级隐藏。
+`storageEncrypted=true` 的定义，其字典值与默认值落库前 MUST 加密，读取时解密；默认实现 MUST 委托宿主统一加密服务，使用逻辑密钥 `dictionary` 与 `ihc1` 信封格式的 AES-256-GCM，加解密 MUST 经独立且可替换的实现完成。密钥缺失、非法、密文损坏或解密失败 MUST 报错且 MUST NOT 回退明文或返回密文；未开启展示加密时接口与页面 MUST 返回可读明文；开启展示加密时按展示脱敏要求返回脱敏值。存储加密与展示加密 MUST 相互独立。
 
 #### Scenario: 加密值落库为密文且读取为明文
 
-- **WHEN** 对 `encrypted=true` 的 `TEXT` 定义保存合法明文并随后查询对象详情
+- **WHEN** 对 `storageEncrypted=true`、`displayEncrypted=false` 的 `TEXT` 定义保存合法明文并随后查询对象详情
 - **THEN** 数据库值列 MUST 不是该明文
 - **AND** 详情响应 `dicts` MUST 返回原明文
 
 #### Scenario: 默认实现使用统一加密服务
 
-- **WHEN** 宿主未声明自定义文本加解密实现且写入 `encrypted=true` 的字典值或默认值
+- **WHEN** 宿主未声明自定义文本加解密实现且写入 `storageEncrypted=true` 的字典值或默认值
 - **THEN** 落库值 MUST 为以 `ihc1.` 开头、keyName 为 `dictionary` 的统一加密信封
 - **AND** 读取 MUST 通过逻辑密钥 `dictionary` 的密钥环配置解密为原明文
 
@@ -400,30 +400,20 @@
 
 #### Scenario: 自定义策略接管时不接触加解密
 
-- **WHEN** 某类型注册自定义值存储策略且该类型定义启用加密
+- **WHEN** 某类型注册自定义值存储策略且该类型定义仅开启存储加密
 - **THEN** 策略写入与读出的 MUST 仍是加密后的字符串
 - **AND** 业务详情响应 MUST 返回解密后的明文
 
 #### Scenario: 密钥缺失或解密失败不回退
 
-- **WHEN** 使用加密定义时缺少 `dictionary` 密钥、密钥非法或读取到无法解密的密文
+- **WHEN** 使用存储加密定义时缺少 `dictionary` 密钥、密钥非法或读取到无法解密的密文
 - **THEN** 操作 MUST 返回错误
 - **AND** 响应 MUST NOT 返回密文或替代明文
 
 #### Scenario: 字典密钥未配置时非加密定义仍可用
 
-- **WHEN** `dictionary` 逻辑密钥未配置材料且本次操作只涉及 `encrypted=false` 的定义
+- **WHEN** `dictionary` 逻辑密钥未配置材料且本次操作只涉及 `storageEncrypted=false` 的定义
 - **THEN** 定义与字典值读写 MUST 正常成功且不触发密钥校验失败
-
-### Requirement: 加密仅保护落库数据
-
-`encrypted=true` MUST 只表示字典值与默认值加密落库；接口响应、管理列表与组织对象表单 MUST 展示可读明文且不做打码。字段级隐藏、按字典字段授权或界面脱敏 MUST 不包含在数据字典能力内。
-
-#### Scenario: 加密字段在管理端明文展示
-
-- **WHEN** 管理员查看包含加密定义有效值的定义列表或对象表单
-- **THEN** 页面 MUST 明文展示默认值或对象值
-- **AND** MUST NOT 显示星号、掩码或密文
 
 ### Requirement: 内置功能与种子授权
 
@@ -447,3 +437,202 @@
 - **WHEN** 管理员成功新增、修改或删除字典定义
 - **THEN** 系统 MUST 记录操作审计事件
 - **AND** 审计详情 MUST NOT 记录加密定义的明文值或密钥材料
+
+### Requirement: 展示加密配置由类型策略校验
+
+`displayEncrypted` 缺省 MUST 为 `false`。仅 `USER` 且值类型为 `TEXT` 或 `NUMBER` 的定义允许开启展示加密；`DEPT`、`ROLE`、`LIST`、`BOOLEAN` 开启 MUST 被拒绝。开启时 `maskConfig` MUST 非空且规则类型已注册并通过配置校验；关闭时 `maskConfig` MUST 归一化为 `null`。`storageEncrypted` 与 `displayEncrypted` 相互独立，可任意组合。修改时 `displayEncrypted` 为 `null` MUST 保持原值，开启状态下 `maskConfig` 为 `null` MUST 保持原规则；修改展示加密配置 MUST NOT 改写已存值。
+
+#### Scenario: USER 的 TEXT 与 NUMBER 定义可开启展示加密
+
+- **WHEN** 管理员为 USER 类型的 TEXT 或 NUMBER 定义提交 `displayEncrypted=true` 与合法 `maskConfig`
+- **THEN** 定义 MUST 保存成功
+- **AND** 响应 MUST 包含 `displayEncrypted=true` 与规范化后的 `maskConfig`
+
+#### Scenario: 非 USER 类型开启展示加密被拒绝
+
+- **WHEN** 对 DEPT 或 ROLE 类型定义提交 `displayEncrypted=true`
+- **THEN** 系统 MUST 返回业务错误且不产生或修改定义
+
+#### Scenario: LIST 与 BOOLEAN 定义开启展示加密被拒绝
+
+- **WHEN** 对 USER 类型的 LIST 或 BOOLEAN 定义提交 `displayEncrypted=true`
+- **THEN** 系统 MUST 返回业务错误且不产生或修改定义
+
+#### Scenario: 展示加密缺少或提交非法规则配置被拒绝
+
+- **WHEN** 提交 `displayEncrypted=true` 但 `maskConfig` 为空、规则类型未注册或规则配置不合法
+- **THEN** 系统 MUST 返回业务错误且不产生或修改定义
+
+#### Scenario: 关闭展示加密清空规则配置
+
+- **WHEN** 将已有定义的 `displayEncrypted` 修改为 `false`
+- **THEN** 持久化与响应中的 `maskConfig` MUST 为 `null`
+
+#### Scenario: 展示加密与存储加密相互独立
+
+- **WHEN** 对 USER TEXT 定义分别提交仅 `storageEncrypted=true`、仅 `displayEncrypted=true` 或两者同时为 `true`
+- **THEN** 三种组合 MUST 均可成功保存
+
+#### Scenario: 修改展示加密配置不回写已存值
+
+- **WHEN** 对已有值记录的定义开启、关闭或更换展示加密规则
+- **THEN** 修改 MUST 成功且已存值记录 MUST NOT 被改写
+- **AND** 后续普通读取 MUST 按新配置返回脱敏值或明文
+
+#### Scenario: 修改未提交展示配置时保持原配置
+
+- **WHEN** 修改请求中 `displayEncrypted` 为 `null`，或定义保持展示加密开启且 `maskConfig` 为 `null`
+- **THEN** 系统 MUST 保持原有展示加密开关与规则配置
+
+### Requirement: 脱敏规则由可扩展策略提供
+
+展示脱敏 MUST 由可替换的规则策略按规则类型执行；系统 MUST 内置 `PHONE`、`EMAIL`、`NAME`、`ID_CARD` 与 `CUSTOM` 五种规则；宿主可注册自定义规则策略扩展规则类型；未注册规则类型 MUST 在定义新增或修改时被拒绝。规则策略 MUST 只处理字符串与配置，不与具体存储或加解密实现绑定。
+
+#### Scenario: 内置五种规则类型可用于定义配置
+
+- **WHEN** 定义提交内置五种规则类型之一及合法配置
+- **THEN** 定义校验通过并持久化规范化后的规则配置
+
+#### Scenario: 宿主自定义规则类型扩展
+
+- **WHEN** 宿主注册支持新规则类型的规则策略并提交该规则类型的展示加密配置
+- **THEN** 定义校验通过且读取脱敏值时调用该策略完成转换
+
+#### Scenario: 未注册规则类型被拒绝
+
+- **WHEN** 定义提交未内置且未由宿主策略支持的规则类型
+- **THEN** 系统 MUST 返回业务错误且不产生或修改定义
+
+### Requirement: 内置脱敏规则按规则类型转换值
+
+内置脱敏规则 MUST 以 `*` 作为掩码字符，被隐藏的每个字符替换为一个 `*`（按原字符数计）。`PHONE` 保留前 3 与后 4 字符，总长不超过 7 时全掩码；`EMAIL` 在本地部分与域名均非空时保留本地部分首字符与 `@` 后域名，本地部分长度为 1 时本地字符也掩码为 `*`，缺少 `@` 或本地部分/域名为空时全掩码；`NAME` 保留首字符，长度为 1 时全掩码；`ID_CARD` 保留前 6 与后 4 字符，总长不超过 10 时全掩码；`CUSTOM` 要求 `prefix`、`suffix` 均为非负整数且二者之和大于 0，长度大于二者之和时保留首 `prefix` 与尾 `suffix` 字符、中间补 `*`，长度不大于二者之和时全掩码；非 `CUSTOM` 规则 MUST NOT 携带非空 `prefix` 或 `suffix`。
+
+#### Scenario: PHONE 规则脱敏
+
+- **WHEN** 对 `13800138000` 与 `1234567` 应用 `PHONE` 规则
+- **THEN** 分别得到 `138****8000` 与 `*******`
+
+#### Scenario: EMAIL 规则脱敏
+
+- **WHEN** 对 `alice@example.com`、`a@example.com` 与 `not-an-email` 应用 `EMAIL` 规则
+- **THEN** 分别得到 `a****@example.com`、`*@example.com` 与 `************`
+
+#### Scenario: NAME 规则脱敏
+
+- **WHEN** 对 `张三`、`欧阳娜娜` 与 `李` 应用 `NAME` 规则
+- **THEN** 分别得到 `张*`、`欧***` 与 `*`
+
+#### Scenario: ID_CARD 规则脱敏
+
+- **WHEN** 对 `110101199001011234` 与 `1234567890` 应用 `ID_CARD` 规则
+- **THEN** 分别得到 `110101********1234` 与 `**********`
+
+#### Scenario: CUSTOM 规则脱敏与边界
+
+- **WHEN** 对 `abcdef` 与 `abc` 应用 `prefix=1, suffix=2` 的 `CUSTOM` 规则
+- **THEN** 分别得到 `a***ef` 与 `***`
+
+#### Scenario: CUSTOM 规则或非 CUSTOM 规则配置非法被拒绝
+
+- **WHEN** `CUSTOM` 规则的 `prefix` 或 `suffix` 为空、为负数或二者之和为 0，或非 `CUSTOM` 规则携带非空 `prefix`/`suffix`
+- **THEN** 定义校验 MUST 返回业务错误且不产生或修改定义
+
+### Requirement: 普通字典读取执行展示脱敏且失败关闭
+
+普通字典读取（对象详情 `dicts` 与所有按目标装配读取）对开启展示加密的定义 MUST 先完成存储解密与默认值兜底，再返回生效值的脱敏形态；该行为对所有调用者一致，包括管理员与对象本人；展示加密定义的默认值同样返回脱敏形态，非展示加密定义按原规则返回明文。展示脱敏配置缺失、规则未注册或脱敏失败 MUST 返回业务错误且 MUST NOT 回退明文或返回空白替代值；管理端字典定义查询的 `defaultValue` MUST 保持可读明文。
+
+#### Scenario: 普通读取对展示加密定义返回脱敏值
+
+- **WHEN** USER 定义开启展示加密且目标存在已保存的有效值
+- **THEN** 普通读取 MUST 返回该值的脱敏形态且响应中不出现明文
+
+#### Scenario: 默认值兜底返回脱敏形态
+
+- **WHEN** 展示加密定义配置了非空默认值，目标没有已保存值
+- **THEN** 普通读取 MUST 返回默认值的脱敏形态
+- **AND** MUST NOT 产生显式值记录
+
+#### Scenario: 存储加密与展示加密叠加
+
+- **WHEN** USER 定义同时开启存储加密与展示加密且目标存在已保存值
+- **THEN** 普通读取 MUST 先按存储加密解密，再对明文执行展示脱敏
+- **AND** 响应中 MUST NOT 出现明文或密文
+
+#### Scenario: 仅存储加密定义仍返回明文
+
+- **WHEN** 定义开启存储加密但未开启展示加密
+- **THEN** 普通读取 MUST 返回存储解密后的可读明文
+
+#### Scenario: 脱敏不可用时报错而非明文
+
+- **WHEN** 展示加密定义的脱敏规则配置缺失、规则类型未注册或脱敏服务不可用
+- **THEN** 普通读取 MUST 返回业务错误
+- **AND** 响应 MUST NOT 出现明文或空白替代值
+
+#### Scenario: 管理端定义查询保持可读默认值
+
+- **WHEN** 管理员查询开启展示加密的定义列表或详情
+- **THEN** 响应中的 `defaultValue` MUST 为可读明文，不因展示加密而脱敏
+
+### Requirement: 脱敏值回写视为未修改
+
+修改对象时，对开启展示加密的定义，若提交值等于当前生效值（已保存值经存储解密后的明文，否则为默认值）的脱敏形态，MUST 视为未修改：不校验、不写入、不删除已有显式值；当前生效值来自默认值时 MUST 保持无显式值记录。比较 MUST 在值规范化之前执行；空白提交仍按清除处理，其它值按新明文校验、规范化与保存。回写保护 MUST 仅作用于修改路径，新增路径 MUST NOT 把等于默认值脱敏形态的字面值判定为未修改。
+
+#### Scenario: 回写已保存值的脱敏形态保留原值
+
+- **WHEN** 目标已有展示加密字典值，修改请求提交的值等于当前生效值的脱敏形态
+- **THEN** 修改 MUST 成功
+- **AND** 原显式值 MUST 保持不变
+- **AND** 后续普通读取 MUST 仍返回原值的脱敏形态
+
+#### Scenario: 回写默认值的脱敏形态不产生显式值
+
+- **WHEN** 目标没有展示加密定义的显式值且存在默认值，修改请求提交的值等于默认值的脱敏形态
+- **THEN** 修改 MUST 成功
+- **AND** MUST NOT 为该编码产生显式值记录
+- **AND** 之后修改默认值 MUST 影响该对象的有效值
+
+#### Scenario: 提交新的明文值正常保存
+
+- **WHEN** 修改请求对展示加密定义提交不等于当前脱敏形态的新明文值
+- **THEN** 系统 MUST 按现有规则校验并保存新值
+- **AND** 后续普通读取 MUST 返回新值的脱敏形态
+
+#### Scenario: 空白提交仍清除显式值
+
+- **WHEN** 修改请求对展示加密定义提交空白值
+- **THEN** 已有显式值 MUST 被删除并回退默认值兜底
+- **AND** MUST NOT 视为脱敏回写
+
+#### Scenario: NUMBER 脱敏形态回写不触发数字校验错误
+
+- **WHEN** 展示加密 NUMBER 定义当前生效值为 `12345` 且脱敏形态为 `12***`，修改请求提交 `12***`
+- **THEN** 修改 MUST 成功且原显式值 MUST 保持不变
+- **AND** MUST NOT 返回数字格式业务错误
+
+#### Scenario: 新增路径不启用回写保护
+
+- **WHEN** 新增对象时提交的字面值恰好等于某展示加密默认值的脱敏形态且不等于默认值本身
+- **THEN** 该字面值 MUST 按新明文校验并保存为显式值
+- **AND** MUST NOT 被当作未修改跳过
+
+### Requirement: 字典类型与脱敏策略独立于存储策略
+
+字典类型专属展示规则、脱敏规则策略与值存储策略 MUST 相互独立：替换某类型的值存储策略 MUST NOT 改变该类型的展示规则；宿主可注册自定义类型展示规则决定类型是否允许展示加密及是否启用回写保护；未注册专属展示规则的类型 MUST 拒绝开启展示加密，且读取异常开启展示加密的定义时 MUST 失败关闭；值存储策略只接触存储形态字符串，不感知类型展示规则或加解密。
+
+#### Scenario: 自定义存储策略接管时仍执行展示脱敏
+
+- **WHEN** 某类型注册自定义值存储策略且该类型定义同时开启存储加密与展示加密
+- **THEN** 策略写入与读出的 MUST 仍是密文
+- **AND** 业务详情响应 MUST 返回存储解密后再按展示规则脱敏的结果
+
+#### Scenario: 自定义类型展示规则扩展
+
+- **WHEN** 宿主为某类型注册允许展示加密的自定义类型展示规则并提交合法定义
+- **THEN** 定义 MUST 保存成功且普通读取 MUST 按该类型规则执行展示转换与回写保护
+
+#### Scenario: 未注册类型展示规则失败关闭
+
+- **WHEN** 未注册专属展示规则的类型尝试开启展示加密，或数据中异常存在开启展示加密的定义
+- **THEN** 开启请求 MUST 被拒绝
+- **AND** 读取异常定义 MUST 返回业务错误且不回退明文

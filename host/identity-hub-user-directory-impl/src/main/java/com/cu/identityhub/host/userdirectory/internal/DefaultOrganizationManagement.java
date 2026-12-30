@@ -138,7 +138,7 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
             }
             organizationRepository.updateDepartment(
                     id, new DepartmentUpdateRow(name, parentId, sortOrder), now);
-            dictionaryValueService.replaceValues(DictionaryTypes.DEPT, id, command.dicts());
+            dictionaryValueService.replaceValuesOnUpdate(DictionaryTypes.DEPT, id, command.dicts());
         });
         return loadDetailWithDicts(id);
     }

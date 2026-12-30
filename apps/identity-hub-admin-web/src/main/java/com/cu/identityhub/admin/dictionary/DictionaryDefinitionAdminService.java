@@ -73,7 +73,8 @@ public class DictionaryDefinitionAdminService {
         CreateDictionaryDefinitionCommand command = request == null ? null
                 : new CreateDictionaryDefinitionCommand(
                         request.type(), request.code(), request.name(), request.valueType(),
-                        request.maxLength(), request.maxValue(), request.options(), request.encrypted(),
+                        request.maxLength(), request.maxValue(), request.options(), request.storageEncrypted(),
+                        request.displayEncrypted(), request.maskConfig(),
                         request.defaultValue(), request.remark());
         return toDetailResp(definitionService.create(command));
     }
@@ -89,7 +90,8 @@ public class DictionaryDefinitionAdminService {
         UpdateDictionaryDefinitionCommand command = request == null ? null
                 : new UpdateDictionaryDefinitionCommand(
                         request.name(), request.remark(), request.maxLength(), request.maxValue(),
-                        request.options(), request.defaultValue());
+                        request.options(), request.displayEncrypted(), request.maskConfig(),
+                        request.defaultValue());
         return toDetailResp(definitionService.update(id, command));
     }
 
@@ -105,14 +107,16 @@ public class DictionaryDefinitionAdminService {
     private static DictionaryDefinitionItemResp toItemResp(DictionaryDefinitionView view) {
         return new DictionaryDefinitionItemResp(
                 view.id(), view.type(), view.code(), view.name(), view.valueType(),
-                view.maxLength(), view.maxValue(), view.options(), view.encrypted(),
-                view.defaultValue(), view.remark(), view.createdAt(), view.updatedAt());
+                view.maxLength(), view.maxValue(), view.options(), view.storageEncrypted(),
+                view.displayEncrypted(), view.maskConfig(), view.defaultValue(),
+                view.remark(), view.createdAt(), view.updatedAt());
     }
 
     private static DictionaryDefinitionDetailResp toDetailResp(DictionaryDefinitionView view) {
         return new DictionaryDefinitionDetailResp(
                 view.id(), view.type(), view.code(), view.name(), view.valueType(),
-                view.maxLength(), view.maxValue(), view.options(), view.encrypted(),
-                view.defaultValue(), view.remark(), view.createdAt(), view.updatedAt());
+                view.maxLength(), view.maxValue(), view.options(), view.storageEncrypted(),
+                view.displayEncrypted(), view.maskConfig(), view.defaultValue(),
+                view.remark(), view.createdAt(), view.updatedAt());
     }
 }

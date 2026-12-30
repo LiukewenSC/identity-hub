@@ -70,7 +70,7 @@ Identity Hub 面向企业多应用环境，把账号、认证、授权、应用�
 
 | 维度 | 能力 | 说明 |
 |---|---|---|
-| **账号 Account** | 组织与人员、账号策略、数据字典 | 部门树 + 人员工作台；主部门唯一、兼职多部门；密码强度/有效期、登录失败锁定，禁用/锁定/归档即时踢下线；数据字典按用户/部门/角色定义扩展字段，支持文本/数字/单选列表/布尔、默认值与可选落库加密 |
+| **账号 Account** | 组织与人员、账号策略、数据字典 | 部门树 + 人员工作台；主部门唯一、兼职多部门；密码强度/有效期、登录失败锁定，禁用/锁定/归档即时踢下线；数据字典按用户/部门/角色定义扩展字段，支持文本/数字/单选列表/布尔、默认值、可选落库加密与展示加密（展示脱敏） |
 | **认证 Authentication** | 登录状态机、5 种认证插件、第二步认证 | 服务端驱动的登录编排，可选认证源、OTP 类验证码、外部 IdP 联邦；策略按应用生效 |
 | **授权 Authorization** | 多权限系统 RBAC、应用准入、动态菜单 | 权限系统 / 角色 / 功能 / 菜单全维度带系统隔离，应用可绑定任一权限系统；内置系统受保护不可被外部应用绑定 |
 | **应用 Application** | 三种应用协议接入、门户单点启动 | OAuth2 / OIDC / SAML 三类应用实例，门户只展示准入命中的应用，启动端点二次复核准入且跳转目标只来自服务端登记 |
@@ -216,7 +216,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 | 文件存储 | `identity-hub.file.provider` = database / local / s3 | 生产推荐 s3：`IDENTITY_HUB_FILE_S3_ENDPOINT/_REGION/_BUCKET/_ACCESS_KEY/_SECRET_KEY` |
 | 雪花 ID（多实例必填） | `IDENTITY_HUB_SNOWFLAKE_WORKER_ID/_DATACENTER_ID` | 每实例必须不同 |
 | Issuer 基地址 | `IDENTITY_HUB_ISSUER_BASE_URL` | 经反向代理部署时须改为对外地址 |
-| 对称加密密钥（数据字典） | `IDENTITY_HUB_CRYPTO_SYMMETRIC_KEY_DICTIONARY_V1` | 逻辑密钥 `identity-hub.crypto.symmetric.keys.dictionary`（`required: false`）的 Base64 编码 32 字节 AES-256 密钥，用于加密字典值与默认值落库（读取时解密），密文为 `ihc1.` 统一信封；可用 `openssl rand -base64 32` 生成；未使用加密定义时不依赖密钥，但缺失/非法或解密失败按失败关闭处理，不回退明文；接口与页面始终明文展示，加密仅保护落库 |
+| 对称加密密钥（数据字典） | `IDENTITY_HUB_CRYPTO_SYMMETRIC_KEY_DICTIONARY_V1` | 逻辑密钥 `identity-hub.crypto.symmetric.keys.dictionary`（`required: false`）的 Base64 编码 32 字节 AES-256 密钥，用于存储加密字典值与默认值落库（`storageEncrypted=true`，读取时解密），密文为 `ihc1.` 统一信封；可用 `openssl rand -base64 32` 生成；未使用存储加密定义时不依赖密钥，但缺失/非法或解密失败按失败关闭处理，不回退明文；展示加密（`displayEncrypted` + `maskConfig`）只影响普通读取的展示形态，定义管理查询的默认值仍为可读明文 |
 | 对称加密密钥（sp_code） | `IDENTITY_HUB_CRYPTO_SYMMETRIC_KEY_SP_CODE_V1` | 逻辑密钥 `identity-hub.crypto.symmetric.keys.sp-code`（`required: true`）的 Base64 编码 32 字节 AES-256 密钥，用于 `sp_code` 载荷加密；可用 `openssl rand -base64 32` 生成；缺失/非法启动失败；密文为 `ihc1.` 统一信封，旧 `login-demo.sp-code-secret` 与旧密文不再兼容 |
 
 统一加密服务同时内置可选算法 `AES_128_GCM`（JDK 原生，16 字节密钥）、`SM4_GCM`（国密，BouncyCastle 轻量 API，16 字节密钥）与 `CHACHA20_POLY1305`（JDK 原生，32 字节密钥），仅通过新逻辑密钥的 `algorithm` 选用；现有 `dictionary` / `sp-code` 仍保持 `AES_256_GCM` 与 32 字节密钥材料。密钥生成按算法长度选择 `openssl rand -base64 32` 或 `openssl rand -base64 16`，详见 `docs/统一加密服务.md`。
@@ -244,7 +244,7 @@ identity-hub （聚合父工程）
 ## 安全设计要点
 
 - 密钥字段（SMTP 密码、client_secret、ServerChan SendKey 等）一律只写不回显；`secret: true` 字段禁止声明默认值。
-- 数据字典的落库加密只保护数据库存储列，接口、定义列表与对象表单明文展示；字段级隐藏/脱敏不在此能力范围内。
+- 数据字典拆分存储加密与展示加密：`storageEncrypted` 只保护默认值与字典值的数据库存储列；`displayEncrypted` 仅允许 `USER` 的 `TEXT`/`NUMBER` 定义开启并配置 `maskConfig`（`PHONE`/`EMAIL`/`NAME`/`ID_CARD`/`CUSTOM`），普通读取在解密与默认值兜底后返回脱敏值（管理员与本人一致），修改时提交当前脱敏值按未修改保留原值、新增不启用回写保护；脱敏配置或规则不可用时失败关闭；管理端定义列表的默认值仍明文展示，动态字段 placeholder 不显示展示加密定义的明文默认值。
 - 统一加密服务使用 `ihc1.<algorithm>.<keyName>.<keyId>.<payload>` 自描述信封（内置 AES-256-GCM 默认、AES-128-GCM、SM4-GCM、ChaCha20-Poly1305），密钥按用途隔离并支持多版本轮转；密钥材料只经配置或环境变量注入，开发占位密钥不得用于生产，错误与日志不输出密钥、明文或密文。
 - 授权码、令牌、`state`、`nonce`、验证码等 bearer 凭据作缓存键前统一 SHA-256；含个人信息的数据用 HMAC。
 - 应用准入与第二步认证均失败关闭：无准入行、无可用第二步方式、Redis 不可用（生产）——宁可拒绝登录，不放行。

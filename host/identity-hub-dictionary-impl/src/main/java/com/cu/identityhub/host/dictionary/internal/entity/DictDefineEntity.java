@@ -39,9 +39,15 @@ public class DictDefineEntity {
     private String listOptions;
 
     /** 是否加密落库。 */
-    private boolean encrypted;
+    private Boolean storageEncrypted;
 
-    /** 默认值，加密定义存密文。 */
+    /** 是否展示加密。 */
+    private Boolean displayEncrypted;
+
+    /** 展示脱敏规则 JSON。 */
+    private String maskConfig;
+
+    /** 默认值，存储加密定义存密文。 */
     private String defaultValue;
 
     /** 备注。 */
@@ -134,13 +140,33 @@ public class DictDefineEntity {
     }
 
     /** 返回是否加密落库。 */
-    public boolean isEncrypted() {
-        return encrypted;
+    public Boolean getStorageEncrypted() {
+        return storageEncrypted;
     }
 
     /** 设置是否加密落库。 */
-    public void setEncrypted(boolean encrypted) {
-        this.encrypted = encrypted;
+    public void setStorageEncrypted(Boolean storageEncrypted) {
+        this.storageEncrypted = storageEncrypted;
+    }
+
+    /** 返回是否展示加密。 */
+    public Boolean getDisplayEncrypted() {
+        return displayEncrypted;
+    }
+
+    /** 设置是否展示加密。 */
+    public void setDisplayEncrypted(Boolean displayEncrypted) {
+        this.displayEncrypted = displayEncrypted;
+    }
+
+    /** 返回展示脱敏规则 JSON。 */
+    public String getMaskConfig() {
+        return maskConfig;
+    }
+
+    /** 设置展示脱敏规则 JSON。 */
+    public void setMaskConfig(String maskConfig) {
+        this.maskConfig = maskConfig;
     }
 
     /** 返回存储默认值。 */

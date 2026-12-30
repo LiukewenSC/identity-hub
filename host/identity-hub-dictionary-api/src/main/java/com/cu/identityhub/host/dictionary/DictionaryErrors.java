@@ -28,6 +28,12 @@ public final class DictionaryErrors {
     /** 落库加解密失败、密钥缺失或密文不可解密。 */
     public static final ErrorDefinition CIPHER_FAILED =
             new ErrorDefinition("DICTIONARY_CIPHER_FAILED", "Dictionary encryption operation failed");
+    /** 展示加密类型、规则配置或规则类型不合法。 */
+    public static final ErrorDefinition DISPLAY_CONFIG_INVALID =
+            new ErrorDefinition("DICTIONARY_DISPLAY_CONFIG_INVALID", "Invalid dictionary display configuration");
+    /** 脱敏规则配置损坏或脱敏执行失败。 */
+    public static final ErrorDefinition MASK_FAILED =
+            new ErrorDefinition("DICTIONARY_MASK_FAILED", "Dictionary masking operation failed");
 
     private DictionaryErrors() {
     }

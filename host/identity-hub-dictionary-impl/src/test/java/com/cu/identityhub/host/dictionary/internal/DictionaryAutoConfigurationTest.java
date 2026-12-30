@@ -9,13 +9,20 @@ import com.cu.identityhub.host.dictionary.DictionaryDefinitionService;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionView;
 import com.cu.identityhub.host.dictionary.DictionaryErrors;
 import com.cu.identityhub.host.dictionary.DictionaryException;
+import com.cu.identityhub.host.dictionary.DictionaryMaskConfig;
+import com.cu.identityhub.host.dictionary.DictionaryMaskStrategy;
+import com.cu.identityhub.host.dictionary.DictionaryTypeStrategy;
 import com.cu.identityhub.host.dictionary.DictionaryValueService;
 import com.cu.identityhub.host.dictionary.DictionaryValueStrategy;
 import com.cu.identityhub.host.dictionary.TextCipher;
+import com.cu.identityhub.host.dictionary.internal.strategy.DictionaryMaskResolver;
+import com.cu.identityhub.host.dictionary.internal.strategy.mask.PhoneMaskStrategy;
+import com.cu.identityhub.host.dictionary.internal.strategy.type.AbstractDictionaryTypeStrategy;
 import com.cu.identityhub.test.support.MySqlTestSchema;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -32,7 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 验证数据字典自动装配：默认 Bean 注册、默认委托统一加密服务、缺少字典密钥时的失败关闭与自定义 Bean 接管。
+ * 验证数据字典自动装配：默认 Bean 注册、默认委托统一加密服务、缺少字典密钥时的失败关闭、
+ * 自定义 Bean 接管与自定义脱敏/类型策略扩展。
  *
  * @author kewen
  * @since 2026-12-30
@@ -64,6 +72,9 @@ class DictionaryAutoConfigurationTest {
                 assertThat(context).hasSingleBean(DictionaryDefinitionService.class);
                 assertThat(context).hasSingleBean(DictionaryValueService.class);
                 assertThat(context).hasSingleBean(TextCipher.class);
+                assertThat(context).hasSingleBean(DictionaryMaskResolver.class);
+                assertThat(context.getBeansOfType(DictionaryMaskStrategy.class)).hasSize(5);
+                assertThat(context.getBeansOfType(DictionaryTypeStrategy.class)).hasSize(3);
                 TextCipher cipher = context.getBean(TextCipher.class);
                 assertThat(cipher).isInstanceOf(CryptoTextCipher.class);
                 String encrypted = cipher.encrypt("secret");
@@ -94,11 +105,12 @@ class DictionaryAutoConfigurationTest {
                         DictionaryDefinitionService definitions = context.getBean(DictionaryDefinitionService.class);
                         DictionaryValueService values = context.getBean(DictionaryValueService.class);
                         DictionaryDefinitionView plain = definitions.create(new CreateDictionaryDefinitionCommand(
-                                "USER", "plain", "Plain", "TEXT", 5, null, null, false, null, null));
+                                "USER", "plain", "Plain", "TEXT", 5, null, null,
+                                false, false, null, null, null));
                         values.replaceValues("USER", 1L, Map.of("plain", "abc"));
                         assertThat(values.mapValuesByTargets("USER", List.of(1L)).get(1L))
                                 .containsEntry("plain", "abc");
-                        assertThat(plain.encrypted()).isFalse();
+                        assertThat(plain.storageEncrypted()).isFalse();
                     });
 
             TextCipher customCipher = new TextCipher() {
@@ -158,6 +170,51 @@ class DictionaryAutoConfigurationTest {
         }
     }
 
+    @Test
+    void customMaskAndTypeStrategiesExtendValidationAndDisplayMasking() {
+        SnowflakeIdGenerator snowflake = new SnowflakeIdGenerator(1, 2);
+        try (MySqlTestSchema schema = MySqlTestSchema.createSchemaOnly()) {
+            DataSource dataSource = schema.dataSource();
+            ApplicationContextRunner runner = new ApplicationContextRunner()
+                    .withBean(SnowflakeIdGenerator.class, () -> snowflake)
+                    .withBean(IdentifierGenerator.class, () -> entity -> snowflake.nextId())
+                    .withBean(DataSource.class, () -> dataSource)
+                    .withBean(JdbcClient.class, () -> JdbcClient.create(dataSource))
+                    .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
+                    .withBean(ObjectMapper.class, ObjectMapper::new)
+                    .withConfiguration(AutoConfigurations.of(
+                            MybatisPlusAutoConfiguration.class,
+                            CryptoAutoConfiguration.class,
+                            DictionaryAutoConfiguration.class))
+                    .withPropertyValues(validProperties())
+                    .withBean(DictionaryMaskStrategy.class, BankCardMaskStrategy::new)
+                    .withBean(DictionaryTypeStrategy.class, () -> new DeptDisplayTypeStrategy(
+                            new DictionaryMaskResolver(List.of(new PhoneMaskStrategy()))));
+
+            runner.run(context -> {
+                assertThat(context.getStartupFailure()).isNull();
+                DictionaryDefinitionService definitions = context.getBean(DictionaryDefinitionService.class);
+                DictionaryValueService values = context.getBean(DictionaryValueService.class);
+
+                DictionaryDefinitionView userCard = definitions.create(new CreateDictionaryDefinitionCommand(
+                        "USER", "bank_card", "银行卡", "TEXT", 32, null, null,
+                        false, true, new DictionaryMaskConfig("bank_card", 4, 4), null, null));
+                assertThat(userCard.maskConfig()).isEqualTo(new DictionaryMaskConfig("BANK_CARD", 4, 4));
+                values.replaceValues("USER", 1L, Map.of("bank_card", "6222021234567890"));
+                assertThat(values.mapValuesByTargets("USER", List.of(1L)).get(1L))
+                        .containsEntry("bank_card", "6222********7890");
+
+                DictionaryDefinitionView deptPhone = definitions.create(new CreateDictionaryDefinitionCommand(
+                        "DEPT", "contact_phone", "联系电话", "TEXT", 20, null, null,
+                        false, true, new DictionaryMaskConfig("PHONE", null, null), null, null));
+                assertThat(deptPhone.displayEncrypted()).isTrue();
+                values.replaceValues("DEPT", 2L, Map.of("contact_phone", "13800138000"));
+                assertThat(values.mapValuesByTargets("DEPT", List.of(2L)).get(2L))
+                        .containsEntry("contact_phone", "138****8000");
+            });
+        }
+    }
+
     private String[] validProperties() {
         return new String[] {
                 "mybatis-plus.global-config.banner=false",
@@ -166,5 +223,68 @@ class DictionaryAutoConfigurationTest {
                 "identity-hub.crypto.symmetric.keys.dictionary.required=false",
                 "identity-hub.crypto.symmetric.keys.dictionary.materials.dict-v1=" + KEY
         };
+    }
+
+    private static final class BankCardMaskStrategy implements DictionaryMaskStrategy {
+
+        @Override
+        public String type() {
+            return "BANK_CARD";
+        }
+
+        @Override
+        public DictionaryMaskConfig normalize(DictionaryMaskConfig config) {
+            if (config.prefix() == null || config.suffix() == null
+                    || config.prefix() < 0 || config.suffix() < 0
+                    || config.prefix() + config.suffix() <= 0) {
+                throw new DictionaryException(DictionaryErrors.DISPLAY_CONFIG_INVALID,
+                        "maskConfig", "maskConfig: INVALID");
+            }
+            return new DictionaryMaskConfig(type(), config.prefix(), config.suffix());
+        }
+
+        @Override
+        public String mask(DictionaryMaskConfig config, String value) {
+            int prefix = config.prefix();
+            int suffix = config.suffix();
+            StringBuilder stars = new StringBuilder();
+            for (int i = 0; i < value.length() - prefix - suffix; i++) {
+                stars.append('*');
+            }
+            return value.substring(0, prefix) + stars + value.substring(value.length() - suffix);
+        }
+    }
+
+    @Order(-1)
+    private static final class DeptDisplayTypeStrategy extends AbstractDictionaryTypeStrategy {
+
+        private DeptDisplayTypeStrategy(DictionaryMaskResolver maskResolver) {
+            super(maskResolver);
+        }
+
+        @Override
+        public String type() {
+            return "DEPT";
+        }
+
+        @Override
+        public boolean supportsDisplayEncryption(String valueType) {
+            return "TEXT".equals(valueType);
+        }
+
+        @Override
+        public DictionaryMaskConfig normalizeDisplayConfig(String valueType, boolean displayEncrypted,
+                                                           DictionaryMaskConfig maskConfig) {
+            if (!displayEncrypted) {
+                return null;
+            }
+            if (!supportsDisplayEncryption(valueType)) {
+                throw displayInvalid("displayEncrypted", "UNSUPPORTED");
+            }
+            if (maskConfig == null) {
+                throw displayInvalid("maskConfig", "REQUIRED");
+            }
+            return maskResolver().normalize(maskConfig);
+        }
     }
 }

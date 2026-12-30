@@ -223,7 +223,7 @@ public final class DefaultUserManagement implements UserManagement {
                 // 部门集合整体替换，避免先删主部门再补造成中间态。
                 userRepository.deleteUserDepartments(id);
                 insertDepartments(id, command.primaryDeptId(), partTimeDeptIds, now);
-                dictionaryValueService.replaceValues(DictionaryTypes.USER, id, command.dicts());
+                dictionaryValueService.replaceValuesOnUpdate(DictionaryTypes.USER, id, command.dicts());
             });
         } catch (DataAccessException e) {
             throw mapConstraint(e);

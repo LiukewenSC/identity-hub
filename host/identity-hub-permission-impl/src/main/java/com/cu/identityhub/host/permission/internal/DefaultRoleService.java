@@ -116,7 +116,7 @@ public class DefaultRoleService implements RoleService {
         String name = Validation.requireText(command.name(), "name", 128);
         String description = Validation.optionalText(command.description(), "description", 255);
         repository.updateRole(systemId, roleId, name, description, current.enabled());
-        dictionaryValueService.replaceValues(DictionaryTypes.ROLE, roleId, command.dicts());
+        dictionaryValueService.replaceValuesOnUpdate(DictionaryTypes.ROLE, roleId, command.dicts());
         return get(systemId, roleId);
     }
 

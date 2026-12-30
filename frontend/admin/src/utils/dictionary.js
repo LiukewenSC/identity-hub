@@ -23,6 +23,22 @@ export const DICTIONARY_TYPE_OPTIONS = Object.freeze([
   { value: 'ROLE', label: '角色' }
 ])
 
+export const MASK_RULE_TYPES = Object.freeze({
+  PHONE: 'PHONE',
+  EMAIL: 'EMAIL',
+  NAME: 'NAME',
+  ID_CARD: 'ID_CARD',
+  CUSTOM: 'CUSTOM'
+})
+
+export const MASK_RULE_OPTIONS = Object.freeze([
+  { value: MASK_RULE_TYPES.PHONE, label: '手机号' },
+  { value: MASK_RULE_TYPES.EMAIL, label: '邮箱' },
+  { value: MASK_RULE_TYPES.NAME, label: '姓名' },
+  { value: MASK_RULE_TYPES.ID_CARD, label: '身份证号' },
+  { value: MASK_RULE_TYPES.CUSTOM, label: '自定义' }
+])
+
 const VALUE_TYPE_LABELS = VALUE_TYPE_OPTIONS.reduce((labels, item) => {
   labels[item.value] = item.label
   return labels
@@ -32,6 +48,14 @@ const DICTIONARY_TYPE_LABELS = DICTIONARY_TYPE_OPTIONS.reduce((labels, item) => 
   labels[item.value] = item.label
   return labels
 }, {})
+
+const MASK_RULE_LABELS = MASK_RULE_OPTIONS.reduce((labels, item) => {
+  labels[item.value] = item.label
+  return labels
+}, {})
+
+const DISPLAY_ENCRYPTION_DICT_TYPE = 'USER'
+const MAX_INT = 2147483647
 
 const DECIMAL_PATTERN = /^-?\d+(\.\d+)?$/
 
@@ -51,6 +75,113 @@ export function normalizeValueType(type) {
 export function dictionaryTypeLabel(type) {
   const normalized = isBlank(type) ? '' : String(type).trim()
   return DICTIONARY_TYPE_LABELS[normalized] || normalized || '-'
+}
+
+export function maskRuleLabel(type) {
+  if (isBlank(type)) {
+    return '-'
+  }
+  const raw = String(type).trim()
+  return MASK_RULE_LABELS[raw.toUpperCase()] || raw
+}
+
+export function isDisplayEncryptionAllowed(type, valueType) {
+  const normalizedType = isBlank(type) ? '' : String(type).trim().toUpperCase()
+  const normalizedValueType = normalizeValueType(valueType)
+  return (
+    normalizedType === DISPLAY_ENCRYPTION_DICT_TYPE &&
+    (normalizedValueType === VALUE_TYPES.TEXT || normalizedValueType === VALUE_TYPES.NUMBER)
+  )
+}
+
+function parseNonNegativeInteger(value) {
+  if (isBlank(value)) {
+    return null
+  }
+  const text = String(value).trim()
+  if (!/^\d+$/.test(text)) {
+    return null
+  }
+  const number = Number(text)
+  if (!Number.isSafeInteger(number) || number > MAX_INT) {
+    return null
+  }
+  return number
+}
+
+function isBuiltInNonCustomMaskRule(type) {
+  return (
+    type === MASK_RULE_TYPES.PHONE ||
+    type === MASK_RULE_TYPES.EMAIL ||
+    type === MASK_RULE_TYPES.NAME ||
+    type === MASK_RULE_TYPES.ID_CARD
+  )
+}
+
+export function normalizeMaskConfig(config) {
+  if (!config || typeof config !== 'object' || isBlank(config.type)) {
+    return null
+  }
+  const type = String(config.type).trim().toUpperCase()
+  if (type === MASK_RULE_TYPES.CUSTOM || !isBuiltInNonCustomMaskRule(type)) {
+    return {
+      type,
+      prefix: parseNonNegativeInteger(config.prefix),
+      suffix: parseNonNegativeInteger(config.suffix)
+    }
+  }
+  return { type, prefix: null, suffix: null }
+}
+
+export function validateMaskConfig(config) {
+  if (!config || isBlank(config.type)) {
+    return '请选择脱敏规则类型'
+  }
+  const type = String(config.type).trim().toUpperCase()
+  if (type === MASK_RULE_TYPES.CUSTOM) {
+    const prefix = parseNonNegativeInteger(config.prefix)
+    const suffix = parseNonNegativeInteger(config.suffix)
+    if (prefix === null) {
+      return '保留首字符数必须为非负整数'
+    }
+    if (suffix === null) {
+      return '保留尾字符数必须为非负整数'
+    }
+    if (prefix + suffix <= 0) {
+      return '保留首字符数与保留尾字符数之和必须大于 0'
+    }
+    return ''
+  }
+  if (isBuiltInNonCustomMaskRule(type)) {
+    if (!isBlank(config.prefix) || !isBlank(config.suffix)) {
+      return '非 CUSTOM 规则不支持配置保留字符数'
+    }
+    return ''
+  }
+  if (!isBlank(config.prefix) && parseNonNegativeInteger(config.prefix) === null) {
+    return '保留首字符数必须为非负整数'
+  }
+  if (!isBlank(config.suffix) && parseNonNegativeInteger(config.suffix) === null) {
+    return '保留尾字符数必须为非负整数'
+  }
+  return ''
+}
+
+export function formatMaskConfig(definition) {
+  if (!definition || !definition.displayEncrypted) {
+    return '不加密'
+  }
+  const config = definition.maskConfig
+  if (!config || isBlank(config.type)) {
+    return '已开启'
+  }
+  const type = String(config.type).trim().toUpperCase()
+  if (type === MASK_RULE_TYPES.CUSTOM) {
+    const prefix = isBlank(config.prefix) ? '-' : String(config.prefix)
+    const suffix = isBlank(config.suffix) ? '-' : String(config.suffix)
+    return `自定义（前 ${prefix} 后 ${suffix}）`
+  }
+  return maskRuleLabel(config.type)
 }
 
 export function isValidDecimal(value) {
@@ -190,6 +321,9 @@ export function formatDefaultDisplay(definition) {
 export function buildDefaultHint(definition) {
   if (!definition || isBlank(definition.defaultValue)) {
     return ''
+  }
+  if (definition.displayEncrypted) {
+    return '存在默认值（脱敏展示）'
   }
   const type = normalizeValueType(definition.valueType)
   if (type === VALUE_TYPES.LIST) {

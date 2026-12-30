@@ -22,6 +22,12 @@ public final class InMemoryDictionaryValueService implements DictionaryValueServ
     /** 下一次替换时注入的失败；非空时抛出并在读取后清空。 */
     private volatile RuntimeException nextReplaceFailure;
 
+    /** 新增/普通替换入口调用次数。 */
+    private int replaceCount;
+
+    /** 修改路径替换入口调用次数。 */
+    private int updateReplaceCount;
+
     /**
      * 让下一次字典值替换抛出指定异常。
      *
@@ -55,6 +61,35 @@ public final class InMemoryDictionaryValueService implements DictionaryValueServ
 
     @Override
     public void replaceValues(String type, long targetId, Map<String, String> dicts) {
+        replaceCount++;
+        replace(type, targetId, dicts);
+    }
+
+    @Override
+    public void replaceValuesOnUpdate(String type, long targetId, Map<String, String> dicts) {
+        updateReplaceCount++;
+        replace(type, targetId, dicts);
+    }
+
+    /**
+     * 返回普通替换入口调用次数（新增路径）。
+     *
+     * @return 调用次数
+     */
+    public int replaceCount() {
+        return replaceCount;
+    }
+
+    /**
+     * 返回修改路径替换入口调用次数。
+     *
+     * @return 调用次数
+     */
+    public int updateReplaceCount() {
+        return updateReplaceCount;
+    }
+
+    private void replace(String type, long targetId, Map<String, String> dicts) {
         RuntimeException failure = nextReplaceFailure;
         if (failure != null) {
             nextReplaceFailure = null;
