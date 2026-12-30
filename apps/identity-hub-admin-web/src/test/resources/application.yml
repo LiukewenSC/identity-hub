@@ -39,19 +39,20 @@ identity-hub:
     memory:
       max-entries: 10000
   crypto:
-    keys:
-      dictionary:
-        algorithm: AES_256_GCM
-        active-key-id: dict-v1
-        required: false
-        materials:
-          dict-v1: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
-      sp-code:
-        algorithm: AES_256_GCM
-        active-key-id: spcode-v1
-        required: true
-        materials:
-          spcode-v1: "YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODk="
+    symmetric:
+      keys:
+        dictionary:
+          algorithm: AES_256_GCM
+          active-key-id: dict-v1
+          required: false
+          materials:
+            dict-v1: "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+        sp-code:
+          algorithm: AES_256_GCM
+          active-key-id: spcode-v1
+          required: true
+          materials:
+            spcode-v1: "YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODk="
   mq:
     provider: inmemory
   file:
