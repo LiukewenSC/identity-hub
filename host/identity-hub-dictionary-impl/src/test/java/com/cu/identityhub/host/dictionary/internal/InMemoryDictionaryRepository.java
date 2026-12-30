@@ -69,7 +69,8 @@ final class InMemoryDictionaryRepository implements DictionaryRepository {
                 id, create.type(), create.code(), create.name(), create.valueType(),
                 create.maxLength(), create.maxValue(),
                 create.options() == null || create.options().isEmpty() ? null : List.copyOf(create.options()),
-                create.encrypted(), create.defaultValue(), create.remark(), now, now);
+                create.storageEncrypted(), create.displayEncrypted(), create.maskConfig(),
+                create.defaultValue(), create.remark(), now, now);
         definitions.add(view);
         return view;
     }
@@ -83,8 +84,8 @@ final class InMemoryDictionaryRepository implements DictionaryRepository {
                         current.id(), current.type(), current.code(), update.name(), current.valueType(),
                         update.maxLength(), update.maxValue(),
                         update.options() == null || update.options().isEmpty() ? null : List.copyOf(update.options()),
-                        current.encrypted(), update.defaultValue(), update.remark(),
-                        current.createdAt(), now));
+                        current.storageEncrypted(), update.displayEncrypted(), update.maskConfig(),
+                        update.defaultValue(), update.remark(), current.createdAt(), now));
                 return;
             }
         }

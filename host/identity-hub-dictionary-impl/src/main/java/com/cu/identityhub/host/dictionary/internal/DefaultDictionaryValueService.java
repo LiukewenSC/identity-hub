@@ -9,6 +9,7 @@ import com.cu.identityhub.host.dictionary.DictionaryValueStrategy;
 import com.cu.identityhub.host.dictionary.TextCipher;
 import com.cu.identityhub.host.dictionary.internal.DictionaryValueRules.ValueSpec;
 import com.cu.identityhub.host.dictionary.internal.repository.DictionaryRepository;
+import com.cu.identityhub.host.dictionary.internal.strategy.DictionaryTypeResolver;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 
 import java.util.ArrayList;
@@ -18,14 +19,15 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.Set;
 
 /**
  * 数据字典值服务默认实现：按类型分发存储策略，统一完成定义校验、值规范化、默认值兜底、
- * 相等归一化与落库加解密。
+ * 相等归一化、落库加解密与展示脱敏。
  *
- * <p>写操作跟随调用方事务，不自行开启新事务；存储策略只接触原始字符串，加密定义下
- * 策略读写的是密文。</p>
+ * <p>写操作跟随调用方事务，不自行开启事务；存储策略只接触原始字符串，存储加密定义下
+ * 策略读写的是密文。普通读取先按存储加密解密并兜底默认值，再按类型策略转换为展示值；
+ * 修改路径支持展示加密定义的脱敏值回写保护。</p>
  *
  * @author kewen
  * @since 2026-12-30
@@ -44,6 +46,9 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
     /** 文本加解密实现。 */
     private final TextCipher textCipher;
 
+    /** 字典类型展示策略解析组件。 */
+    private final DictionaryTypeResolver typeResolver;
+
     /**
      * 创建值服务。
      *
@@ -51,14 +56,17 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
      * @param defaultStrategy 默认值存储策略
      * @param strategies      容器中全部策略（含默认与自定义）
      * @param textCipher      文本加解密实现
+     * @param typeResolver    字典类型展示策略解析组件
      */
     public DefaultDictionaryValueService(DictionaryRepository repository,
                                          DefaultDictionaryValueStrategy defaultStrategy,
                                          List<DictionaryValueStrategy> strategies,
-                                         TextCipher textCipher) {
+                                         TextCipher textCipher,
+                                         DictionaryTypeResolver typeResolver) {
         this.repository = repository;
         this.defaultStrategy = defaultStrategy;
         this.textCipher = textCipher;
+        this.typeResolver = typeResolver;
         List<DictionaryValueStrategy> customs = new ArrayList<>();
         if (strategies != null) {
             for (DictionaryValueStrategy strategy : strategies) {
@@ -81,6 +89,19 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
 
     @Override
     public void replaceValues(String type, long targetId, Map<String, String> dicts) {
+        replaceValues(type, targetId, dicts, false);
+    }
+
+    @Override
+    public void replaceValuesOnUpdate(String type, long targetId, Map<String, String> dicts) {
+        replaceValues(type, targetId, dicts, true);
+    }
+
+    /**
+     * 按类型全量替换目标值：修改路径启用展示加密脱敏回写保护，新增路径不启用。
+     */
+    private void replaceValues(String type, long targetId, Map<String, String> dicts,
+                               boolean protectMaskedEcho) {
         if (dicts == null) {
             return;
         }
@@ -92,7 +113,10 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
             definesByCode.put(resolved.define().code(), resolved);
         }
 
+        // 提前读取已有值：既用于全量替换的删除差集，也用于修改路径比较当前生效值的脱敏形态。
+        Map<Long, String> existing = loadExistingValues(strategy, targetId, resolvedDefines);
         Map<Long, String> upserts = new LinkedHashMap<>();
+        Set<Long> keptDictIds = new LinkedHashSet<>();
         for (Map.Entry<String, String> entry : dicts.entrySet()) {
             String code = entry.getKey();
             if (DictionaryValueRules.isBlank(code)) {
@@ -102,6 +126,12 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
             if (resolved == null) {
                 throw valueInvalid("UNKNOWN_CODE");
             }
+            // 修改路径先比较脱敏回写，避免 NUMBER 的脱敏形态（含 *）先触发格式校验失败。
+            if (protectMaskedEcho && isMaskedEcho(resolved, existing.get(resolved.define().id()),
+                    entry.getValue())) {
+                keptDictIds.add(resolved.define().id());
+                continue;
+            }
             String normalized = DictionaryValueRules.normalizeValue(resolved.spec(), entry.getValue());
             if (normalized == null) {
                 continue;
@@ -109,28 +139,15 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
             if (normalized.equals(resolved.defaultValue())) {
                 continue;
             }
-            String stored = encryptStored(resolved.define().encrypted(), normalized);
+            String stored = encryptStored(resolved.define().storageEncrypted(), normalized);
             upserts.put(resolved.define().id(), stored);
-        }
-
-        Map<Long, String> existing = Collections.emptyMap();
-        if (!resolvedDefines.isEmpty()) {
-            List<Long> dictIds = resolvedDefines.stream().map(item -> item.define().id()).toList();
-            Map<Long, Map<Long, String>> raw =
-                    strategy.listValues(dictIds, Collections.singletonList(targetId));
-            if (raw != null) {
-                Map<Long, String> targetValues = raw.get(targetId);
-                if (targetValues != null) {
-                    existing = targetValues;
-                }
-            }
         }
 
         for (Map.Entry<Long, String> entry : upserts.entrySet()) {
             strategy.save(entry.getKey(), targetId, entry.getValue());
         }
         for (Long existingDictId : new ArrayList<>(existing.keySet())) {
-            if (!upserts.containsKey(existingDictId)) {
+            if (!upserts.containsKey(existingDictId) && !keptDictIds.contains(existingDictId)) {
                 strategy.delete(existingDictId, targetId);
             }
         }
@@ -167,10 +184,10 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
             Map<String, String> values = new LinkedHashMap<>();
             for (ResolvedDefine resolved : resolvedDefines) {
                 String stored = storedByDict == null ? null : storedByDict.get(resolved.define().id());
-                String plain = decryptStored(resolved.define().encrypted(), stored);
+                String plain = decryptStored(resolved.define().storageEncrypted(), stored);
                 String effective = !DictionaryValueRules.isBlank(plain) ? plain : resolved.defaultValue();
                 if (!DictionaryValueRules.isBlank(effective)) {
-                    values.put(resolved.define().code(), effective);
+                    values.put(resolved.define().code(), applyDisplayMask(resolved.define(), effective));
                 }
             }
             if (!values.isEmpty()) {
@@ -195,6 +212,48 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
         requireStrategy(requireType(define.type())).deleteByDict(definitionId);
     }
 
+    private Map<Long, String> loadExistingValues(DictionaryValueStrategy strategy, long targetId,
+                                                 List<ResolvedDefine> resolvedDefines) {
+        if (resolvedDefines.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> dictIds = resolvedDefines.stream().map(item -> item.define().id()).toList();
+        Map<Long, Map<Long, String>> raw =
+                strategy.listValues(dictIds, Collections.singletonList(targetId));
+        if (raw == null) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> targetValues = raw.get(targetId);
+        return targetValues == null ? Collections.emptyMap() : targetValues;
+    }
+
+    /**
+     * 判断提交值是否为当前生效值的脱敏回写；仅在修改路径对启用回写保护的定义调用。
+     */
+    private boolean isMaskedEcho(ResolvedDefine resolved, String currentStored, String submitted) {
+        if (DictionaryValueRules.isBlank(submitted)) {
+            return false;
+        }
+        DictionaryDefinitionView define = resolved.define();
+        if (typeResolver == null) {
+            if (define.displayEncrypted()) {
+                throw maskFailed();
+            }
+            return false;
+        }
+        if (!typeResolver.protectMaskedEcho(define)) {
+            return false;
+        }
+        String currentPlain = decryptStored(define.storageEncrypted(), currentStored);
+        String currentEffective = !DictionaryValueRules.isBlank(currentPlain)
+                ? currentPlain : resolved.defaultValue();
+        if (DictionaryValueRules.isBlank(currentEffective)) {
+            return false;
+        }
+        String masked = typeResolver.maskForDisplay(define, currentEffective);
+        return submitted.equals(masked);
+    }
+
     private List<ResolvedDefine> resolveDefinitions(String type) {
         List<DictionaryDefinitionView> defines = repository.listDefinitions(type);
         if (defines == null || defines.isEmpty()) {
@@ -205,11 +264,21 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
             List<DictionaryOption> options = define.options() == null ? List.of() : define.options();
             ValueSpec spec = DictionaryValueRules.normalizeSpec(
                     define.valueType(), define.maxLength(), define.maxValue(), options);
-            String plainDefault = decryptStored(define.encrypted(), define.defaultValue());
+            String plainDefault = decryptStored(define.storageEncrypted(), define.defaultValue());
             String normalizedDefault = DictionaryValueRules.normalizeDefaultValue(spec, plainDefault);
             resolved.add(new ResolvedDefine(define, spec, normalizedDefault));
         }
         return resolved;
+    }
+
+    private String applyDisplayMask(DictionaryDefinitionView define, String plainValue) {
+        if (typeResolver == null) {
+            if (define.displayEncrypted()) {
+                throw maskFailed();
+            }
+            return plainValue;
+        }
+        return typeResolver.maskForDisplay(define, plainValue);
     }
 
     private DictionaryValueStrategy resolveStrategyOrNull(String type) {
@@ -239,8 +308,8 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
         return strategy;
     }
 
-    private String encryptStored(boolean encrypted, String plain) {
-        if (plain == null || !encrypted) {
+    private String encryptStored(boolean storageEncrypted, String plain) {
+        if (plain == null || !storageEncrypted) {
             return plain;
         }
         try {
@@ -256,11 +325,11 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
         }
     }
 
-    private String decryptStored(boolean encrypted, String stored) {
+    private String decryptStored(boolean storageEncrypted, String stored) {
         if (DictionaryValueRules.isBlank(stored)) {
             return null;
         }
-        if (!encrypted) {
+        if (!storageEncrypted) {
             return stored;
         }
         try {
@@ -274,6 +343,10 @@ public final class DefaultDictionaryValueService implements DictionaryValueServi
         } catch (RuntimeException e) {
             throw cipherFailed(e);
         }
+    }
+
+    private static DictionaryException maskFailed() {
+        return new DictionaryException(DictionaryErrors.MASK_FAILED, "maskConfig", "mask operation failed");
     }
 
     private static DictionaryException cipherFailed(RuntimeException cause) {

@@ -7,11 +7,13 @@ import com.cu.identityhub.host.dictionary.DictionaryDefinitionService;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionView;
 import com.cu.identityhub.host.dictionary.DictionaryErrors;
 import com.cu.identityhub.host.dictionary.DictionaryException;
+import com.cu.identityhub.host.dictionary.DictionaryMaskConfig;
 import com.cu.identityhub.host.dictionary.DictionaryOption;
 import com.cu.identityhub.host.dictionary.TextCipher;
 import com.cu.identityhub.host.dictionary.UpdateDictionaryDefinitionCommand;
 import com.cu.identityhub.host.dictionary.DictionaryValueService;
 import com.cu.identityhub.host.dictionary.internal.DictionaryValueRules.ValueSpec;
+import com.cu.identityhub.host.dictionary.internal.strategy.DictionaryTypeResolver;
 import com.cu.identityhub.host.dictionary.internal.repository.DictionaryDefinitionCreate;
 import com.cu.identityhub.host.dictionary.internal.repository.DictionaryDefinitionUpdate;
 import com.cu.identityhub.host.dictionary.internal.repository.DictionaryRepository;
@@ -46,19 +48,25 @@ public class DefaultDictionaryDefinitionService implements DictionaryDefinitionS
     /** 文本加解密实现。 */
     private final TextCipher textCipher;
 
+    /** 字典类型展示策略解析组件。 */
+    private final DictionaryTypeResolver typeResolver;
+
     /**
      * 创建定义服务。
      *
      * @param repository   数据字典仓储
      * @param valueService 数据字典值服务
      * @param textCipher   文本加解密实现
+     * @param typeResolver 字典类型展示策略解析组件
      */
     public DefaultDictionaryDefinitionService(DictionaryRepository repository,
                                               DictionaryValueService valueService,
-                                              TextCipher textCipher) {
+                                              TextCipher textCipher,
+                                              DictionaryTypeResolver typeResolver) {
         this.repository = repository;
         this.valueService = valueService;
         this.textCipher = textCipher;
+        this.typeResolver = typeResolver;
     }
 
     @Override
@@ -103,8 +111,11 @@ public class DefaultDictionaryDefinitionService implements DictionaryDefinitionS
         ValueSpec spec = DictionaryValueRules.normalizeSpec(
                 command.valueType(), command.maxLength(), command.maxValue(), command.options());
         String defaultValue = DictionaryValueRules.normalizeDefaultValue(spec, command.defaultValue());
-        boolean encrypted = Boolean.TRUE.equals(command.encrypted());
-        String storedDefault = encryptStored(encrypted, defaultValue);
+        boolean storageEncrypted = Boolean.TRUE.equals(command.storageEncrypted());
+        boolean displayEncrypted = Boolean.TRUE.equals(command.displayEncrypted());
+        DictionaryMaskConfig maskConfig = typeResolver.normalizeDisplayConfig(
+                type, spec.valueType(), displayEncrypted, command.maskConfig());
+        String storedDefault = encryptStored(storageEncrypted, defaultValue);
         if (repository.existsDefinitionCode(type, code, null)) {
             throw duplicateCode();
         }
@@ -113,7 +124,7 @@ public class DefaultDictionaryDefinitionService implements DictionaryDefinitionS
         try {
             inserted = repository.insertDefinition(new DictionaryDefinitionCreate(
                     type, code, name, spec.valueType(), spec.maxLength(), spec.maxValue(),
-                    spec.options(), encrypted, storedDefault, remark), now);
+                    spec.options(), storageEncrypted, displayEncrypted, maskConfig, storedDefault, remark), now);
         } catch (DuplicateKeyException e) {
             // 先查后插存在竞态窗口，交由唯一键兜底并映射为同一业务错误。
             throw duplicateCode();
@@ -141,9 +152,16 @@ public class DefaultDictionaryDefinitionService implements DictionaryDefinitionS
         String defaultPlain = command.defaultValue() != null
                 ? DictionaryValueRules.normalizeDefaultValue(spec, command.defaultValue())
                 : DictionaryValueRules.normalizeDefaultValue(spec, existing.defaultValue());
-        String storedDefault = encryptStored(existing.encrypted(), defaultPlain);
+        boolean displayEncrypted = command.displayEncrypted() == null
+                ? existing.displayEncrypted() : Boolean.TRUE.equals(command.displayEncrypted());
+        DictionaryMaskConfig rawMaskConfig = displayEncrypted
+                ? (command.maskConfig() != null ? command.maskConfig() : existing.maskConfig()) : null;
+        DictionaryMaskConfig maskConfig = typeResolver.normalizeDisplayConfig(
+                existing.type(), spec.valueType(), displayEncrypted, rawMaskConfig);
+        String storedDefault = encryptStored(existing.storageEncrypted(), defaultPlain);
         repository.updateDefinition(id, new DictionaryDefinitionUpdate(
-                name, remark, spec.maxLength(), spec.maxValue(), spec.options(), storedDefault),
+                name, remark, spec.maxLength(), spec.maxValue(), spec.options(),
+                displayEncrypted, maskConfig, storedDefault),
                 System.currentTimeMillis());
         return decryptView(requireDefinition(id));
     }
@@ -163,11 +181,13 @@ public class DefaultDictionaryDefinitionService implements DictionaryDefinitionS
     }
 
     private DictionaryDefinitionView decryptView(DictionaryDefinitionView raw) {
-        String plainDefault = decryptStored(raw.encrypted(), raw.defaultValue());
+        String plainDefault = decryptStored(raw.storageEncrypted(), raw.defaultValue());
+        DictionaryMaskConfig maskConfig = raw.displayEncrypted() ? raw.maskConfig() : null;
         return new DictionaryDefinitionView(
                 raw.id(), raw.type(), raw.code(), raw.name(), raw.valueType(),
-                raw.maxLength(), raw.maxValue(), raw.options(), raw.encrypted(),
-                plainDefault, raw.remark(), raw.createdAt(), raw.updatedAt());
+                raw.maxLength(), raw.maxValue(), raw.options(), raw.storageEncrypted(),
+                raw.displayEncrypted(), maskConfig, plainDefault, raw.remark(),
+                raw.createdAt(), raw.updatedAt());
     }
 
     private String encryptStored(boolean encrypted, String plain) {

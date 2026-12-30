@@ -33,6 +33,11 @@ public final class NoopDictionaryValueService implements DictionaryValueService 
     }
 
     @Override
+    public void replaceValuesOnUpdate(String type, long targetId, Map<String, String> dicts) {
+        // 测试替身：不保存值。
+    }
+
+    @Override
     public Map<Long, Map<String, String>> mapValuesByTargets(String type, Collection<Long> targetIds) {
         return Map.of();
     }

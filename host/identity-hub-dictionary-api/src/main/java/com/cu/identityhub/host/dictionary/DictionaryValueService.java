@@ -24,6 +24,8 @@ public interface DictionaryValueService {
     /**
      * 按目标类型全量替换目标对象的显式字典值；入参为 null 时不修改，空映射清空当前类型值。
      *
+     * <p>用于新增与普通写入路径，不启用展示加密脱敏值回写保护。</p>
+     *
      * @param type     字典类型
      * @param targetId 目标对象主键
      * @param dicts    字典编码到字符串值映射
@@ -31,11 +33,20 @@ public interface DictionaryValueService {
     void replaceValues(String type, long targetId, Map<String, String> dicts);
 
     /**
-     * 批量装配目标对象的有效字典值映射：已保存值优先，否则采用非空默认值。
+     * 修改对象时全量替换显式字典值；展示加密定义提交当前脱敏形态时按未修改处理。
+     *
+     * @param type     字典类型
+     * @param targetId 目标对象主键
+     * @param dicts    字典编码到字符串值映射
+     */
+    void replaceValuesOnUpdate(String type, long targetId, Map<String, String> dicts);
+
+    /**
+     * 批量装配目标对象的有效字典值映射：已保存值优先，否则采用非空默认值；展示加密定义返回脱敏形态。
      *
      * @param type      字典类型
      * @param targetIds 目标对象主键集合
-     * @return targetId -> (code -> 有效字符串值)；无有效值的对象不出现在结果中
+     * @return targetId -> (code -> 有效展示值)；无有效值的对象不出现在结果中
      */
     Map<Long, Map<String, String>> mapValuesByTargets(String type, Collection<Long> targetIds);
 

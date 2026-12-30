@@ -96,6 +96,8 @@ class DomainDictionaryIntegrationTest {
         DepartmentDetail created = organizationManagement.createDepartment(
                 new CreateDepartmentCommand("D101", "研发部", 0L, 1, Map.of("cost_center", "CC01")));
         assertThat(created.dicts()).containsEntry("cost_center", "CC01");
+        assertThat(dictionary.replaceCount()).isEqualTo(1);
+        assertThat(dictionary.updateReplaceCount()).isZero();
         assertThat(dictionary.storedValues(DictionaryTypes.DEPT, created.id()))
                 .containsEntry("cost_center", "CC01");
         assertThat(organizationManagement.getDepartment(created.id()).dicts())
@@ -111,6 +113,7 @@ class DomainDictionaryIntegrationTest {
         DepartmentDetail replaced = organizationManagement.updateDepartment(created.id(),
                 new UpdateDepartmentCommand("研发中心", null, null, Map.of("cost_center", "CC02")));
         assertThat(replaced.dicts()).containsEntry("cost_center", "CC02");
+        assertThat(dictionary.updateReplaceCount()).isEqualTo(2);
 
         DepartmentDetail archived = organizationManagement.archiveDepartment(created.id());
         assertThat(archived.archived()).isTrue();
@@ -145,16 +148,19 @@ class DomainDictionaryIntegrationTest {
         assertThat(user.dicts()).containsEntry("employee_level", "P6");
         assertThat(dictionary.storedValues(DictionaryTypes.USER, user.id()))
                 .containsEntry("employee_level", "P6");
+        assertThat(dictionary.updateReplaceCount()).isZero();
 
         userManagement.updateUser(user.id(), new UpdateUserCommand(
                 "dict_user", "字典用户", null, null, null, 1, dept.id(), List.of(), null));
         assertThat(dictionary.storedValues(DictionaryTypes.USER, user.id()))
                 .containsEntry("employee_level", "P6");
+        assertThat(dictionary.updateReplaceCount()).isEqualTo(1);
 
         UserDetail updated = userManagement.updateUser(user.id(), new UpdateUserCommand(
                 "dict_user", "字典用户", null, null, null, 1, dept.id(), List.of(),
                 Map.of("employee_level", "P7")));
         assertThat(updated.dicts()).containsEntry("employee_level", "P7");
+        assertThat(dictionary.updateReplaceCount()).isEqualTo(2);
 
         UserDetail archived = userManagement.setArchived(user.id(), true);
         assertThat(archived.archived()).isTrue();

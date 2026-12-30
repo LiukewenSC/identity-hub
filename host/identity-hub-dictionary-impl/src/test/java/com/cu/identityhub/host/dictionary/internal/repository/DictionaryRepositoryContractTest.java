@@ -3,7 +3,9 @@ package com.cu.identityhub.host.dictionary.internal.repository;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionView;
+import com.cu.identityhub.host.dictionary.DictionaryMaskConfig;
 import com.cu.identityhub.host.dictionary.DictionaryOption;
+import com.cu.identityhub.host.dictionary.internal.DictionaryMaskConfigCodec;
 import com.cu.identityhub.host.dictionary.internal.DictionaryOptionCodec;
 import com.cu.identityhub.host.dictionary.internal.mapper.DictDefineMapper;
 import com.cu.identityhub.host.dictionary.internal.mapper.DictValueMapper;
@@ -38,20 +40,21 @@ class DictionaryRepositoryContractTest {
         JdbcClient jdbc = context.jdbcClient();
         SnowflakeIdGenerator snowflake = new SnowflakeIdGenerator(1, 2);
         IdentifierGenerator ids = entity -> snowflake.nextId();
+        ObjectMapper objectMapper = new ObjectMapper();
         DictionaryRepository repository = new MybatisDictionaryRepository(
                 context.mapper(DictDefineMapper.class), context.mapper(DictValueMapper.class),
-                new DictionaryOptionCodec(new ObjectMapper()), ids);
+                new DictionaryOptionCodec(objectMapper), new DictionaryMaskConfigCodec(objectMapper), ids);
 
         DictionaryDefinitionView user = repository.insertDefinition(new DictionaryDefinitionCreate(
                 "USER", "employee_no", "工号", "TEXT", 8, null, List.of(),
-                false, null, "备注"), 100L);
+                false, true, new DictionaryMaskConfig("PHONE", null, null), null, "备注"), 100L);
         DictionaryDefinitionView level = repository.insertDefinition(new DictionaryDefinitionCreate(
                 "USER", "level", "职级", "LIST", null, null,
                 List.of(new DictionaryOption("HIGH", "高级"), new DictionaryOption("LOW", "低级")),
-                true, "enc:text", null), 101L);
+                true, false, null, "enc:text", null), 101L);
         DictionaryDefinitionView dept = repository.insertDefinition(new DictionaryDefinitionCreate(
                 "DEPT", "category", "分类", "TEXT", 8, null, List.of(),
-                false, null, null), 102L);
+                false, false, null, null, null), 102L);
 
         assertThat(user.id()).isPositive();
         assertThat(repository.listDefinitions("USER")).extracting(DictionaryDefinitionView::code)
@@ -63,6 +66,10 @@ class DictionaryRepositoryContractTest {
                 .containsExactly("level");
         assertThat(repository.findDefinition(user.id()).orElseThrow().remark()).isEqualTo("备注");
         assertThat(repository.findDefinition(user.id()).orElseThrow().options()).isNull();
+        assertThat(repository.findDefinition(user.id()).orElseThrow().storageEncrypted()).isFalse();
+        assertThat(repository.findDefinition(user.id()).orElseThrow().displayEncrypted()).isTrue();
+        assertThat(repository.findDefinition(user.id()).orElseThrow().maskConfig())
+                .isEqualTo(new DictionaryMaskConfig("PHONE", null, null));
         assertThat(repository.findDefinition(level.id()).orElseThrow().options())
                 .containsExactly(new DictionaryOption("HIGH", "高级"), new DictionaryOption("LOW", "低级"));
         assertThat(repository.existsDefinitionCode("USER", "employee_no", null)).isTrue();
@@ -70,14 +77,24 @@ class DictionaryRepositoryContractTest {
         assertThat(repository.existsDefinitionCode("DEPT", "employee_no", null)).isFalse();
 
         repository.updateDefinition(user.id(), new DictionaryDefinitionUpdate(
-                "新工号", "新备注", 12, null, List.of(), "new-default"), 200L);
+                "新工号", "新备注", 12, null, List.of(), true,
+                new DictionaryMaskConfig("CUSTOM", 1, 2), "new-default"), 200L);
         DictionaryDefinitionView updated = repository.findDefinition(user.id()).orElseThrow();
         assertThat(updated.name()).isEqualTo("新工号");
         assertThat(updated.remark()).isEqualTo("新备注");
         assertThat(updated.maxLength()).isEqualTo(12);
         assertThat(updated.defaultValue()).isEqualTo("new-default");
+        assertThat(updated.storageEncrypted()).isFalse();
+        assertThat(updated.displayEncrypted()).isTrue();
+        assertThat(updated.maskConfig()).isEqualTo(new DictionaryMaskConfig("CUSTOM", 1, 2));
         assertThat(updated.updatedAt()).isEqualTo(200L);
         assertThat(updated.createdAt()).isEqualTo(100L);
+        assertThat(jdbc.sql("SELECT d.mask_config FROM dict_define d WHERE d.id = ?")
+                .param(user.id()).query(String.class).single())
+                .contains("\"type\":\"CUSTOM\"").contains("\"prefix\":1").contains("\"suffix\":2");
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM dict_define WHERE id = ? AND storage_encrypted = 0 "
+                        + "AND display_encrypted = 1")
+                .param(user.id()).query(Integer.class).single()).isEqualTo(1);
 
         repository.upsertValue(user.id(), 9L, "first", 300L);
         Long firstRowId = jdbc.sql("SELECT id FROM dict_value WHERE dict_id = ? AND target_id = ?")

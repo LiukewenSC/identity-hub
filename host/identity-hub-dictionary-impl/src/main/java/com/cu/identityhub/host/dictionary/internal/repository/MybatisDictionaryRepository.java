@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionView;
 import com.cu.identityhub.host.dictionary.DictionaryOption;
 import com.cu.identityhub.host.dictionary.DictionaryValueTypes;
+import com.cu.identityhub.host.dictionary.internal.DictionaryMaskConfigCodec;
 import com.cu.identityhub.host.dictionary.internal.DictionaryOptionCodec;
 import com.cu.identityhub.host.dictionary.internal.entity.DictDefineEntity;
 import com.cu.identityhub.host.dictionary.internal.entity.DictValueEntity;
@@ -37,6 +38,9 @@ public final class MybatisDictionaryRepository implements DictionaryRepository {
     /** 选项 JSON 编解码器。 */
     private final DictionaryOptionCodec optionCodec;
 
+    /** 展示脱敏规则 JSON 编解码器。 */
+    private final DictionaryMaskConfigCodec maskConfigCodec;
+
     /** 宿主共享雪花主键生成器。 */
     private final IdentifierGenerator identifierGenerator;
 
@@ -46,14 +50,17 @@ public final class MybatisDictionaryRepository implements DictionaryRepository {
      * @param defineMapper        定义 Mapper
      * @param valueMapper         值 Mapper
      * @param optionCodec         选项编解码器
+     * @param maskConfigCodec     展示脱敏规则编解码器
      * @param identifierGenerator 雪花主键生成器
      */
     public MybatisDictionaryRepository(DictDefineMapper defineMapper, DictValueMapper valueMapper,
                                        DictionaryOptionCodec optionCodec,
+                                       DictionaryMaskConfigCodec maskConfigCodec,
                                        IdentifierGenerator identifierGenerator) {
         this.defineMapper = defineMapper;
         this.valueMapper = valueMapper;
         this.optionCodec = optionCodec;
+        this.maskConfigCodec = maskConfigCodec;
         this.identifierGenerator = identifierGenerator;
     }
 
@@ -106,7 +113,9 @@ public final class MybatisDictionaryRepository implements DictionaryRepository {
         entity.setMaxValue(create.maxValue());
         entity.setListOptions(DictionaryValueTypes.LIST.equals(create.valueType())
                 ? optionCodec.serialize(create.options()) : null);
-        entity.setEncrypted(create.encrypted());
+        entity.setStorageEncrypted(create.storageEncrypted());
+        entity.setDisplayEncrypted(create.displayEncrypted());
+        entity.setMaskConfig(maskConfigCodec.serialize(create.maskConfig()));
         entity.setDefaultValue(create.defaultValue());
         entity.setRemark(create.remark());
         entity.setCreateTime(now);
@@ -126,6 +135,8 @@ public final class MybatisDictionaryRepository implements DictionaryRepository {
                 .set(DictDefineEntity::getMaxLength, update.maxLength())
                 .set(DictDefineEntity::getMaxValue, update.maxValue())
                 .set(DictDefineEntity::getListOptions, optionCodec.serialize(update.options()))
+                .set(DictDefineEntity::getDisplayEncrypted, update.displayEncrypted())
+                .set(DictDefineEntity::getMaskConfig, maskConfigCodec.serialize(update.maskConfig()))
                 .set(DictDefineEntity::getDefaultValue, update.defaultValue())
                 .set(DictDefineEntity::getUpdateTime, now);
         defineMapper.update(null, wrapper);
@@ -219,7 +230,9 @@ public final class MybatisDictionaryRepository implements DictionaryRepository {
                 entity.getMaxLength(),
                 entity.getMaxValue(),
                 options,
-                entity.isEncrypted(),
+                Boolean.TRUE.equals(entity.getStorageEncrypted()),
+                Boolean.TRUE.equals(entity.getDisplayEncrypted()),
+                maskConfigCodec.deserialize(entity.getMaskConfig()),
                 entity.getDefaultValue(),
                 entity.getRemark(),
                 entity.getCreateTime(),
