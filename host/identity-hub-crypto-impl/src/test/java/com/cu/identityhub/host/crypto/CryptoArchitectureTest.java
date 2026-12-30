@@ -57,11 +57,20 @@ class CryptoArchitectureTest {
 
     /** 对称实现包不得依赖非对称实现包，反之亦然；两者只能共享 api 与 common。 */
     @ArchTest
-    static final ArchRule symmetricAndAsymmetricMustStayIsolated =
+    static final ArchRule symmetricMustNotDependOnAsymmetric =
             noClasses()
                     .that().resideInAPackage("com.cu.identityhub.host.crypto.internal.symmetric..")
                     .should().dependOnClassesThat()
                     .resideInAPackage("com.cu.identityhub.host.crypto.internal.asymmetric..")
+                    .allowEmptyShould(true);
+
+    /** 非对称实现包不得依赖对称实现包，保持两类算法与服务相互隔离。 */
+    @ArchTest
+    static final ArchRule asymmetricMustNotDependOnSymmetric =
+            noClasses()
+                    .that().resideInAPackage("com.cu.identityhub.host.crypto.internal.asymmetric..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.cu.identityhub.host.crypto.internal.symmetric..")
                     .allowEmptyShould(true);
 
     /** 统一加密实现是被依赖的底座，不得反向依赖业务域、内核、应用端或插件。 */

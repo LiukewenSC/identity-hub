@@ -9,6 +9,7 @@ host/
 ├── identity-hub-crypto-api/                    契约模块（零框架依赖）
 │   └── src/main/java/com/cu/identityhub/host/crypto/
 │       ├── SymmetricEncryptionService.java     对称 encryptText / decryptText
+│       ├── AsymmetricEncryptionService.java    非对称 encryptText / decryptText
 │       ├── CryptoException.java                归一化异常（继承 IdentityHubException）
 │       └── CryptoErrors.java                   稳定错误码定义
 │
@@ -17,45 +18,65 @@ host/
     │   ├── CryptoAutoConfiguration.java        共享自动装配入口
     │   ├── common/
     │   │   └── CryptoTokenFormat.java          token 字符集 / Base64URL 纯格式工具
-    │   └── symmetric/
-    │       ├── SymmetricKeyProperties.java     @ConfigurationProperties 绑定
-    │       ├── SymmetricKeyRing.java           密钥环：配置校验 / 版本解析 / 材料缓存
-    │       ├── SymmetricEnvelopeCodec.java     信封格式编解码与校验
-    │       ├── DefaultSymmetricEncryptionService.java 对称服务编排
+    │   ├── symmetric/
+    │   │   ├── SymmetricKeyProperties.java     @ConfigurationProperties 绑定
+    │   │   ├── SymmetricKeyRing.java           密钥环：配置校验 / 版本解析 / 材料缓存
+    │   │   ├── SymmetricEnvelopeCodec.java     信封格式编解码与校验
+    │   │   ├── DefaultSymmetricEncryptionService.java 对称服务编排
+    │   │   └── algorithm/
+    │   │       ├── SymmetricAlgorithmProvider.java  对称认证加密算法 SPI
+    │   │       ├── SymmetricAlgorithmRegistry.java  对称算法标识注册与分发
+    │   │       ├── aes/
+    │   │       │   ├── AesGcmAlgorithm.java        默认 AES-256-GCM 实现
+    │   │       │   ├── Aes128GcmAlgorithm.java     AES-128-GCM 实现
+    │   │       │   └── AesGcmCipher.java           包内共享的 JDK AES-GCM 运算
+    │   │       ├── sm4/
+    │   │       │   └── Sm4GcmAlgorithm.java        国密 SM4-GCM 实现（BouncyCastle 轻量 API）
+    │   │       └── chacha/
+    │   │           └── ChaCha20Poly1305Algorithm.java  ChaCha20-Poly1305 实现（JDK 原生）
+    │   └── asymmetric/
+    │       ├── AsymmetricKeyProperties.java    @ConfigurationProperties 绑定
+    │       ├── AsymmetricKeyRing.java          密钥对密钥环：配置校验 / 版本解析 / 解析缓存
+    │       ├── AsymmetricEnvelopeCodec.java    iha1 信封格式编解码与校验
+    │       ├── DefaultAsymmetricEncryptionService.java 非对称服务编排
     │       └── algorithm/
-    │           ├── SymmetricAlgorithmProvider.java  对称认证加密算法 SPI
-    │           ├── SymmetricAlgorithmRegistry.java  对称算法标识注册与分发
-    │           ├── aes/
-    │           │   ├── AesGcmAlgorithm.java        默认 AES-256-GCM 实现
-    │           │   ├── Aes128GcmAlgorithm.java     AES-128-GCM 实现
-    │           │   └── AesGcmCipher.java           包内共享的 JDK AES-GCM 运算
-    │           ├── sm4/
-    │           │   └── Sm4GcmAlgorithm.java        国密 SM4-GCM 实现（BouncyCastle 轻量 API）
-    │           └── chacha/
-    │               └── ChaCha20Poly1305Algorithm.java  ChaCha20-Poly1305 实现（JDK 原生）
+    │           ├── AsymmetricAlgorithmProvider.java 纯公钥块加解密 SPI
+    │           ├── AsymmetricAlgorithmRegistry.java 非对称算法标识注册与分发
+    │           ├── AsymmetricKeyPair.java           算法密钥对载体标记接口
+    │           ├── rsa/
+    │           │   └── RsaOaepSha256Algorithm.java  RSA-OAEP-SHA256（JDK JCA）
+    │           └── sm2/
+    │               └── Sm2EncryptionAlgorithm.java  SM2 C1C3C2（BouncyCastle 轻量 API）
     ├── src/main/resources/META-INF/spring/
     │   └── org.springframework.boot.autoconfigure.AutoConfiguration.imports
     └── src/test/java/com/cu/identityhub/host/crypto/
         ├── CryptoArchitectureTest.java
         └── internal/
             ├── CryptoAutoConfigurationTest.java
-            └── symmetric/
-                ├── SymmetricEnvelopeCodecTest.java
-                ├── SymmetricKeyRingTest.java
-                ├── DefaultSymmetricEncryptionServiceTest.java
+            ├── symmetric/
+            │   ├── SymmetricEnvelopeCodecTest.java
+            │   ├── SymmetricKeyRingTest.java
+            │   ├── DefaultSymmetricEncryptionServiceTest.java
+            │   └── algorithm/
+            │       ├── aes/
+            │       │   ├── AesGcmAlgorithmTest.java
+            │       │   └── Aes128GcmAlgorithmTest.java
+            │       ├── sm4/
+            │       │   └── Sm4GcmAlgorithmTest.java
+            │       └── chacha/
+            │           └── ChaCha20Poly1305AlgorithmTest.java
+            └── asymmetric/
+                ├── AsymmetricEnvelopeCodecTest.java
+                ├── AsymmetricKeyRingTest.java
+                ├── DefaultAsymmetricEncryptionServiceTest.java
                 └── algorithm/
-                    ├── aes/
-                    │   ├── AesGcmAlgorithmTest.java
-                    │   └── Aes128GcmAlgorithmTest.java
-                    ├── sm4/
-                    │   └── Sm4GcmAlgorithmTest.java
-                    └── chacha/
-                        └── ChaCha20Poly1305AlgorithmTest.java
+                    ├── rsa/RsaOaepSha256AlgorithmTest.java
+                    └── sm2/Sm2EncryptionAlgorithmTest.java
 ```
 
-当前对称服务层（配置、密钥环、信封、服务）放在 `internal.symmetric`，对称算法按算法族放在 `internal.symmetric.algorithm.{aes,sm4,chacha}` 子包；`internal` 根包仅保留共享 `CryptoAutoConfiguration`，`internal.common` 只放跨对称/非对称复用的纯格式工具。
+当前对称服务层（配置、密钥环、信封、服务）放在 `internal.symmetric`，对称算法按算法族放在 `internal.symmetric.algorithm.{aes,sm4,chacha}` 子包；非对称服务层放在 `internal.asymmetric`，非对称算法放在 `internal.asymmetric.algorithm.{rsa,sm2}` 子包；`internal` 根包仅保留共享 `CryptoAutoConfiguration`，`internal.common` 只放跨对称/非对称复用的纯格式工具。`symmetric` 与 `asymmetric` 互不依赖，只共享 api 与 `common`。
 
-后续新增非对称算法（签名/验签、非对称加解密、KEM/密钥协商等）时：接口契约放在 `crypto-api`（例如独立的非对称服务接口），实现放在 `internal.asymmetric.algorithm.<算法>` 子包，使用各自独立的提供者接口与密钥/配置模型；不要复用对称文本加解密 `SymmetricEncryptionService` 或 `SymmetricAlgorithmProvider`，也不要混入当前对称信封与密钥环。
+后续新增签名/验签、KEM/密钥协商等能力时：接口契约放在 `crypto-api`（独立服务接口），实现放在新的平行包与独立提供者接口，不要复用 `SymmetricEncryptionService`、`AsymmetricEncryptionService` 的加密语义或两侧密钥环。混合加密是未来编排层，需要同时复用非对称 wrap/unwrap 与对称 AEAD 时放在独立的 `internal.hybrid` 包并单独补充 ArchUnit 规则，不直接让 `symmetric` 与 `asymmetric` 互相依赖。
 
 模块依赖方向：
 
@@ -80,14 +101,15 @@ flowchart LR
 ```
 
 - `crypto-api` 只依赖 `identity-hub-core`（用于 `IdentityHubException` / `ErrorDefinition`），不依赖 Spring、Jackson、MyBatis。
-- `crypto-impl` 依赖 `crypto-api`、`spring-boot-autoconfigure` 与 BouncyCastle `bcprov-jdk18on`（仅 SM4-GCM 轻量 API 使用），不依赖任何业务域、插件或持久化模块。
+- `crypto-impl` 依赖 `crypto-api`、`spring-boot-autoconfigure` 与 BouncyCastle `bcprov-jdk18on`（SM4-GCM 与 SM2 轻量 API 使用），不依赖任何业务域、插件或持久化模块。
 - 业务模块只能依赖 `crypto-api`；`crypto-impl` 只允许 `identity-hub-starter` 作为编译依赖装配（测试作用域依赖不在此限制内）。
 
 ## 2. 类职责一览
 
 | 类 | 可见性 | 职责 |
 |---|---|---|
-| `SymmetricEncryptionService` | public 接口 | 对外唯一文本加解密契约：`encryptText(keyName, plaintext)`、`decryptText(keyName, ciphertext)` |
+| `SymmetricEncryptionService` | public 接口 | 对称文本加解密契约：`encryptText(keyName, plaintext)`、`decryptText(keyName, ciphertext)` |
+| `AsymmetricEncryptionService` | public 接口 | 非对称文本加解密契约：`encryptText(keyName, plaintext)`、`decryptText(keyName, ciphertext)`，只做纯公钥块加解密 |
 | `CryptoException` | public 异常 | 携带归一化错误定义与固定安全 detail，不含密钥/明文/密文 |
 | `CryptoErrors` | public 常量 | 定义 `CRYPTO_KEY_UNAVAILABLE`、`CRYPTO_KEY_INVALID`、`CRYPTO_ALGORITHM_UNSUPPORTED`、`CRYPTO_ENVELOPE_INVALID`、`CRYPTO_CONFIG_INVALID`、`CRYPTO_ENCRYPT_FAILED`、`CRYPTO_DECRYPT_FAILED` |
 | `SymmetricKeyProperties` | public 配置类 | 绑定 `identity-hub.crypto.symmetric.keys.<keyName>`，含 `KeyDefinition` 四个属性 |
@@ -101,7 +123,16 @@ flowchart LR
 | `AesGcmCipher` | 包内实现 | 共享的 JDK AES-GCM 运算，按构造声明的密钥长度校验材料并加解密 |
 | `SymmetricEnvelopeCodec` | 包级工具 | `ihc1.<algorithm>.<keyName>.<keyId>.<payload>` 的编解码与格式校验 |
 | `DefaultSymmetricEncryptionService` | public 实现 | 编排密钥环、信封编解码、算法注册表与 provider 加解密 |
-| `CryptoAutoConfiguration` | public 自动配置 | 注册默认 `AesGcmAlgorithm`、`Aes128GcmAlgorithm`、`Sm4GcmAlgorithm`、`ChaCha20Poly1305Algorithm` 与 `SymmetricEncryptionService`，启用 `SymmetricKeyProperties` 绑定 |
+| `AsymmetricKeyProperties` | public 配置类 | 绑定 `identity-hub.crypto.asymmetric.keys.<keyName>`，含 `KeyDefinition` 与 `KeyMaterial(private-key/public-key)` |
+| `AsymmetricKeyRing` | public 实现 | 构造时校验配置与 `required=true` 密钥对；按 `keyName`/`keyId` 解析并缓存密钥对；加密取 active，解密按信封 keyId，不回退 |
+| `AsymmetricAlgorithmProvider` | public 内部 SPI | 非对称算法提供者接口：`algorithmId()`、`parseKeyPair(...)`、`encrypt(...)`、`decrypt(...)`，只做纯块原语 |
+| `AsymmetricAlgorithmRegistry` | public 实现 | 收集容器内全部非对称 provider，校验标识合法且不重复，按标识分发 |
+| `AsymmetricKeyPair` | public 标记接口 | 各算法 provider 返回的已解析密钥对载体，密钥环不解释类型 |
+| `RsaOaepSha256Algorithm` | public 实现 | JDK `RSA/ECB/OAEPPadding` + OAEP SHA-256/MGF1-SHA-256，RSA ≥ 2048 位，信封头作为 OAEP label |
+| `Sm2EncryptionAlgorithm` | public 实现 | BouncyCastle 轻量 API `SM2Engine`，`sm2p256v1` 曲线，C1C3C2 布局，不注册全局 JCA provider |
+| `AsymmetricEnvelopeCodec` | 包级工具 | `iha1.<algorithm>.<keyName>.<keyId>.<payload>` 的编解码与基础格式校验 |
+| `DefaultAsymmetricEncryptionService` | public 实现 | 编排非对称密钥环、信封编解码、算法注册表与 provider 加解密 |
+| `CryptoAutoConfiguration` | public 自动配置 | 注册默认对称/非对称算法提供者与 `SymmetricEncryptionService`、`AsymmetricEncryptionService`，启用 `SymmetricKeyProperties` 与 `AsymmetricKeyProperties` 绑定 |
 
 ## 3. 启动装配流程
 
@@ -111,7 +142,7 @@ flowchart LR
 
 ```java
 @AutoConfiguration
-@EnableConfigurationProperties(SymmetricKeyProperties.class)
+@EnableConfigurationProperties({SymmetricKeyProperties.class, AsymmetricKeyProperties.class})
 public class CryptoAutoConfiguration {
 
     @Bean
@@ -139,16 +170,19 @@ public class CryptoAutoConfiguration {
         SymmetricKeyRing keyRing = new SymmetricKeyRing(properties, registry);
         return new DefaultSymmetricEncryptionService(keyRing, registry);
     }
+
+    // 另注册 RsaOaepSha256Algorithm、Sm2EncryptionAlgorithm 与 AsymmetricEncryptionService，
+    // 构建 AsymmetricAlgorithmRegistry 与 AsymmetricKeyRing 并校验 required 密钥对，详见第 11 节。
 }
 ```
 
 装配要点：
 
-1. `@EnableConfigurationProperties(SymmetricKeyProperties.class)` 绑定 YAML 中 `identity-hub.crypto.symmetric.*`；
-2. Spring 收集所有 `SymmetricAlgorithmProvider` Bean（默认四个算法提供者 `AesGcmAlgorithm`、`Aes128GcmAlgorithm`、`Sm4GcmAlgorithm`、`ChaCha20Poly1305Algorithm` 加上用户/测试额外注册的 provider）；
-3. `SymmetricAlgorithmRegistry` 构造时校验列表非空、算法标识合法且不重复，重复抛 `CRYPTO_CONFIG_INVALID`；
-4. `SymmetricKeyRing` 构造时做结构校验并对 `required=true` 的逻辑密钥执行启动期校验；
-5. 宿主声明自定义 `SymmetricEncryptionService` Bean 可完全替换默认实现；额外算法可注册自定义 `SymmetricAlgorithmProvider` Bean。
+1. `@EnableConfigurationProperties({SymmetricKeyProperties.class, AsymmetricKeyProperties.class})` 绑定 YAML 中 `identity-hub.crypto.symmetric.*` 与 `identity-hub.crypto.asymmetric.*`；
+2. Spring 收集所有 `SymmetricAlgorithmProvider` Bean（默认四个对称算法提供者 `AesGcmAlgorithm`、`Aes128GcmAlgorithm`、`Sm4GcmAlgorithm`、`ChaCha20Poly1305Algorithm` 加上用户/测试额外注册的 provider）；非对称侧收集 `AsymmetricAlgorithmProvider` Bean（默认 `RsaOaepSha256Algorithm`、`Sm2EncryptionAlgorithm` 加上额外注册的 provider）；
+3. `SymmetricAlgorithmRegistry` / `AsymmetricAlgorithmRegistry` 构造时校验列表非空、算法标识合法且不重复，重复抛 `CRYPTO_CONFIG_INVALID`；
+4. `SymmetricKeyRing` / `AsymmetricKeyRing` 构造时做结构校验并对 `required=true` 的逻辑密钥执行启动期校验；
+5. 宿主声明自定义 `SymmetricEncryptionService` 或 `AsymmetricEncryptionService` Bean 可完全替换对应默认实现；额外算法可注册自定义 `SymmetricAlgorithmProvider` 或 `AsymmetricAlgorithmProvider` Bean。
 
 ```mermaid
 flowchart TD
@@ -539,8 +573,13 @@ sequenceDiagram
 | `ChaCha20Poly1305AlgorithmTest` | 32 字节密钥通过/16 字节拒绝、随机 nonce、AAD 绑定、篡改标签/AAD、短载荷 |
 | `SymmetricKeyRingTest` | optional 懒校验、required 启动失败（缺材料/坏 Base64/长度不符/未知算法）、按算法密钥长度校验、版本轮转与历史版本、无 active 回退、非法配置结构 |
 | `DefaultSymmetricEncryptionServiceTest` | 信封字段、新算法 `ihc1.<algorithm>` 信封往返、历史版本解密、删除旧版本失败、头/载荷篡改、同材料版本切换仍因 AAD 失败、跨逻辑密钥隔离、空明文、错误消息不泄露密钥/明文/密文 |
-| `CryptoAutoConfigurationTest` | 默认四 provider 注册、可选/required 密钥按算法长度校验、可选密钥缺失可启动且使用时失败、required 缺失/非法启动失败、旧配置前缀不被绑定且使用时失败、自定义 `SymmetricEncryptionService` 覆盖、额外 provider 注册分发、重复 provider 配置错误 |
-| `CryptoArchitectureTest` | api 无框架/算法库依赖、api 不引用 internal、common 不依赖 symmetric/asymmetric、symmetric 不依赖 asymmetric、impl 不依赖业务域/插件 |
+| `CryptoAutoConfigurationTest` | 默认四对称 provider 与两非对称 provider 注册、对称/非对称可选/required 密钥校验与缺失行为、旧配置前缀不被绑定且使用时失败、自定义对称/非对称服务覆盖、额外 provider 注册分发、对称与非对称服务共存 |
+| `CryptoArchitectureTest` | api 无框架/算法库依赖、api 不引用 internal、common 不依赖 symmetric/asymmetric、symmetric 与 asymmetric 互不依赖、impl 不依赖业务域/插件 |
+| `AsymmetricEnvelopeCodecTest` | `iha1` 信封编解码、信封头/AAD 还原、段数/版本/令牌/Base64URL/空载荷与非法输入拒绝 |
+| `AsymmetricKeyRingTest` | optional 懒校验、required 启动失败（缺材料/坏 Base64/公私钥不匹配/不完整/未知算法）、多版本轮转与不回退、非法配置结构、算法注册表校验 |
+| `RsaOaepSha256AlgorithmTest` | 往返与随机密文、OAEP label 头绑定、明文上限 190 字节与超限拒绝、公私钥不匹配、弱密钥/非法 DER、错误密钥与篡改失败 |
+| `Sm2EncryptionAlgorithmTest` | 往返与 C1C3C2 布局/C1 前缀、命名曲线密钥解析、C1/C3/C2 篡改失败、错误密钥/不匹配/非 SM2 曲线/非法 DER 拒绝 |
+| `DefaultAsymmetricEncryptionServiceTest` | `iha1` 信封字段、两种算法往返、版本轮转/删除失败、头与载荷篡改、RSA 同材料 keyId 头绑定、跨密钥隔离、空明文、未知算法、错误材料与错误消息脱敏 |
 | `DictionaryAutoConfigurationTest` / `DefaultDictionaryValueServiceTest` | 字典默认 `CryptoTextCipher`、`ihc1.` 落库、缺少 dictionary 密钥时仅加密定义失败、自定义 `TextCipher` 覆盖 |
 | `SpCodeCipherTest` | `ihc1.AES_256_GCM.sp-code` 信封、JSON 往返、篡改/非法密文固定异常文案 |
 
@@ -554,3 +593,61 @@ mvn -q -pl :identity-hub-sso-impl -am test
 ```
 
 真实运行环境还需按 `AGENTS.md` 设置 MySQL 测试环境变量；Docker 相关契约测试按既有规则在没有 Docker 时跳过。
+
+## 11. 非对称加密实现
+
+### 11.1 契约与包边界
+
+- 契约 `AsymmetricEncryptionService` 与 `SymmetricEncryptionService` 同处 `com.cu.identityhub.host.crypto`，复用 `CryptoException` / `CryptoErrors`，但实现、密钥模型与信封完全独立。
+- 服务层 `internal.asymmetric`：`AsymmetricKeyProperties`、`AsymmetricKeyRing`、`AsymmetricEnvelopeCodec`、`DefaultAsymmetricEncryptionService`。
+- 算法层 `internal.asymmetric.algorithm`：`AsymmetricAlgorithmProvider`、`AsymmetricAlgorithmRegistry`、`AsymmetricKeyPair` 与子包 `rsa` / `sm2`。
+- `CryptoArchitectureTest` 强制 `internal.symmetric..` 与 `internal.asymmetric..` 双向互不依赖；`internal.common.CryptoTokenFormat` 只放 token/Base64URL 纯格式工具，不抽象通用密钥环或信封。
+
+### 11.2 `iha1` 信封与头绑定
+
+- 格式 `iha1.<algorithm>.<keyName>.<keyId>.<base64url(payload)>`，复用 `CryptoTokenFormat` 的令牌与无填充 Base64URL 约定，不使用对称信封的 29 字节最小载荷假设（非对称载荷最小 1 字节，具体长度由算法校验）。
+- `AsymmetricEnvelopeCodec` 只做格式/令牌/Base64URL/非空校验并还原信封头字节；不持有密钥，不解释算法载荷结构。
+- `RSA_OAEP_SHA256`：信封头 UTF-8 字节作为 `OAEPParameterSpec` 的 `PSource.PSpecified`（OAEP label）参与加解密，头任一字段被改都会解密失败；同时固定 `SHA-256` 摘要与 `MGF1-SHA-256`。
+- `SM2`：SM2 标准没有 AAD/label 参数，provider 保留 `headerBytes` 参数但不参与算法运算；头绑定由服务层 keyName 一致校验、`AsymmetricKeyRing` 算法/版本严格匹配以及 SM2 自身 C3 摘要校验共同承担，因此不同密钥版本应使用不同密钥对。
+- 解密时先检查入参 `keyName` 与信封一致，再按 keyName+keyId+algorithm 查找密钥版本；版本缺失或算法不匹配分别报 `KEY_UNAVAILABLE` / `ALGORITHM_UNSUPPORTED`，不回退 active 或其它算法。
+
+### 11.3 密钥环与配置校验
+
+- `AsymmetricKeyProperties` 绑定 `identity-hub.crypto.asymmetric.keys.<keyName>`，`materials.<keyId>` 下含 `private-key` 与 `public-key` 两个 Base64 文本字段。
+- `AsymmetricKeyRing` 构造时校验 keyName/algorithm/active-key-id/keyId 均为合法令牌；`materials` 值缺失或私钥公钥均为空视为版本不可用（`KEY_UNAVAILABLE`），仅一侧为空视为材料不完整（`KEY_INVALID`）。
+- 材料文本先做标准 Base64 解码，再交给算法 provider 的 `parseKeyPair(privateDer, publicDer)` 校验：RSA 检查 PKCS#8 为 `RSAPrivateCrtKey`、SPKI 为 `RSAPublicKey`、模长 ≥ 2048 且模数与公钥指数一致；SM2 检查解析结果为 EC 参数、曲线为 `sm2p256v1`，并以 `Q = [d]G` 验证公钥点匹配。
+- 解析结果按 `(keyName, keyId)` 缓存在 `AsymmetricKeyRing` 内部（`ConcurrentHashMap` + `putIfAbsent`），不暴露给调用方或日志；`required=true` 的逻辑密钥在构造期解析 active 版本，失败阻断启动，`required=false` 首次使用时解析并失败关闭。
+- `AsymmetricKeyRing` 的 active 版本用于加密，解密严格按信封 keyId 取对应版本，绝不回退 active 或其他密钥。
+
+### 11.4 加解密执行流程
+
+```text
+encryptText(keyName, plaintext)
+  -> 校验 plaintext 非空
+  -> AsymmetricKeyRing.activeKey(keyName)（解析 active 版本密钥对）
+  -> AsymmetricAlgorithmRegistry.require(algorithm)
+  -> AsymmetricEnvelopeCodec.header(algorithm, keyName, keyId)
+  -> provider.encrypt(keyPair, plaintext UTF-8, header UTF-8)
+  -> AsymmetricEnvelopeCodec.encode(...) 返回 iha1 信封
+
+decryptText(keyName, ciphertext)
+  -> AsymmetricEnvelopeCodec.decode(ciphertext)
+  -> 校验入参 keyName 与信封 keyName 一致
+  -> AsymmetricKeyRing.decryptKey(keyName, keyId, algorithm)（算法一致、版本命中）
+  -> AsymmetricAlgorithmRegistry.require(algorithm)
+  -> provider.decrypt(keyPair, payload, header UTF-8)
+  -> UTF-8 解码返回原明文
+```
+
+`AsymmetricAlgorithmProvider` 不感知信封字符串、逻辑密钥名与配置，只处理纯块原语和密钥解析；provider 失败统一抛固定安全 detail 的 `CryptoException`（密钥材料非法 `KEY_INVALID`、加密失败 `ENCRYPT_FAILED`、解密失败 `DECRYPT_FAILED`），不泄露密钥、明文或密文。
+
+### 11.5 算法实现要点
+
+- `RsaOaepSha256Algorithm`（`algorithmId = RSA_OAEP_SHA256`）：JDK `KeyFactory.getInstance("RSA")` 解析 PKCS#8 / X.509 SPKI；`Cipher.getInstance("RSA/ECB/OAEPPadding")` 并显式传入 `OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, PSource.PSpecified(headerBytes))`；明文上限按模长计算 `k - 2 * 32 - 2`，超限报 `ENCRYPT_FAILED`，不截断、不切换混合加密；密文长度必须等于模数字节数，`BadPaddingException` 等统一映射 `DECRYPT_FAILED`。
+- `Sm2EncryptionAlgorithm`（`algorithmId = SM2`）：BouncyCastle `GMNamedCurves.getByName("sm2p256v1")` 构造 `ECDomainParameters`；`PrivateKeyFactory.createKey` / `PublicKeyFactory.createKey` 解析 PKCS#8 / SPKI，校验椭圆曲线域并推导公钥点验证密钥对；`SM2Engine(SM2Engine.Mode.C1C3C2)` + `ParametersWithRandom`，密文布局为 `C1 || C3 || C2`（C1 保持未压缩点 `04` 前缀），`InvalidCipherTextException` 统一映射 `DECRYPT_FAILED`；不调用 `Security.addProvider`，不注册全局 JCA provider。
+
+### 11.6 自动配置、扩展点与未来混合加密
+
+- `CryptoAutoConfiguration` 额外注册 `RsaOaepSha256Algorithm`、`Sm2EncryptionAlgorithm`（均 `@ConditionalOnMissingBean` 具体类型）与 `AsymmetricEncryptionService`（`@ConditionalOnMissingBean(AsymmetricEncryptionService.class)`）；默认服务构建 `AsymmetricAlgorithmRegistry` 与 `AsymmetricKeyRing`，无任何非对称逻辑密钥配置时启动无副作用。
+- 扩展新非对称算法：实现 `AsymmetricAlgorithmProvider` 并注册为 Bean，在配置中使用新算法标识；`AsymmetricAlgorithmRegistry` 构造期拒绝空列表、非法标识与重复标识（`CRYPTO_CONFIG_INVALID`），未知标识报 `ALGORITHM_UNSUPPORTED`。
+- 当前只做纯公钥块加解密；未来混合加密不新增密钥类型，复用 `AsymmetricKeyRing` 中 RSA/SM2 密钥对做 DEK wrap/unwrap，复用现有 `SymmetricAlgorithmProvider`（如 `AES_256_GCM`）做正文加密。编排应放在独立 `internal.hybrid` 包/契约中，届时放行其同时依赖 symmetric 与 asymmetric 的 ArchUnit 规则，`symmetric` 与 `asymmetric` 本身继续保持隔离，不修改既有 `iha1` 纯算法信封语义。

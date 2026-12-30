@@ -1,19 +1,35 @@
 package com.cu.identityhub.host.crypto.internal;
 
+import com.cu.identityhub.host.crypto.AsymmetricEncryptionService;
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
 import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
+import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.AsymmetricAlgorithmProvider;
+import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.AsymmetricKeyPair;
+import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.rsa.RsaOaepSha256Algorithm;
+import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.sm2.Sm2EncryptionAlgorithm;
 import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.SymmetricAlgorithmProvider;
 import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.SymmetricAlgorithmRegistry;
 import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.aes.Aes128GcmAlgorithm;
 import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.aes.AesGcmAlgorithm;
 import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.chacha.ChaCha20Poly1305Algorithm;
 import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.sm4.Sm4GcmAlgorithm;
+import org.bouncycastle.asn1.gm.GMNamedCurves;
+import org.bouncycastle.asn1.x9.X9ECParameters;
+import org.bouncycastle.crypto.AsymmetricCipherKeyPair;
+import org.bouncycastle.crypto.generators.ECKeyPairGenerator;
+import org.bouncycastle.crypto.params.ECDomainParameters;
+import org.bouncycastle.crypto.params.ECKeyGenerationParameters;
+import org.bouncycastle.crypto.util.PrivateKeyInfoFactory;
+import org.bouncycastle.crypto.util.SubjectPublicKeyInfoFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +48,9 @@ class CryptoAutoConfigurationTest {
     private static final String KEY_DICT = key("0123456789abcdef0123456789abcdef");
     private static final String KEY_SP_CODE = key("fedcba9876543210fedcba9876543210");
     private static final String KEY_16 = key("0123456789abcdef");
+    private static final GeneratedKey RSA_V1 = rsaKey();
+    private static final GeneratedKey RSA_V2 = rsaKey();
+    private static final GeneratedKey SM2_V1 = sm2Key();
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(CryptoAutoConfiguration.class));
@@ -268,6 +287,210 @@ class CryptoAutoConfigurationTest {
                 .isEqualTo(CryptoErrors.CONFIG_INVALID.code());
     }
 
+    @Test
+    void registersDefaultAsymmetricEncryptionServiceWithProviders() {
+        runner.withPropertyValues(validAsymmetricProperties())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context).hasSingleBean(AsymmetricEncryptionService.class);
+                    assertThat(context).hasSingleBean(RsaOaepSha256Algorithm.class);
+                    assertThat(context).hasSingleBean(Sm2EncryptionAlgorithm.class);
+                    Map<String, AsymmetricAlgorithmProvider> providers =
+                            context.getBeansOfType(AsymmetricAlgorithmProvider.class);
+                    assertThat(providers.values())
+                            .extracting(AsymmetricAlgorithmProvider::algorithmId)
+                            .containsExactlyInAnyOrder("RSA_OAEP_SHA256", "SM2");
+
+                    AsymmetricEncryptionService service = context.getBean(AsymmetricEncryptionService.class);
+                    String rsaEncrypted = service.encryptText("rsa-key", "value");
+                    assertThat(rsaEncrypted).startsWith("iha1.RSA_OAEP_SHA256.rsa-key.rsa-v1.");
+                    assertThat(service.decryptText("rsa-key", rsaEncrypted)).isEqualTo("value");
+                    String sm2Encrypted = service.encryptText("sm2-key", "value");
+                    assertThat(sm2Encrypted).startsWith("iha1.SM2.sm2-key.sm2-v1.");
+                    assertThat(service.decryptText("sm2-key", sm2Encrypted)).isEqualTo("value");
+                });
+    }
+
+    @Test
+    void requiredAsymmetricKeyInvalidOrMissingRejectsStartup() {
+        assertStartupFailure(new String[] {
+                        "identity-hub.crypto.asymmetric.keys.rsa-key.algorithm=RSA_OAEP_SHA256",
+                        "identity-hub.crypto.asymmetric.keys.rsa-key.active-key-id=rsa-v1",
+                        "identity-hub.crypto.asymmetric.keys.rsa-key.required=true",
+                        "identity-hub.crypto.asymmetric.keys.rsa-key.materials.rsa-v1.private-key="
+                                + RSA_V1.privateKey(),
+                        "identity-hub.crypto.asymmetric.keys.rsa-key.materials.rsa-v1.public-key="
+                                + RSA_V2.publicKey()
+                }, CryptoErrors.KEY_INVALID.code());
+        assertStartupFailure(new String[] {
+                        "identity-hub.crypto.asymmetric.keys.sm2-key.algorithm=SM2",
+                        "identity-hub.crypto.asymmetric.keys.sm2-key.active-key-id=sm2-v1",
+                        "identity-hub.crypto.asymmetric.keys.sm2-key.required=true"
+                }, CryptoErrors.KEY_UNAVAILABLE.code());
+    }
+
+    @Test
+    void optionalAsymmetricKeyMissingStartsAndFailsOnUse() {
+        runner.withPropertyValues(
+                        "identity-hub.crypto.asymmetric.keys.rsa-key.algorithm=RSA_OAEP_SHA256",
+                        "identity-hub.crypto.asymmetric.keys.rsa-key.active-key-id=rsa-v1",
+                        "identity-hub.crypto.asymmetric.keys.rsa-key.required=false")
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    AsymmetricEncryptionService service = context.getBean(AsymmetricEncryptionService.class);
+                    assertThatThrownBy(() -> service.encryptText("rsa-key", "value"))
+                            .isInstanceOf(CryptoException.class)
+                            .extracting(e -> ((CryptoException) e).getCode())
+                            .isEqualTo(CryptoErrors.KEY_UNAVAILABLE.code());
+                    assertThatThrownBy(() -> service.encryptText("missing", "value"))
+                            .isInstanceOf(CryptoException.class)
+                            .extracting(e -> ((CryptoException) e).getCode())
+                            .isEqualTo(CryptoErrors.KEY_UNAVAILABLE.code());
+                });
+    }
+
+    @Test
+    void backsOffForCustomAsymmetricEncryptionServiceBean() {
+        AsymmetricEncryptionService custom = new AsymmetricEncryptionService() {
+            @Override
+            public String encryptText(String keyName, String plaintext) {
+                return "custom-asym:" + keyName + ":" + plaintext;
+            }
+
+            @Override
+            public String decryptText(String keyName, String ciphertext) {
+                return ciphertext.substring(("custom-asym:" + keyName + ":").length());
+            }
+        };
+
+        runner.withBean(AsymmetricEncryptionService.class, () -> custom)
+                .withPropertyValues(validAsymmetricProperties())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context.getBean(AsymmetricEncryptionService.class)).isSameAs(custom);
+                    assertThat(context.getBean(AsymmetricEncryptionService.class).encryptText("rsa-key", "x"))
+                            .isEqualTo("custom-asym:rsa-key:x");
+                });
+    }
+
+    @Test
+    void keepsSymmetricAndAsymmetricServicesTogether() {
+        runner.withPropertyValues(concat(validProperties(), validAsymmetricProperties()))
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context).hasSingleBean(SymmetricEncryptionService.class);
+                    assertThat(context).hasSingleBean(AsymmetricEncryptionService.class);
+
+                    SymmetricEncryptionService symmetric = context.getBean(SymmetricEncryptionService.class);
+                    String symmetricEnvelope = symmetric.encryptText("dictionary", "value");
+                    assertThat(symmetricEnvelope).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
+                    assertThat(symmetric.decryptText("dictionary", symmetricEnvelope)).isEqualTo("value");
+
+                    AsymmetricEncryptionService asymmetric = context.getBean(AsymmetricEncryptionService.class);
+                    String asymmetricEnvelope = asymmetric.encryptText("rsa-key", "value");
+                    assertThat(asymmetricEnvelope).startsWith("iha1.RSA_OAEP_SHA256.rsa-key.rsa-v1.");
+                    assertThat(asymmetric.decryptText("rsa-key", asymmetricEnvelope)).isEqualTo("value");
+                });
+    }
+
+    @Test
+    void dispatchesRegisteredAdditionalAsymmetricAlgorithm() {
+        RsaOaepSha256Algorithm delegate = new RsaOaepSha256Algorithm();
+        AsymmetricAlgorithmProvider alternate = new AsymmetricAlgorithmProvider() {
+            @Override
+            public String algorithmId() {
+                return "RSA_ALT";
+            }
+
+            @Override
+            public AsymmetricKeyPair parseKeyPair(byte[] privateKeyDer, byte[] publicKeyDer) {
+                return delegate.parseKeyPair(privateKeyDer, publicKeyDer);
+            }
+
+            @Override
+            public byte[] encrypt(AsymmetricKeyPair keyPair, byte[] plaintext, byte[] headerBytes) {
+                return delegate.encrypt(keyPair, plaintext, headerBytes);
+            }
+
+            @Override
+            public byte[] decrypt(AsymmetricKeyPair keyPair, byte[] ciphertext, byte[] headerBytes) {
+                return delegate.decrypt(keyPair, ciphertext, headerBytes);
+            }
+        };
+
+        runner.withBean(AsymmetricAlgorithmProvider.class, () -> alternate)
+                .withPropertyValues(
+                        "identity-hub.crypto.asymmetric.keys.alt-key.algorithm=RSA_ALT",
+                        "identity-hub.crypto.asymmetric.keys.alt-key.active-key-id=alt-v1",
+                        "identity-hub.crypto.asymmetric.keys.alt-key.required=true",
+                        "identity-hub.crypto.asymmetric.keys.alt-key.materials.alt-v1.private-key="
+                                + RSA_V1.privateKey(),
+                        "identity-hub.crypto.asymmetric.keys.alt-key.materials.alt-v1.public-key="
+                                + RSA_V1.publicKey())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context.getBeansOfType(AsymmetricAlgorithmProvider.class)).hasSize(3);
+                    AsymmetricEncryptionService service = context.getBean(AsymmetricEncryptionService.class);
+                    String envelope = service.encryptText("alt-key", "hello");
+                    assertThat(envelope).startsWith("iha1.RSA_ALT.alt-key.alt-v1.");
+                    assertThat(service.decryptText("alt-key", envelope)).isEqualTo("hello");
+                });
+    }
+
+    private String[] validAsymmetricProperties() {
+        return new String[] {
+                "identity-hub.crypto.asymmetric.keys.rsa-key.algorithm=RSA_OAEP_SHA256",
+                "identity-hub.crypto.asymmetric.keys.rsa-key.active-key-id=rsa-v1",
+                "identity-hub.crypto.asymmetric.keys.rsa-key.required=true",
+                "identity-hub.crypto.asymmetric.keys.rsa-key.materials.rsa-v1.private-key=" + RSA_V1.privateKey(),
+                "identity-hub.crypto.asymmetric.keys.rsa-key.materials.rsa-v1.public-key=" + RSA_V1.publicKey(),
+                "identity-hub.crypto.asymmetric.keys.sm2-key.algorithm=SM2",
+                "identity-hub.crypto.asymmetric.keys.sm2-key.active-key-id=sm2-v1",
+                "identity-hub.crypto.asymmetric.keys.sm2-key.required=true",
+                "identity-hub.crypto.asymmetric.keys.sm2-key.materials.sm2-v1.private-key=" + SM2_V1.privateKey(),
+                "identity-hub.crypto.asymmetric.keys.sm2-key.materials.sm2-v1.public-key=" + SM2_V1.publicKey()
+        };
+    }
+
+    private String[] concat(String[] first, String[] second) {
+        String[] result = new String[first.length + second.length];
+        System.arraycopy(first, 0, result, 0, first.length);
+        System.arraycopy(second, 0, result, first.length, second.length);
+        return result;
+    }
+
+    private static GeneratedKey rsaKey() {
+        try {
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+            generator.initialize(2048);
+            KeyPair keyPair = generator.generateKeyPair();
+            return new GeneratedKey(base64Bytes(keyPair.getPrivate().getEncoded()),
+                    base64Bytes(keyPair.getPublic().getEncoded()));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static GeneratedKey sm2Key() {
+        try {
+            X9ECParameters parameters = GMNamedCurves.getByName("sm2p256v1");
+            ECDomainParameters domain = new ECDomainParameters(parameters);
+            ECKeyPairGenerator generator = new ECKeyPairGenerator();
+            generator.init(new ECKeyGenerationParameters(domain, new SecureRandom()));
+            AsymmetricCipherKeyPair keyPair = generator.generateKeyPair();
+            byte[] privateDer = PrivateKeyInfoFactory.createPrivateKeyInfo(keyPair.getPrivate()).getEncoded();
+            byte[] publicDer = SubjectPublicKeyInfoFactory
+                    .createSubjectPublicKeyInfo(keyPair.getPublic()).getEncoded();
+            return new GeneratedKey(base64Bytes(privateDer), base64Bytes(publicDer));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String base64Bytes(byte[] raw) {
+        return Base64.getEncoder().encodeToString(raw);
+    }
+
     private void assertAlgorithmRoundTrip(SymmetricEncryptionService service, String keyName, String prefix) {
         String encrypted = service.encryptText(keyName, "hello");
         assertThat(encrypted).startsWith(prefix);
@@ -308,6 +531,17 @@ class CryptoAutoConfigurationTest {
     }
 
     private static String key(String raw) {
-        return Base64.getEncoder().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+        return base64Bytes(raw.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * 测试用 Base64 编码密钥对材料。
+     *
+     * @param privateKey PKCS#8 DER 私钥 Base64 文本
+     * @param publicKey  X.509 SPKI DER 公钥 Base64 文本
+     * @author kewen
+     * @since 2026-12-31
+     */
+    private record GeneratedKey(String privateKey, String publicKey) {
     }
 }
