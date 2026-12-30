@@ -1,16 +1,19 @@
-package com.cu.identityhub.host.crypto.internal;
+package com.cu.identityhub.host.crypto.internal.algorithm.symmetric;
 
 /**
- * 对称认证加密算法提供者扩展点：按算法标识注册到 {@link CryptoAlgorithmRegistry}，
+ * 对称认证加密算法提供者扩展点：按算法标识注册到 {@link SymmetricAlgorithmRegistry}，
  * 实现负责密钥长度约束与 IV/密文/标签布局，不感知逻辑密钥名与密钥环。
  *
  * <p>实现必须对密钥、明文与密文保持静默，失败时抛出固定安全 detail 的
  * {@link com.cu.identityhub.host.crypto.CryptoException}。</p>
  *
+ * <p>非对称算法（签名、非对称加解密、KEM 等）不使用本接口，后续应新增独立契约，
+ * 实现放在 {@code internal.algorithm.asymmetric.<算法>} 子包。</p>
+ *
  * @author kewen
  * @since 2026-12-30
  */
-public interface CryptoAlgorithmProvider {
+public interface SymmetricAlgorithmProvider {
 
     /**
      * 返回算法标识（写入信封第二段）。

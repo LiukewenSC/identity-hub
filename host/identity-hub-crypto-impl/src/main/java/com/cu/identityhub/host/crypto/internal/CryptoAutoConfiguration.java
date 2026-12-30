@@ -1,6 +1,12 @@
 package com.cu.identityhub.host.crypto.internal;
 
 import com.cu.identityhub.host.crypto.EncryptionService;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmProvider;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmRegistry;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes.Aes128GcmAlgorithm;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes.AesGcmAlgorithm;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.chacha.ChaCha20Poly1305Algorithm;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.sm4.Sm4GcmAlgorithm;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -13,7 +19,7 @@ import java.util.List;
  * 算法提供者与文本加解密服务。
  *
  * <p>仅通过自动配置导入装配，不扫描包；宿主可声明自定义 {@link EncryptionService}
- * 完全替换默认服务，也可额外注册 {@link CryptoAlgorithmProvider} 扩展算法标识。</p>
+ * 完全替换默认服务，也可额外注册 {@link SymmetricAlgorithmProvider} 扩展算法标识。</p>
  *
  * @author kewen
  * @since 2026-12-30
@@ -76,8 +82,8 @@ public class CryptoAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(EncryptionService.class)
     public EncryptionService encryptionService(CryptoKeyProperties properties,
-                                               List<CryptoAlgorithmProvider> providers) {
-        CryptoAlgorithmRegistry registry = new CryptoAlgorithmRegistry(providers);
+                                               List<SymmetricAlgorithmProvider> providers) {
+        SymmetricAlgorithmRegistry registry = new SymmetricAlgorithmRegistry(providers);
         CryptoKeyRing keyRing = new CryptoKeyRing(properties, registry);
         return new DefaultEncryptionService(keyRing, registry);
     }

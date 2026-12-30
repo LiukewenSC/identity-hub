@@ -1,4 +1,6 @@
-package com.cu.identityhub.host.crypto.internal;
+package com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes;
+
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmProvider;
 
 /**
  * AES-128-GCM 对称认证加密实现：使用 JDK 原生 AES/GCM/NoPadding，16 字节密钥、
@@ -11,7 +13,7 @@ package com.cu.identityhub.host.crypto.internal;
  * @author kewen
  * @since 2026-12-30
  */
-public final class Aes128GcmAlgorithm implements CryptoAlgorithmProvider {
+public final class Aes128GcmAlgorithm implements SymmetricAlgorithmProvider {
 
     /** 信封与密钥环使用的算法标识。 */
     public static final String ALGORITHM_ID = "AES_128_GCM";

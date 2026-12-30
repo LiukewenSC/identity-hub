@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
  * @author kewen
  * @since 2026-12-30
  */
-final class EnvelopeCodec {
+public final class EnvelopeCodec {
 
     /** 当前信封版本标识。 */
     static final String VERSION = "ihc1";
@@ -32,13 +32,13 @@ final class EnvelopeCodec {
     private static final Pattern PAYLOAD_PATTERN = Pattern.compile("[A-Za-z0-9_-]+");
 
     /** AES-GCM IV 长度（字节）。 */
-    static final int IV_LENGTH_BYTES = 12;
+    public static final int IV_LENGTH_BYTES = 12;
 
     /** AES-GCM 认证标签长度（字节）。 */
-    static final int TAG_LENGTH_BYTES = 16;
+    public static final int TAG_LENGTH_BYTES = 16;
 
     /** 载荷最小长度：IV + 至少 1 字节密文 + 认证标签。 */
-    static final int MIN_PAYLOAD_LENGTH_BYTES = IV_LENGTH_BYTES + TAG_LENGTH_BYTES + 1;
+    public static final int MIN_PAYLOAD_LENGTH_BYTES = IV_LENGTH_BYTES + TAG_LENGTH_BYTES + 1;
 
     private EnvelopeCodec() {
     }
@@ -49,7 +49,7 @@ final class EnvelopeCodec {
      * @param value 待校验文本
      * @return 非空且仅含允许字符时返回 true
      */
-    static boolean isValidToken(String value) {
+    public static boolean isValidToken(String value) {
         return value != null && TOKEN_PATTERN.matcher(value).matches();
     }
 

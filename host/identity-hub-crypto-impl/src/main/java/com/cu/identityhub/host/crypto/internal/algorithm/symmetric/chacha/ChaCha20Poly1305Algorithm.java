@@ -1,7 +1,9 @@
-package com.cu.identityhub.host.crypto.internal;
+package com.cu.identityhub.host.crypto.internal.algorithm.symmetric.chacha;
 
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.internal.EnvelopeCodec;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmProvider;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
@@ -19,7 +21,7 @@ import java.security.SecureRandom;
  * @author kewen
  * @since 2026-12-30
  */
-public final class ChaCha20Poly1305Algorithm implements CryptoAlgorithmProvider {
+public final class ChaCha20Poly1305Algorithm implements SymmetricAlgorithmProvider {
 
     /** 信封与密钥环使用的算法标识。 */
     public static final String ALGORITHM_ID = "CHACHA20_POLY1305";

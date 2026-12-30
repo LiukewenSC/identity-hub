@@ -2,6 +2,8 @@ package com.cu.identityhub.host.crypto.internal;
 
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmProvider;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmRegistry;
 
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -28,7 +30,7 @@ final class CryptoKeyRing {
     private final Map<String, KeySettings> settingsByName;
 
     /** 算法注册表，用于校验算法可用性与密钥长度。 */
-    private final CryptoAlgorithmRegistry algorithmRegistry;
+    private final SymmetricAlgorithmRegistry algorithmRegistry;
 
     /** 已解析密钥材料缓存。 */
     private final ConcurrentMap<VersionKey, byte[]> resolvedMaterials = new ConcurrentHashMap<>();
@@ -40,7 +42,7 @@ final class CryptoKeyRing {
      * @param algorithmRegistry 算法注册表
      * @throws CryptoException 配置非法或 required 密钥不可用时抛出
      */
-    CryptoKeyRing(CryptoKeyProperties properties, CryptoAlgorithmRegistry algorithmRegistry) {
+    CryptoKeyRing(CryptoKeyProperties properties, SymmetricAlgorithmRegistry algorithmRegistry) {
         if (properties == null) {
             throw configInvalid("crypto properties are missing");
         }
@@ -136,7 +138,7 @@ final class CryptoKeyRing {
         if (settings == null) {
             throw keyUnavailable("logical key is not configured");
         }
-        CryptoAlgorithmProvider provider = algorithmRegistry.require(settings.algorithm());
+        SymmetricAlgorithmProvider provider = algorithmRegistry.require(settings.algorithm());
         String materialText = settings.materials().get(keyId);
         if (materialText == null || materialText.isBlank()) {
             throw keyUnavailable("key version is unavailable");

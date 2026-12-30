@@ -1,7 +1,9 @@
-package com.cu.identityhub.host.crypto.internal;
+package com.cu.identityhub.host.crypto.internal.algorithm.symmetric.sm4;
 
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.internal.EnvelopeCodec;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmProvider;
 import org.bouncycastle.crypto.InvalidCipherTextException;
 import org.bouncycastle.crypto.engines.SM4Engine;
 import org.bouncycastle.crypto.modes.GCMBlockCipher;
@@ -22,7 +24,7 @@ import java.util.Arrays;
  * @author kewen
  * @since 2026-12-30
  */
-public final class Sm4GcmAlgorithm implements CryptoAlgorithmProvider {
+public final class Sm4GcmAlgorithm implements SymmetricAlgorithmProvider {
 
     /** 信封与密钥环使用的算法标识。 */
     public static final String ALGORITHM_ID = "SM4_GCM";

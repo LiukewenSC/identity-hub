@@ -1,13 +1,6 @@
-package com.cu.identityhub.host.crypto.internal;
+package com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes;
 
-import com.cu.identityhub.host.crypto.CryptoErrors;
-import com.cu.identityhub.host.crypto.CryptoException;
-
-import javax.crypto.Cipher;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
-import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmProvider;
 
 /**
  * 默认对称算法实现：JDK 原生 AES-256-GCM，每次加密独立生成 12 字节随机 IV，
@@ -19,7 +12,7 @@ import java.security.SecureRandom;
  * @author kewen
  * @since 2026-12-30
  */
-public final class AesGcmAlgorithm implements CryptoAlgorithmProvider {
+public final class AesGcmAlgorithm implements SymmetricAlgorithmProvider {
 
     /** 信封与密钥环使用的默认算法标识。 */
     public static final String ALGORITHM_ID = "AES_256_GCM";

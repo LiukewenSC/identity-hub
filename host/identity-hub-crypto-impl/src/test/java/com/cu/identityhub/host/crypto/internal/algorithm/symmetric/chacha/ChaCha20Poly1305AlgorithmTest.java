@@ -1,7 +1,8 @@
-package com.cu.identityhub.host.crypto.internal;
+package com.cu.identityhub.host.crypto.internal.algorithm.symmetric.chacha;
 
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.internal.EnvelopeCodec;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -11,17 +12,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 验证 AES-128-GCM 算法：随机 IV、AAD 绑定、篡改检测、16 字节密钥与载荷校验。
+ * 验证 ChaCha20-Poly1305 算法：随机 nonce、AAD 绑定、篡改检测、32 字节密钥与载荷校验。
  *
  * @author kewen
  * @since 2026-12-30
  */
-class Aes128GcmAlgorithmTest {
+class ChaCha20Poly1305AlgorithmTest {
 
-    private final Aes128GcmAlgorithm algorithm = new Aes128GcmAlgorithm();
-    private final byte[] key = new byte[16];
+    private final ChaCha20Poly1305Algorithm algorithm = new ChaCha20Poly1305Algorithm();
+    private final byte[] key = new byte[32];
 
-    Aes128GcmAlgorithmTest() {
+    ChaCha20Poly1305AlgorithmTest() {
         for (int i = 0; i < key.length; i++) {
             key[i] = (byte) (i + 1);
         }
@@ -29,13 +30,13 @@ class Aes128GcmAlgorithmTest {
 
     @Test
     void exposesAlgorithmMetadata() {
-        assertThat(algorithm.algorithmId()).isEqualTo("AES_128_GCM");
-        assertThat(algorithm.keyLengthBytes()).isEqualTo(16);
+        assertThat(algorithm.algorithmId()).isEqualTo("CHACHA20_POLY1305");
+        assertThat(algorithm.keyLengthBytes()).isEqualTo(32);
     }
 
     @Test
-    void encryptsAndDecryptsWithFreshRandomIv() {
-        byte[] aad = "ihc1.AES_128_GCM.dictionary.dict-v1".getBytes(StandardCharsets.UTF_8);
+    void encryptsAndDecryptsWithFreshRandomNonce() {
+        byte[] aad = "ihc1.CHACHA20_POLY1305.dictionary.dict-v1".getBytes(StandardCharsets.UTF_8);
         byte[] plaintext = "secret value".getBytes(StandardCharsets.UTF_8);
 
         byte[] first = algorithm.encrypt(key, plaintext, aad);
@@ -51,7 +52,7 @@ class Aes128GcmAlgorithmTest {
 
     @Test
     void failsOnTamperedPayloadOrAad() {
-        byte[] aad = "ihc1.AES_128_GCM.dictionary.dict-v1".getBytes(StandardCharsets.UTF_8);
+        byte[] aad = "ihc1.CHACHA20_POLY1305.dictionary.dict-v1".getBytes(StandardCharsets.UTF_8);
         byte[] encrypted = algorithm.encrypt(key, "secret".getBytes(StandardCharsets.UTF_8), aad);
 
         byte[] tampered = encrypted.clone();
@@ -59,15 +60,15 @@ class Aes128GcmAlgorithmTest {
         assertFailure(() -> algorithm.decrypt(key, tampered, aad), CryptoErrors.DECRYPT_FAILED.code());
 
         assertFailure(() -> algorithm.decrypt(key, encrypted,
-                "ihc1.AES_128_GCM.sp-code.spcode-v1".getBytes(StandardCharsets.UTF_8)),
+                "ihc1.CHACHA20_POLY1305.sp-code.spcode-v1".getBytes(StandardCharsets.UTF_8)),
                 CryptoErrors.DECRYPT_FAILED.code());
     }
 
     @Test
     void rejectsInvalidKeyAndShortPayload() {
-        assertFailure(() -> algorithm.encrypt(new byte[32], new byte[1], new byte[0]),
+        assertFailure(() -> algorithm.encrypt(new byte[16], new byte[1], new byte[0]),
                 CryptoErrors.KEY_INVALID.code());
-        assertFailure(() -> algorithm.decrypt(new byte[32], new byte[29], new byte[0]),
+        assertFailure(() -> algorithm.decrypt(new byte[16], new byte[29], new byte[0]),
                 CryptoErrors.KEY_INVALID.code());
         assertFailure(() -> algorithm.decrypt(key, new byte[27], new byte[0]),
                 CryptoErrors.ENVELOPE_INVALID.code());

@@ -3,6 +3,8 @@ package com.cu.identityhub.host.crypto.internal;
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
 import com.cu.identityhub.host.crypto.EncryptionService;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmProvider;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmRegistry;
 
 import java.nio.charset.StandardCharsets;
 
@@ -21,7 +23,7 @@ public final class DefaultEncryptionService implements EncryptionService {
     private final CryptoKeyRing keyRing;
 
     /** 算法注册表。 */
-    private final CryptoAlgorithmRegistry algorithmRegistry;
+    private final SymmetricAlgorithmRegistry algorithmRegistry;
 
     /**
      * 创建文本加解密服务。
@@ -29,7 +31,7 @@ public final class DefaultEncryptionService implements EncryptionService {
      * @param keyRing           密钥环
      * @param algorithmRegistry 算法注册表
      */
-    DefaultEncryptionService(CryptoKeyRing keyRing, CryptoAlgorithmRegistry algorithmRegistry) {
+    DefaultEncryptionService(CryptoKeyRing keyRing, SymmetricAlgorithmRegistry algorithmRegistry) {
         this.keyRing = keyRing;
         this.algorithmRegistry = algorithmRegistry;
     }
@@ -40,7 +42,7 @@ public final class DefaultEncryptionService implements EncryptionService {
             throw new CryptoException(CryptoErrors.ENCRYPT_FAILED, "plaintext must not be empty");
         }
         CryptoKeyRing.KeyMaterial key = keyRing.activeKey(keyName);
-        CryptoAlgorithmProvider provider = algorithmRegistry.require(key.algorithm());
+        SymmetricAlgorithmProvider provider = algorithmRegistry.require(key.algorithm());
         String header = EnvelopeCodec.header(key.algorithm(), key.keyName(), key.keyId());
         byte[] payload = provider.encrypt(key.material(), plaintext.getBytes(StandardCharsets.UTF_8),
                 header.getBytes(StandardCharsets.UTF_8));
@@ -54,7 +56,7 @@ public final class DefaultEncryptionService implements EncryptionService {
             throw new CryptoException(CryptoErrors.ENVELOPE_INVALID, "envelope key name does not match");
         }
         CryptoKeyRing.KeyMaterial key = keyRing.decryptKey(keyName, envelope.keyId(), envelope.algorithm());
-        CryptoAlgorithmProvider provider = algorithmRegistry.require(key.algorithm());
+        SymmetricAlgorithmProvider provider = algorithmRegistry.require(key.algorithm());
         byte[] plaintext = provider.decrypt(key.material(), envelope.payload(), envelope.aad());
         return new String(plaintext, StandardCharsets.UTF_8);
     }

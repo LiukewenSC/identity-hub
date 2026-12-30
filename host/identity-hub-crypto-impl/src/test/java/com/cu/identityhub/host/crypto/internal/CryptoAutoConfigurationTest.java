@@ -3,6 +3,12 @@ package com.cu.identityhub.host.crypto.internal;
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
 import com.cu.identityhub.host.crypto.EncryptionService;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmProvider;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmRegistry;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes.Aes128GcmAlgorithm;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes.AesGcmAlgorithm;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.chacha.ChaCha20Poly1305Algorithm;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.sm4.Sm4GcmAlgorithm;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -40,10 +46,10 @@ class CryptoAutoConfigurationTest {
                     assertThat(context).hasSingleBean(Aes128GcmAlgorithm.class);
                     assertThat(context).hasSingleBean(Sm4GcmAlgorithm.class);
                     assertThat(context).hasSingleBean(ChaCha20Poly1305Algorithm.class);
-                    Map<String, CryptoAlgorithmProvider> providers =
-                            context.getBeansOfType(CryptoAlgorithmProvider.class);
+                    Map<String, SymmetricAlgorithmProvider> providers =
+                            context.getBeansOfType(SymmetricAlgorithmProvider.class);
                     assertThat(providers.values())
-                            .extracting(CryptoAlgorithmProvider::algorithmId)
+                            .extracting(SymmetricAlgorithmProvider::algorithmId)
                             .containsExactlyInAnyOrder("AES_256_GCM", "AES_128_GCM", "SM4_GCM",
                                     "CHACHA20_POLY1305");
 
@@ -173,7 +179,7 @@ class CryptoAutoConfigurationTest {
     @Test
     void dispatchesRegisteredAdditionalAlgorithmWithoutChangingAesBehavior() {
         AesGcmAlgorithm delegate = new AesGcmAlgorithm();
-        CryptoAlgorithmProvider alternate = new CryptoAlgorithmProvider() {
+        SymmetricAlgorithmProvider alternate = new SymmetricAlgorithmProvider() {
             @Override
             public String algorithmId() {
                 return "AES_ALT";
@@ -205,11 +211,11 @@ class CryptoAutoConfigurationTest {
                 "identity-hub.crypto.keys.alt.required=true",
                 "identity-hub.crypto.keys.alt.materials.alt-v1=" + KEY_SP_CODE
         };
-        runner.withBean(CryptoAlgorithmProvider.class, () -> alternate)
+        runner.withBean(SymmetricAlgorithmProvider.class, () -> alternate)
                 .withPropertyValues(properties)
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
-                    assertThat(context.getBeansOfType(CryptoAlgorithmProvider.class)).hasSize(5);
+                    assertThat(context.getBeansOfType(SymmetricAlgorithmProvider.class)).hasSize(5);
                     EncryptionService service = context.getBean(EncryptionService.class);
                     String alternateEnvelope = service.encryptText("alt", "hello");
                     assertThat(alternateEnvelope).startsWith("ihc1.AES_ALT.alt.alt-v1.");
@@ -220,12 +226,12 @@ class CryptoAutoConfigurationTest {
                     assertThat(service.decryptText("dictionary", aesEnvelope)).isEqualTo("world");
                 });
 
-        assertThatThrownBy(() -> new CryptoAlgorithmRegistry(
+        assertThatThrownBy(() -> new SymmetricAlgorithmRegistry(
                 List.of(new AesGcmAlgorithm(), new AesGcmAlgorithm())))
                 .isInstanceOf(CryptoException.class)
                 .extracting(e -> ((CryptoException) e).getCode())
                 .isEqualTo(CryptoErrors.CONFIG_INVALID.code());
-        assertThatThrownBy(() -> new CryptoAlgorithmRegistry(
+        assertThatThrownBy(() -> new SymmetricAlgorithmRegistry(
                 List.of(new Sm4GcmAlgorithm(), new Sm4GcmAlgorithm())))
                 .isInstanceOf(CryptoException.class)
                 .extracting(e -> ((CryptoException) e).getCode())

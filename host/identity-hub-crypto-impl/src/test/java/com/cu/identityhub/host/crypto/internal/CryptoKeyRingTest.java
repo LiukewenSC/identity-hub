@@ -2,6 +2,8 @@ package com.cu.identityhub.host.crypto.internal;
 
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmRegistry;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes.AesGcmAlgorithm;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -25,7 +27,8 @@ class CryptoKeyRingTest {
     private static final String KEY_V2 = key("abcdef0123456789abcdef0123456789");
     private static final String KEY_SP_CODE = key("fedcba9876543210fedcba9876543210");
 
-    private final CryptoAlgorithmRegistry registry = new CryptoAlgorithmRegistry(List.of(new AesGcmAlgorithm()));
+    private final SymmetricAlgorithmRegistry registry =
+            new SymmetricAlgorithmRegistry(List.of(new AesGcmAlgorithm()));
 
     @Test
     void optionalKeyCanBeMissingUntilUsed() {

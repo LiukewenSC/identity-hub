@@ -1,7 +1,8 @@
-package com.cu.identityhub.host.crypto.internal;
+package com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes;
 
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.internal.EnvelopeCodec;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;

@@ -2,6 +2,11 @@ package com.cu.identityhub.host.crypto.internal;
 
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.SymmetricAlgorithmRegistry;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes.Aes128GcmAlgorithm;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes.AesGcmAlgorithm;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.chacha.ChaCha20Poly1305Algorithm;
+import com.cu.identityhub.host.crypto.internal.algorithm.symmetric.sm4.Sm4GcmAlgorithm;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -197,7 +202,7 @@ class DefaultEncryptionServiceTest {
     private DefaultEncryptionService service(Map<String, CryptoKeyProperties.KeyDefinition> definitions) {
         CryptoKeyProperties properties = new CryptoKeyProperties();
         properties.setKeys(new LinkedHashMap<>(definitions));
-        CryptoAlgorithmRegistry registry = new CryptoAlgorithmRegistry(List.of(
+        SymmetricAlgorithmRegistry registry = new SymmetricAlgorithmRegistry(List.of(
                 new AesGcmAlgorithm(), new Aes128GcmAlgorithm(), new Sm4GcmAlgorithm(),
                 new ChaCha20Poly1305Algorithm()));
         return new DefaultEncryptionService(new CryptoKeyRing(properties, registry), registry);

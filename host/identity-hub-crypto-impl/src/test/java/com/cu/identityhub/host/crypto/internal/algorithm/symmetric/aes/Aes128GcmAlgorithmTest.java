@@ -1,7 +1,8 @@
-package com.cu.identityhub.host.crypto.internal;
+package com.cu.identityhub.host.crypto.internal.algorithm.symmetric.aes;
 
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.internal.EnvelopeCodec;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -11,25 +12,31 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * 验证 AES-256-GCM 默认算法：随机 IV、AAD 绑定、篡改检测与密钥/载荷校验。
+ * 验证 AES-128-GCM 算法：随机 IV、AAD 绑定、篡改检测、16 字节密钥与载荷校验。
  *
  * @author kewen
  * @since 2026-12-30
  */
-class AesGcmAlgorithmTest {
+class Aes128GcmAlgorithmTest {
 
-    private final AesGcmAlgorithm algorithm = new AesGcmAlgorithm();
-    private final byte[] key = new byte[32];
+    private final Aes128GcmAlgorithm algorithm = new Aes128GcmAlgorithm();
+    private final byte[] key = new byte[16];
 
-    AesGcmAlgorithmTest() {
+    Aes128GcmAlgorithmTest() {
         for (int i = 0; i < key.length; i++) {
             key[i] = (byte) (i + 1);
         }
     }
 
     @Test
+    void exposesAlgorithmMetadata() {
+        assertThat(algorithm.algorithmId()).isEqualTo("AES_128_GCM");
+        assertThat(algorithm.keyLengthBytes()).isEqualTo(16);
+    }
+
+    @Test
     void encryptsAndDecryptsWithFreshRandomIv() {
-        byte[] aad = "ihc1.AES_256_GCM.dictionary.dict-v1".getBytes(StandardCharsets.UTF_8);
+        byte[] aad = "ihc1.AES_128_GCM.dictionary.dict-v1".getBytes(StandardCharsets.UTF_8);
         byte[] plaintext = "secret value".getBytes(StandardCharsets.UTF_8);
 
         byte[] first = algorithm.encrypt(key, plaintext, aad);
@@ -45,7 +52,7 @@ class AesGcmAlgorithmTest {
 
     @Test
     void failsOnTamperedPayloadOrAad() {
-        byte[] aad = "ihc1.AES_256_GCM.dictionary.dict-v1".getBytes(StandardCharsets.UTF_8);
+        byte[] aad = "ihc1.AES_128_GCM.dictionary.dict-v1".getBytes(StandardCharsets.UTF_8);
         byte[] encrypted = algorithm.encrypt(key, "secret".getBytes(StandardCharsets.UTF_8), aad);
 
         byte[] tampered = encrypted.clone();
@@ -53,15 +60,15 @@ class AesGcmAlgorithmTest {
         assertFailure(() -> algorithm.decrypt(key, tampered, aad), CryptoErrors.DECRYPT_FAILED.code());
 
         assertFailure(() -> algorithm.decrypt(key, encrypted,
-                "ihc1.AES_256_GCM.sp-code.spcode-v1".getBytes(StandardCharsets.UTF_8)),
+                "ihc1.AES_128_GCM.sp-code.spcode-v1".getBytes(StandardCharsets.UTF_8)),
                 CryptoErrors.DECRYPT_FAILED.code());
     }
 
     @Test
     void rejectsInvalidKeyAndShortPayload() {
-        assertFailure(() -> algorithm.encrypt(new byte[16], new byte[1], new byte[0]),
+        assertFailure(() -> algorithm.encrypt(new byte[32], new byte[1], new byte[0]),
                 CryptoErrors.KEY_INVALID.code());
-        assertFailure(() -> algorithm.decrypt(new byte[16], new byte[29], new byte[0]),
+        assertFailure(() -> algorithm.decrypt(new byte[32], new byte[29], new byte[0]),
                 CryptoErrors.KEY_INVALID.code());
         assertFailure(() -> algorithm.decrypt(key, new byte[27], new byte[0]),
                 CryptoErrors.ENVELOPE_INVALID.code());

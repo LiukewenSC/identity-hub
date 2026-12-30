@@ -17,29 +17,42 @@ host/
     │   ├── CryptoAutoConfiguration.java       自动装配入口
     │   ├── CryptoKeyProperties.java            @ConfigurationProperties 绑定
     │   ├── CryptoKeyRing.java                  密钥环：配置校验 / 版本解析 / 材料缓存
-    │   ├── CryptoAlgorithmProvider.java        对称认证加密算法 SPI
-    │   ├── CryptoAlgorithmRegistry.java        算法标识注册与分发
-    │   ├── AesGcmAlgorithm.java                默认 AES-256-GCM 实现
-    │   ├── Aes128GcmAlgorithm.java             AES-128-GCM 实现
-    │   ├── Sm4GcmAlgorithm.java                国密 SM4-GCM 实现（BouncyCastle 轻量 API）
-    │   ├── ChaCha20Poly1305Algorithm.java      ChaCha20-Poly1305 实现（JDK 原生）
-    │   ├── AesGcmCipher.java                   包内共享的 JDK AES-GCM 运算
     │   ├── EnvelopeCodec.java                  信封格式编解码与校验
-    │   └── DefaultEncryptionService.java       服务编排
+    │   ├── DefaultEncryptionService.java       服务编排
+    │   └── algorithm/
+    │       └── symmetric/
+    │           ├── SymmetricAlgorithmProvider.java  对称认证加密算法 SPI
+    │           ├── SymmetricAlgorithmRegistry.java  对称算法标识注册与分发
+    │           ├── aes/
+    │           │   ├── AesGcmAlgorithm.java        默认 AES-256-GCM 实现
+    │           │   ├── Aes128GcmAlgorithm.java     AES-128-GCM 实现
+    │           │   └── AesGcmCipher.java           包内共享的 JDK AES-GCM 运算
+    │           ├── sm4/
+    │           │   └── Sm4GcmAlgorithm.java        国密 SM4-GCM 实现（BouncyCastle 轻量 API）
+    │           └── chacha/
+    │               └── ChaCha20Poly1305Algorithm.java  ChaCha20-Poly1305 实现（JDK 原生）
     ├── src/main/resources/META-INF/spring/
     │   └── org.springframework.boot.autoconfigure.AutoConfiguration.imports
     └── src/test/java/com/cu/identityhub/host/crypto/
         ├── CryptoArchitectureTest.java
         └── internal/
             ├── EnvelopeCodecTest.java
-            ├── AesGcmAlgorithmTest.java
-            ├── Aes128GcmAlgorithmTest.java
-            ├── Sm4GcmAlgorithmTest.java
-            ├── ChaCha20Poly1305AlgorithmTest.java
             ├── CryptoKeyRingTest.java
             ├── DefaultEncryptionServiceTest.java
-            └── CryptoAutoConfigurationTest.java
+            ├── CryptoAutoConfigurationTest.java
+            └── algorithm/symmetric/
+                ├── aes/
+                │   ├── AesGcmAlgorithmTest.java
+                │   └── Aes128GcmAlgorithmTest.java
+                ├── sm4/
+                │   └── Sm4GcmAlgorithmTest.java
+                └── chacha/
+                    └── ChaCha20Poly1305AlgorithmTest.java
 ```
+
+当前对称算法按算法族放在 `internal.algorithm.symmetric.{aes,sm4,chacha}` 子包，对称 SPI 与注册表在 `internal.algorithm.symmetric`，服务/信封/密钥环留在 `internal` 根包。
+
+后续新增非对称算法（签名/验签、非对称加解密、KEM/密钥协商等）时：接口契约放在 `crypto-api`（例如独立的签名或 KEM 服务接口），实现放在 `internal.algorithm.asymmetric.<算法>` 子包，使用各自独立的提供者接口与密钥/配置模型；不要复用文本加解密 `EncryptionService` 或 `SymmetricAlgorithmProvider`，也不要混入当前对称信封与密钥环。
 
 模块依赖方向：
 
@@ -76,8 +89,8 @@ flowchart LR
 | `CryptoErrors` | public 常量 | 定义 `CRYPTO_KEY_UNAVAILABLE`、`CRYPTO_KEY_INVALID`、`CRYPTO_ALGORITHM_UNSUPPORTED`、`CRYPTO_ENVELOPE_INVALID`、`CRYPTO_CONFIG_INVALID`、`CRYPTO_ENCRYPT_FAILED`、`CRYPTO_DECRYPT_FAILED` |
 | `CryptoKeyProperties` | public 配置类 | 绑定 `identity-hub.crypto.keys.<keyName>`，含 `KeyDefinition` 四个属性 |
 | `CryptoKeyRing` | 包级实现 | 构造时校验配置结构与 `required=true` 密钥；按 `keyName`/`keyId` 解析材料并缓存；加密取 active，解密按信封 keyId，不回退 |
-| `CryptoAlgorithmProvider` | public 内部 SPI | 算法提供者接口：`algorithmId()`、`keyLengthBytes()`、`encrypt(...)`、`decrypt(...)` |
-| `CryptoAlgorithmRegistry` | 包级实现 | 收集容器内全部 provider，校验算法标识合法且不重复，按标识查找 |
+| `SymmetricAlgorithmProvider` | public 内部 SPI | 算法提供者接口：`algorithmId()`、`keyLengthBytes()`、`encrypt(...)`、`decrypt(...)` |
+| `SymmetricAlgorithmRegistry` | public 实现 | 收集容器内全部对称 provider，校验算法标识合法且不重复，按标识查找 |
 | `AesGcmAlgorithm` | public 实现 | JDK `AES/GCM/NoPadding`，32 字节密钥、12 字节随机 IV、128 位标签，返回/接收 `IV \|\| ciphertext \|\| tag` |
 | `Aes128GcmAlgorithm` | public 实现 | JDK `AES/GCM/NoPadding`，16 字节密钥，复用 `AesGcmCipher` |
 | `Sm4GcmAlgorithm` | public 实现 | BouncyCastle `SM4Engine` + `GCMBlockCipher`，16 字节密钥、12 字节随机 IV、128 位标签，不注册全局 JCA provider |
@@ -117,8 +130,8 @@ public class CryptoAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(EncryptionService.class)
     public EncryptionService encryptionService(CryptoKeyProperties properties,
-                                               List<CryptoAlgorithmProvider> providers) {
-        CryptoAlgorithmRegistry registry = new CryptoAlgorithmRegistry(providers);
+                                               List<SymmetricAlgorithmProvider> providers) {
+        SymmetricAlgorithmRegistry registry = new SymmetricAlgorithmRegistry(providers);
         CryptoKeyRing keyRing = new CryptoKeyRing(properties, registry);
         return new DefaultEncryptionService(keyRing, registry);
     }
@@ -128,10 +141,10 @@ public class CryptoAutoConfiguration {
 装配要点：
 
 1. `@EnableConfigurationProperties(CryptoKeyProperties.class)` 绑定 YAML 中 `identity-hub.crypto.*`；
-2. Spring 收集所有 `CryptoAlgorithmProvider` Bean（默认四个算法提供者 `AesGcmAlgorithm`、`Aes128GcmAlgorithm`、`Sm4GcmAlgorithm`、`ChaCha20Poly1305Algorithm` 加上用户/测试额外注册的 provider）；
-3. `CryptoAlgorithmRegistry` 构造时校验列表非空、算法标识合法且不重复，重复抛 `CRYPTO_CONFIG_INVALID`；
+2. Spring 收集所有 `SymmetricAlgorithmProvider` Bean（默认四个算法提供者 `AesGcmAlgorithm`、`Aes128GcmAlgorithm`、`Sm4GcmAlgorithm`、`ChaCha20Poly1305Algorithm` 加上用户/测试额外注册的 provider）；
+3. `SymmetricAlgorithmRegistry` 构造时校验列表非空、算法标识合法且不重复，重复抛 `CRYPTO_CONFIG_INVALID`；
 4. `CryptoKeyRing` 构造时做结构校验并对 `required=true` 的逻辑密钥执行启动期校验；
-5. 宿主声明自定义 `EncryptionService` Bean 可完全替换默认实现；额外算法可注册自定义 `CryptoAlgorithmProvider` Bean。
+5. 宿主声明自定义 `EncryptionService` Bean 可完全替换默认实现；额外算法可注册自定义 `SymmetricAlgorithmProvider` Bean。
 
 ```mermaid
 flowchart TD
@@ -139,8 +152,8 @@ flowchart TD
     B --> C["加载 CryptoAutoConfiguration"]
     C --> D["绑定 CryptoKeyProperties"]
     C --> E["注册四个默认算法提供者（缺省时）"]
-    C --> F["收集全部 CryptoAlgorithmProvider Bean"]
-    F --> G["构造 CryptoAlgorithmRegistry"]
+    C --> F["收集全部 SymmetricAlgorithmProvider Bean"]
+    F --> G["构造 SymmetricAlgorithmRegistry"]
     G --> G1{"providers 为空 / 标识非法 / 标识重复?"}
     G1 -- 是 --> E1["抛 CRYPTO_CONFIG_INVALID，启动失败"]
     G1 -- 否 --> H["构造 CryptoKeyRing"]
@@ -173,11 +186,11 @@ DefaultEncryptionService.encryptText(keyName, plaintext)
   ├─ CryptoKeyRing.activeKey(keyName)
   │    ├─ 查找 KeySettings
   │    └─ resolve(keyName, activeKeyId)
-  │         ├─ CryptoAlgorithmRegistry.require(algorithm)
+  │         ├─ SymmetricAlgorithmRegistry.require(algorithm)
   │         ├─ 取 materials[activeKeyId]（空则 KEY_UNAVAILABLE）
   │         ├─ 命中 resolvedMaterials 缓存则复用
   │         └─ Base64 解码并按 provider.keyLengthBytes() 校验长度（失败 KEY_INVALID）并缓存
-  ├─ CryptoAlgorithmRegistry.require(key.algorithm)
+  ├─ SymmetricAlgorithmRegistry.require(key.algorithm)
   ├─ EnvelopeCodec.header(algorithm, keyName, keyId) → 作为 AAD 的 UTF-8 字节
   ├─ provider.encrypt(material, plaintext UTF-8 字节, aad)
   │    └─ 算法提供者（AesGcmAlgorithm / Aes128GcmAlgorithm / Sm4GcmAlgorithm / ChaCha20Poly1305Algorithm）:
@@ -196,7 +209,7 @@ sequenceDiagram
     participant Caller as 调用方
     participant Svc as DefaultEncryptionService
     participant Ring as CryptoKeyRing
-    participant Reg as CryptoAlgorithmRegistry
+    participant Reg as SymmetricAlgorithmRegistry
     participant Alg as 算法提供者
     participant Codec as EnvelopeCodec
 
@@ -204,7 +217,7 @@ sequenceDiagram
     Svc->>Svc: 校验 plaintext 非空
     Svc->>Ring: activeKey(keyName)
     Ring->>Reg: require(algorithm)
-    Reg-->>Ring: CryptoAlgorithmProvider
+    Reg-->>Ring: SymmetricAlgorithmProvider
     Ring->>Ring: 取 materials[activeKeyId] 并按算法密钥长度校验/缓存 Base64 材料
     Ring-->>Svc: KeyMaterial(keyName, keyId, algorithm, material)
     Svc->>Reg: require(algorithm)
@@ -255,7 +268,7 @@ sequenceDiagram
     participant Svc as DefaultEncryptionService
     participant Codec as EnvelopeCodec
     participant Ring as CryptoKeyRing
-    participant Reg as CryptoAlgorithmRegistry
+    participant Reg as SymmetricAlgorithmRegistry
     participant Alg as 算法提供者
 
     Caller->>Svc: decryptText(keyName, ciphertext)
@@ -352,20 +365,20 @@ flowchart TD
 
 `CHACHA20_POLY1305` 由 `ChaCha20Poly1305Algorithm` 实现：使用 JDK 原生 `Cipher.getInstance("ChaCha20-Poly1305")`，32 字节密钥（`SecretKeySpec(..., "ChaCha20")`）、12 字节随机 nonce（`IvParameterSpec`）、16 字节标签与信封头 AAD，载荷布局与失败语义同 AES-GCM。
 
-### 7.2 `CryptoAlgorithmRegistry`
+### 7.2 `SymmetricAlgorithmRegistry`
 
-- 构造输入是 Spring 收集的 `List<CryptoAlgorithmProvider>`；
+- 构造输入是 Spring 收集的 `List<SymmetricAlgorithmProvider>`；
 - 列表为空、存在 `null` provider、算法标识不合法或重复 → `CRYPTO_CONFIG_INVALID`；
-- 内部保存 `Map<String, CryptoAlgorithmProvider>`，按 `algorithmId` 查找；
+- 内部保存 `Map<String, SymmetricAlgorithmProvider>`，按 `algorithmId` 查找；
 - `require(algorithmId)` 未命中 → `CRYPTO_ALGORITHM_UNSUPPORTED`。
 
 扩展新算法的时候：
 
-1. 实现 `CryptoAlgorithmProvider`（当前接口是**对称认证加密**语义，返回 `IV || ciphertext || tag` 载荷）；
+1. 实现 `SymmetricAlgorithmProvider`（当前接口是**对称认证加密**语义，返回 `IV || ciphertext || tag` 载荷）；
 2. 作为 Spring Bean 注册（或由 `CryptoAutoConfiguration` 的替代配置提供）；
 3. 在 `identity-hub.crypto.keys.<keyName>.algorithm` 使用新算法标识，并在 `materials` 中提供符合该算法要求的材料；
 4. `CryptoKeyRing` 按 provider 的 `keyLengthBytes()` 校验材料解码后的长度，新算法提供者只需声明正确的密钥长度，无需改动密钥环；
-5. 后续如果要支持非对称签名或 KEM，**不要修改 `EncryptionService` 的文本加解密语义**，应新增独立的签名/KEM 契约与服务。
+5. 后续如果要支持非对称签名、非对称加解密或 KEM，**不要修改 `EncryptionService` 的文本加解密语义，也不要复用 `SymmetricAlgorithmProvider` 与对称密钥环**，应新增独立契约与服务，实现放在 `internal.algorithm.asymmetric.<算法>` 子包。
 
 ## 8. 密钥环实现细节
 
@@ -375,7 +388,7 @@ flowchart TD
 CryptoKeyRing
  ├── settingsByName: Map<keyName, KeySettings>
  │     KeySettings(algorithm, activeKeyId, required, materials: Map<keyId, materialText>)
- └── resolvedMaterials: ConcurrentHashMap<VersionKey(keyName, keyId), byte[32]>
+ └── resolvedMaterials: ConcurrentHashMap<VersionKey(keyName, keyId), byte[]>（长度按算法要求）
 ```
 
 - 构造时把 `CryptoKeyProperties.KeyDefinition` 复制成不可变 `KeySettings`，避免后续外部修改配置对象影响运行期；
