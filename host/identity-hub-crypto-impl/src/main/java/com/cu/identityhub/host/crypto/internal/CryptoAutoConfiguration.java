@@ -9,7 +9,8 @@ import org.springframework.context.annotation.Bean;
 import java.util.List;
 
 /**
- * 统一加密域自动装配：注册默认 AES-256-GCM 算法提供者与文本加解密服务。
+ * 统一加密域自动装配：注册默认 AES-256-GCM、AES-128-GCM、SM4-GCM、ChaCha20-Poly1305
+ * 算法提供者与文本加解密服务。
  *
  * <p>仅通过自动配置导入装配，不扫描包；宿主可声明自定义 {@link EncryptionService}
  * 完全替换默认服务，也可额外注册 {@link CryptoAlgorithmProvider} 扩展算法标识。</p>
@@ -28,8 +29,41 @@ public class CryptoAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(AesGcmAlgorithm.class)
-    public CryptoAlgorithmProvider aesGcmAlgorithm() {
+    public AesGcmAlgorithm aesGcmAlgorithm() {
         return new AesGcmAlgorithm();
+    }
+
+    /**
+     * 注册 AES-128-GCM 算法提供者。
+     *
+     * @return AES-128-GCM 算法提供者
+     */
+    @Bean
+    @ConditionalOnMissingBean(Aes128GcmAlgorithm.class)
+    public Aes128GcmAlgorithm aes128GcmAlgorithm() {
+        return new Aes128GcmAlgorithm();
+    }
+
+    /**
+     * 注册国密 SM4-GCM 算法提供者。
+     *
+     * @return SM4-GCM 算法提供者
+     */
+    @Bean
+    @ConditionalOnMissingBean(Sm4GcmAlgorithm.class)
+    public Sm4GcmAlgorithm sm4GcmAlgorithm() {
+        return new Sm4GcmAlgorithm();
+    }
+
+    /**
+     * 注册 ChaCha20-Poly1305 算法提供者。
+     *
+     * @return ChaCha20-Poly1305 算法提供者
+     */
+    @Bean
+    @ConditionalOnMissingBean(ChaCha20Poly1305Algorithm.class)
+    public ChaCha20Poly1305Algorithm chaCha20Poly1305Algorithm() {
+        return new ChaCha20Poly1305Algorithm();
     }
 
     /**

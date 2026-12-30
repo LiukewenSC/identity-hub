@@ -20,6 +20,10 @@ host/
     │   ├── CryptoAlgorithmProvider.java        对称认证加密算法 SPI
     │   ├── CryptoAlgorithmRegistry.java        算法标识注册与分发
     │   ├── AesGcmAlgorithm.java                默认 AES-256-GCM 实现
+    │   ├── Aes128GcmAlgorithm.java             AES-128-GCM 实现
+    │   ├── Sm4GcmAlgorithm.java                国密 SM4-GCM 实现（BouncyCastle 轻量 API）
+    │   ├── ChaCha20Poly1305Algorithm.java      ChaCha20-Poly1305 实现（JDK 原生）
+    │   ├── AesGcmCipher.java                   包内共享的 JDK AES-GCM 运算
     │   ├── EnvelopeCodec.java                  信封格式编解码与校验
     │   └── DefaultEncryptionService.java       服务编排
     ├── src/main/resources/META-INF/spring/
@@ -29,6 +33,9 @@ host/
         └── internal/
             ├── EnvelopeCodecTest.java
             ├── AesGcmAlgorithmTest.java
+            ├── Aes128GcmAlgorithmTest.java
+            ├── Sm4GcmAlgorithmTest.java
+            ├── ChaCha20Poly1305AlgorithmTest.java
             ├── CryptoKeyRingTest.java
             ├── DefaultEncryptionServiceTest.java
             └── CryptoAutoConfigurationTest.java
@@ -57,7 +64,7 @@ flowchart LR
 ```
 
 - `crypto-api` 只依赖 `identity-hub-core`（用于 `IdentityHubException` / `ErrorDefinition`），不依赖 Spring、Jackson、MyBatis。
-- `crypto-impl` 依赖 `crypto-api` 与 `spring-boot-autoconfigure`，不依赖任何业务域、插件或持久化模块。
+- `crypto-impl` 依赖 `crypto-api`、`spring-boot-autoconfigure` 与 BouncyCastle `bcprov-jdk18on`（仅 SM4-GCM 轻量 API 使用），不依赖任何业务域、插件或持久化模块。
 - 业务模块只能依赖 `crypto-api`；`crypto-impl` 只允许 `identity-hub-starter` 作为编译依赖装配（测试作用域依赖不在此限制内）。
 
 ## 2. 类职责一览
@@ -72,9 +79,13 @@ flowchart LR
 | `CryptoAlgorithmProvider` | public 内部 SPI | 算法提供者接口：`algorithmId()`、`keyLengthBytes()`、`encrypt(...)`、`decrypt(...)` |
 | `CryptoAlgorithmRegistry` | 包级实现 | 收集容器内全部 provider，校验算法标识合法且不重复，按标识查找 |
 | `AesGcmAlgorithm` | public 实现 | JDK `AES/GCM/NoPadding`，32 字节密钥、12 字节随机 IV、128 位标签，返回/接收 `IV \|\| ciphertext \|\| tag` |
+| `Aes128GcmAlgorithm` | public 实现 | JDK `AES/GCM/NoPadding`，16 字节密钥，复用 `AesGcmCipher` |
+| `Sm4GcmAlgorithm` | public 实现 | BouncyCastle `SM4Engine` + `GCMBlockCipher`，16 字节密钥、12 字节随机 IV、128 位标签，不注册全局 JCA provider |
+| `ChaCha20Poly1305Algorithm` | public 实现 | JDK `ChaCha20-Poly1305`，32 字节密钥、12 字节随机 nonce、16 字节标签 |
+| `AesGcmCipher` | 包内实现 | 共享的 JDK AES-GCM 运算，按构造声明的密钥长度校验材料并加解密 |
 | `EnvelopeCodec` | 包级工具 | `ihc1.<algorithm>.<keyName>.<keyId>.<payload>` 的编解码与格式校验 |
 | `DefaultEncryptionService` | public 实现 | 编排密钥环、信封编解码、算法注册表与 provider 加解密 |
-| `CryptoAutoConfiguration` | public 自动配置 | 注册默认 `AesGcmAlgorithm` 与 `EncryptionService`，启用 `CryptoKeyProperties` 绑定 |
+| `CryptoAutoConfiguration` | public 自动配置 | 注册默认 `AesGcmAlgorithm`、`Aes128GcmAlgorithm`、`Sm4GcmAlgorithm`、`ChaCha20Poly1305Algorithm` 与 `EncryptionService`，启用 `CryptoKeyProperties` 绑定 |
 
 ## 3. 启动装配流程
 
@@ -92,6 +103,18 @@ public class CryptoAutoConfiguration {
     public AesGcmAlgorithm aesGcmAlgorithm() { ... }
 
     @Bean
+    @ConditionalOnMissingBean(Aes128GcmAlgorithm.class)
+    public Aes128GcmAlgorithm aes128GcmAlgorithm() { ... }
+
+    @Bean
+    @ConditionalOnMissingBean(Sm4GcmAlgorithm.class)
+    public Sm4GcmAlgorithm sm4GcmAlgorithm() { ... }
+
+    @Bean
+    @ConditionalOnMissingBean(ChaCha20Poly1305Algorithm.class)
+    public ChaCha20Poly1305Algorithm chaCha20Poly1305Algorithm() { ... }
+
+    @Bean
     @ConditionalOnMissingBean(EncryptionService.class)
     public EncryptionService encryptionService(CryptoKeyProperties properties,
                                                List<CryptoAlgorithmProvider> providers) {
@@ -105,7 +128,7 @@ public class CryptoAutoConfiguration {
 装配要点：
 
 1. `@EnableConfigurationProperties(CryptoKeyProperties.class)` 绑定 YAML 中 `identity-hub.crypto.*`；
-2. Spring 收集所有 `CryptoAlgorithmProvider` Bean（默认 `AesGcmAlgorithm` 加上用户/测试额外注册的 provider）；
+2. Spring 收集所有 `CryptoAlgorithmProvider` Bean（默认四个算法提供者 `AesGcmAlgorithm`、`Aes128GcmAlgorithm`、`Sm4GcmAlgorithm`、`ChaCha20Poly1305Algorithm` 加上用户/测试额外注册的 provider）；
 3. `CryptoAlgorithmRegistry` 构造时校验列表非空、算法标识合法且不重复，重复抛 `CRYPTO_CONFIG_INVALID`；
 4. `CryptoKeyRing` 构造时做结构校验并对 `required=true` 的逻辑密钥执行启动期校验；
 5. 宿主声明自定义 `EncryptionService` Bean 可完全替换默认实现；额外算法可注册自定义 `CryptoAlgorithmProvider` Bean。
@@ -115,7 +138,7 @@ flowchart TD
     A["Spring Boot 启动"] --> B["读取 AutoConfiguration.imports"]
     B --> C["加载 CryptoAutoConfiguration"]
     C --> D["绑定 CryptoKeyProperties"]
-    C --> E["注册 AesGcmAlgorithm（缺省时）"]
+    C --> E["注册四个默认算法提供者（缺省时）"]
     C --> F["收集全部 CryptoAlgorithmProvider Bean"]
     F --> G["构造 CryptoAlgorithmRegistry"]
     G --> G1{"providers 为空 / 标识非法 / 标识重复?"}
@@ -124,7 +147,7 @@ flowchart TD
     H --> H1["校验每个 keyName/algorithm/active-key-id/keyId 格式"]
     H1 --> H2{"存在 required=true 的密钥?"}
     H2 -- 否 --> I["创建 DefaultEncryptionService Bean"]
-    H2 -- 是 --> J["resolve active 版本：算法已注册 + 材料 Base64 32 字节"]
+    H2 -- 是 --> J["resolve active 版本：算法已注册 + 材料 Base64 长度等于算法密钥长度"]
     J --> J1{"校验通过?"}
     J1 -- 否 --> E2["抛 KEY_UNAVAILABLE / KEY_INVALID / ALGORITHM_UNSUPPORTED，启动失败"]
     J1 -- 是 --> I
@@ -153,16 +176,15 @@ DefaultEncryptionService.encryptText(keyName, plaintext)
   │         ├─ CryptoAlgorithmRegistry.require(algorithm)
   │         ├─ 取 materials[activeKeyId]（空则 KEY_UNAVAILABLE）
   │         ├─ 命中 resolvedMaterials 缓存则复用
-  │         └─ Base64 解码校验 32 字节（失败 KEY_INVALID）并缓存
+  │         └─ Base64 解码并按 provider.keyLengthBytes() 校验长度（失败 KEY_INVALID）并缓存
   ├─ CryptoAlgorithmRegistry.require(key.algorithm)
   ├─ EnvelopeCodec.header(algorithm, keyName, keyId) → 作为 AAD 的 UTF-8 字节
   ├─ provider.encrypt(material, plaintext UTF-8 字节, aad)
-  │    └─ AesGcmAlgorithm:
-  │         ├─ 校验密钥 32 字节
-  │         ├─ SecureRandom 生成 12 字节 IV
-  │         ├─ Cipher AES/GCM/NoPadding + GCMParameterSpec(128, iv)
-  │         ├─ updateAAD(header 字节)
-  │         └─ doFinal(plaintext) → 拼接 IV || ciphertext || tag
+  │    └─ 算法提供者（AesGcmAlgorithm / Aes128GcmAlgorithm / Sm4GcmAlgorithm / ChaCha20Poly1305Algorithm）:
+  │         ├─ 校验密钥长度
+  │         ├─ SecureRandom 生成 12 字节随机 IV/nonce
+  │         ├─ 使用各自 AEAD 变换加密并 updateAAD(header 字节)
+  │         └─ 拼接 IV/nonce || ciphertext || tag
   └─ EnvelopeCodec.encode(algorithm, keyName, keyId, payload)
        └─ 头部 + "." + Base64URL 无填充编码(payload) → 返回信封
 ```
@@ -175,7 +197,7 @@ sequenceDiagram
     participant Svc as DefaultEncryptionService
     participant Ring as CryptoKeyRing
     participant Reg as CryptoAlgorithmRegistry
-    participant Alg as AesGcmAlgorithm
+    participant Alg as 算法提供者
     participant Codec as EnvelopeCodec
 
     Caller->>Svc: encryptText(keyName, plaintext)
@@ -183,14 +205,14 @@ sequenceDiagram
     Svc->>Ring: activeKey(keyName)
     Ring->>Reg: require(algorithm)
     Reg-->>Ring: CryptoAlgorithmProvider
-    Ring->>Ring: 取 materials[activeKeyId] 并校验/缓存 Base64 32 字节
+    Ring->>Ring: 取 materials[activeKeyId] 并按算法密钥长度校验/缓存 Base64 材料
     Ring-->>Svc: KeyMaterial(keyName, keyId, algorithm, material)
     Svc->>Reg: require(algorithm)
     Reg-->>Svc: provider
     Svc->>Codec: header(algorithm, keyName, keyId)
     Codec-->>Svc: header
     Svc->>Alg: encrypt(material, plaintext UTF-8, header UTF-8)
-    Alg->>Alg: 随机 IV + AES-GCM（AAD=header）
+    Alg->>Alg: 随机 IV/nonce + 所配置 AEAD（AAD=header）
     Alg-->>Svc: payload = IV || ciphertext || tag
     Svc->>Codec: encode(algorithm, keyName, keyId, payload)
     Codec-->>Svc: ihc1.<algorithm>.<keyName>.<keyId>.<base64url>
@@ -216,11 +238,11 @@ DefaultEncryptionService.decryptText(keyName, ciphertext)
   │    └─ resolve(keyName, keyId)
   │         ├─ 算法已注册校验
   │         ├─ materials[keyId] 必须存在且非空（不查 active，不回退）
-  │         └─ Base64 32 字节校验与缓存
+  │         └─ Base64 解码并按算法密钥长度校验与缓存
   ├─ provider.decrypt(key.material, payload, header 作为 AAD)
-  │    └─ AesGcmAlgorithm:
-  │         ├─ 拆分 IV(12) / ciphertext+tag
-  │         ├─ AES-GCM 解密 + 校验标签与 AAD
+  │    └─ 算法提供者:
+  │         ├─ 拆分 IV/nonce(12) / ciphertext+tag
+  │         ├─ AEAD 解密 + 校验认证标签与 AAD
   │         └─ 失败 → DECRYPT_FAILED
   └─ UTF-8 解码返回明文
 ```
@@ -234,7 +256,7 @@ sequenceDiagram
     participant Codec as EnvelopeCodec
     participant Ring as CryptoKeyRing
     participant Reg as CryptoAlgorithmRegistry
-    participant Alg as AesGcmAlgorithm
+    participant Alg as 算法提供者
 
     Caller->>Svc: decryptText(keyName, ciphertext)
     Svc->>Codec: decode(ciphertext)
@@ -242,13 +264,13 @@ sequenceDiagram
     Codec-->>Svc: ParsedEnvelope(algorithm, keyName, keyId, payload)
     Svc->>Svc: 校验入参 keyName == envelope.keyName
     Svc->>Ring: decryptKey(keyName, keyId, algorithm)
-    Ring->>Ring: 校验 keyName 存在、配置算法一致、keyId 材料存在且合法
+    Ring->>Ring: 校验 keyName 存在、配置算法一致、keyId 材料存在且长度合法
     Ring-->>Svc: KeyMaterial
     Svc->>Reg: require(algorithm)
     Reg-->>Svc: provider
     Svc->>Codec: envelope.aad()（重新拼装 header）
     Svc->>Alg: decrypt(material, payload, aad)
-    Alg->>Alg: 拆分 IV，解密并校验 GCM 标签与 AAD
+    Alg->>Alg: 拆分 IV/nonce，解密并校验认证标签与 AAD
     Alg-->>Svc: 明文字节
     Svc-->>Caller: new String(明文, UTF_8)
 ```
@@ -324,6 +346,12 @@ flowchart TD
   4. 任何 `GeneralSecurityException` 转为 `CRYPTO_DECRYPT_FAILED`，不带底层异常消息。
 - 所有失败异常 detail 都是固定文案，不透出密钥、明文、密文或 JCE 细节。
 
+`SM4_GCM` 由 `Sm4GcmAlgorithm` 实现：使用 BouncyCastle 轻量 API `SM4Engine` + `GCMBlockCipher`（`AEADParameters` 指定 128 位标签、12 字节随机 IV 与信封头 AAD），16 字节密钥，每次调用创建独立对象，不注册全局 JCA provider；载荷布局与失败语义同 AES-GCM。
+
+`AES_128_GCM` 由 `Aes128GcmAlgorithm` 实现，与 `AesGcmAlgorithm` 共用包内 `AesGcmCipher`，差异仅在算法标识与 16 字节密钥长度。
+
+`CHACHA20_POLY1305` 由 `ChaCha20Poly1305Algorithm` 实现：使用 JDK 原生 `Cipher.getInstance("ChaCha20-Poly1305")`，32 字节密钥（`SecretKeySpec(..., "ChaCha20")`）、12 字节随机 nonce（`IvParameterSpec`）、16 字节标签与信封头 AAD，载荷布局与失败语义同 AES-GCM。
+
 ### 7.2 `CryptoAlgorithmRegistry`
 
 - 构造输入是 Spring 收集的 `List<CryptoAlgorithmProvider>`；
@@ -336,7 +364,7 @@ flowchart TD
 1. 实现 `CryptoAlgorithmProvider`（当前接口是**对称认证加密**语义，返回 `IV || ciphertext || tag` 载荷）；
 2. 作为 Spring Bean 注册（或由 `CryptoAutoConfiguration` 的替代配置提供）；
 3. 在 `identity-hub.crypto.keys.<keyName>.algorithm` 使用新算法标识，并在 `materials` 中提供符合该算法要求的材料；
-4. 注意当前 `CryptoKeyRing` 统一要求材料解码后为 32 字节；如果新算法的密钥长度不同，需要先更新 `CryptoKeyRing` 的长度校验和规格，不能直接只注册 provider；
+4. `CryptoKeyRing` 按 provider 的 `keyLengthBytes()` 校验材料解码后的长度，新算法提供者只需声明正确的密钥长度，无需改动密钥环；
 5. 后续如果要支持非对称签名或 KEM，**不要修改 `EncryptionService` 的文本加解密语义**，应新增独立的签名/KEM 契约与服务。
 
 ## 8. 密钥环实现细节
@@ -363,14 +391,14 @@ flowchart LR
         A1["keyName"] --> A2["settingsByName.get(keyName)"]
         A2 --> A3["读取 settings.activeKeyId"]
         A3 --> A4["materials.get(activeKeyId)"]
-        A4 --> A5["校验并缓存 32 字节材料"]
+        A4 --> A5["按算法长度校验并缓存材料"]
     end
     subgraph DEC["解密路径"]
         B1["keyName + envelope.keyId + envelope.algorithm"] --> B2["settingsByName.get(keyName)"]
         B2 --> B3{"algorithm 与配置一致?"}
         B3 -- 否 --> BX["ALGORITHM_UNSUPPORTED"]
         B3 -- 是 --> B4["materials.get(envelope.keyId)"]
-        B4 --> B5["校验并缓存 32 字节材料（不回退 active）"]
+        B4 --> B5["按算法长度校验并缓存材料（不回退 active）"]
     end
 ```
 
@@ -379,7 +407,7 @@ flowchart LR
 | 阶段 | 校验内容 | 失败结果 |
 |---|---|---|
 | `CryptoKeyRing` 构造 | 所有配置项名称/标识字符集、active-key-id 存在字段、materials keyId 字符集 | 上下文创建失败 |
-| `CryptoKeyRing` 构造（仅 `required=true`） | algorithm 已注册、active 版本材料非空、Base64 解码 32 字节 | 上下文创建失败 |
+| `CryptoKeyRing` 构造（仅 `required=true`） | algorithm 已注册、active 版本材料非空、Base64 解码长度等于所声明算法密钥长度 | 上下文创建失败 |
 | 加密时 | 逻辑密钥存在、active 版本存在且材料合法、算法已注册 | `CryptoException` |
 | 解密时 | 信封格式、keyName 匹配、逻辑密钥存在、算法一致、keyId 版本存在且材料合法、GCM 认证 | `CryptoException` |
 
@@ -489,9 +517,12 @@ sequenceDiagram
 |---|---|
 | `EnvelopeCodecTest` | 信封编解码、AAD 头、段数/版本/令牌/Base64URL/短载荷/非法输入 |
 | `AesGcmAlgorithmTest` | 随机 IV、相同明文不同密文、AAD 绑定、篡改标签/AAD、非法密钥、短载荷 |
-| `CryptoKeyRingTest` | optional 懒校验、required 启动失败（缺材料/坏 Base64/16 字节/未知算法）、版本轮转与历史版本、无 active 回退、非法配置结构 |
-| `DefaultEncryptionServiceTest` | 信封字段、历史版本解密、删除旧版本失败、头/载荷篡改、同材料版本切换仍因 AAD 失败、跨逻辑密钥隔离、空明文、错误消息不泄露密钥/明文/密文 |
-| `CryptoAutoConfigurationTest` | 默认 Bean 注册、可选密钥缺失可启动且使用时失败、required 缺失/非法启动失败、自定义 `EncryptionService` 覆盖、额外 provider 注册分发、重复 provider 配置错误 |
+| `Aes128GcmAlgorithmTest` | 16 字节密钥通过/32 字节拒绝、随机 IV、AAD 绑定、篡改标签/AAD、短载荷 |
+| `Sm4GcmAlgorithmTest` | 16 字节密钥通过/32 字节拒绝、随机 IV、AAD 绑定、篡改标签/AAD、短载荷 |
+| `ChaCha20Poly1305AlgorithmTest` | 32 字节密钥通过/16 字节拒绝、随机 nonce、AAD 绑定、篡改标签/AAD、短载荷 |
+| `CryptoKeyRingTest` | optional 懒校验、required 启动失败（缺材料/坏 Base64/长度不符/未知算法）、按算法密钥长度校验、版本轮转与历史版本、无 active 回退、非法配置结构 |
+| `DefaultEncryptionServiceTest` | 信封字段、新算法 `ihc1.<algorithm>` 信封往返、历史版本解密、删除旧版本失败、头/载荷篡改、同材料版本切换仍因 AAD 失败、跨逻辑密钥隔离、空明文、错误消息不泄露密钥/明文/密文 |
+| `CryptoAutoConfigurationTest` | 默认四 provider 注册、可选/required 密钥按算法长度校验、可选密钥缺失可启动且使用时失败、required 缺失/非法启动失败、自定义 `EncryptionService` 覆盖、额外 provider 注册分发、重复 provider 配置错误 |
 | `CryptoArchitectureTest` | api 无框架依赖、api 不引用 internal、impl 不依赖业务域/插件 |
 | `DictionaryAutoConfigurationTest` / `DefaultDictionaryValueServiceTest` | 字典默认 `CryptoTextCipher`、`ihc1.` 落库、缺少 dictionary 密钥时仅加密定义失败、自定义 `TextCipher` 覆盖 |
 | `SpCodeCipherTest` | `ihc1.AES_256_GCM.sp-code` 信封、JSON 往返、篡改/非法密文固定异常文案 |

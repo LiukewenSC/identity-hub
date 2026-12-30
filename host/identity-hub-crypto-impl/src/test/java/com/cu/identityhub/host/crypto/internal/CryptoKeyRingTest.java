@@ -71,6 +71,21 @@ class CryptoKeyRingTest {
     }
 
     @Test
+    void validatesKeyLengthByDeclaredAlgorithm() {
+        CryptoKeyRing keyRing = new CryptoKeyRing(properties(Map.of(
+                "dictionary", definition("AES_256_GCM", "dict-v1", false, Map.of("dict-v1", KEY_V1)))), registry);
+        assertThat(keyRing.activeKey("dictionary").material()).hasSize(32);
+
+        CryptoKeyRing shortKeyRing = new CryptoKeyRing(properties(Map.of(
+                "dictionary", definition("AES_256_GCM", "dict-v1", false,
+                        Map.of("dict-v1", Base64.getEncoder().encodeToString(new byte[16]))))), registry);
+        assertThatThrownBy(() -> shortKeyRing.activeKey("dictionary"))
+                .isInstanceOf(CryptoException.class)
+                .extracting(e -> ((CryptoException) e).getCode())
+                .isEqualTo(CryptoErrors.KEY_INVALID.code());
+    }
+
+    @Test
     void resolvesActiveAndHistoricalVersionsWithoutFallback() {
         Map<String, String> materials = new LinkedHashMap<>();
         materials.put("dict-v1", KEY_V1);

@@ -15,15 +15,14 @@ import java.util.concurrent.ConcurrentMap;
  * <p>{@code required=true} 的逻辑密钥在构造时校验算法、active 版本与材料合法性，
  * 校验失败阻断启动；非 required 密钥允许缺失，首次使用时才解析并失败关闭。
  * 加密只取 active 版本；解密严格按信封 keyId 查找，绝不回退 active 或其它密钥。
+ * 密钥材料长度按逻辑密钥所声明算法提供者的 {@code keyLengthBytes()} 校验，
+ * 不同算法允许 16 或 32 字节材料。
  * 解析后的密钥材料只缓存在本对象内部，不暴露给调用方或日志。</p>
  *
  * @author kewen
  * @since 2026-12-30
  */
 final class CryptoKeyRing {
-
-    /** 本期统一密钥材料固定为 Base64 编码的 32 字节。 */
-    private static final int KEY_LENGTH_BYTES = 32;
 
     /** 逻辑密钥名到已校验配置的不可变映射。 */
     private final Map<String, KeySettings> settingsByName;
@@ -137,7 +136,7 @@ final class CryptoKeyRing {
         if (settings == null) {
             throw keyUnavailable("logical key is not configured");
         }
-        algorithmRegistry.require(settings.algorithm());
+        CryptoAlgorithmProvider provider = algorithmRegistry.require(settings.algorithm());
         String materialText = settings.materials().get(keyId);
         if (materialText == null || materialText.isBlank()) {
             throw keyUnavailable("key version is unavailable");
@@ -145,21 +144,21 @@ final class CryptoKeyRing {
         VersionKey versionKey = new VersionKey(keyName, keyId);
         byte[] material = resolvedMaterials.get(versionKey);
         if (material == null) {
-            byte[] decoded = decodeMaterial(materialText);
+            byte[] decoded = decodeMaterial(materialText, provider.keyLengthBytes());
             byte[] existing = resolvedMaterials.putIfAbsent(versionKey, decoded);
             material = existing == null ? decoded : existing;
         }
         return new KeyMaterial(keyName, keyId, settings.algorithm(), material);
     }
 
-    private byte[] decodeMaterial(String materialText) {
+    private byte[] decodeMaterial(String materialText, int expectedLengthBytes) {
         byte[] decoded;
         try {
             decoded = Base64.getDecoder().decode(materialText.trim());
         } catch (IllegalArgumentException e) {
             throw new CryptoException(CryptoErrors.KEY_INVALID, "key material is not valid base64");
         }
-        if (decoded.length != KEY_LENGTH_BYTES) {
+        if (decoded.length != expectedLengthBytes) {
             throw new CryptoException(CryptoErrors.KEY_INVALID, "key material length is invalid");
         }
         return decoded;

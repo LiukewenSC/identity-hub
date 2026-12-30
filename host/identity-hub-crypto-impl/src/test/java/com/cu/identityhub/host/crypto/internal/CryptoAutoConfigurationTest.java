@@ -10,6 +10,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,6 +25,7 @@ class CryptoAutoConfigurationTest {
 
     private static final String KEY_DICT = key("0123456789abcdef0123456789abcdef");
     private static final String KEY_SP_CODE = key("fedcba9876543210fedcba9876543210");
+    private static final String KEY_16 = key("0123456789abcdef");
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(CryptoAutoConfiguration.class));
@@ -35,11 +37,80 @@ class CryptoAutoConfigurationTest {
                     assertThat(context.getStartupFailure()).isNull();
                     assertThat(context).hasSingleBean(EncryptionService.class);
                     assertThat(context).hasSingleBean(AesGcmAlgorithm.class);
+                    assertThat(context).hasSingleBean(Aes128GcmAlgorithm.class);
+                    assertThat(context).hasSingleBean(Sm4GcmAlgorithm.class);
+                    assertThat(context).hasSingleBean(ChaCha20Poly1305Algorithm.class);
+                    Map<String, CryptoAlgorithmProvider> providers =
+                            context.getBeansOfType(CryptoAlgorithmProvider.class);
+                    assertThat(providers.values())
+                            .extracting(CryptoAlgorithmProvider::algorithmId)
+                            .containsExactlyInAnyOrder("AES_256_GCM", "AES_128_GCM", "SM4_GCM",
+                                    "CHACHA20_POLY1305");
 
                     EncryptionService service = context.getBean(EncryptionService.class);
                     String encrypted = service.encryptText("dictionary", "value");
                     assertThat(encrypted).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
                     assertThat(service.decryptText("dictionary", encrypted)).isEqualTo("value");
+                });
+    }
+
+    @Test
+    void newAlgorithmsRoundTripAndValidateKeyLength() {
+        runner.withPropertyValues(
+                        "identity-hub.crypto.keys.aes128.algorithm=AES_128_GCM",
+                        "identity-hub.crypto.keys.aes128.active-key-id=aes128-v1",
+                        "identity-hub.crypto.keys.aes128.required=true",
+                        "identity-hub.crypto.keys.aes128.materials.aes128-v1=" + KEY_16,
+                        "identity-hub.crypto.keys.sm4.algorithm=SM4_GCM",
+                        "identity-hub.crypto.keys.sm4.active-key-id=sm4-v1",
+                        "identity-hub.crypto.keys.sm4.required=true",
+                        "identity-hub.crypto.keys.sm4.materials.sm4-v1=" + KEY_16,
+                        "identity-hub.crypto.keys.chacha.algorithm=CHACHA20_POLY1305",
+                        "identity-hub.crypto.keys.chacha.active-key-id=chacha-v1",
+                        "identity-hub.crypto.keys.chacha.required=true",
+                        "identity-hub.crypto.keys.chacha.materials.chacha-v1=" + KEY_SP_CODE)
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    EncryptionService service = context.getBean(EncryptionService.class);
+                    assertAlgorithmRoundTrip(service, "aes128", "ihc1.AES_128_GCM.aes128.aes128-v1.");
+                    assertAlgorithmRoundTrip(service, "sm4", "ihc1.SM4_GCM.sm4.sm4-v1.");
+                    assertAlgorithmRoundTrip(service, "chacha", "ihc1.CHACHA20_POLY1305.chacha.chacha-v1.");
+                });
+
+        assertStartupFailure(new String[] {
+                        "identity-hub.crypto.keys.aes128.algorithm=AES_128_GCM",
+                        "identity-hub.crypto.keys.aes128.active-key-id=aes128-v1",
+                        "identity-hub.crypto.keys.aes128.required=true",
+                        "identity-hub.crypto.keys.aes128.materials.aes128-v1=" + KEY_DICT
+                }, CryptoErrors.KEY_INVALID.code());
+        assertStartupFailure(new String[] {
+                        "identity-hub.crypto.keys.sm4.algorithm=SM4_GCM",
+                        "identity-hub.crypto.keys.sm4.active-key-id=sm4-v1",
+                        "identity-hub.crypto.keys.sm4.required=true",
+                        "identity-hub.crypto.keys.sm4.materials.sm4-v1=" + KEY_DICT
+                }, CryptoErrors.KEY_INVALID.code());
+        assertStartupFailure(new String[] {
+                        "identity-hub.crypto.keys.chacha.algorithm=CHACHA20_POLY1305",
+                        "identity-hub.crypto.keys.chacha.active-key-id=chacha-v1",
+                        "identity-hub.crypto.keys.chacha.required=true",
+                        "identity-hub.crypto.keys.chacha.materials.chacha-v1=" + KEY_16
+                }, CryptoErrors.KEY_INVALID.code());
+    }
+
+    @Test
+    void optionalKeyWithWrongLengthFailsLazily() {
+        runner.withPropertyValues(
+                        "identity-hub.crypto.keys.dictionary.algorithm=SM4_GCM",
+                        "identity-hub.crypto.keys.dictionary.active-key-id=dict-v1",
+                        "identity-hub.crypto.keys.dictionary.required=false",
+                        "identity-hub.crypto.keys.dictionary.materials.dict-v1=" + KEY_DICT)
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    EncryptionService service = context.getBean(EncryptionService.class);
+                    assertThatThrownBy(() -> service.encryptText("dictionary", "value"))
+                            .isInstanceOf(CryptoException.class)
+                            .extracting(e -> ((CryptoException) e).getCode())
+                            .isEqualTo(CryptoErrors.KEY_INVALID.code());
                 });
     }
 
@@ -138,6 +209,7 @@ class CryptoAutoConfigurationTest {
                 .withPropertyValues(properties)
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context.getBeansOfType(CryptoAlgorithmProvider.class)).hasSize(5);
                     EncryptionService service = context.getBean(EncryptionService.class);
                     String alternateEnvelope = service.encryptText("alt", "hello");
                     assertThat(alternateEnvelope).startsWith("ihc1.AES_ALT.alt.alt-v1.");
@@ -153,6 +225,17 @@ class CryptoAutoConfigurationTest {
                 .isInstanceOf(CryptoException.class)
                 .extracting(e -> ((CryptoException) e).getCode())
                 .isEqualTo(CryptoErrors.CONFIG_INVALID.code());
+        assertThatThrownBy(() -> new CryptoAlgorithmRegistry(
+                List.of(new Sm4GcmAlgorithm(), new Sm4GcmAlgorithm())))
+                .isInstanceOf(CryptoException.class)
+                .extracting(e -> ((CryptoException) e).getCode())
+                .isEqualTo(CryptoErrors.CONFIG_INVALID.code());
+    }
+
+    private void assertAlgorithmRoundTrip(EncryptionService service, String keyName, String prefix) {
+        String encrypted = service.encryptText(keyName, "hello");
+        assertThat(encrypted).startsWith(prefix);
+        assertThat(service.decryptText(keyName, encrypted)).isEqualTo("hello");
     }
 
     private String[] validProperties() {

@@ -24,6 +24,7 @@ class DefaultEncryptionServiceTest {
     private static final String KEY_DICT_V1 = key("0123456789abcdef0123456789abcdef");
     private static final String KEY_DICT_V2 = key("abcdef0123456789abcdef0123456789");
     private static final String KEY_SP_CODE = key("fedcba9876543210fedcba9876543210");
+    private static final String KEY_16 = key("0123456789abcdef");
     private static final String PLAINTEXT = "super-secret-明文";
 
     @Test
@@ -115,6 +116,70 @@ class DefaultEncryptionServiceTest {
     }
 
     @Test
+    void newAlgorithmsUseEnvelopeAndDecryptBack() {
+        Map<String, CryptoKeyProperties.KeyDefinition> definitions = new LinkedHashMap<>();
+        definitions.put("dictionary",
+                definition("AES_256_GCM", "dict-v1", false, Map.of("dict-v1", KEY_DICT_V1)));
+        definitions.put("sp-code",
+                definition("AES_256_GCM", "spcode-v1", true, Map.of("spcode-v1", KEY_SP_CODE)));
+        definitions.put("aes128-key",
+                definition("AES_128_GCM", "a128-v1", true, Map.of("a128-v1", KEY_16)));
+        definitions.put("sm4-key",
+                definition("SM4_GCM", "sm4-v1", true, Map.of("sm4-v1", KEY_16)));
+        definitions.put("chacha-key",
+                definition("CHACHA20_POLY1305", "ch-v1", true, Map.of("ch-v1", KEY_DICT_V1)));
+        DefaultEncryptionService service = service(definitions);
+
+        assertNewAlgorithmRoundTrip(service, "aes128-key", "ihc1.AES_128_GCM.aes128-key.a128-v1.");
+        assertNewAlgorithmRoundTrip(service, "sm4-key", "ihc1.SM4_GCM.sm4-key.sm4-v1.");
+        assertNewAlgorithmRoundTrip(service, "chacha-key", "ihc1.CHACHA20_POLY1305.chacha-key.ch-v1.");
+        assertThat(service.encryptText("dictionary", PLAINTEXT))
+                .startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
+    }
+
+    @Test
+    void newAlgorithmsRejectTamperedHeaderPayloadAndCrossKeyUse() {
+        Map<String, CryptoKeyProperties.KeyDefinition> definitions = new LinkedHashMap<>();
+        definitions.put("sm4-a", definition("SM4_GCM", "v1", true, Map.of("v1", KEY_16)));
+        definitions.put("sm4-b", definition("SM4_GCM", "v1", true, Map.of("v1", KEY_16)));
+        definitions.put("aes128", definition("AES_128_GCM", "v1", true, Map.of("v1", KEY_16)));
+        definitions.put("chacha", definition("CHACHA20_POLY1305", "v1", true, Map.of("v1", KEY_DICT_V1)));
+        DefaultEncryptionService service = service(definitions);
+
+        assertTamperFailures(service, "sm4-a", "ihc1.SM4_GCM.sm4-a.v1.");
+        assertTamperFailures(service, "aes128", "ihc1.AES_128_GCM.aes128.v1.");
+        assertTamperFailures(service, "chacha", "ihc1.CHACHA20_POLY1305.chacha.v1.");
+
+        String envelope = service.encryptText("sm4-a", PLAINTEXT);
+        assertFailure(() -> service.decryptText("sm4-b", envelope), CryptoErrors.ENVELOPE_INVALID.code());
+    }
+
+    private void assertNewAlgorithmRoundTrip(DefaultEncryptionService service, String keyName, String prefix) {
+        String first = service.encryptText(keyName, PLAINTEXT);
+        String second = service.encryptText(keyName, PLAINTEXT);
+        assertThat(first).startsWith(prefix).isNotEqualTo(second).doesNotContain(PLAINTEXT);
+        assertThat(service.decryptText(keyName, first)).isEqualTo(PLAINTEXT);
+        assertThat(service.decryptText(keyName, second)).isEqualTo(PLAINTEXT);
+    }
+
+    private void assertTamperFailures(DefaultEncryptionService service, String keyName, String prefix) {
+        String encrypted = service.encryptText(keyName, PLAINTEXT);
+        assertThat(encrypted).startsWith(prefix);
+        String[] parts = encrypted.split("\\.", -1);
+
+        String payload = parts[4];
+        String tamperedPayload = (payload.charAt(0) == 'A' ? 'B' : 'A') + payload.substring(1);
+        String tampered = String.join(".", parts[0], parts[1], parts[2], parts[3], tamperedPayload);
+        assertFailure(() -> service.decryptText(keyName, tampered), CryptoErrors.DECRYPT_FAILED.code());
+
+        String wrongAlgorithm = String.join(".", parts[0], "OTHER_ALG", parts[2], parts[3], parts[4]);
+        assertFailure(() -> service.decryptText(keyName, wrongAlgorithm), CryptoErrors.ALGORITHM_UNSUPPORTED.code());
+
+        String wrongKeyId = String.join(".", parts[0], parts[1], parts[2], "removed-v1", parts[4]);
+        assertFailure(() -> service.decryptText(keyName, wrongKeyId), CryptoErrors.KEY_UNAVAILABLE.code());
+    }
+
+    @Test
     void errorMessagesDoNotLeakSecrets() {
         DefaultEncryptionService service = service(activeDictionaryV2());
         String encrypted = service.encryptText("dictionary", PLAINTEXT);
@@ -132,7 +197,9 @@ class DefaultEncryptionServiceTest {
     private DefaultEncryptionService service(Map<String, CryptoKeyProperties.KeyDefinition> definitions) {
         CryptoKeyProperties properties = new CryptoKeyProperties();
         properties.setKeys(new LinkedHashMap<>(definitions));
-        CryptoAlgorithmRegistry registry = new CryptoAlgorithmRegistry(List.of(new AesGcmAlgorithm()));
+        CryptoAlgorithmRegistry registry = new CryptoAlgorithmRegistry(List.of(
+                new AesGcmAlgorithm(), new Aes128GcmAlgorithm(), new Sm4GcmAlgorithm(),
+                new ChaCha20Poly1305Algorithm()));
         return new DefaultEncryptionService(new CryptoKeyRing(properties, registry), registry);
     }
 

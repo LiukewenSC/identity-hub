@@ -13,13 +13,20 @@
 
     <artifactId>identity-hub-crypto-impl</artifactId>
     <name>identity-hub-crypto-impl</name>
-    <description>统一加密实现：AES-256-GCM 提供者、密文信封编解码、配置化密钥环与自动装配</description>
+    <description>统一加密实现：AES-256/128-GCM、SM4-GCM、ChaCha20-Poly1305 提供者、密文信封编解码、配置化密钥环与自动装配</description>
 
     <dependencies>
         <dependency>
             <groupId>com.cu</groupId>
             <artifactId>identity-hub-crypto-api</artifactId>
             <version>${project.version}</version>
+        </dependency>
+
+        <!-- SM4 分组密码与 GCM 轻量实现；与 SAML 插件使用同一 BouncyCastle 版本，不全局注册 JCA provider。 -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>1.86</version>
         </dependency>
 
         <dependency>
