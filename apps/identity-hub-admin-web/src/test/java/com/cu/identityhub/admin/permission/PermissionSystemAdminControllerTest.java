@@ -1,11 +1,13 @@
 package com.cu.identityhub.admin.permission;
 
 import com.cu.identityhub.host.permission.AllowedOperation;
+import com.cu.identityhub.host.permission.CreateRoleCommand;
 import com.cu.identityhub.host.permission.FunctionService;
 import com.cu.identityhub.host.permission.GrantService;
 import com.cu.identityhub.host.permission.MenuService;
 import com.cu.identityhub.host.permission.PermissionEvaluationService;
 import com.cu.identityhub.host.permission.PermissionPreview;
+import com.cu.identityhub.host.permission.RoleDetailView;
 import com.cu.identityhub.host.permission.RoleService;
 import com.cu.identityhub.host.permission.RoleView;
 import com.cu.identityhub.admin.permission.dto.PermissionSystemResp;
@@ -19,15 +21,19 @@ import com.cu.identityhub.kernel.web.error.GlobalExceptionHandler;
 import com.cu.identityhub.kernel.web.filter.FilterTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
+import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -122,6 +128,39 @@ class PermissionSystemAdminControllerTest {
                         .content("{\"roleIds\":[\"20\"]}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].code").value("admin"));
+    }
+
+    @Test
+    void createsRoleWithDictionaryAndReturnsRoleDetailDictionary() throws Exception {
+        when(roleService.create(eq(1L), any())).thenReturn(
+                new RoleView(20L, 1L, "admin", "管理员", null, true, 1, 1));
+
+        mvc.perform(post("/api/admin/v1/permission-systems/1/roles")
+                        .contentType("application/json")
+                        .content("""
+                                {"code":"admin","name":"管理员","dicts":{"title":"主管"}}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.code").value("admin"))
+                .andExpect(jsonPath("$.data.dicts").doesNotExist());
+
+        ArgumentCaptor<CreateRoleCommand> command = ArgumentCaptor.forClass(CreateRoleCommand.class);
+        verify(roleService).create(eq(1L), command.capture());
+        assertThat(command.getValue().dicts()).containsEntry("title", "主管");
+
+        when(roleService.getDetail(1L, 20L)).thenReturn(new RoleDetailView(
+                20L, 1L, "admin", "管理员", null, true, 1, 1, Map.of("title", "主管")));
+        when(roleService.list(1L)).thenReturn(List.of(
+                new RoleView(20L, 1L, "admin", "管理员", null, true, 1, 1)));
+
+        mvc.perform(get("/api/admin/v1/permission-systems/1/roles/20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.code").value("admin"))
+                .andExpect(jsonPath("$.data.dicts.title").value("主管"));
+
+        mvc.perform(get("/api/admin/v1/permission-systems/1/roles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].dicts").doesNotExist());
     }
 
     @Test

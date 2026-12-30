@@ -2,6 +2,7 @@ package com.cu.identityhub.host.permission;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.cu.identityhub.host.application.ApplicationAccessReferenceService;
+import com.cu.identityhub.host.dictionary.DictionaryValueService;
 import com.cu.identityhub.host.permission.internal.DefaultFunctionService;
 import com.cu.identityhub.host.permission.internal.DefaultGrantService;
 import com.cu.identityhub.host.permission.internal.DefaultMenuService;
@@ -49,15 +50,18 @@ public class PermissionSystemAutoConfiguration {
     /**
      * 创建角色管理能力。
      *
-     * @param repository    授权仓储
-     * @param userDirectory 用户目录
+     * @param repository            授权仓储
+     * @param userDirectory         用户目录
+     * @param accessReferenceService 应用准入引用查询
+     * @param dictionaryValueService 数据字典值服务（ROLE 类型扩展值）
      * @return 角色管理能力
      */
     @Bean
     @ConditionalOnMissingBean(RoleService.class)
     public RoleService roleService(AuthzRepository repository, UserDirectory userDirectory,
-                                   ApplicationAccessReferenceService accessReferenceService) {
-        return new DefaultRoleService(repository, userDirectory, accessReferenceService);
+                                   ApplicationAccessReferenceService accessReferenceService,
+                                   DictionaryValueService dictionaryValueService) {
+        return new DefaultRoleService(repository, userDirectory, accessReferenceService, dictionaryValueService);
     }
 
     /**

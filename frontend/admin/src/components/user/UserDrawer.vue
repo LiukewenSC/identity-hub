@@ -146,6 +146,18 @@
         </el-form-item>
       </section>
 
+      <section class="admin-section">
+        <h3>扩展信息</h3>
+        <DictionaryFields
+          v-if="modelValue"
+          :key="dictKey"
+          v-model="dicts"
+          type="USER"
+          @status-change="dictStatus = $event"
+          @validity-change="dictValid = $event"
+        />
+      </section>
+
       <section v-if="mode === 'create'" class="admin-section">
         <h3>登录方式</h3>
         <el-alert
@@ -185,6 +197,7 @@ import { ElMessage } from 'element-plus'
 import { errorMessage, uploadUserAvatar, userAvatarUrl } from '../../api.js'
 import { cloneDepartmentTree } from '../../utils/departmentTree.js'
 import { hasOperation } from '../../permissions.js'
+import DictionaryFields from '../dictionary/DictionaryFields.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -200,6 +213,10 @@ const emit = defineEmits(['update:modelValue', 'submit', 'cancel', 'avatar-chang
 
 const avatarFileId = ref(null)
 const avatarUploading = ref(false)
+const dicts = ref({})
+const dictStatus = ref('loading')
+const dictValid = ref(true)
+const dictKey = ref(0)
 const avatarInitial = computed(() => {
   const text = form.nickName || form.name || form.username || '?'
   return text.slice(0, 1).toUpperCase()
@@ -250,7 +267,11 @@ watch(
   () => [props.modelValue, props.user, props.presetDeptId, props.mode],
   () => {
     if (!props.modelValue) return
+    dictKey.value += 1
+    dictStatus.value = 'loading'
+    dictValid.value = true
     if (props.mode === 'edit' && props.user) {
+      dicts.value = { ...(props.user.dicts || {}) }
       const departments = props.user.departments || []
       const primary = departments.find((dept) => dept.primary)
       form.employeeNo = props.user.employeeNo || ''
@@ -269,6 +290,7 @@ watch(
       return
     }
     avatarFileId.value = null
+    dicts.value = {}
     form.employeeNo = ''
     form.username = ''
     form.name = ''
@@ -331,6 +353,10 @@ function formatEpochSeconds(value) {
 async function submit() {
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
+  if (dictStatus.value === 'ready' && !dictValid.value) {
+    ElMessage.error('请修正扩展字段内容')
+    return
+  }
   const payload = {
     username: form.username.trim(),
     name: form.name.trim() || null,
@@ -346,6 +372,9 @@ async function submit() {
     payload.enabled = form.enabled
     // 建号不设初始密码：后端固定以空密码建凭据行，用户经其它认证源登入后自助设密。
     payload.password = null
+  }
+  if (dictStatus.value === 'ready' && Object.keys(dicts.value || {}).length > 0) {
+    payload.dicts = dicts.value
   }
   emit('submit', payload)
 }

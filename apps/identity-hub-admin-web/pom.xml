@@ -54,6 +54,12 @@
 
         <dependency>
             <groupId>com.cu</groupId>
+            <artifactId>identity-hub-dictionary-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
             <artifactId>identity-hub-file-api</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -195,6 +201,13 @@
         <dependency>
             <groupId>com.cu</groupId>
             <artifactId>identity-hub-user-directory-impl</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>com.cu</groupId>
+            <artifactId>identity-hub-dictionary-impl</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

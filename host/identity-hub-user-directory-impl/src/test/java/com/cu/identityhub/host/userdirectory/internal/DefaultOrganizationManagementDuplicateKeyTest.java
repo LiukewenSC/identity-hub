@@ -37,14 +37,14 @@ class DefaultOrganizationManagementDuplicateKeyTest {
                 .thenReturn(mock(TransactionStatus.class));
         when(organizationRepository.lockRootDepartmentRow()).thenReturn(0L);
         when(organizationRepository.findDetail(0L)).thenReturn(Optional.of(
-                new DepartmentDetail(0L, "ROOT", "根部门", null, 0, false, 0, 0, 0, 1, 1)));
+                new DepartmentDetail(0L, "ROOT", "根部门", null, 0, false, 0, 0, 0, 1, 1, java.util.Map.of())));
         doThrow(new DuplicateKeyException("duplicate"))
                 .when(organizationRepository).createDepartment(any(), anyLong());
         DefaultOrganizationManagement management =
-                new DefaultOrganizationManagement(organizationRepository, transactionManager);
+                new DefaultOrganizationManagement(organizationRepository, transactionManager, com.cu.identityhub.test.support.NoopDictionaryValueService.INSTANCE);
 
         assertThatThrownBy(() -> management.createDepartment(
-                new CreateDepartmentCommand("D001", "研发部", 0L, 1)))
+                new CreateDepartmentCommand("D001", "研发部", 0L, 1, null)))
                 .isInstanceOf(UserDirectoryException.class)
                 .satisfies(error -> {
                     UserDirectoryException exception = (UserDirectoryException) error;

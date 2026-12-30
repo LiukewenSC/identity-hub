@@ -29,7 +29,7 @@ class DefaultUserManagementCodeValidationTest {
     private final OrganizationRepository organizationRepository = mock(OrganizationRepository.class);
     private final DefaultUserManagement management = new DefaultUserManagement(
             userRepository, organizationRepository, mock(PasswordCredentialManager.class),
-            mock(PlatformTransactionManager.class), mock(FileStorageService.class));
+            mock(PlatformTransactionManager.class), mock(FileStorageService.class), com.cu.identityhub.test.support.NoopDictionaryValueService.INSTANCE);
 
     @Test
     void rejectsEmployeeNoWithColonBeforeAnyRepositoryCall() {
@@ -55,6 +55,6 @@ class DefaultUserManagementCodeValidationTest {
 
     private CreateUserCommand command(String employeeNo) {
         return new CreateUserCommand(employeeNo, "user1", "User One", null, null, null,
-                1, true, null, 100L, List.of());
+                1, true, null, 100L, List.of(), null);
     }
 }

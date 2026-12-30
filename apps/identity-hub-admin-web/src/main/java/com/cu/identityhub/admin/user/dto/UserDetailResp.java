@@ -3,9 +3,10 @@ package com.cu.identityhub.admin.user.dto;
 import com.cu.identityhub.core.json.JsonLongString;
 
 import java.util.List;
+import java.util.Map;
 
 /**
- * 用户管理详情响应：包含资料、部门关系、凭据状态和只读时间字段，不含密码材料。
+ * 用户管理详情响应：包含资料、部门关系、凭据状态、只读时间字段与 USER 类型有效字典值，不含密码材料。
  *
  * @param id                  用户数字主键
  * @param employeeNo          工号
@@ -27,6 +28,7 @@ import java.util.List;
  * @param createdAt           创建时间（毫秒）
  * @param updatedAt           更新时间（毫秒）
  * @param avatarFileId        头像文件 ID，可空
+ * @param dicts               USER 类型有效字典值映射
  * @author kewen
  * @since 2026-12-10
  */
@@ -50,5 +52,6 @@ public record UserDetailResp(
         Long accountLockedDeadline,
         long createdAt,
         long updatedAt,
-        @JsonLongString Long avatarFileId) {
+        @JsonLongString Long avatarFileId,
+        Map<String, String> dicts) {
 }

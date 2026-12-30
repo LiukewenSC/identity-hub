@@ -16,6 +16,7 @@ import com.cu.identityhub.host.userdirectory.UpdateDepartmentCommand;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 组织机构管理服务：把管理端请求转换为 user-directory 命令；
@@ -63,7 +64,8 @@ public class DepartmentAdminService {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
         return toDetailResp(organizationManagement.createDepartment(new CreateDepartmentCommand(
-                request.deptCode(), request.name(), request.parentId(), request.sortOrder())));
+                request.deptCode(), request.name(), request.parentId(), request.sortOrder(),
+                request.dicts())));
     }
 
     /**
@@ -76,7 +78,7 @@ public class DepartmentAdminService {
             throw new BusinessException(CommonErrors.MISSING_PARAMS, "request body: REQUIRED");
         }
         return toDetailResp(organizationManagement.updateDepartment(id, new UpdateDepartmentCommand(
-                request.name(), request.parentId(), request.sortOrder())));
+                request.name(), request.parentId(), request.sortOrder(), request.dicts())));
     }
 
     /** 归档部门；存在子部门或关联用户时拒绝。 */
@@ -89,7 +91,8 @@ public class DepartmentAdminService {
         return new DepartmentDetailResp(
                 detail.id(), detail.deptCode(), detail.name(), detail.parentId(), detail.sortOrder(),
                 detail.archived(), detail.userCount(), detail.primaryUserCount(),
-                detail.subtreePrimaryUserCount(), detail.createdAt(), detail.updatedAt());
+                detail.subtreePrimaryUserCount(), detail.createdAt(), detail.updatedAt(),
+                detail.dicts() == null ? Map.of() : detail.dicts());
     }
 
     private static DepartmentSummaryResp toSummaryResp(DepartmentSummary summary) {

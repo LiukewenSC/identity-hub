@@ -379,7 +379,7 @@ class AdminFileControllerTest {
     private UserDetail detailWithAvatar(long avatarFileId) {
         return new UserDetail(7L, "E0002", "user2", "User Two", null, "User Two",
                 null, null, null, true, false, false, List.of(), false, true,
-                null, null, 1L, 1L, avatarFileId);
+                null, null, 1L, 1L, avatarFileId, java.util.Map.of());
     }
 
     private StoredFileView authIconView(long fileId) {

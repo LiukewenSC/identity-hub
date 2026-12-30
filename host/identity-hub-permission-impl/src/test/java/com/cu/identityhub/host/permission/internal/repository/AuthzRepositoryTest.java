@@ -50,7 +50,7 @@ class AuthzRepositoryTest {
                 new CreatePermissionSystemCommand("hr", "人力资源", null));
         assertThat(system.code()).isEqualTo("hr");
 
-        RoleView role = repository.insertRole(system.id(), new CreateRoleCommand("admin", "管理员", null));
+        RoleView role = repository.insertRole(system.id(), new CreateRoleCommand("admin", "管理员", null, null));
         assertThat(repository.findRoleByCode(system.id(), "admin")).isPresent();
         assertThat(repository.listRoles(system.id())).extracting(RoleView::code).containsExactly("admin");
         assertThat(repository.existsRoleCode(system.id(), "admin")).isTrue();

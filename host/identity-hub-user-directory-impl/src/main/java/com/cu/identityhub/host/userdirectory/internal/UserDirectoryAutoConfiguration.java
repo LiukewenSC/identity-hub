@@ -8,6 +8,7 @@ import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserManagement;
 import com.cu.identityhub.cache.CacheKeyFactory;
 import com.cu.identityhub.core.cache.Cache;
+import com.cu.identityhub.host.dictionary.DictionaryValueService;
 import com.cu.identityhub.host.file.FileStorageService;
 import com.cu.identityhub.host.permission.RoleService;
 import com.cu.identityhub.host.userdirectory.LoginFailureService;
@@ -96,6 +97,7 @@ public class UserDirectoryAutoConfiguration {
      * @param credentialManager      密码凭据管理器
      * @param transactionManager     事务管理器
      * @param fileStorageService     文件存储服务（头像绑定校验与旧文件回收）
+     * @param dictionaryValueService 数据字典值服务（USER 类型扩展值）
      * @return 用户管理能力
      */
     @Bean
@@ -103,9 +105,10 @@ public class UserDirectoryAutoConfiguration {
                                          OrganizationRepository organizationRepository,
                                          PasswordCredentialManager credentialManager,
                                          PlatformTransactionManager transactionManager,
-                                         FileStorageService fileStorageService) {
+                                         FileStorageService fileStorageService,
+                                         DictionaryValueService dictionaryValueService) {
         return new DefaultUserManagement(userRepository, organizationRepository,
-                credentialManager, transactionManager, fileStorageService);
+                credentialManager, transactionManager, fileStorageService, dictionaryValueService);
     }
 
     /**
@@ -113,12 +116,14 @@ public class UserDirectoryAutoConfiguration {
      *
      * @param organizationRepository 组织机构仓储
      * @param transactionManager     事务管理器
+     * @param dictionaryValueService 数据字典值服务（DEPT 类型扩展值）
      * @return 组织机构管理能力
      */
     @Bean
     public OrganizationManagement organizationManagement(OrganizationRepository organizationRepository,
-                                                         PlatformTransactionManager transactionManager) {
-        return new DefaultOrganizationManagement(organizationRepository, transactionManager);
+                                                         PlatformTransactionManager transactionManager,
+                                                         DictionaryValueService dictionaryValueService) {
+        return new DefaultOrganizationManagement(organizationRepository, transactionManager, dictionaryValueService);
     }
 
     /**

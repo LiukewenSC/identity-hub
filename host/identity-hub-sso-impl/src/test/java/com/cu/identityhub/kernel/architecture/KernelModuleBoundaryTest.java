@@ -37,6 +37,7 @@ class KernelModuleBoundaryTest {
                             "com.cu.identityhub.host.authentication.internal..",
                             "com.cu.identityhub.host.notification.internal..",
                             "com.cu.identityhub.host.userdirectory.internal..",
+                            "com.cu.identityhub.host.dictionary.internal..",
                             "com.cu.identityhub.host.permission.internal..")
                     .allowEmptyShould(true);
 

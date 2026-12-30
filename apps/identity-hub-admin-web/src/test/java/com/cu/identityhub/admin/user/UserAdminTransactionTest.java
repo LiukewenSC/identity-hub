@@ -63,7 +63,7 @@ class UserAdminTransactionTest {
     void revocationFailureDoesNotUpdateUserStatus() {
         UserDetail user = userManagement.createUser(new CreateUserCommand(
                 "E9001", "txuser", "Transaction User", "TX", null, null, 1, true, null,
-                0L, List.of()));
+                0L, List.of(), null));
         doThrow(new IllegalStateException("revoke failed"))
                 .when(loginSessionStore).revokeAllForUser(user.id());
 

@@ -16,6 +16,9 @@ public interface RoleService {
     /** 按 ID 查询角色。 */
     RoleView get(long systemId, long roleId);
 
+    /** 按 ID 查询角色详情，包含 ROLE 类型有效字典值。 */
+    RoleDetailView getDetail(long systemId, long roleId);
+
     /** 创建角色。 */
     RoleView create(long systemId, CreateRoleCommand command);
 

@@ -2,6 +2,7 @@ package com.cu.identityhub.admin.user;
 
 import com.cu.identityhub.kernel.web.error.GlobalExceptionHandler;
 import com.cu.identityhub.kernel.login.store.LoginSessionStore;
+import com.cu.identityhub.host.userdirectory.CreateUserCommand;
 import com.cu.identityhub.host.userdirectory.DepartmentAssignment;
 import com.cu.identityhub.host.userdirectory.UserDetail;
 import com.cu.identityhub.host.userdirectory.UserDirectoryException;
@@ -172,6 +173,36 @@ class UserAdminControllerTest {
     }
 
     @Test
+    void createsUserWithDictionaryAndReturnsDetailDicts() throws Exception {
+        when(userManagement.createUser(any())).thenReturn(new UserDetail(1L, "E0001", "admin",
+                "Administrator", "Admin", "Admin", "admin@example.com", "13800000001", 1,
+                true, false, false, List.of(new DepartmentAssignment(10L, "D001", "研发部", true)),
+                true, true, null, null, 1, 1, null, java.util.Map.of("employeeLevel", "P6")));
+
+        mvc.perform(post("/api/admin/v1/users")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"employeeNo":"E0001","username":"admin","primaryDeptId":10,
+                                 "partTimeDeptIds":[11],"dicts":{"employeeLevel":"P6"}}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.dicts.employeeLevel").value("P6"));
+
+        ArgumentCaptor<CreateUserCommand> captor = ArgumentCaptor.forClass(CreateUserCommand.class);
+        verify(userManagement).createUser(captor.capture());
+        assertThat(captor.getValue().dicts()).containsEntry("employeeLevel", "P6");
+    }
+
+    @Test
+    void userListSummaryDoesNotExposeDictionary() throws Exception {
+        when(userManagement.listUsers(any())).thenReturn(new UserPage(List.of(summary()), 1, 1, 20));
+
+        mvc.perform(get("/api/admin/v1/users"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].dicts").doesNotExist());
+    }
+
+    @Test
     void unlockAutoLockDelegatesToFailureServiceAndReturnsDetail() throws Exception {
         when(userManagement.getUser(1L)).thenReturn(detail());
 
@@ -193,6 +224,6 @@ class UserAdminControllerTest {
         return new UserDetail(1L, "E0001", "admin", "Administrator", "Admin", "Admin",
                 "admin@example.com", "13800000001", 1, true, false, false,
                 List.of(new DepartmentAssignment(10L, "D001", "研发部", true)),
-                true, true, null, null, 1, 1, null);
+                true, true, null, null, 1, 1, null, java.util.Map.of());
     }
 }

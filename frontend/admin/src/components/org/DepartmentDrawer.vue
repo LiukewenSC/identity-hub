@@ -54,6 +54,18 @@
         <el-input-number v-model="form.sortOrder" :min="0" :max="999999" controls-position="right" />
         <p class="admin-hint">数字越小越靠前；同级部门按排序值和 ID 稳定排列。</p>
       </el-form-item>
+
+      <section class="admin-section">
+        <h3>扩展信息</h3>
+        <DictionaryFields
+          v-if="modelValue"
+          :key="dictKey"
+          v-model="dicts"
+          type="DEPT"
+          @status-change="dictStatus = $event"
+          @validity-change="dictValid = $event"
+        />
+      </section>
     </el-form>
 
     <template #footer>
@@ -69,11 +81,13 @@
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import {
   cloneDepartmentTree,
   collectDepartmentIds,
   findDepartmentNode
 } from '../../utils/departmentTree.js'
+import DictionaryFields from '../dictionary/DictionaryFields.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -88,6 +102,10 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue', 'submit', 'cancel'])
 
 const formRef = ref(null)
+const dicts = ref({})
+const dictStatus = ref('loading')
+const dictValid = ref(true)
+const dictKey = ref(0)
 const form = reactive({
   deptCode: '',
   name: '',
@@ -131,13 +149,18 @@ watch(
   () => [props.modelValue, props.department, props.parentId, props.mode],
   () => {
     if (!props.modelValue) return
+    dictKey.value += 1
+    dictStatus.value = 'loading'
+    dictValid.value = true
     if (props.mode === 'edit' && props.department) {
+      dicts.value = { ...(props.department.dicts || {}) }
       form.deptCode = props.department.deptCode || ''
       form.name = props.department.name || ''
       form.parentId = props.department.parentId ?? '0'
       form.sortOrder = props.department.sortOrder ?? 0
       return
     }
+    dicts.value = {}
     form.deptCode = ''
     form.name = ''
     form.parentId = props.parentId ?? '0'
@@ -149,6 +172,10 @@ watch(
 async function submit() {
   const valid = await formRef.value?.validate().catch(() => false)
   if (!valid) return
+  if (dictStatus.value === 'ready' && !dictValid.value) {
+    ElMessage.error('请修正扩展字段内容')
+    return
+  }
   const payload = {
     name: form.name.trim(),
     parentId: isRoot.value ? null : form.parentId,
@@ -156,6 +183,9 @@ async function submit() {
   }
   if (props.mode === 'create') {
     payload.deptCode = form.deptCode.trim()
+  }
+  if (dictStatus.value === 'ready' && Object.keys(dicts.value || {}).length > 0) {
+    payload.dicts = dicts.value
   }
   emit('submit', payload)
 }

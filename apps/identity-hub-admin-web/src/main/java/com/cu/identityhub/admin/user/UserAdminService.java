@@ -36,6 +36,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 用户管理服务：把管理端请求转换为 user-directory 命令，并在状态变更时删除登录会话；
@@ -100,7 +101,8 @@ public class UserAdminService {
                 request.enabled(),
                 request.password(),
                 request.primaryDeptId(),
-                request.partTimeDeptIds())));
+                request.partTimeDeptIds(),
+                request.dicts())));
     }
 
     /**
@@ -120,7 +122,8 @@ public class UserAdminService {
                 request.phone(),
                 request.gender(),
                 request.primaryDeptId(),
-                request.partTimeDeptIds())));
+                request.partTimeDeptIds(),
+                request.dicts())));
     }
 
     /** 切换启用状态；禁用前先写入用户级撤销时间戳，避免旧会话继续可用。 */
@@ -260,7 +263,8 @@ public class UserAdminService {
                 detail.enabled(), detail.locked(), detail.archived(), departments,
                 detail.passwordConfigured(), detail.credentialEnabled(),
                 detail.passwordExpiredTime(), detail.accountLockedDeadline(),
-                detail.createdAt(), detail.updatedAt(), detail.avatarFileId());
+                detail.createdAt(), detail.updatedAt(), detail.avatarFileId(),
+                detail.dicts() == null ? Map.of() : detail.dicts());
     }
 
     private static DepartmentAssignmentResp toAssignmentResp(DepartmentAssignment assignment) {

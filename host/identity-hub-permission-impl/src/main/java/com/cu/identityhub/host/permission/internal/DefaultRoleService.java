@@ -1,6 +1,8 @@
 package com.cu.identityhub.host.permission.internal;
 
 import com.cu.identityhub.host.application.ApplicationAccessReferenceService;
+import com.cu.identityhub.host.dictionary.DictionaryTypes;
+import com.cu.identityhub.host.dictionary.DictionaryValueService;
 import com.cu.identityhub.host.permission.AuthzCode;
 import com.cu.identityhub.host.permission.CreateRoleCommand;
 import com.cu.identityhub.host.permission.PermissionException;
@@ -9,6 +11,7 @@ import com.cu.identityhub.host.permission.PermissionSubject;
 import com.cu.identityhub.host.permission.PermissionSubjectCodec;
 import com.cu.identityhub.host.permission.PermissionSubjectType;
 import com.cu.identityhub.host.permission.PermissionSystemView;
+import com.cu.identityhub.host.permission.RoleDetailView;
 import com.cu.identityhub.host.permission.RoleService;
 import com.cu.identityhub.host.permission.RoleView;
 import com.cu.identityhub.host.permission.UpdateRoleCommand;
@@ -20,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -42,12 +46,17 @@ public class DefaultRoleService implements RoleService {
     /** 平台管理员保护守卫：删/禁/最后持有者规则只此一处校验（见 PlatformAdminProtection）。 */
     private final PlatformAdminProtection platformAdminProtection;
 
+    /** 数据字典值服务：ROLE 类型扩展值装配、同事务写入与删除清理。 */
+    private final DictionaryValueService dictionaryValueService;
+
     public DefaultRoleService(AuthzRepository repository, UserDirectory userDirectory,
-                              ApplicationAccessReferenceService accessReferenceService) {
+                              ApplicationAccessReferenceService accessReferenceService,
+                              DictionaryValueService dictionaryValueService) {
         this.repository = repository;
         this.userDirectory = userDirectory;
         this.accessReferenceService = accessReferenceService;
         this.platformAdminProtection = new PlatformAdminProtection(repository, userDirectory);
+        this.dictionaryValueService = dictionaryValueService;
     }
 
     @Override
@@ -63,6 +72,18 @@ public class DefaultRoleService implements RoleService {
     }
 
     @Override
+    public RoleDetailView getDetail(long systemId, long roleId) {
+        RoleView role = get(systemId, roleId);
+        Map<String, String> dicts = dictionaryValueService
+                .mapValuesByTargets(DictionaryTypes.ROLE, List.of(roleId))
+                .getOrDefault(roleId, Map.of());
+        return new RoleDetailView(
+                role.id(), role.systemId(), role.code(), role.name(), role.description(),
+                role.enabled(), role.createdAt(), role.updatedAt(), dicts);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public RoleView create(long systemId, CreateRoleCommand command) {
         requireSystem(systemId);
         if (command == null) {
@@ -74,15 +95,19 @@ public class DefaultRoleService implements RoleService {
         if (repository.existsRoleCode(systemId, code)) {
             throw new PermissionException(PermissionSystemErrors.ROLE_ALREADY_EXISTS, "code", "code: ALREADY_EXISTS");
         }
+        RoleView created;
         try {
-            return repository.insertRole(systemId, new CreateRoleCommand(code, name, description));
+            created = repository.insertRole(systemId, new CreateRoleCommand(code, name, description, null));
         } catch (DuplicateKeyException e) {
             // 先查后插存在竞态窗口，并发重复提交由唯一键兜底，统一映射为既有已存在业务错误而非 500。
             throw new PermissionException(PermissionSystemErrors.ROLE_ALREADY_EXISTS, "code", "code: ALREADY_EXISTS");
         }
+        dictionaryValueService.replaceValues(DictionaryTypes.ROLE, created.id(), command.dicts());
+        return created;
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public RoleView update(long systemId, long roleId, UpdateRoleCommand command) {
         RoleView current = get(systemId, roleId);
         if (command == null) {
@@ -91,6 +116,7 @@ public class DefaultRoleService implements RoleService {
         String name = Validation.requireText(command.name(), "name", 128);
         String description = Validation.optionalText(command.description(), "description", 255);
         repository.updateRole(systemId, roleId, name, description, current.enabled());
+        dictionaryValueService.replaceValues(DictionaryTypes.ROLE, roleId, command.dicts());
         return get(systemId, roleId);
     }
 
@@ -119,6 +145,7 @@ public class DefaultRoleService implements RoleService {
         }
         repository.deleteUserRolesByRole(systemId, roleId);
         repository.deleteRole(systemId, roleId);
+        dictionaryValueService.deleteByTarget(DictionaryTypes.ROLE, roleId);
     }
 
     @Override

@@ -33,7 +33,7 @@ class DefaultRoleServicePlatformAdminTest {
     private final AuthzRepository repository = mock(AuthzRepository.class);
     private final UserDirectory userDirectory = mock(UserDirectory.class);
     private final ApplicationAccessReferenceService accessGrantService = mock(ApplicationAccessReferenceService.class);
-    private final DefaultRoleService service = new DefaultRoleService(repository, userDirectory, accessGrantService);
+    private final DefaultRoleService service = new DefaultRoleService(repository, userDirectory, accessGrantService, com.cu.identityhub.test.support.NoopDictionaryValueService.INSTANCE);
 
     private final PermissionSystemView builtin = new PermissionSystemView(
             BUILTIN_SYSTEM_ID, "identity-hub", "内置权限系统", null, true, true, 1, 1);

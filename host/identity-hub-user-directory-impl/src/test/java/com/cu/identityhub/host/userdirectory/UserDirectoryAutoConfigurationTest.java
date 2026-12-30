@@ -45,6 +45,8 @@ class UserDirectoryAutoConfigurationTest {
                     .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(dataSource))
                     .withBean(com.cu.identityhub.host.file.FileStorageService.class,
                             () -> org.mockito.Mockito.mock(com.cu.identityhub.host.file.FileStorageService.class))
+                    .withBean(com.cu.identityhub.host.dictionary.DictionaryValueService.class,
+                            () -> com.cu.identityhub.test.support.NoopDictionaryValueService.INSTANCE)
                     .withPropertyValues("mybatis-plus.global-config.banner=false")
                     .withConfiguration(AutoConfigurations.of(
                             MybatisPlusAutoConfiguration.class,

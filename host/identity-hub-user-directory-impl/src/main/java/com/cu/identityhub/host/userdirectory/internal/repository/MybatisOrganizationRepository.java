@@ -315,7 +315,8 @@ public final class MybatisOrganizationRepository implements OrganizationReposito
                 row.getPrimaryUserCount(),
                 Math.toIntExact(subtreePrimaryUserCount),
                 row.getCreatedAt(),
-                row.getUpdatedAt());
+                row.getUpdatedAt(),
+                Map.of());
     }
 
     /**

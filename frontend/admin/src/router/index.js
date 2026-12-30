@@ -13,6 +13,7 @@ import ApplicationAuthorizationPage from '../views/ApplicationAuthorizationPage.
 import SystemApplicationAuthorizationPage from '../views/SystemApplicationAuthorizationPage.vue'
 import PermissionSystemsPage from '../views/PermissionSystemsPage.vue'
 import AccountPolicyView from '../views/AccountPolicyView.vue'
+import DataDictionaryPage from '../views/DataDictionaryPage.vue'
 import AuditEventsPage from '../views/AuditEventsPage.vue'
 import OidcCallbackPage from '../views/OidcCallbackPage.vue'
 import NoAccessPage from '../views/NoAccessPage.vue'
@@ -56,6 +57,16 @@ const routes = [
       title: '账号策略',
       group: '账号管理',
       description: '全局密码强度、有效期与登录失败锁定策略'
+    }
+  },
+  {
+    path: '/accounts/dictionary',
+    name: 'accounts-dictionary',
+    component: DataDictionaryPage,
+    meta: {
+      title: '数据字典',
+      group: '账号管理',
+      description: '维护用户、部门、角色的扩展字段定义'
     }
   },
   {

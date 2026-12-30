@@ -79,7 +79,7 @@ class DefaultPermissionServiceTest {
 
         PermissionSystemService systems = new DefaultPermissionSystemService(repository);
         RoleService roles = new DefaultRoleService(repository, userDirectory,
-                mock(com.cu.identityhub.host.application.ApplicationAccessReferenceService.class));
+                mock(com.cu.identityhub.host.application.ApplicationAccessReferenceService.class), com.cu.identityhub.test.support.NoopDictionaryValueService.INSTANCE);
         FunctionService functions = new DefaultFunctionService(repository, codec);
         GrantService grants = new DefaultGrantService(repository, userDirectory, organizationDirectory, codec);
         MenuService menus = new DefaultMenuService(repository, codec);
@@ -87,7 +87,7 @@ class DefaultPermissionServiceTest {
                 organizationDirectory, codec);
 
         PermissionSystemView system = systems.create(new CreatePermissionSystemCommand("hr", "人力资源", null));
-        RoleView role = roles.create(system.id(), new CreateRoleCommand("admin", "管理员", null));
+        RoleView role = roles.create(system.id(), new CreateRoleCommand("admin", "管理员", null, null));
         FunctionView function = functions.create(system.id(), new CreateFunctionCommand("user", "用户管理", null,
                 List.of(new FunctionOperation("read", "查看", null),
                         new FunctionOperation("create", "新建", null))));

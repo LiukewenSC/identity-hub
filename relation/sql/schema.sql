@@ -363,3 +363,35 @@ CREATE TABLE IF NOT EXISTS file_blob (
   PRIMARY KEY (id),
   UNIQUE KEY uk_file_blob_file (file_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 21. 数据字典定义：全局按 (type, code) 唯一，不按权限系统隔离
+CREATE TABLE IF NOT EXISTS dict_define (
+  id            BIGINT       NOT NULL,
+  type          VARCHAR(32)  NOT NULL,
+  code          VARCHAR(64)  NOT NULL,
+  name          VARCHAR(128) NOT NULL,
+  value_type    VARCHAR(16)  NOT NULL DEFAULT 'TEXT',
+  max_length    INT          NULL,
+  max_value     VARCHAR(128) NULL,
+  list_options  TEXT         NULL,
+  encrypted     TINYINT      NOT NULL DEFAULT 0,
+  default_value MEDIUMTEXT   NULL,
+  remark        VARCHAR(255) NULL,
+  create_time   BIGINT       NOT NULL,
+  update_time   BIGINT       NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_dict_define_type_code (type, code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+
+-- 22. 数据字典值：同一对象在同一字典定义下至多一个字符串值
+CREATE TABLE IF NOT EXISTS dict_value (
+  id           BIGINT     NOT NULL,
+  dict_id      BIGINT     NOT NULL,
+  target_id    BIGINT     NOT NULL,
+  target_value MEDIUMTEXT NULL,
+  create_time  BIGINT     NOT NULL,
+  update_time  BIGINT     NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_dict_value_dict_target (dict_id, target_id),
+  KEY idx_dict_value_target_dict (target_id, dict_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

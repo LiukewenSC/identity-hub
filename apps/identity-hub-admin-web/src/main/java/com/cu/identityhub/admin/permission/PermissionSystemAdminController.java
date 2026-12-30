@@ -17,6 +17,7 @@ import com.cu.identityhub.host.permission.PermissionEvaluationService;
 import com.cu.identityhub.host.permission.PermissionException;
 import com.cu.identityhub.host.permission.PermissionPreview;
 import com.cu.identityhub.host.permission.PermissionSystemErrors;
+import com.cu.identityhub.host.permission.RoleDetailView;
 import com.cu.identityhub.host.permission.RoleService;
 import com.cu.identityhub.host.permission.RoleView;
 import com.cu.identityhub.host.permission.UpdateFunctionCommand;
@@ -39,6 +40,7 @@ import com.cu.identityhub.admin.permission.dto.PermissionPreviewResp;
 import com.cu.identityhub.admin.permission.dto.PermissionSystemResp;
 import com.cu.identityhub.admin.permission.dto.ReplaceRoleGrantsReq;
 import com.cu.identityhub.admin.permission.dto.ReplaceUserRolesReq;
+import com.cu.identityhub.admin.permission.dto.RoleDetailResp;
 import com.cu.identityhub.admin.permission.dto.RoleResp;
 import com.cu.identityhub.admin.permission.dto.SetEnabledReq;
 import com.cu.identityhub.admin.permission.dto.UpdateFunctionReq;
@@ -173,11 +175,11 @@ public class PermissionSystemAdminController {
         return ApiResult.ok(toRoleResp(roleService.create(systemId, toCreateRoleCommand(request))));
     }
 
-    /** 查询角色详情。 */
+    /** 查询角色详情，包含 ROLE 类型有效字典值。 */
     @GetMapping("/{systemId}/roles/{roleId}")
     @AdminFunction(function = "authz-role", operation = "read")
-    public ApiResult<RoleResp> getRole(@PathVariable long systemId, @PathVariable long roleId) {
-        return ApiResult.ok(toRoleResp(roleService.get(systemId, roleId)));
+    public ApiResult<RoleDetailResp> getRole(@PathVariable long systemId, @PathVariable long roleId) {
+        return ApiResult.ok(toRoleDetailResp(roleService.getDetail(systemId, roleId)));
     }
 
     /** 修改角色名称和描述。 */
@@ -400,12 +402,12 @@ public class PermissionSystemAdminController {
     // 请求为 null 时保留 null 命令下传库校验，避免控制器层把业务校验异常变成空指针。
     private static CreateRoleCommand toCreateRoleCommand(CreateRoleReq request) {
         return request == null ? null
-                : new CreateRoleCommand(request.code(), request.name(), request.description());
+                : new CreateRoleCommand(request.code(), request.name(), request.description(), request.dicts());
     }
 
     private static UpdateRoleCommand toUpdateRoleCommand(UpdateRoleReq request) {
         return request == null ? null
-                : new UpdateRoleCommand(request.name(), request.description());
+                : new UpdateRoleCommand(request.name(), request.description(), request.dicts());
     }
 
     private static CreateFunctionCommand toCreateFunctionCommand(CreateFunctionReq request) {
@@ -470,6 +472,12 @@ public class PermissionSystemAdminController {
     private static RoleResp toRoleResp(RoleView view) {
         return new RoleResp(view.id(), view.systemId(), view.code(), view.name(), view.description(),
                 view.enabled(), view.createdAt(), view.updatedAt());
+    }
+
+    private static RoleDetailResp toRoleDetailResp(RoleDetailView view) {
+        return new RoleDetailResp(view.id(), view.systemId(), view.code(), view.name(), view.description(),
+                view.enabled(), view.createdAt(), view.updatedAt(),
+                view.dicts() == null ? java.util.Map.of() : view.dicts());
     }
 
     private static FunctionResp toFunctionResp(FunctionView view) {

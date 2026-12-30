@@ -40,11 +40,11 @@ class DefaultOrganizationManagementTest {
         OrganizationManagement management = fixture.management();
 
         DepartmentDetail rd = management.createDepartment(
-                new CreateDepartmentCommand("D001", "研发部", 0L, 1));
+                new CreateDepartmentCommand("D001", "研发部", 0L, 1, null));
         DepartmentDetail sub = management.createDepartment(
-                new CreateDepartmentCommand("D0011", "平台组", rd.id(), 1));
+                new CreateDepartmentCommand("D0011", "平台组", rd.id(), 1, null));
         DepartmentDetail ops = management.createDepartment(
-                new CreateDepartmentCommand("D002", "运维部", 0L, 2));
+                new CreateDepartmentCommand("D002", "运维部", 0L, 2, null));
 
         List<DepartmentNode> tree = management.tree(false);
         assertThat(tree).hasSize(1);
@@ -72,30 +72,30 @@ class DefaultOrganizationManagementTest {
     void rejectsDuplicateCodeNameCycleAndRootMutation() throws Exception {
         OrganizationManagement management = fixture().management();
         DepartmentDetail rd = management.createDepartment(
-                new CreateDepartmentCommand("D001", "研发部", 0L, 1));
+                new CreateDepartmentCommand("D001", "研发部", 0L, 1, null));
         DepartmentDetail sub = management.createDepartment(
-                new CreateDepartmentCommand("D0011", "平台组", rd.id(), 1));
+                new CreateDepartmentCommand("D0011", "平台组", rd.id(), 1, null));
 
         assertThatThrownBy(() -> management.createDepartment(
-                new CreateDepartmentCommand("D001", "另一个研发部", 0L, 2)))
+                new CreateDepartmentCommand("D001", "另一个研发部", 0L, 2, null)))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
                 .isEqualTo(DepartmentErrors.DEPARTMENT_ALREADY_EXISTS.code());
 
         assertThatThrownBy(() -> management.createDepartment(
-                new CreateDepartmentCommand("D002", "研发部", 0L, 2)))
+                new CreateDepartmentCommand("D002", "研发部", 0L, 2, null)))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
                 .isEqualTo(DepartmentErrors.DEPARTMENT_ALREADY_EXISTS.code());
 
         assertThatThrownBy(() -> management.updateDepartment(
-                rd.id(), new UpdateDepartmentCommand(null, sub.id(), null)))
+                rd.id(), new UpdateDepartmentCommand(null, sub.id(), null, null)))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
                 .isEqualTo(DepartmentErrors.DEPARTMENT_CYCLE.code());
 
         assertThatThrownBy(() -> management.updateDepartment(
-                rd.id(), new UpdateDepartmentCommand(null, rd.id(), null)))
+                rd.id(), new UpdateDepartmentCommand(null, rd.id(), null, null)))
                 .isInstanceOf(UserDirectoryException.class)
                 .extracting(e -> ((UserDirectoryException) e).getCode())
                 .isEqualTo(DepartmentErrors.DEPARTMENT_CYCLE.code());
@@ -111,7 +111,7 @@ class DefaultOrganizationManagementTest {
         Fixture fixture = fixture();
         JdbcClient jdbcClient = fixture.jdbcClient();
         DepartmentDetail dept = fixture.management().createDepartment(
-                new CreateDepartmentCommand("D001", "研发部", 0L, 1));
+                new CreateDepartmentCommand("D001", "研发部", 0L, 1, null));
 
         jdbcClient.sql("""
                         INSERT INTO ud_user (id, employee_no, username, create_time, update_time)
@@ -136,11 +136,11 @@ class DefaultOrganizationManagementTest {
         OrganizationManagement management = fixture.management();
         JdbcClient jdbcClient = fixture.jdbcClient();
         DepartmentDetail rd = management.createDepartment(
-                new CreateDepartmentCommand("D001", "研发部", 0L, 1));
+                new CreateDepartmentCommand("D001", "研发部", 0L, 1, null));
         DepartmentDetail sub = management.createDepartment(
-                new CreateDepartmentCommand("D0011", "平台组", rd.id(), 1));
+                new CreateDepartmentCommand("D0011", "平台组", rd.id(), 1, null));
         DepartmentDetail ops = management.createDepartment(
-                new CreateDepartmentCommand("D002", "运维部", 0L, 2));
+                new CreateDepartmentCommand("D002", "运维部", 0L, 2, null));
 
         insertUser(jdbcClient, 1, "E0001", false);
         insertUser(jdbcClient, 2, "E0002", true);
@@ -218,7 +218,7 @@ class DefaultOrganizationManagementTest {
                 new MybatisOrganizationRepository(
                         context.mapper(UdDeptMapper.class),
                         context.mapper(UdUserDeptMapper.class)),
-                new DataSourceTransactionManager(context.dataSource()));
+                new DataSourceTransactionManager(context.dataSource()), com.cu.identityhub.test.support.NoopDictionaryValueService.INSTANCE);
         return new Fixture(jdbcClient, management);
     }
 

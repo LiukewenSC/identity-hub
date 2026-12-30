@@ -23,6 +23,8 @@
         <module>identity-hub-test-support</module>
         <module>identity-hub-user-directory-api</module>
         <module>identity-hub-user-directory-impl</module>
+        <module>identity-hub-dictionary-api</module>
+        <module>identity-hub-dictionary-impl</module>
         <module>identity-hub-permission-api</module>
         <module>identity-hub-permission-impl</module>
         <module>identity-hub-audit-api</module>

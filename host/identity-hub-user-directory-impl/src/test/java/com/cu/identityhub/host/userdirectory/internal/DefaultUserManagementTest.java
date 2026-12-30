@@ -76,7 +76,7 @@ class DefaultUserManagementTest {
 
         UserDetail detail = fixture.userManagement().createUser(new CreateUserCommand(
                 "E0001", "admin", "Administrator", "Admin", "admin@example.com",
-                "13800000001", 1, true, "admin123", rd.id(), List.of(ops.id())));
+                "13800000001", 1, true, "admin123", rd.id(), List.of(ops.id()), null));
 
         assertThat(detail.employeeNo()).isEqualTo("E0001");
         assertThat(detail.displayName()).isEqualTo("Admin");
@@ -102,7 +102,7 @@ class DefaultUserManagementTest {
 
         UserDetail detail = fixture.userManagement().createUser(new CreateUserCommand(
                 "E0002", "user1", "Test User", null, "user1@example.com",
-                null, 1, true, null, rd.id(), List.of()));
+                null, 1, true, null, rd.id(), List.of(), null));
 
         assertThat(detail.passwordConfigured()).isFalse();
         assertThat(detail.credentialEnabled()).isTrue();
@@ -120,33 +120,33 @@ class DefaultUserManagementTest {
 
         management.createUser(new CreateUserCommand(
                 "E0001", "admin", "Administrator", "Admin", "admin@example.com",
-                "13800000001", 1, true, "admin123", rd.id(), List.of()));
+                "13800000001", 1, true, "admin123", rd.id(), List.of(), null));
 
         assertCode(() -> management.createUser(new CreateUserCommand(
-                "E0001", "other", "Other", null, null, null, 1, true, null, rd.id(), List.of())),
+                "E0001", "other", "Other", null, null, null, 1, true, null, rd.id(), List.of(), null)),
                 UserErrors.USER_ALREADY_EXISTS, "employeeNo");
         assertCode(() -> management.createUser(new CreateUserCommand(
-                "E0002", "admin", "Other", null, null, null, 1, true, null, rd.id(), List.of())),
+                "E0002", "admin", "Other", null, null, null, 1, true, null, rd.id(), List.of(), null)),
                 UserErrors.USER_ALREADY_EXISTS, "username");
         assertCode(() -> management.createUser(new CreateUserCommand(
-                "E0003", "other", "Other", null, "admin@example.com", null, 1, true, null, rd.id(), List.of())),
+                "E0003", "other", "Other", null, "admin@example.com", null, 1, true, null, rd.id(), List.of(), null)),
                 UserErrors.USER_ALREADY_EXISTS, "email");
         assertCode(() -> management.createUser(new CreateUserCommand(
-                "E0004", "other2", "Other", null, null, "13800000001", 1, true, null, rd.id(), List.of())),
+                "E0004", "other2", "Other", null, null, "13800000001", 1, true, null, rd.id(), List.of(), null)),
                 UserErrors.USER_ALREADY_EXISTS, "phone");
         assertCode(() -> management.createUser(new CreateUserCommand(
-                "E0005", "other3", "Other", null, null, null, 1, true, null, 999L, List.of())),
+                "E0005", "other3", "Other", null, null, null, 1, true, null, 999L, List.of(), null)),
                 DepartmentErrors.DEPARTMENT_NOT_FOUND, "deptId");
         assertCode(() -> management.createUser(new CreateUserCommand(
-                "E0006", "other4", "Other", null, null, null, 1, true, null, rd.id(), List.of(ops.id(), ops.id()))),
+                "E0006", "other4", "Other", null, null, null, 1, true, null, rd.id(), List.of(ops.id(), ops.id()), null)),
                 UserErrors.DUPLICATE_DEPARTMENT_ASSIGNMENT, "deptIds");
         assertCode(() -> management.createUser(new CreateUserCommand(
-                "E0007", "other5", "Other", null, null, null, 1, true, null, rd.id(), List.of(rd.id()))),
+                "E0007", "other5", "Other", null, null, null, 1, true, null, rd.id(), List.of(rd.id()), null)),
                 UserErrors.DUPLICATE_DEPARTMENT_ASSIGNMENT, "deptIds");
 
         fixture.organizationManagement().archiveDepartment(ops.id());
         assertCode(() -> management.createUser(new CreateUserCommand(
-                "E0008", "other6", "Other", null, null, null, 1, true, null, ops.id(), List.of())),
+                "E0008", "other6", "Other", null, null, null, 1, true, null, ops.id(), List.of(), null)),
                 DepartmentErrors.DEPARTMENT_NOT_FOUND, "deptId");
 
         // 所有失败都发生在写库前或事务回滚后，不能留下半条用户记录。
@@ -160,7 +160,7 @@ class DefaultUserManagementTest {
         DepartmentDetail ops = createDept(fixture, "D002", "运维部", 0L);
         UserDetail user = fixture.userManagement().createUser(new CreateUserCommand(
                 "E0001", "admin", "Administrator", "Admin", null, null, 1, true, null,
-                rd.id(), List.of()));
+                rd.id(), List.of(), null));
 
         assertThatThrownBy(() -> fixture.jdbcClient().sql("""
                         INSERT INTO ud_user_dept (id, user_id, dept_id, is_primary, create_time, update_time)
@@ -185,13 +185,13 @@ class DefaultUserManagementTest {
 
         UserDetail admin = management.createUser(new CreateUserCommand(
                 "E0001", "admin", "Administrator", "Admin", "admin@example.com",
-                null, 1, true, null, rd.id(), List.of()));
+                null, 1, true, null, rd.id(), List.of(), null));
         UserDetail user1 = management.createUser(new CreateUserCommand(
                 "E0002", "user1", "Test User", "User One", "user1@example.com",
-                null, 1, true, null, sub.id(), List.of()));
+                null, 1, true, null, sub.id(), List.of(), null));
         UserDetail archived = management.createUser(new CreateUserCommand(
                 "E0003", "kewen", "Kewen", "Kewen", "kewen@example.com",
-                null, 1, true, null, ops.id(), List.of()));
+                null, 1, true, null, ops.id(), List.of(), null));
         management.setArchived(archived.id(), true);
 
         UserPage keywordPage = management.listUsers(
@@ -233,7 +233,7 @@ class DefaultUserManagementTest {
         UserManagement management = fixture.userManagement();
         management.createUser(new CreateUserCommand(
                 "E0001", "admin", "Administrator", "Admin", null, null, 1, true, null,
-                rd.id(), List.of(ops.id())));
+                rd.id(), List.of(ops.id()), null));
 
         UserPage anyRelation = management.listUsers(
                 new UserQuery(null, ops.id(), false, null, null, null, null, 1, 10));
@@ -257,10 +257,10 @@ class DefaultUserManagementTest {
         UserManagement management = fixture.userManagement();
         UserDetail user = management.createUser(new CreateUserCommand(
                 "E0001", "admin", "Administrator", "Admin", null, null, 1, true, "admin123",
-                rd.id(), List.of()));
+                rd.id(), List.of(), null));
 
         UserDetail updated = management.updateUser(user.id(), new UpdateUserCommand(
-                "admin2", "Administrator 2", "Admin2", null, null, 2, ops.id(), List.of(rd.id())));
+                "admin2", "Administrator 2", "Admin2", null, null, 2, ops.id(), List.of(rd.id()), null));
         assertThat(updated.username()).isEqualTo("admin2");
         assertThat(updated.employeeNo()).isEqualTo("E0001");
         assertThat(updated.displayName()).isEqualTo("Admin2");
@@ -285,10 +285,10 @@ class DefaultUserManagementTest {
         UserManagement management = fixture.userManagement();
         UserDetail user = management.createUser(new CreateUserCommand(
                 "E0001", "admin", "Administrator", "Admin", "admin@example.com",
-                "13800000001", 1, true, null, rd.id(), List.of()));
+                "13800000001", 1, true, null, rd.id(), List.of(), null));
 
         UserDetail updated = management.updateUser(user.id(), new UpdateUserCommand(
-                "admin", null, null, null, null, null, rd.id(), List.of()));
+                "admin", null, null, null, null, null, rd.id(), List.of(), null));
 
         assertThat(updated.name()).isNull();
         assertThat(updated.nickName()).isNull();
@@ -304,7 +304,7 @@ class DefaultUserManagementTest {
         UserManagement management = fixture.userManagement();
         UserDetail user = management.createUser(new CreateUserCommand(
                 "E0001", "admin", "Administrator", "Admin", null, null, 1, true, "admin123",
-                rd.id(), List.of()));
+                rd.id(), List.of(), null));
 
         management.resetPassword(user.id(), "new-password");
         PasswordEncoder encoder = encoder();
@@ -323,7 +323,7 @@ class DefaultUserManagementTest {
         DepartmentDetail rd = createDept(fixture, "D001", "研发部", 0L);
         UserDetail user = fixture.userManagement().createUser(new CreateUserCommand(
                 "E0001", "user1", "Test User", null, "user1@example.com",
-                null, 1, true, null, rd.id(), List.of()));
+                null, 1, true, null, rd.id(), List.of(), null));
 
         fixture.files().add(avatarView(101L, user.id()));
         UserDetail first = fixture.userManagement().bindAvatar(
@@ -343,7 +343,7 @@ class DefaultUserManagementTest {
         DepartmentDetail rd = createDept(fixture, "D001", "研发部", 0L);
         UserDetail user = fixture.userManagement().createUser(new CreateUserCommand(
                 "E0001", "user1", "Test User", null, "user1@example.com",
-                null, 1, true, null, rd.id(), List.of()));
+                null, 1, true, null, rd.id(), List.of(), null));
         fixture.files().add(avatarView(201L, user.id() + 100));
 
         assertCode(() -> fixture.userManagement().bindAvatar(
@@ -358,7 +358,7 @@ class DefaultUserManagementTest {
         DepartmentDetail rd = createDept(fixture, "D001", "研发部", 0L);
         UserDetail user = fixture.userManagement().createUser(new CreateUserCommand(
                 "E0001", "user1", "Test User", null, "user1@example.com",
-                null, 1, true, null, rd.id(), List.of()));
+                null, 1, true, null, rd.id(), List.of(), null));
         fixture.files().add(new StoredFileView(301L, "icon.png", "image/png", 10L,
                 "0".repeat(64), "application-icon", user.id(), "local", 1L));
 
@@ -376,7 +376,7 @@ class DefaultUserManagementTest {
         DepartmentDetail rd = createDept(fixture, "D001", "研发部", 0L);
         UserDetail user = fixture.userManagement().createUser(new CreateUserCommand(
                 "E0001", "user1", "Test User", null, "user1@example.com",
-                null, 1, true, null, rd.id(), List.of()));
+                null, 1, true, null, rd.id(), List.of(), null));
         fixture.files().add(avatarView(401L, 999L));
 
         UserDetail bound = fixture.userManagement().bindAvatar(
@@ -392,7 +392,7 @@ class DefaultUserManagementTest {
 
     private DepartmentDetail createDept(Fixture fixture, String code, String name, long parentId) {
         return fixture.organizationManagement().createDepartment(
-                new CreateDepartmentCommand(code, name, parentId, 0));
+                new CreateDepartmentCommand(code, name, parentId, 0, null));
     }
 
     private void assertCode(Runnable action, ErrorDefinition definition, String field) {
@@ -431,9 +431,9 @@ class DefaultUserManagementTest {
                         transactionManager));
         FakeFileStorageService files = new FakeFileStorageService();
         UserManagement userManagement = new DefaultUserManagement(
-                userManagementRepository, organizationRepository, credentialManager, transactionManager, files);
+                userManagementRepository, organizationRepository, credentialManager, transactionManager, files, com.cu.identityhub.test.support.NoopDictionaryValueService.INSTANCE);
         OrganizationManagement organizationManagement = new DefaultOrganizationManagement(
-                organizationRepository, transactionManager);
+                organizationRepository, transactionManager, com.cu.identityhub.test.support.NoopDictionaryValueService.INSTANCE);
         return new Fixture(
                 jdbcClient,
                 userManagement,

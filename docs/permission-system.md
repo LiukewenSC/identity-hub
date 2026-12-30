@@ -195,19 +195,20 @@ PATCH /api/admin/v1/application-plugin-instances/{instanceId}/system
 
 ### 内置种子清单
 
-初始化脚本 `relation/sql/data.sql` 以守卫键 `builtin-admin-rbac-v1` 种入（各表主键从 10001 段续号）：
+初始化脚本 `relation/sql/data.sql` 以守卫键 `builtin-admin-rbac-v1` 种入基础内置清单，并以追加块守卫键 `builtin-data-dictionary-v1` 种入数据字典功能及授权（各表主键从 10001 段续号）：
 
 | 角色 | 职责 | 种子授权 |
 | --- | --- | --- |
 | `platform-admin` 系统管理员 | 全部管理功能（唯一可改内置系统） | 每个内置功能一条 `*` 授权 |
-| `hr-admin` 人力资源管理员 | 账号、组织、账号策略 | `user`/`department`/`user-policy` 全部操作 |
+| `hr-admin` 人力资源管理员 | 账号、组织、账号策略、数据字典 | `user`/`department`/`user-policy`/`data-dictionary` 全部操作 |
 | `audit-admin` 审计管理员 | 审计只读 | `audit.read` |
 | `plugin-admin` 插件管理员 | 认证源、应用实例、通知源 | 三个功能全部操作 |
-| `permission-admin` 权限系统管理员 | 非内置权限系统及其角色/功能/授权/菜单、应用准入 | `authz-*` 五功能与 `application-access` 全部操作 |
+| `permission-admin` 权限系统管理员 | 非内置权限系统及其角色/功能/授权/菜单、应用准入 | `authz-*` 五功能与 `application-access` 全部操作；`data-dictionary.read` 只读 |
 
 要点：
 
 - `platform-admin` 没有任何代码特判，它能通吃是因为种子给它写了每功能一行的 `*` 授权；预览页看到的全部操作就是真实来源。这些 `*` 行在接口上不可删除、不可经批量替换清空。
+- 数据字典定义管理按 `data-dictionary` 的 `read/create/update/delete` 判定；`platform-admin` 与 `hr-admin` 持有 `*`，`permission-admin` 仅持有 `read`（可只读查看数据字典页并在权限系统角色弹窗中加载 ROLE 定义）。自定义角色若未授予 `data-dictionary.read`，对象表单扩展字段会加载失败并省略 `dicts`，基础资料仍可保存且已有字典值保留；按需在权限系统中为角色授予该操作。
 - 签名密钥（`signing-key`）与系统应用准入（`system-application-access`）只有 `platform-admin` 能执行，分工角色种子均无这两类授权。
 - 种子只有管理员能分配分工角色：新角色初始化时无人持有，先由系统管理员在"权限系统 → 内置系统 → 分配用户角色"中授予用户；准入行（谁能登录管理端）已为五个角色各种一条。
 - `permission-admin` 在内置系统上只能看不能改：以内置系统为目标的写操作（角色、用户角色、功能、菜单、授权）会被拒绝；管理非内置权限系统不受此限。

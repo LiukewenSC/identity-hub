@@ -30,6 +30,9 @@ identity-hub:
     provider: redis
     key-prefix: ih
     key-hmac-secret: ${IDENTITY_HUB_CACHE_KEY_HMAC_SECRET:}
+  dictionary:
+    # 加密字典值与默认值的落库密钥：Base64 编码 32 字节，必须由环境变量提供；未配置时使用加密定义会失败关闭。
+    text-cipher-key: ${IDENTITY_HUB_DICTIONARY_TEXT_CIPHER_KEY:}
   mq:
     provider: rabbitmq
   file:

@@ -16,6 +16,7 @@ import com.cu.identityhub.host.userdirectory.internal.mapper.UdUserMapper;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -88,7 +89,8 @@ public final class MybatisUserManagementRepository implements UserManagementRepo
                 credential == null ? null : credential.getAccountLockedDeadline(),
                 user.getCreateTime(),
                 user.getUpdateTime(),
-                user.getAvatarFileId()));
+                user.getAvatarFileId(),
+                Map.of()));
     }
 
     @Override

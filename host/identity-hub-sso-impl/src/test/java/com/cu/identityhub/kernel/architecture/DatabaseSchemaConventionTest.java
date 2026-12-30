@@ -89,7 +89,9 @@ class DatabaseSchemaConventionTest {
                 "application_access_grant",
                 "audit_event",
                 "file_object",
-                "file_blob");
+                "file_blob",
+                "dict_define",
+                "dict_value");
     }
 
     @Test

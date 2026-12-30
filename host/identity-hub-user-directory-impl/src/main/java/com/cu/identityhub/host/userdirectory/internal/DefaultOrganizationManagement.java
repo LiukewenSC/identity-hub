@@ -1,5 +1,7 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
+import com.cu.identityhub.host.dictionary.DictionaryTypes;
+import com.cu.identityhub.host.dictionary.DictionaryValueService;
 import com.cu.identityhub.host.permission.AuthzCode;
 import com.cu.identityhub.host.userdirectory.CreateDepartmentCommand;
 import com.cu.identityhub.host.userdirectory.DepartmentDetail;
@@ -18,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -37,10 +40,15 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
     /** 部门写入的事务模板。 */
     private final TransactionTemplate transactionTemplate;
 
+    /** 数据字典值服务：部门类型扩展值的同事务写入与详情装配。 */
+    private final DictionaryValueService dictionaryValueService;
+
     public DefaultOrganizationManagement(OrganizationRepository organizationRepository,
-                                         PlatformTransactionManager transactionManager) {
+                                         PlatformTransactionManager transactionManager,
+                                         DictionaryValueService dictionaryValueService) {
         this.organizationRepository = organizationRepository;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.dictionaryValueService = dictionaryValueService;
     }
 
     @Override
@@ -55,7 +63,7 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
 
     @Override
     public DepartmentDetail getDepartment(long id) {
-        return loadDetail(id);
+        return loadDetailWithDicts(id);
     }
 
     @Override
@@ -79,17 +87,20 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
             requireCodeUnique(deptCode, null);
             requireParentAvailable(parentId);
             requireSiblingNameUnique(parentId, name, null);
+            long createdId;
             try {
-                return organizationRepository.createDepartment(
-                        new CreateDepartmentCommand(deptCode, name, parentId, sortOrder), now);
+                createdId = organizationRepository.createDepartment(
+                        new CreateDepartmentCommand(deptCode, name, parentId, sortOrder, command.dicts()), now);
             } catch (DuplicateKeyException e) {
                 // 先查后插存在竞态窗口，并发重复提交由唯一键兜底，统一映射为既有已存在业务错误而非 500；
                 // 编码与同级名称两唯一校验同属一错误码，竞态时统一以编码字段表述。
                 throw new UserDirectoryException(DepartmentErrors.DEPARTMENT_ALREADY_EXISTS,
                         "deptCode", "department code already exists");
             }
+            dictionaryValueService.replaceValues(DictionaryTypes.DEPT, createdId, command.dicts());
+            return createdId;
         }));
-        return loadDetail(id);
+        return loadDetailWithDicts(id);
     }
 
     @Override
@@ -127,8 +138,9 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
             }
             organizationRepository.updateDepartment(
                     id, new DepartmentUpdateRow(name, parentId, sortOrder), now);
+            dictionaryValueService.replaceValues(DictionaryTypes.DEPT, id, command.dicts());
         });
-        return loadDetail(id);
+        return loadDetailWithDicts(id);
     }
 
     @Override
@@ -139,7 +151,7 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
         }
         DepartmentDetail existing = loadDetail(id);
         if (existing.archived()) {
-            return existing;
+            return loadDetailWithDicts(id);
         }
 
         long now = Instant.now().toEpochMilli();
@@ -161,13 +173,24 @@ public final class DefaultOrganizationManagement implements OrganizationManageme
             }
             organizationRepository.archiveDepartment(id, now);
         });
-        return loadDetail(id);
+        return loadDetailWithDicts(id);
     }
 
     private DepartmentDetail loadDetail(long id) {
         return organizationRepository.findDetail(id)
                 .orElseThrow(() -> new UserDirectoryException(
                         DepartmentErrors.DEPARTMENT_NOT_FOUND, "id", "department not found"));
+    }
+
+    private DepartmentDetail loadDetailWithDicts(long id) {
+        DepartmentDetail detail = loadDetail(id);
+        Map<String, String> dicts = dictionaryValueService
+                .mapValuesByTargets(DictionaryTypes.DEPT, List.of(id))
+                .getOrDefault(id, Map.of());
+        return new DepartmentDetail(
+                detail.id(), detail.deptCode(), detail.name(), detail.parentId(), detail.sortOrder(),
+                detail.archived(), detail.userCount(), detail.primaryUserCount(),
+                detail.subtreePrimaryUserCount(), detail.createdAt(), detail.updatedAt(), dicts);
     }
 
     private void requireCodeUnique(String deptCode, Long excludeId) {

@@ -22,11 +22,11 @@ class DefaultOrganizationManagementCodeValidationTest {
 
     private final OrganizationRepository organizationRepository = mock(OrganizationRepository.class);
     private final DefaultOrganizationManagement management = new DefaultOrganizationManagement(
-            organizationRepository, mock(PlatformTransactionManager.class));
+            organizationRepository, mock(PlatformTransactionManager.class), com.cu.identityhub.test.support.NoopDictionaryValueService.INSTANCE);
 
     @Test
     void rejectsDeptCodeWithColonBeforeAnyRepositoryCall() {
-        assertThatThrownBy(() -> management.createDepartment(new CreateDepartmentCommand("D:001", "研发部", 0L, 1)))
+        assertThatThrownBy(() -> management.createDepartment(new CreateDepartmentCommand("D:001", "研发部", 0L, 1, null)))
                 .isInstanceOf(UserDirectoryException.class)
                 .satisfies(error -> {
                     UserDirectoryException exception = (UserDirectoryException) error;
@@ -39,7 +39,7 @@ class DefaultOrganizationManagementCodeValidationTest {
 
     @Test
     void rejectsDeptCodeWithTrailingDot() {
-        assertThatThrownBy(() -> management.createDepartment(new CreateDepartmentCommand("D001.", "研发部", 0L, 1)))
+        assertThatThrownBy(() -> management.createDepartment(new CreateDepartmentCommand("D001.", "研发部", 0L, 1, null)))
                 .isInstanceOf(UserDirectoryException.class)
                 .satisfies(error -> assertThat(((UserDirectoryException) error).getField())
                         .isEqualTo("deptCode"));

@@ -445,7 +445,12 @@
       </template>
     </el-dialog>
 
-    <el-dialog v-model="roleDialogVisible" :title="roleMode === 'create' ? '新建角色' : '修改角色'" width="520px">
+    <el-dialog
+      v-model="roleDialogVisible"
+      :title="roleMode === 'create' ? '新建角色' : '修改角色'"
+      width="620px"
+      destroy-on-close
+    >
       <el-alert v-if="roleFormError" :title="roleFormError" type="error" :closable="false" show-icon />
       <el-form class="permission-form" label-width="90px">
         <el-form-item label="code">
@@ -457,6 +462,18 @@
         <el-form-item label="描述">
           <el-input v-model="roleForm.description" type="textarea" :rows="2" maxlength="255" />
         </el-form-item>
+        <section class="admin-section">
+          <h3>扩展信息</h3>
+          <DictionaryFields
+            v-if="roleDialogVisible"
+            :key="roleDictKey"
+            :model-value="roleForm.dicts"
+            type="ROLE"
+            @update:model-value="roleForm.dicts = $event"
+            @status-change="roleDictStatus = $event"
+            @validity-change="roleDictValid = $event"
+          />
+        </section>
       </el-form>
       <template #footer>
         <el-button @click="roleDialogVisible = false">取消</el-button>
@@ -703,6 +720,7 @@ import { ArrowLeft, Plus, Refresh } from '@element-plus/icons-vue'
 import AdminPageHeader from '../components/layout/AdminPageHeader.vue'
 import EmptyState from '../components/common/EmptyState.vue'
 import SubjectSelector from '../components/SubjectSelector.vue'
+import DictionaryFields from '../components/dictionary/DictionaryFields.vue'
 import { buildSubjectExpression, subjectTypeLabelOf, subjectTypeOf } from '../components/subjectExpression.js'
 import {
   addGrant,
@@ -715,6 +733,7 @@ import {
   deleteRole,
   errorMessage,
   getPermissionSystem,
+  getRole,
   listFunctions,
   listGrants,
   listMenuTree,
@@ -762,8 +781,11 @@ const systemFormError = ref('')
 
 const roleDialogVisible = ref(false)
 const roleMode = ref('create')
-const roleForm = ref({ id: '', code: '', name: '', description: '' })
+const roleForm = ref({ id: '', code: '', name: '', description: '', dicts: {} })
 const roleFormError = ref('')
+const roleDictStatus = ref('loading')
+const roleDictValid = ref(true)
+const roleDictKey = ref(0)
 
 const userRoleDialogVisible = ref(false)
 const userRoleUserId = ref('')
@@ -1084,33 +1106,66 @@ async function saveSystem() {
   }
 }
 
-function openRoleDialog(role = null) {
-  roleMode.value = role ? 'edit' : 'create'
-  roleForm.value = {
-    id: role ? String(role.id) : '',
-    code: role?.code || '',
-    name: role?.name || '',
-    description: role?.description || ''
+async function openRoleDialog(role = null) {
+  if (role) {
+    try {
+      const response = await getRole(systemId.value, role.id)
+      const detail = response.data?.data || {}
+      roleMode.value = 'edit'
+      roleForm.value = {
+        id: role ? String(role.id) : '',
+        code: detail.code || '',
+        name: detail.name || '',
+        description: detail.description || '',
+        dicts: { ...(detail.dicts || {}) }
+      }
+    } catch (requestError) {
+      if (!isAuthError(requestError)) ElMessage.error(errorMessage(requestError))
+      return
+    }
+  } else {
+    roleMode.value = 'create'
+    roleForm.value = {
+      id: '',
+      code: '',
+      name: '',
+      description: '',
+      dicts: {}
+    }
   }
   roleFormError.value = ''
+  roleDictStatus.value = 'loading'
+  roleDictValid.value = true
+  roleDictKey.value += 1
   roleDialogVisible.value = true
 }
 
 async function saveRole() {
   roleFormError.value = ''
+  if (roleDictStatus.value === 'ready' && !roleDictValid.value) {
+    ElMessage.error('请修正扩展字段内容')
+    return
+  }
   saving.value = true
   try {
+    const dicts = roleDictStatus.value === 'ready' && Object.keys(roleForm.value.dicts || {}).length > 0
+      ? roleForm.value.dicts
+      : undefined
     if (roleMode.value === 'create') {
-      await createRole(systemId.value, {
+      const payload = {
         code: roleForm.value.code,
         name: roleForm.value.name,
         description: roleForm.value.description
-      })
+      }
+      if (dicts) payload.dicts = dicts
+      await createRole(systemId.value, payload)
     } else {
-      await updateRole(systemId.value, roleForm.value.id, {
+      const payload = {
         name: roleForm.value.name,
         description: roleForm.value.description
-      })
+      }
+      if (dicts) payload.dicts = dicts
+      await updateRole(systemId.value, roleForm.value.id, payload)
     }
     roleDialogVisible.value = false
     await loadRoles()

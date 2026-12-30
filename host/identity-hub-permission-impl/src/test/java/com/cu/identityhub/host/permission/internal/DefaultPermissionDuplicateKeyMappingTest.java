@@ -45,7 +45,7 @@ class DefaultPermissionDuplicateKeyMappingTest {
     private final OperationCatalogCodec codec = new OperationCatalogCodec(new ObjectMapper());
 
     private final DefaultRoleService roles = new DefaultRoleService(repository,
-            mock(UserDirectory.class), mock(ApplicationAccessReferenceService.class));
+            mock(UserDirectory.class), mock(ApplicationAccessReferenceService.class), com.cu.identityhub.test.support.NoopDictionaryValueService.INSTANCE);
     private final DefaultFunctionService functions = new DefaultFunctionService(repository, codec);
     private final DefaultMenuService menus = new DefaultMenuService(repository, codec);
     private final DefaultPermissionSystemService systems = new DefaultPermissionSystemService(repository);
@@ -63,7 +63,7 @@ class DefaultPermissionDuplicateKeyMappingTest {
         doThrow(new DuplicateKeyException("duplicate"))
                 .when(repository).insertRole(anyLong(), any());
 
-        assertThatThrownBy(() -> roles.create(SYSTEM_ID, new CreateRoleCommand("admin", "管理员", null)))
+        assertThatThrownBy(() -> roles.create(SYSTEM_ID, new CreateRoleCommand("admin", "管理员", null, null)))
                 .isInstanceOf(PermissionException.class)
                 .satisfies(error -> {
                     assertThat(((PermissionException) error).getCode()).isEqualTo("ROLE_ALREADY_EXISTS");

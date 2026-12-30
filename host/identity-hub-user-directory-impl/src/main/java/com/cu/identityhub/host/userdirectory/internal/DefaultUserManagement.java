@@ -1,5 +1,7 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
+import com.cu.identityhub.host.dictionary.DictionaryTypes;
+import com.cu.identityhub.host.dictionary.DictionaryValueService;
 import com.cu.identityhub.host.file.FileStorageService;
 import com.cu.identityhub.host.file.StoredFileView;
 import com.cu.identityhub.host.permission.AuthzCode;
@@ -34,6 +36,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -68,16 +71,21 @@ public final class DefaultUserManagement implements UserManagement {
     /** 文件存储服务，仅用于头像文件存在性/类型/归属校验与旧头像回收。 */
     private final FileStorageService fileStorageService;
 
+    /** 数据字典值服务：用户类型扩展值的同事务写入与详情装配。 */
+    private final DictionaryValueService dictionaryValueService;
+
     public DefaultUserManagement(UserManagementRepository userRepository,
                                  OrganizationRepository organizationRepository,
                                  PasswordCredentialManager credentialManager,
                                  PlatformTransactionManager transactionManager,
-                                 FileStorageService fileStorageService) {
+                                 FileStorageService fileStorageService,
+                                 DictionaryValueService dictionaryValueService) {
         this.userRepository = userRepository;
         this.organizationRepository = organizationRepository;
         this.credentialManager = credentialManager;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.fileStorageService = fileStorageService;
+        this.dictionaryValueService = dictionaryValueService;
     }
 
     @Override
@@ -119,9 +127,19 @@ public final class DefaultUserManagement implements UserManagement {
 
     @Override
     public UserDetail getUser(long id) {
-        return userRepository.findUserDetail(id)
+        UserDetail detail = userRepository.findUserDetail(id)
                 .orElseThrow(() -> new UserDirectoryException(
                         UserErrors.USER_NOT_FOUND, "id", "user not found"));
+        Map<String, String> dicts = dictionaryValueService
+                .mapValuesByTargets(DictionaryTypes.USER, List.of(id))
+                .getOrDefault(id, Map.of());
+        return new UserDetail(
+                detail.id(), detail.employeeNo(), detail.username(), detail.name(),
+                detail.nickName(), detail.displayName(), detail.email(), detail.phone(),
+                detail.gender(), detail.enabled(), detail.locked(), detail.archived(),
+                detail.departments(), detail.passwordConfigured(), detail.credentialEnabled(),
+                detail.passwordExpiredTime(), detail.accountLockedDeadline(),
+                detail.createdAt(), detail.updatedAt(), detail.avatarFileId(), dicts);
     }
 
     @Override
@@ -165,6 +183,7 @@ public final class DefaultUserManagement implements UserManagement {
                     credentialManager.setPassword(userId, password);
                 }
                 insertDepartments(userId, command.primaryDeptId(), partTimeDeptIds, now);
+                dictionaryValueService.replaceValues(DictionaryTypes.USER, userId, command.dicts());
                 return userId;
             }));
             return getUser(id);
@@ -204,6 +223,7 @@ public final class DefaultUserManagement implements UserManagement {
                 // 部门集合整体替换，避免先删主部门再补造成中间态。
                 userRepository.deleteUserDepartments(id);
                 insertDepartments(id, command.primaryDeptId(), partTimeDeptIds, now);
+                dictionaryValueService.replaceValues(DictionaryTypes.USER, id, command.dicts());
             });
         } catch (DataAccessException e) {
             throw mapConstraint(e);

@@ -5,14 +5,17 @@ import com.cu.identityhub.host.userdirectory.DepartmentDetail;
 import com.cu.identityhub.host.userdirectory.DepartmentNode;
 import com.cu.identityhub.host.userdirectory.OrganizationManagement;
 import com.cu.identityhub.host.userdirectory.UserDirectoryException;
+import com.cu.identityhub.host.userdirectory.CreateDepartmentCommand;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -55,7 +58,28 @@ class DepartmentAdminControllerTest {
                 .andExpect(jsonPath("$.data[0].deptCode").value("ROOT"))
                 .andExpect(jsonPath("$.data[0].id").value(0))
                 .andExpect(jsonPath("$.data[0].primaryUserCount").value(3))
-                .andExpect(jsonPath("$.data[0].subtreePrimaryUserCount").value(3));
+                .andExpect(jsonPath("$.data[0].subtreePrimaryUserCount").value(3))
+                .andExpect(jsonPath("$.data[0].dicts").doesNotExist());
+    }
+
+    @Test
+    void createsDepartmentWithDictionaryAndReturnsDetailDicts() throws Exception {
+        when(organizationManagement.createDepartment(any())).thenReturn(new DepartmentDetail(
+                1L, "D001", "研发部", 0L, 1, false, 0, 0, 0, 1, 1,
+                java.util.Map.of("costCenter", "CC01")));
+
+        mvc.perform(post("/api/admin/v1/departments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"deptCode":"D001","name":"研发部","parentId":0,"sortOrder":1,
+                                 "dicts":{"costCenter":"CC01"}}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.dicts.costCenter").value("CC01"));
+
+        ArgumentCaptor<CreateDepartmentCommand> captor = ArgumentCaptor.forClass(CreateDepartmentCommand.class);
+        verify(organizationManagement).createDepartment(captor.capture());
+        assertThat(captor.getValue().dicts()).containsEntry("costCenter", "CC01");
     }
 
     @Test
@@ -106,6 +130,6 @@ class DepartmentAdminControllerTest {
     }
 
     private DepartmentDetail detail() {
-        return new DepartmentDetail(1L, "D001", "研发部", 0L, 1, false, 0, 0, 0, 1, 1);
+        return new DepartmentDetail(1L, "D001", "研发部", 0L, 1, false, 0, 0, 0, 1, 1, java.util.Map.of());
     }
 }

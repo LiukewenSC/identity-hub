@@ -388,8 +388,34 @@ export function deletePermissionSystem(systemId) {
   return http.delete(`/permission-systems/${systemId}`)
 }
 
+// ── 数据字典定义 ──────────────────────────────────────────────────
+
+export function listDictionaryDefinitions(params = {}) {
+  return http.get('/dictionary-definitions', { params })
+}
+
+export function pageDictionaryDefinitions(params = {}) {
+  return http.get('/dictionary-definitions/page', { params })
+}
+
+export function createDictionaryDefinition(payload) {
+  return http.post('/dictionary-definitions', payload)
+}
+
+export function updateDictionaryDefinition(id, payload) {
+  return http.put(`/dictionary-definitions/${id}`, payload)
+}
+
+export function deleteDictionaryDefinition(id) {
+  return http.delete(`/dictionary-definitions/${id}`)
+}
+
 export function listRoles(systemId) {
   return http.get(`/permission-systems/${systemId}/roles`)
+}
+
+export function getRole(systemId, roleId) {
+  return http.get(`/permission-systems/${systemId}/roles/${roleId}`)
 }
 
 export function createRole(systemId, payload) {

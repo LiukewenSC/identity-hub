@@ -343,7 +343,7 @@ class AdminFunctionInterceptorTest {
     private UserDetail holderDetail() {
         return new UserDetail(20L, "E0002", "holder", "Holder", null, null,
                 "holder@example.com", "13800000020", null, true, false, false,
-                List.of(), true, true, null, null, 0L, 0L, null);
+                List.of(), true, true, null, null, 0L, 0L, null, java.util.Map.of());
     }
 
     @Test
