@@ -84,7 +84,7 @@ public class ApplicationInstanceAutoConfiguration {
     public ApplicationInstanceManagementService applicationInstanceManagementService(
             ApplicationPluginInstanceRepository repository, PermissionSystemService permissionSystemService,
             ApplicationAccessGrantRepository accessGrantRepository,
-            com.cu.identityhub.host.file.FileStorageService fileStorageService) {
+            com.cu.identityhub.file.FileStorageService fileStorageService) {
         return new DefaultApplicationInstanceManagementService(repository, permissionSystemService,
                 accessGrantRepository, fileStorageService);
     }

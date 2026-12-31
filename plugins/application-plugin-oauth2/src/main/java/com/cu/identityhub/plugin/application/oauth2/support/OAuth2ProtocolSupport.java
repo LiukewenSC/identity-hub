@@ -1,6 +1,6 @@
 package com.cu.identityhub.plugin.application.oauth2.support;
 
-import com.cu.identityhub.core.cache.Cache;
+import com.cu.identityhub.cache.Cache;
 
 import java.time.Instant;
 import java.util.Optional;

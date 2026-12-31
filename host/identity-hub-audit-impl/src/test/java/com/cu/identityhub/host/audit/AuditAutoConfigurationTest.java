@@ -2,9 +2,9 @@ package com.cu.identityhub.host.audit;
 
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
 import com.cu.identityhub.core.id.SnowflakeIdGenerator;
-import com.cu.identityhub.core.mq.MessagePublisher;
-import com.cu.identityhub.core.mq.OutboundMessage;
-import com.cu.identityhub.core.mq.PublishReceipt;
+import com.cu.identityhub.mq.MessagePublisher;
+import com.cu.identityhub.mq.OutboundMessage;
+import com.cu.identityhub.mq.PublishReceipt;
 import com.cu.identityhub.host.audit.internal.web.AuditWebInterceptor;
 import com.cu.identityhub.host.audit.internal.consume.AuditEventListener;
 import com.cu.identityhub.host.audit.internal.retention.AuditRetentionCleaner;

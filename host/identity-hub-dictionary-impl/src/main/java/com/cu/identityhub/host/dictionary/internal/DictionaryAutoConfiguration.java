@@ -1,7 +1,7 @@
 package com.cu.identityhub.host.dictionary.internal;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
+import com.cu.identityhub.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionService;
 import com.cu.identityhub.host.dictionary.DictionaryMaskStrategy;
 import com.cu.identityhub.host.dictionary.DictionaryTypeStrategy;
@@ -43,7 +43,7 @@ import java.util.List;
         "org.springframework.boot.jdbc.autoconfigure.JdbcClientAutoConfiguration",
         "com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration",
         "org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration",
-        "com.cu.identityhub.host.crypto.internal.CryptoAutoConfiguration"
+        "com.cu.identityhub.crypto.internal.CryptoAutoConfiguration"
 })
 @ConditionalOnClass({JdbcClient.class, BaseMapper.class})
 @Import(DictionaryPersistenceConfiguration.class)

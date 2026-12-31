@@ -15,7 +15,7 @@ import com.cu.identityhub.host.audit.AuditCategory;
 import com.cu.identityhub.host.audit.Audited;
 import com.cu.identityhub.admin.file.ImageFileResponses;
 import com.cu.identityhub.admin.security.AdminSessionFilter;
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.file.StoredFileView;
 import com.cu.identityhub.host.userdirectory.UserQuery;
 import com.cu.identityhub.admin.security.AdminFunction;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;

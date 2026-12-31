@@ -1,19 +1,26 @@
 package com.cu.identityhub.plugin.authentication.password;
 
 import com.cu.identityhub.core.exception.ErrorCategory;
+import com.cu.identityhub.crypto.AsymmetricEncryptionService;
+import com.cu.identityhub.crypto.CryptoErrors;
+import com.cu.identityhub.crypto.CryptoException;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.plugin.authentication.core.host.AuthenticationFailureRecorder;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import com.cu.identityhub.plugin.authentication.core.host.PasswordVerifier;
+import com.cu.identityhub.plugin.authentication.core.model.AuthCredential;
+import com.cu.identityhub.plugin.authentication.core.model.AuthCredentialRequest;
 import com.cu.identityhub.plugin.authentication.core.model.AuthRequest;
 import com.cu.identityhub.plugin.authentication.core.model.AuthResult;
-import com.cu.identityhub.plugin.authentication.core.model.AuthenticationPluginInstanceView;
 import com.cu.identityhub.plugin.authentication.core.model.AuthTraceView;
+import com.cu.identityhub.plugin.authentication.core.model.AuthenticationPluginInstanceView;
 import com.cu.identityhub.plugin.authentication.core.model.AuthType;
 import com.cu.identityhub.plugin.authentication.core.model.LocalAccountView;
 import com.cu.identityhub.plugin.authentication.core.model.PasswordVerificationOutcome;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -41,7 +48,10 @@ class PasswordPluginTest {
 
     private final AuthenticationFailureRecorder failureRecorder = mock(AuthenticationFailureRecorder.class);
 
-    private final PasswordPlugin plugin = new PasswordPlugin(accountLookup, passwordVerifier, failureRecorder);
+    private final AsymmetricEncryptionService encryptionService = mock(AsymmetricEncryptionService.class);
+
+    private final PasswordPlugin plugin = new PasswordPlugin(
+            accountLookup, passwordVerifier, failureRecorder, encryptionService, new ObjectMapper());
 
     @Test
     void authenticatesWhenUserIsActiveAndPasswordMatches() {
@@ -163,6 +173,100 @@ class PasswordPluginTest {
     }
 
     @Test
+    void credentialAuthenticationDecryptsAndVerifiesPassword() {
+        when(encryptionService.decryptText("login-credential", "iha1.SM2.login-credential.v1.payload"))
+                .thenReturn("{\"traceId\":\"trace-1\",\"username\":\"admin\",\"password\":\"admin123\"}");
+        when(accountLookup.findByUsername("admin")).thenReturn(Optional.of(account(true, false, false)));
+        when(passwordVerifier.verify(USER_ID, "admin123")).thenReturn(PasswordVerificationOutcome.MATCHED);
+
+        AuthResult result = plugin.authenticate(credentialRequest(
+                encryptedCredential("iha1.SM2.login-credential.v1.payload")), traceView());
+
+        assertThat(result.principal().username()).isEqualTo("admin");
+        assertThat(result.principal().userId()).isEqualTo(USER_ID);
+        verify(encryptionService).decryptText("login-credential", "iha1.SM2.login-credential.v1.payload");
+    }
+
+    @Test
+    void rejectsPlaintextPasswordCredentialWithoutDecryptingOrLookingUpAccount() {
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(credentialRequest(AuthCredential.password("admin", "admin123")),
+                        traceView()));
+
+        assertThat(error.getCode()).isEqualTo("INVALID_CREDENTIAL");
+        verifyNoInteractions(encryptionService, accountLookup, passwordVerifier, failureRecorder);
+    }
+
+    @Test
+    void rejectsEncryptedCredentialWithExtraFields() {
+        AuthCredential credential = new AuthCredential(AuthCredential.TYPE_PASSWORD, Map.of(
+                "encryptedCredential", "iha1.SM2.login-credential.v1.payload",
+                "username", "admin"));
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(credentialRequest(credential), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("INVALID_CREDENTIAL");
+        verifyNoInteractions(encryptionService, accountLookup, passwordVerifier, failureRecorder);
+    }
+
+    @Test
+    void rejectsWhenDecryptionFailsOrPayloadIsNotJson() {
+        when(encryptionService.decryptText("login-credential", "broken"))
+                .thenThrow(new CryptoException(CryptoErrors.DECRYPT_FAILED, "ciphertext decryption failed"));
+        when(encryptionService.decryptText("login-credential", "not-json")).thenReturn("not-json");
+
+        AuthenticationException thrownError = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(credentialRequest(encryptedCredential("broken")), traceView()));
+        AuthenticationException jsonError = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(credentialRequest(encryptedCredential("not-json")), traceView()));
+
+        assertThat(thrownError.getCode()).isEqualTo("INVALID_CREDENTIAL");
+        assertThat(jsonError.getCode()).isEqualTo("INVALID_CREDENTIAL");
+        assertThat(thrownError.getMessage()).doesNotContain("broken").doesNotContain("decryption");
+        verifyNoInteractions(accountLookup, passwordVerifier, failureRecorder);
+    }
+
+    @Test
+    void rejectsDecryptedCredentialBoundToAnotherTrace() {
+        when(encryptionService.decryptText("login-credential", "envelope"))
+                .thenReturn("{\"traceId\":\"another-trace\",\"username\":\"admin\",\"password\":\"admin123\"}");
+
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(credentialRequest(encryptedCredential("envelope")), traceView()));
+
+        assertThat(error.getCode()).isEqualTo("INVALID_CREDENTIAL");
+        verifyNoInteractions(accountLookup, passwordVerifier, failureRecorder);
+    }
+
+    @Test
+    void rejectsDecryptedCredentialMissingFields() {
+        when(encryptionService.decryptText("login-credential", "blank"))
+                .thenReturn("{\"traceId\":\"trace-1\",\"username\":\" \",\"password\":\"admin123\"}");
+        when(encryptionService.decryptText("login-credential", "missing-trace"))
+                .thenReturn("{\"username\":\"admin\",\"password\":\"admin123\"}");
+
+        AuthenticationException blankError = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(credentialRequest(encryptedCredential("blank")), traceView()));
+        AuthenticationException traceError = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(credentialRequest(encryptedCredential("missing-trace")), traceView()));
+
+        assertThat(blankError.getCode()).isEqualTo("INVALID_CREDENTIAL");
+        assertThat(traceError.getCode()).isEqualTo("INVALID_CREDENTIAL");
+        verifyNoInteractions(accountLookup, passwordVerifier, failureRecorder);
+    }
+
+    @Test
+    void rejectsVerificationCodeCredentialTypeInPasswordPlugin() {
+        AuthenticationException error = assertThrows(AuthenticationException.class,
+                () -> plugin.authenticate(credentialRequest(AuthCredential.verificationCode("a@b.com", "123456")),
+                        traceView()));
+
+        assertThat(error.getCode()).isEqualTo("INVALID_CREDENTIAL");
+        verifyNoInteractions(encryptionService, accountLookup, passwordVerifier, failureRecorder);
+    }
+
+    @Test
     void exposesInlineEntryPoint() {
         assertThat(plugin.authenticationPluginId()).isEqualTo(PasswordPlugin.SYSTEM_PLUGIN_PASSWORD);
         assertThat(plugin.authType()).isEqualTo(AuthType.INLINE);
@@ -187,6 +291,14 @@ class PasswordPluginTest {
 
     private AuthRequest request(String username, String password) {
         return new AuthRequest("trace-1", instanceView(), username, password);
+    }
+
+    private AuthCredentialRequest credentialRequest(AuthCredential credential) {
+        return new AuthCredentialRequest("trace-1", instanceView(), credential);
+    }
+
+    private AuthCredential encryptedCredential(String envelope) {
+        return new AuthCredential(AuthCredential.TYPE_PASSWORD, Map.of("encryptedCredential", envelope));
     }
 
     private AuthTraceView traceView() {

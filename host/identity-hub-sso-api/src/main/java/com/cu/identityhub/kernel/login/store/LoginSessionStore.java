@@ -1,6 +1,6 @@
 package com.cu.identityhub.kernel.login.store;
 
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.kernel.login.domain.LoginSession;
 import java.util.Optional;
 

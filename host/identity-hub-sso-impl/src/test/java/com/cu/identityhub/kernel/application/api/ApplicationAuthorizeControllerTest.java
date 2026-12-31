@@ -16,7 +16,7 @@ import com.cu.identityhub.host.audit.AuditRecorder;
 import com.cu.identityhub.kernel.application.service.ApplicationAuthorizationService;
 import com.cu.identityhub.kernel.application.service.ApplicationSessionViewFactory;
 import com.cu.identityhub.kernel.login.domain.LoginStage;
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.kernel.login.domain.LoginState;
 import com.cu.identityhub.kernel.login.domain.LoginSteps;
 import com.cu.identityhub.kernel.login.store.LoginStateStore;

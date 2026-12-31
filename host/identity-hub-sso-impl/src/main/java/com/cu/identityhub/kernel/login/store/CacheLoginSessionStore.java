@@ -1,9 +1,9 @@
 package com.cu.identityhub.kernel.login.store;
 
-import com.cu.identityhub.core.cache.Cache;
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.Cache;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.cache.CacheKeyFactory;
-import com.cu.identityhub.core.cache.CacheKeyHasher;
+import com.cu.identityhub.cache.CacheKeyHasher;
 import com.cu.identityhub.cache.PrefixedCache;
 import com.cu.identityhub.kernel.config.AppProperties;
 import com.cu.identityhub.kernel.login.domain.LoginSession;

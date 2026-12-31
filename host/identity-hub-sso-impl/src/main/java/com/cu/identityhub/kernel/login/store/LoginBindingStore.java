@@ -1,6 +1,6 @@
 package com.cu.identityhub.kernel.login.store;
 
-import com.cu.identityhub.core.cache.Cache;
+import com.cu.identityhub.cache.Cache;
 import com.cu.identityhub.cache.CacheKeyFactory;
 import com.cu.identityhub.cache.PrefixedCache;
 import org.springframework.stereotype.Component;

@@ -9,7 +9,7 @@ import com.cu.identityhub.host.authentication.internal.repository.mybatis.mapper
 import com.cu.identityhub.host.authentication.internal.service.DefaultAuthenticationSourceManagementService;
 import com.cu.identityhub.host.authentication.internal.service.DefaultAuthenticationSourceQueryService;
 import com.cu.identityhub.host.audit.AuditRecorder;
-import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.file.FileStorageService;
 import com.cu.identityhub.host.authentication.internal.service.AuthenticationFailureRecorderAdapter;
 import com.cu.identityhub.host.authentication.internal.service.LocalAccountLookupAdapter;
 import com.cu.identityhub.host.authentication.internal.service.LocalUserResolver;

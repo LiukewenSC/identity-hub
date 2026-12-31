@@ -77,7 +77,7 @@ class ApplicationPluginInstanceAdminServiceSecondAuthTest {
 
         service = new ApplicationPluginInstanceAdminService(
                 managementService, pluginRegistry, schemaCatalog, configCodec,
-                mock(com.cu.identityhub.host.file.FileStorageService.class));
+                mock(com.cu.identityhub.file.FileStorageService.class));
     }
 
     @Test

@@ -25,9 +25,11 @@
     </properties>
 
     <modules>
+        <module>platform</module>
         <module>host</module>
         <module>apps</module>
         <module>plugins</module>
+        <module>test-support/identity-hub-test-support</module>
     </modules>
 
     <build>

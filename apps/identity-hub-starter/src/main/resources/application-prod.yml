@@ -45,6 +45,17 @@ identity-hub:
           required: true
           materials:
             spcode-v1: ${IDENTITY_HUB_CRYPTO_SYMMETRIC_KEY_SP_CODE_V1:}
+    asymmetric:
+      keys:
+        login-credential:
+          # 账号密码登录凭据加密密钥：SM2 PKCS#8 私钥与 SPKI 公钥 Base64；required=true 缺失即启动失败，禁止提交默认私钥。
+          algorithm: SM2
+          active-key-id: login-v1
+          required: true
+          materials:
+            login-v1:
+              private-key: ${IDENTITY_HUB_CRYPTO_ASYMMETRIC_LOGIN_CREDENTIAL_V1_PRIVATE_KEY:}
+              public-key: ${IDENTITY_HUB_CRYPTO_ASYMMETRIC_LOGIN_CREDENTIAL_V1_PUBLIC_KEY:}
   mq:
     provider: rabbitmq
   file:

@@ -1,7 +1,7 @@
 package com.cu.identityhub.kernel.login.service;
 
-import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
-import com.cu.identityhub.host.crypto.internal.CryptoAutoConfiguration;
+import com.cu.identityhub.crypto.SymmetricEncryptionService;
+import com.cu.identityhub.crypto.internal.CryptoAutoConfiguration;
 import com.cu.identityhub.kernel.login.domain.SpCodePayload;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;

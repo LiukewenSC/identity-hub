@@ -51,7 +51,7 @@ final class ApplicationAdminTestFixture {
         ApplicationPluginConfigSchemaCatalog catalog = new ApplicationPluginConfigSchemaCatalog(registry, MAPPER);
         return new ApplicationPluginInstanceAdminService(
                 management, registry, catalog, new PluginConfigAttributesCodec(MAPPER),
-                org.mockito.Mockito.mock(com.cu.identityhub.host.file.FileStorageService.class));
+                org.mockito.Mockito.mock(com.cu.identityhub.file.FileStorageService.class));
     }
 
     static MockMvc mvc(ApplicationPluginInstanceAdminService service) {

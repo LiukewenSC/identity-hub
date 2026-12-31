@@ -1,7 +1,7 @@
 package com.cu.identityhub.plugin.application.oauth2;
 
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
-import com.cu.identityhub.core.cache.MapCache;
+import com.cu.identityhub.cache.MapCache;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;

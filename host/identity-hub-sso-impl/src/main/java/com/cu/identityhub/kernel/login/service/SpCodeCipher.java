@@ -1,7 +1,7 @@
 package com.cu.identityhub.kernel.login.service;
 
-import com.cu.identityhub.host.crypto.CryptoException;
-import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
+import com.cu.identityhub.crypto.CryptoException;
+import com.cu.identityhub.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.kernel.login.domain.SpCodePayload;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;

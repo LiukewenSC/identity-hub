@@ -18,10 +18,10 @@ import com.cu.identityhub.plugin.application.core.model.ParsedAuthorizationReque
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
 import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
-import com.cu.identityhub.core.cache.CacheEntry;
-import com.cu.identityhub.core.file.FileUtils;
-import com.cu.identityhub.host.file.FileStorageService;
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.cache.CacheEntry;
+import com.cu.identityhub.core.io.FileUtils;
+import com.cu.identityhub.file.FileStorageService;
+import com.cu.identityhub.file.StoredFileView;
 import com.cu.identityhub.plugin.authentication.core.AuthenticationPlugin;
 import com.cu.identityhub.plugin.authentication.core.PluginRegistry;
 import com.cu.identityhub.kernel.application.service.ApplicationSessionViewFactory;

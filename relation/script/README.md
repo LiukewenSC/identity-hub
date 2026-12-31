@@ -1,6 +1,6 @@
 # 内置 RBAC 验收脚本
 
-对全新数据库逐用户真实登录（授权跳转 → 密码认证 → 换码建管理端会话），校验内置五角色的菜单面、接口 403 面与菜单授权链路。全部脚本只依赖 Python 3 标准库。
+对全新数据库逐用户真实登录（授权跳转 → 公钥加密密码认证 → 换码建管理端会话），校验内置五角色的菜单面、接口 403 面与菜单授权链路。脚本依赖 Python 3 标准库，并通过 Node.js 调用前端同款 SM2 加密 helper（`frontend/scripts/encrypt-login-credential.mjs`），需先在 `frontend/` 执行 `npm install`。
 
 ## 背景（为什么这样验）
 
@@ -22,7 +22,10 @@
 mysql -h <host> -P <端口> -u <user> -p<密码> --default-character-set=utf8mb4 \
   ih_verify_rbac < relation/script/seed_test_users.sql
 
-# 3) 以该库启动应用（9001 若被已有实例占用，用空闲端口如 9111；相对 redirect_uri 同源可用）
+# 3) 准备前端 SM2 加密 helper 依赖，并以该库启动应用（9001 若被已有实例占用，用空闲端口如 9111；相对 redirect_uri 同源可用）
+#    密码登录的 SM2 密钥由 scripts/generate-login-credential-key.sh 生成并导出环境变量（基线未配置时密码登录失败关闭）
+(cd frontend && npm install)
+# 在启动应用的 shell 中先执行：source <(scripts/generate-login-credential-key.sh)
 IDENTITY_HUB_DB_URL='jdbc:mysql://<host>:<端口>/ih_verify_rbac' \
 IDENTITY_HUB_DB_USERNAME=<user> IDENTITY_HUB_DB_PASSWORD=<密码> \
   java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.jar --server.port=9111

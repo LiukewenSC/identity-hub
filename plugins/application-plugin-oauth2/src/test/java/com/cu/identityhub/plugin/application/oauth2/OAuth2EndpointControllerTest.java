@@ -8,7 +8,7 @@ import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationCon
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2TokenEndpointService;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2UserInfoService;
-import com.cu.identityhub.core.cache.MapCache;
+import com.cu.identityhub.cache.MapCache;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;

@@ -1,6 +1,6 @@
 package com.cu.identityhub.portal.file;
 
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.file.StoredFileView;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;

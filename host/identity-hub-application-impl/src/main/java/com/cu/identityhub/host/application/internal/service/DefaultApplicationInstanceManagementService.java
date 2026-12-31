@@ -11,7 +11,7 @@ import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.host.application.internal.repository.ApplicationAccessGrantRepository;
 import com.cu.identityhub.host.application.internal.repository.ApplicationPluginInstanceRepository;
 import com.cu.identityhub.host.application.domain.ApplicationIconBizType;
-import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.file.FileStorageService;
 import com.cu.identityhub.host.permission.PermissionException;
 import com.cu.identityhub.host.permission.PermissionSystemService;
 import java.util.List;

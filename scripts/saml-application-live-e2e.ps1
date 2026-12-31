@@ -9,6 +9,7 @@
     - IdP initiated: identity-hub direct entry -> unsolicited SAMLResponse -> sample ACS
 
     identity-hub (9001) and login-boot-sample (8081) must already be running.
+    Password login requires Node.js and frontend dependencies (npm install in frontend/) for the SM2 helper script.
 #>
 [CmdletBinding()]
 param(
@@ -41,6 +42,36 @@ function Invoke-JsonPost {
     param([string]$Uri, $Body, $Session)
     $json = $Body | ConvertTo-Json -Depth 8 -Compress
     return Invoke-RestMethod -Uri $Uri -Method Post -ContentType "application/json" -Body $json -WebSession $Session
+}
+
+function ConvertTo-EncryptedLoginCredential {
+    param($KeyInfo, [string]$TraceId, [string]$LoginUsername, [string]$LoginPassword)
+    $node = Get-Command node -ErrorAction SilentlyContinue
+    if ($null -eq $node) {
+        throw "node is required to encrypt login credentials; install Node.js and run npm install in frontend/"
+    }
+    $helper = Join-Path (Split-Path -Parent $PSScriptRoot) "frontend/scripts/encrypt-login-credential.mjs"
+    if (-not (Test-Path $helper)) {
+        throw "frontend login encryption helper not found: $helper"
+    }
+    $inputJson = @{
+        payload = @{
+            traceId = $TraceId
+            username = $LoginUsername
+            password = $LoginPassword
+        }
+        keyInfo = @{
+            keyName = $KeyInfo.keyName
+            keyId = $KeyInfo.keyId
+            algorithm = $KeyInfo.algorithm
+            publicKey = $KeyInfo.publicKey
+        }
+    } | ConvertTo-Json -Depth 6 -Compress
+    $output = $inputJson | & $node.Source $helper
+    if ($LASTEXITCODE -ne 0) {
+        throw "frontend login encryption helper failed with exit code $LASTEXITCODE"
+    }
+    return ($output | Out-String).Trim()
 }
 
 function Invoke-NoRedirect {
@@ -123,9 +154,14 @@ function Complete-IdentityHubLogin {
 
     $csrf = Get-CookieValue $Session $IdentityHubBaseUrl "idaas_csrf_token"
     if (-not $csrf) { throw "identity-hub did not issue a CSRF cookie" }
+    $keyResponse = Invoke-RestMethod -Uri "$IdentityHubBaseUrl/api/open/v2.0/public/login/credential-key" -Method Get -WebSession $Session
+    if ($null -eq $keyResponse -or $keyResponse.success -ne $true -or $null -eq $keyResponse.data) {
+        throw "failed to fetch login credential public key: $($keyResponse.code)"
+    }
+    $encryptedCredential = ConvertTo-EncryptedLoginCredential -KeyInfo $keyResponse.data -TraceId $traceId -LoginUsername $Username -LoginPassword $Password
     $validate = Invoke-JsonPost "$IdentityHubBaseUrl/api/bff/v2.0/public/authenticate/password/authenticate?__csrf_token=$([uri]::EscapeDataString($csrf))" @{
         traceId = $traceId
-        credential = @{ type = "password"; values = @{ username = $Username; password = $Password } }
+        credential = @{ type = "password"; values = @{ encryptedCredential = $encryptedCredential } }
     } $Session
     if ($validate.success -ne $true) { throw "password authentication failed: $($validate.code)" }
 

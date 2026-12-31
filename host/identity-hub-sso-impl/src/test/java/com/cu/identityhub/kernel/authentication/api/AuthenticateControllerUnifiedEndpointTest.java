@@ -6,24 +6,27 @@ import com.cu.identityhub.plugin.authentication.core.AuthenticationPlugin;
 import com.cu.identityhub.plugin.authentication.core.InlineAuthenticationPlugin;
 import com.cu.identityhub.plugin.authentication.core.PluginRegistry;
 import com.cu.identityhub.plugin.authentication.core.VerificationCodeAuthenticationPlugin;
+import com.cu.identityhub.plugin.authentication.core.model.AuthCredential;
 import com.cu.identityhub.plugin.authentication.core.model.AuthCredentialRequest;
 import com.cu.identityhub.plugin.authentication.core.model.AuthResult;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationException;
 import com.cu.identityhub.kernel.authentication.domain.AuthTrace;
 import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.identityhub.kernel.authentication.domain.TraceStatus;
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.host.authentication.AuthenticationSourceQueryService;
 import com.cu.identityhub.kernel.authentication.store.AuthTraceStore;
 import com.cu.identityhub.kernel.authentication.service.AuthenticationCompletionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -91,18 +94,24 @@ class AuthenticateControllerUnifiedEndpointTest {
     void authenticatesPasswordCredential() throws Exception {
         stubPasswordSuccess();
 
+        String envelope = "iha1.SM2.login-credential.v1.cGF5bG9hZA";
         mockMvc.perform(post("/api/bff/v2.0/public/authenticate/password/authenticate")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"traceId":"trace-1","credential":{
-                                  "type":"password","values":{"username":"admin","password":"admin123"}}}
-                                """))
+                                  "type":"password","values":{"encryptedCredential":"%s"}}}
+                                """.formatted(envelope)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.username").value("admin"))
                 .andExpect(jsonPath("$.data.traceId").value("trace-1"));
 
-        verify(passwordPlugin).authenticate(any(AuthCredentialRequest.class), any());
+        ArgumentCaptor<AuthCredentialRequest> captor = ArgumentCaptor.forClass(AuthCredentialRequest.class);
+        verify(passwordPlugin).authenticate(captor.capture(), any());
+        AuthCredential credential = captor.getValue().credential();
+        assertThat(credential.type()).isEqualTo("password");
+        assertThat(credential.values()).containsOnlyKeys("encryptedCredential");
+        assertThat(credential.value("encryptedCredential")).isEqualTo(envelope);
     }
 
     @Test
@@ -149,7 +158,7 @@ class AuthenticateControllerUnifiedEndpointTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"traceId":"trace-1","credential":{
-                                  "type":"password","values":{"username":"admin","password":"admin123"}}}
+                                  "type":"password","values":{"encryptedCredential":"iha1.SM2.login-credential.v1.cGF5bG9hZA"}}}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIAL"));
@@ -185,7 +194,7 @@ class AuthenticateControllerUnifiedEndpointTest {
     }
 
     @Test
-    void rejectsMissingPasswordFields() throws Exception {
+    void rejectsMissingEncryptedCredentialField() throws Exception {
         when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(passwordTrace())));
         stubCredentialFailure(passwordPlugin);
 
@@ -221,7 +230,7 @@ class AuthenticateControllerUnifiedEndpointTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"traceId":"trace-1","credential":{
-                                  "type":"password","values":{"username":"admin","password":"admin123"}}}
+                                  "type":"password","values":{"encryptedCredential":"iha1.SM2.login-credential.v1.cGF5bG9hZA"}}}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("PLUGIN_TYPE_MISMATCH"));

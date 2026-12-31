@@ -3,7 +3,7 @@ package com.cu.identityhub.host.dictionary.internal;
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
 import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.cu.identityhub.core.id.SnowflakeIdGenerator;
-import com.cu.identityhub.host.crypto.internal.CryptoAutoConfiguration;
+import com.cu.identityhub.crypto.internal.CryptoAutoConfiguration;
 import com.cu.identityhub.host.dictionary.CreateDictionaryDefinitionCommand;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionService;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionView;

@@ -1,7 +1,7 @@
 package com.cu.identityhub.host.audit;
 
 import com.cu.identityhub.core.id.SnowflakeIdGenerator;
-import com.cu.identityhub.core.mq.MessagePublisher;
+import com.cu.identityhub.mq.MessagePublisher;
 import com.cu.identityhub.host.audit.internal.DefaultAuditRecorder;
 import com.cu.identityhub.host.audit.internal.config.AuditProperties;
 import com.cu.identityhub.host.audit.internal.web.AuditResultCodeExceptionResolver;
@@ -37,7 +37,7 @@ import tools.jackson.databind.ObjectMapper;
  */
 @AutoConfiguration(afterName = {
         "com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration",
-        "com.cu.identityhub.mq.MqConfiguration",
+        "com.cu.identityhub.mq.internal.MqConfiguration",
         "org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration"
 })
 @EnableConfigurationProperties(AuditProperties.class)

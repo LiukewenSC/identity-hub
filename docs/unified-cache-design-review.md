@@ -5,7 +5,7 @@
 - 结论预览：缓存抽象下沉到 `identity-hub-core`；开发/测试用 memory，生产用 Redis；数据库只保留业务数据；流程状态使用单键 CAS 提交点
 - 对应 OpenSpec change：`introduce-unified-cache`（评审通过后再进入实现）
 
-> 状态注记（2026-12 模块重构后）：缓存抽象位于 `identity-hub-core`，运行期实现已落位独立模块 `identity-hub-cache`（类名 `CacheConfiguration` 等保持不变），Java 包全量改为 `com.cu.identityhub.*`；下文中 `sso-server` 指当时的宿主装配模块，现对应 `identity-hub-sso-impl` 与唯一装配入口 `identity-hub-starter`。
+> 状态注记（2026-12 平台模块重构后）：缓存契约位于 `platform/identity-hub-cache-api`（包 `com.cu.identityhub.cache`），运行期实现位于 `platform/identity-hub-cache-impl`（包 `com.cu.identityhub.cache.internal`，类名 `CacheConfiguration` 等保持不变），共享内核 `identity-hub-core` 只保留无运行期实现的共享原语；下文中 `sso-server` 指当时的宿主装配模块，现对应 `identity-hub-sso-impl` 与唯一装配入口 `identity-hub-starter`。
 
 ---
 

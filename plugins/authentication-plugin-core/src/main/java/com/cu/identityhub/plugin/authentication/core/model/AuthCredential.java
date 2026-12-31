@@ -37,13 +37,15 @@ public record AuthCredential(String type, Map<String, String> values) {
         return values.get(key);
     }
 
-    /** 构造密码凭据。 */
+    /** 构造密码凭据（仅供非 HTTP 内部调用与测试；密码插件认证入口不接受明文凭据）。 */
     public static AuthCredential password(String username, String password) {
         Map<String, String> values = new LinkedHashMap<>();
         values.put("username", username);
         values.put("password", password);
         return new AuthCredential(TYPE_PASSWORD, values);
     }
+
+
 
     /** 构造验证码凭据。 */
     public static AuthCredential verificationCode(String destination, String code) {

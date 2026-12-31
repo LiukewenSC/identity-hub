@@ -1,7 +1,7 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
 import com.cu.identityhub.host.dictionary.DictionaryTypes;
-import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.file.FileStorageService;
 import com.cu.identityhub.host.userdirectory.CreateDepartmentCommand;
 import com.cu.identityhub.host.userdirectory.CreateUserCommand;
 import com.cu.identityhub.host.userdirectory.DepartmentDetail;

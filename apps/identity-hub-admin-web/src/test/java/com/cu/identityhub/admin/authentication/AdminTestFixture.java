@@ -49,7 +49,7 @@ final class AdminTestFixture {
         PluginConfigSchemaCatalog catalog = new PluginConfigSchemaCatalog(registry, MAPPER);
         return new AuthenticationSourceAdminService(
                 repository, registry, catalog, new PluginConfigAttributesCodec(MAPPER),
-                org.mockito.Mockito.mock(com.cu.identityhub.host.file.FileStorageService.class));
+                org.mockito.Mockito.mock(com.cu.identityhub.file.FileStorageService.class));
     }
 
     static MockMvc mvc(AuthenticationSourceAdminService service) {

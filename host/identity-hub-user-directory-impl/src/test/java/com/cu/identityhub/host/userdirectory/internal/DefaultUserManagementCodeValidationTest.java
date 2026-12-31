@@ -1,6 +1,6 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
-import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.file.FileStorageService;
 import com.cu.identityhub.host.userdirectory.CreateUserCommand;
 import com.cu.identityhub.host.userdirectory.PasswordCredentialManager;
 import com.cu.identityhub.host.userdirectory.UserDirectoryException;

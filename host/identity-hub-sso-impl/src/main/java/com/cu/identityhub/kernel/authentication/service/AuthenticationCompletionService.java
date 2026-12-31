@@ -1,6 +1,6 @@
 package com.cu.identityhub.kernel.authentication.service;
 
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.plugin.authentication.core.CredentialAuthenticationPlugin;
 import com.cu.identityhub.plugin.authentication.core.RedirectAuthenticationPlugin;
 import com.cu.identityhub.plugin.authentication.core.VerificationCodeAuthenticationPlugin;

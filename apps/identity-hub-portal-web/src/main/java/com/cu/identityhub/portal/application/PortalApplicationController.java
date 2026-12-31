@@ -4,7 +4,7 @@ import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import com.cu.identityhub.portal.application.dto.PortalApplicationResp;
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.file.StoredFileView;
 import com.cu.identityhub.portal.file.ImageFileResponses;
 import com.cu.identityhub.portal.file.ResolvedIconImage;
 import com.cu.identityhub.portal.security.PortalSessionFilter;

@@ -9,7 +9,7 @@ import com.cu.identityhub.plugin.application.core.model.ParsedAuthorizationReque
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
 import com.cu.identityhub.plugin.application.core.model.ApplicationSessionView;
 import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirective;
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.audit.AuditActions;
 import com.cu.identityhub.host.audit.AuditActorType;

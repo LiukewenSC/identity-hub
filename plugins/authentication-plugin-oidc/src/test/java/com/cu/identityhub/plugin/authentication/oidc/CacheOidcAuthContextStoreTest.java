@@ -1,6 +1,6 @@
 package com.cu.identityhub.plugin.authentication.oidc;
 
-import com.cu.identityhub.core.cache.MapCache;
+import com.cu.identityhub.cache.MapCache;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

@@ -6,7 +6,7 @@ import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationCon
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2EndpointException;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2TokenEndpointService;
-import com.cu.identityhub.core.cache.MapCache;
+import com.cu.identityhub.cache.MapCache;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;

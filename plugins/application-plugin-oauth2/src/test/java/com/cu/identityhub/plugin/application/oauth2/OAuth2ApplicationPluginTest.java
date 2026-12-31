@@ -8,7 +8,7 @@ import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirecti
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2AuthorizationCode;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
-import com.cu.identityhub.core.cache.MapCache;
+import com.cu.identityhub.cache.MapCache;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;

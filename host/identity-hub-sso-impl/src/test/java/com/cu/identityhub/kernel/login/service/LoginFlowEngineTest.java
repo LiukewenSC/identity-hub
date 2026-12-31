@@ -1,6 +1,6 @@
 package com.cu.identityhub.kernel.login.service;
 
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.kernel.login.domain.LoginSession;
 import com.cu.identityhub.kernel.login.domain.LoginStage;

@@ -33,7 +33,7 @@ Identity Hub 面向企业多应用环境，把账号、认证、授权、应用�
 
 ### 1. 双向插件化：既是 IdP，也是联邦客户端
 
-插件分三族，全部遵循同一套模块边界——插件只依赖各自的 `*-plugin-core` 与平台内核契约，不引用宿主类型，宿主能力经回调接口使用：
+插件分三族，全部遵循同一套模块边界——插件只依赖各自的 `*-plugin-core`、共享内核 `identity-hub-core` 与白名单平台基础契约 api（当前为经 plugin-core 暴露的 `identity-hub-cache-api` 与密码插件依赖的 `identity-hub-crypto-api`），不引用宿主业务类型与实现，宿主业务能力经回调接口使用：
 
 ```text
 外部应用 (SP) ──OAuth2/OIDC/SAML──▶ Identity Hub ──OIDC/SAML 联邦──▶ 外部 IdP
@@ -221,7 +221,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 统一加密服务同时内置可选算法 `AES_128_GCM`（JDK 原生，16 字节密钥）、`SM4_GCM`（国密，BouncyCastle 轻量 API，16 字节密钥）与 `CHACHA20_POLY1305`（JDK 原生，32 字节密钥），仅通过新逻辑密钥的 `algorithm` 选用；现有 `dictionary` / `sp-code` 仍保持 `AES_256_GCM` 与 32 字节密钥材料。密钥生成按算法长度选择 `openssl rand -base64 32` 或 `openssl rand -base64 16`，详见 `docs/统一加密服务.md`。
 
-统一加密服务还提供独立的非对称文本加解密契约 `AsymmetricEncryptionService`（`iha1` 信封），内置 `RSA_OAEP_SHA256`（JDK 原生 JCA，RSA ≥ 2048 位，明文上限 190 字节@2048）与 `SM2`（国密，BouncyCastle 轻量 API，曲线 `sm2p256v1`，C1C3C2）两种纯公钥块加解密算法，配置前缀为 `identity-hub.crypto.asymmetric.keys.<keyName>`，每个版本配置相互匹配的 PKCS#8 DER Base64 私钥与 X.509 SPKI DER Base64 公钥。
+统一加密服务还提供独立的非对称文本加解密契约 `AsymmetricEncryptionService`（`iha1` 信封），并配套只读 active 公钥导出契约 `AsymmetricPublicKeyService`；内置 `RSA_OAEP_SHA256`（JDK 原生 JCA，RSA ≥ 2048 位，明文上限 190 字节@2048）与 `SM2`（国密，BouncyCastle 轻量 API，曲线 `sm2p256v1`，C1C3C2）两种纯公钥块加解密算法，配置前缀为 `identity-hub.crypto.asymmetric.keys.<keyName>`，每个版本配置相互匹配的 PKCS#8 DER Base64 私钥与 X.509 SPKI DER Base64 公钥。账号密码登录使用逻辑密钥 `login-credential`（SM2）：浏览器通过公开端点 `GET /api/open/v2.0/public/login/credential-key` 获取公钥后加密提交，生产环境须由环境变量注入密钥材料，本地开发/示例可执行 `source <(scripts/generate-login-credential-key.sh)` 生成临时密钥。
 
 统一加密服务同时提供独立的混合文本加解密契约 `HybridEncryptionService`（`ihh1` 信封）：复用上述非对称密钥对封装一次性数据密钥 DEK，再使用对称 AEAD 加密任意长度正文，不新增密钥类型；加密正文算法可通过可选前缀 `identity-hub.crypto.hybrid.keys.<keyName>.content-algorithm` 选择（缺省 `AES_256_GCM`，可选已注册的 `AES_128_GCM`、`SM4_GCM`、`CHACHA20_POLY1305`），解密按信封自描述的 `contentAlgorithm` 选择 provider；混合配置不含任何密钥材料。
 
@@ -233,15 +233,18 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 ```text
 identity-hub （聚合父工程）
-├── host/        平台契约(core，零框架依赖) + 缓存/消息实现 + 九个宿主域(api/impl)
-│                （含统一加密域 crypto：对称/非对称/签名/混合信封与密钥环、AES-GCM/SM4-GCM/ChaCha20-Poly1305、RSA-OAEP-SHA256/SM2、RSA-PSS-SHA256/SM2-SM3 与混合 DEK 封装）
+├── platform/    共享内核 identity-hub-core（零框架、无运行期实现的原语与纯工具）
+│                + cache/mq/crypto/file 四组基础能力 api/impl 成对模块
+│                （crypto：对称/非对称/签名/混合信封与密钥环、AES-GCM/SM4-GCM/ChaCha20-Poly1305、RSA-OAEP-SHA256/SM2、RSA-PSS-SHA256/SM2-SM3 与混合 DEK 封装）
+├── host/        七个宿主业务域(api/impl)：application/authentication/notification/user-directory/dictionary/permission/audit
 │                + SSO 内核(api/impl)：登录编排、统一授权入口、会话与轨迹
 ├── apps/        admin-web（管理端）· portal-web（用户门户）· starter（唯一装配入口）
-└── plugins/     authentication-* · application-* · notification-*（三族插件 + 各自 core）
+├── plugins/     authentication-* · application-* · notification-*（三族插件 + 各自 core）
+└── test-support/identity-hub-test-support  测试基础设施（MySQL schema/MyBatis 测试上下文）
 ```
 
-- 宿主域分 `-api`/`-impl`：消费方只依赖 api；impl 与插件实现仅由 starter 引用。
-- 插件可整组搬出：只依赖自身 `*-plugin-core` 与 `identity-hub-core`，经宿主回调使用账号查找、口令校验、外部主体解析，不直连宿主域模块、不建表、不读写认证轨迹。
+- 平台能力与宿主域都分 `-api`/`-impl`：消费方按需依赖 api；impl 与插件实现仅由 starter 引用。
+- 插件可整组搬出：只依赖自身 `*-plugin-core`、`identity-hub-core` 与白名单平台基础契约 api（当前为经 plugin-core 暴露的 `identity-hub-cache-api` 与密码插件依赖的 `identity-hub-crypto-api`，不得依赖 impl），经宿主回调使用账号查找、口令校验、外部主体解析与失败记录，不直连宿主业务域模块、不建表、不读写认证轨迹。
 - 宿主不解释协议语义：OIDC/SAML 的解析、验签、断言生成全部发生在拥有该协议的插件内（如 Nimbus 只在 OIDC 插件、OpenSAML 只在 SAML 插件），宿主只按插件标识与实例键分发。
 - 唯一通用授权入口 `GET/POST /application/{applicationPluginId}/authorize`：插件解析目标应用与授权参数、宿主创建登录态；登录完成调用插件生成回跳指令（统一 CSRD 结构，前端无条件消费）。
 
@@ -275,7 +278,7 @@ identity-hub （聚合父工程）
 | `docs/开发与运维参考.md` | 依赖归属、插件配置字段、管理接口、缓存/消息/文件语义 |
 | `docs/权限配置指南.md` / `docs/内置权限关联总表.md` | 权限系统、内置角色分工与授权矩阵 |
 | `docs/审计.md` / `docs/密钥管理.md` | 审计模型与留存、签名密钥轮转操作 |
-| `docs/统一加密服务.md` / `host/identity-hub-crypto-impl/README.md` | 统一加密能力、密钥配置/使用/轮转，以及代码实现流程、调用关系与流程图 |
+| `docs/统一加密服务.md` / `platform/identity-hub-crypto-impl/README.md` | 统一加密能力、密钥配置/使用/轮转，以及代码实现流程、调用关系与流程图 |
 | `docs/OIDC应用插件.md` / `docs/SAML应用插件.md` / `docs/SAML本地联调.md` | 协议端点清单与联调步骤 |
 | `docs/消息队列.md` / `docs/cache.md` | 消息主题与 DLQ、缓存契约 |
 | `openspec/specs/` | 42 项已发布能力契约；`openspec/changes/` 进行中变更 |

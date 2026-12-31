@@ -8,20 +8,19 @@
 
 ### Requirement: 认证源插件必须能在不依赖主模块的前提下构建
 
-系统 SHALL 将认证源插件契约与缓存契约（共享 identity-hub-core）置于独立共享模块。插件模块 MUST NOT 依赖主模块（宿主域、宿主内核、应用端）artifact，MUST NOT 依赖用户目录模块，MUST NOT 引用主模块的领域实体、仓储、服务、配置类或异常类型。插件模块可以使用通用框架库完成装配、数据访问与协议交互，但 MUST NOT 借此承载宿主的登录流程编排。
+系统 SHALL 将认证源插件契约置于独立共享模块，将缓存契约置于平台基础契约模块 `identity-hub-cache-api`。插件模块 MUST NOT 依赖主模块（宿主域、宿主内核、应用端）artifact，MUST NOT 依赖用户目录模块，MUST NOT 引用主模块的领域实体、仓储、服务、配置类或异常类型。插件模块可以使用通用框架库完成装配、数据访问与协议交互，但 MUST NOT 借此承载宿主的登录流程编排。
 
 #### Scenario: 插件模块声明最小依赖
 
 - **WHEN** 检查任一认证源插件模块的构建依赖
-- **THEN** 其编译期依赖 MUST 只包含认证契约模块、共享 identity-hub-core 模块、协议自身所需的库与通用框架库
-- **AND** MUST NOT 出现主模块或用户目录模块 artifact
+- **THEN** 其编译期依赖 MUST 只包含认证契约模块、共享 `identity-hub-core` 模块、经插件契约模块暴露或白名单显式声明的平台基础契约 api（当前为 `identity-hub-cache-api` 与密码插件显式依赖的 `identity-hub-crypto-api`）、协议自身所需的库与通用框架库
+- **AND** MUST NOT 出现主模块、用户目录模块或任何 `*-impl` 实现模块 artifact
 - **AND** 插件源码 MUST NOT 引用主模块或用户目录模块的任何类型
 
 #### Scenario: 主模块内部类型变更不影响插件
 
 - **WHEN** 主模块重命名或调整其内部领域实体、仓储或服务
 - **THEN** 已存在的认证源插件 MUST 无需修改源码即可重新编译通过
-
 ### Requirement: 跨边界数据必须以中立契约类型交付
 
 系统 SHALL 以契约模块定义的中立类型向插件传递认证源实例与认证轨迹信息，并以契约定义的宿主回调类型向插件交付本地账号视图。认证产出的账号引用 MUST NOT 包含口令散列或账号状态；回调交付的账号视图 MUST NOT 包含口令散列，但 MAY 包含账号状态（含临时锁定标记）供认证插件判断。密码哈希 MUST NOT 进入任何插件可见类型（账号引用、账号视图、认证结果或轨迹视图），口令校验 MUST 由宿主回调完成。
@@ -63,7 +62,6 @@
 - **WHEN** 插件返回认证成功结果
 - **THEN** 结果 MUST 包含数字用户 ID 和工号
 - **AND** MUST NOT 包含旧的用户 UUID 字段
-
 ### Requirement: 认证轨迹读写权必须由宿主独占
 
 系统 SHALL 由主模块独占认证轨迹的创建、归属校验、结果回填与消费。插件 MUST NOT 获得轨迹仓储或等价的轨迹写入能力。轨迹存在性、未过期、状态为待认证、插件标识匹配与认证源实例匹配校验 MUST 由宿主在执行插件协议逻辑之前完成。
@@ -78,7 +76,6 @@
 
 - **WHEN** 回调解析出的轨迹所属认证源实例与请求路径中的实例不一致
 - **THEN** 系统 MUST 拒绝认证且 MUST NOT 回填成功身份
-
 ### Requirement: 跳转型认证回调必须以两阶段契约接入
 
 系统 SHALL 要求跳转型认证插件先提供轨迹标识解析能力，由宿主完成轨迹校验后，再把轨迹视图交给插件执行协议求值。解析阶段 MUST 为只读，MUST NOT 消费插件私有状态或推进登录流程。
@@ -94,7 +91,6 @@
 - **WHEN** 插件解析出轨迹标识且宿主校验通过
 - **THEN** 宿主 MUST 将轨迹视图交给插件完成协议求值
 - **AND** 插件 MUST 返回认证主体与协议主体而非自行写入登录状态
-
 ### Requirement: 插件私有认证状态必须通过宿主提供的 scoped cache 管理
 
 系统 SHALL 通过 `PluginBootstrap.cacheFor(pluginId, version)` 向认证源插件提供只作用于该插件命名空间的缓存视图。插件私有状态 MUST 设置有效期，MUST 通过 `getAndDelete`、CAS 或 TTL 实现一次性或防重放语义；插件 MUST NOT 为临时状态自建数据库表或依赖宿主事务回滚。宿主认证轨迹状态是重放保护的权威；插件状态删除失败 MUST 不影响轨迹 CAS 的正确性。
@@ -123,7 +119,6 @@
 - **WHEN** 插件私有状态已超过 TTL 或已被显式删除
 - **THEN** 后续回调 MUST 视为状态无效
 - **AND** MUST NOT 回填认证身份或建立会话
-
 ### Requirement: 插件必须通过用户目录获取账号并自行校验凭据
 
 系统 SHALL 通过认证契约模块定义的宿主回调向插件提供本地账号查询（按用户名、邮箱、手机号等）与账号状态；密码口令的校验 SHALL 由宿主回调完成，插件 MUST NOT 读取密码哈希或在插件内比对口令。宿主 MUST NOT 向插件暴露用户目录契约类型。协议主体到本地账号的映射字段选择 MUST 保留在宿主侧，MUST NOT 作为插件可见配置。
@@ -147,7 +142,6 @@
 - **WHEN** 插件需要认证轨迹有效期等宿主参数
 - **THEN** 宿主 MUST 通过契约提供该参数
 - **AND** 插件 MUST NOT 直接读取主模块配置类
-
 ### Requirement: 插件必须无需主模块改动即可被发现和注册
 
 系统 SHALL 使主模块在装配期自动发现所有实现契约接口的插件，并按插件标识索引。仅新增一个插件依赖 MUST 足以让该插件的认证能力出现在可用认证源列表中。
@@ -162,7 +156,6 @@
 - **WHEN** 认证源实例引用的插件标识在当前进程中没有对应插件
 - **THEN** 该实例 MUST NOT 出现在认证源列表
 - **AND** 对其发起认证 MUST 被拒绝且 MUST NOT 回退到其他插件
-
 ### Requirement: 插件失败必须以契约错误语义传递并映射到宿主错误码
 
 系统 SHALL 要求认证插件以 `AuthenticationException` 携带模块内错误定义与失败分类表达认证失败、协议校验失败与配置非法；错误定义 MUST 包含稳定错误码与安全提示消息。宿主 MUST 按异常携带的失败分类返回 HTTP 401、400 或 500 的统一 `ApiResult`，MUST NOT 维护插件错误码枚举或逐码映射表。插件抛出的未预期运行时异常 MUST 归一为系统失败并中止本次认证。响应体与应用日志 MUST NOT 泄露协议材料、插件私有配置内容或异常堆栈细节。
@@ -185,7 +178,6 @@
 - **THEN** 宿主 MUST 返回 HTTP 500 与系统失败错误码
 - **AND** MUST NOT 回填成功身份或建立会话
 - **AND** MUST NOT 在响应中输出异常堆栈
-
 ### Requirement: 验证码型内联认证必须通过发送与校验两阶段契约接入
 
 系统 SHALL 在内联认证扩展中提供渠道无关的验证码型插件契约，使插件在不依赖宿主类型的前提下完成发送与校验。宿主 MUST 在发送阶段校验轨迹但不改变其状态，在校验阶段校验轨迹后再把只读轨迹视图交给插件。验证码私有状态 MUST 由插件管理并存储在宿主提供的 scoped cache 中，MUST 设置有效期；宿主提交失败时 MUST NOT 依赖数据库事务回滚，验证码一次性由缓存原子操作或轨迹状态保证。
@@ -208,7 +200,6 @@
 - **WHEN** 认证源实例引用的验证码插件未注册
 - **THEN** 系统 MUST 拒绝发送与校验请求
 - **AND** MUST NOT 回退到密码或其他插件
-
 ### Requirement: 可配置插件必须能声明配置 schema
 
 系统 SHALL 允许认证插件在插件 JAR 内提供 `META-INF/authentication-plugin/{pluginId}/schema.json`，并声明该资源位置。未提供 schema 的插件 MUST 仍可作为认证插件加载；其配置描述状态 MUST 被标记为不可用，且不得影响公开登录流程。
@@ -224,7 +215,6 @@
 - **WHEN** 已加载插件未声明 schema 位置或资源不存在
 - **THEN** 宿主 MUST 将该插件的配置描述标记为缺失
 - **AND** 该插件 MUST 仍可参与认证
-
 ### Requirement: 配置 schema 必须使用宿主可校验的字段描述格式
 
 系统 SHALL 要求 schema 包含 `schemaVersion`、`pluginId` 和 `fields`。`pluginId` MUST 与插件标识一致；`schemaVersion` MUST 为宿主支持的版本；每个字段 MUST 声明唯一的 `key`、`label` 和受支持的 `type`。schema MUST NOT 为 `secret` 字段提供默认值。字段 MAY 声明 `visibleWhen`，其 `key` MUST 引用同一 schema 中更早声明的字段，`equals` MUST 与该字段的类型或选项匹配；无法求值的 `visibleWhen` MUST 使 schema 非法。
@@ -262,7 +252,6 @@
 
 - **WHEN** schema 为 `secret: true` 的字段声明默认值
 - **THEN** 宿主 MUST 拒绝该 schema
-
 ### Requirement: schema 驱动的校验不得解释协议语义
 
 系统 SHALL 仅依据 schema 声明的字段类型、必填、格式和选项执行通用校验。宿主 MUST NOT 在管理面写死任何协议私有字段名或协议语义；协议配置的最终解释 MUST 仍由插件在认证时完成。
@@ -278,7 +267,6 @@
 - **WHEN** 管理面保存一个满足 schema 的 OIDC 配置
 - **THEN** 宿主 MUST 只做通用校验
 - **AND** issuer、scope 等协议语义 MUST 由 OIDC 插件在认证时解释
-
 ### Requirement: 验证码插件的短信渠道失败必须映射为稳定错误码
 
 系统 SHALL 为短信验证码渠道提供稳定的对外错误语义：手机号格式非法、短信发送失败、发送限额耗尽 MUST 分别映射为 `INVALID_PHONE_NUMBER`、`SMS_SEND_FAILED`、`SMS_SEND_LIMIT_EXCEEDED`。宿主 MUST 按插件给出的对外错误码映射；未识别的错误码 MUST 退化为通用认证失败，MUST NOT 泄露通道配置或验证码。
@@ -300,7 +288,6 @@
 - **WHEN** 同一手机号或当前实例达到配置的每日发送上限
 - **THEN** 对外错误码 MUST 为 `SMS_SEND_LIMIT_EXCEEDED`
 - **AND** MUST NOT 调用短信发送通道
-
 ### Requirement: 内联与验证码型认证必须共用统一凭据提交端点
 
 系统 SHALL 提供统一端点 `POST /api/bff/v2.0/public/authenticate/{authenticationPluginInstanceId}/authenticate`，请求体包含 `traceId` 与带类型的 `credential`；`credential` 由 `type` 和 `values` 组成。宿主 MUST 通过 `CredentialAuthenticationPlugin` 契约调用插件，MUST NOT 在认证端点或完成编排中按 password/verification_code 分支。插件 MUST 解释 `type` 与 `values`、校验必填字段，并在非法时返回 `INVALID_CREDENTIAL`。验证码发送端点 MUST 保持独立。
@@ -337,7 +324,6 @@
 - **WHEN** 验证码插件需要发送验证码
 - **THEN** 客户端 MUST 调用独立的 `send_verification_code` 端点
 - **AND** 该端点 MUST NOT 消费认证轨迹或建立登录会话
-
 ### Requirement: 新增凭据型插件不得要求修改宿主认证流程
 
 系统 SHALL 允许新增凭据型插件仅通过实现 `CredentialAuthenticationPlugin` 接入统一端点。宿主认证端点、完成编排、登录状态机与会话建立 MUST 不需要为该插件新增类型分支或重编译修改。
@@ -353,7 +339,6 @@
 - **WHEN** 密码插件实现 `InlineAuthenticationPlugin`，或邮箱/短信插件实现 `VerificationCodeAuthenticationPlugin`
 - **THEN** 两者 MUST 通过接口默认方法获得统一凭据认证能力
 - **AND** 现有插件业务校验代码 MUST NOT 需要重写
-
 ### Requirement: 旧凭据提交端点必须移除
 
 系统 MUST NOT 继续暴露 `validate_password` 与 `validate_verification_code`，也 MUST NOT 保留其旧 DTO 或旧完成路径。客户端 MUST 使用统一 `authenticate` 端点；旧端点请求 MUST 不被接受。
@@ -368,7 +353,6 @@
 
 - **WHEN** 客户端按 `type + values` 提交凭据
 - **THEN** 统一端点 MUST 正常完成认证或返回插件定义的错误
-
 ### Requirement: 认证结果必须只承载成功身份
 
 系统 SHALL 让认证插件返回的认证结果只承载认证成功后的身份字段。认证失败 MUST 以 `AuthenticationException` 表达，认证结果 MUST NOT 携带 `success`、`errorCode`、`errorMessage` 或插件错误分类字段。宿主 MUST NOT 通过判断结果对象的成功标志来决定是否回填认证轨迹或建立登录会话。
@@ -384,7 +368,6 @@
 - **WHEN** 插件判定密码错误、验证码错误、账号状态不可用或协议校验失败
 - **THEN** 插件 MUST 抛出 `AuthenticationException`
 - **AND** MUST NOT 返回携带 `success=false` 的结果对象
-
 ### Requirement: 条件字段必须由宿主按 schema 通用求值
 
 宿主 SHALL 仅按字段声明的 `visibleWhen` 通用求值，MUST NOT 写死 `deliveryMode`、SMTP 或 provider 等渠道字段名。条件不成立的字段 MUST 不参与必填校验、MUST NOT 被持久化、MUST NOT 出现在管理详情；字段从可见变为不可见时，其已存储值（包括 secret）MUST 被移除。
@@ -412,7 +395,6 @@
 - **WHEN** 插件把控制字段从 `deliveryMode` 改为其他 key 并更新 schema
 - **THEN** 宿主 MUST 按新 schema 求值
 - **AND** MUST NOT 需要修改宿主代码或新增渠道字段特判
-
 ### Requirement: 认证插件复用通知能力不得直接依赖通知运行时或实现
 
 认证插件 MUST NOT 依赖 notification 宿主域的 `identity-hub-notification-api` 与 `identity-hub-notification-impl` 模块、`notification-plugin-core`、`notification-plugin-email`、`notification-plugin-sms` 或宿主通知服务类型。需要复用通知时，插件 SHALL 定义自己的发送端口，由宿主内核 impl 内的验证码通知桥接实现；桥接 SHALL 只依赖 `identity-hub-notification-api` 与 `notification-plugin-core`，按通知插件标识解析当前启用实例并调用 `UserNotificationPlugin.send`，MUST NOT 依赖具体通知插件实现。宿主 `NotificationService` 继续负责内部默认/系统通知编排，认证桥接不经过它。
@@ -421,7 +403,8 @@
 
 - **WHEN** 检查邮箱或短信认证插件模块的构建依赖
 - **THEN** 编译期依赖 MUST NOT 包含通知宿主域模块、通知插件契约、通知插件实现或宿主通知服务类型
-- **AND** MUST 只包含认证契约、共享 identity-hub-core、自身所需库与通用框架库
+- **AND** MUST 只包含认证契约、共享 `identity-hub-core`、平台基础契约 api（经插件契约模块暴露的 `identity-hub-cache-api` 与白名单声明）、自身所需库与通用框架库
+- **AND** MUST NOT 出现任何 `*-impl` 实现模块 artifact
 
 #### Scenario: 统一桥接依赖检查
 
@@ -450,7 +433,6 @@
 - **WHEN** 管理员使用通知测试发送或系统通知默认源发送
 - **THEN** 系统 MUST 继续使用宿主的 `NotificationService`
 - **AND** 该服务 MUST NOT 被认证桥接调用或依赖
-
 ### Requirement: 账号查找回调必须支持按数字 ID 查询
 
 系统 SHALL 通过契约定义的宿主回调向插件提供按用户数字 ID 查询本地账号视图的能力，供第二步认证按预期身份取得账号绑定信息。该查询 MUST NOT 返回口令散列，未命中时 MUST 返回空结果且 MUST NOT 自动创建账号。
@@ -466,7 +448,6 @@
 - **WHEN** 插件以不存在的用户数字 ID 请求账号视图
 - **THEN** 回调 MUST 返回空结果
 - **AND** 系统 MUST NOT 自动创建本地账号
-
 ### Requirement: 验证码适配在第二步可缺省目标地址
 
 验证码默认适配层 SHALL 在轨迹携带预期用户数字 ID 时允许凭据缺少目标地址，仅要求验证码必填；预期身份不存在（第一步）时目标地址 MUST 仍为必填。插件在第二步 MUST 以预期账号的绑定地址作为发送与校验目标 MUST 忽略客户端传入的目标地址，第一步行为保持不变。
@@ -488,7 +469,6 @@
 - **WHEN** 第二步发码或校验请求携带与预期账号绑定地址不同的客户端传入地址
 - **THEN** 插件 MUST 忽略该传入地址并使用预期账号的绑定地址
 - **AND** 系统 MUST NOT 向该传入地址发送验证码
-
 ### Requirement: 插件必须在可计数的凭据失败后上报宿主
 
 系统 SHALL 提供独立的宿主回调，插件在已定位本地用户且发生可计数的凭据失败（口令不匹配、验证码不匹配）后 MUST 调用该回调报告用户数字 ID；回调 MUST NOT 返回校验结论、不改变本次认证的错误语义，报告本身失败 MUST NOT 覆盖本次认证失败的错误码。用户不存在、凭据缺失或停用、验证码仅过期等不可计数失败 MUST NOT 上报。跳转型插件在回调失败时无法定位本地用户，MUST NOT 被要求上报。
@@ -510,7 +490,6 @@
 - **WHEN** 宿主失败上报通道本身异常
 - **THEN** 本次认证 MUST 仍返回原凭据失败错误码
 - **AND** MUST NOT 建立登录会话
-
 ### Requirement: 密码过期必须有稳定错误码
 
 系统 SHALL 为"口令正确但密码已过期"提供稳定错误码 `PASSWORD_EXPIRED`，由密码插件经契约错误定义表达，宿主 MUST 按失败分类映射为带该错误码的统一响应。口令本身不匹配时 MUST NOT 使用该错误码，外部认证与验证码认证 MUST NOT 返回该错误码。
@@ -526,7 +505,6 @@
 - **WHEN** 口令不匹配（无论过期时间是否已过）
 - **THEN** 对外错误码 MUST 为 `USER_ERROR_PASSWORD`
 - **AND** MUST NOT 返回 `PASSWORD_EXPIRED`
-
 ### Requirement: 认证插件必须能声明默认图片资源
 
 系统 SHALL 允许认证插件在插件 JAR 内提供 `META-INF/authentication-plugin/{pluginId}/default-icon.png` 并声明该资源位置。默认方法 MUST 按该约定返回位置，插件可覆盖。未提供声明、资源不存在或资源内容不是 png、jpeg、webp 位图时，宿主 MUST 将其视为无默认图；插件 MUST 仍可加载并参与认证，宿主 MUST NOT 因此阻断公开登录流程。

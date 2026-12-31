@@ -1,8 +1,8 @@
 package com.cu.identityhub.portal.file;
 
-import com.cu.identityhub.core.file.FileUtils;
-import com.cu.identityhub.core.file.ImageContent;
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.core.io.FileUtils;
+import com.cu.identityhub.core.io.ImageContent;
+import com.cu.identityhub.file.StoredFileView;
 import com.cu.identityhub.plugin.application.core.ApplicationPlugin;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;

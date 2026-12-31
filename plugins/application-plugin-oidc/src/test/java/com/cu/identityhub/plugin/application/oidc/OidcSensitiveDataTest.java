@@ -9,7 +9,7 @@ import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanc
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationConfigParser;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2TokenEndpointService;
-import com.cu.identityhub.core.cache.MapCache;
+import com.cu.identityhub.cache.MapCache;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;

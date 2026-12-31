@@ -1,7 +1,7 @@
 package com.cu.identityhub.portal.user;
 
 import com.cu.identityhub.core.web.ApiResult;
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.file.StoredFileView;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import com.cu.identityhub.portal.file.ImageFileResponses;
 import com.cu.identityhub.portal.security.PortalSessionFilter;

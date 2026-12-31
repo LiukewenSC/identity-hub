@@ -1,7 +1,7 @@
 package com.cu.identityhub.host.audit.internal.consume;
 
-import com.cu.identityhub.core.mq.InboundMessage;
-import com.cu.identityhub.core.mq.MessageListener;
+import com.cu.identityhub.mq.InboundMessage;
+import com.cu.identityhub.mq.MessageListener;
 import com.cu.identityhub.host.audit.internal.AuditTopics;
 import com.cu.identityhub.host.audit.internal.model.AuditEventPayload;
 import com.cu.identityhub.host.audit.internal.repository.AuditRepository;

@@ -3,7 +3,7 @@ package com.cu.identityhub.kernel;
 import com.cu.identityhub.plugin.application.core.model.ApplicationPluginInstanceView;
 import com.cu.identityhub.plugin.application.core.model.KeyValue;
 import com.cu.identityhub.plugin.application.core.model.ParsedAuthorizationRequest;
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.kernel.login.domain.LoginState;
 import com.cu.identityhub.kernel.login.domain.LoginStateContext;
 import com.cu.identityhub.kernel.login.store.LoginStateStore;

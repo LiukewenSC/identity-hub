@@ -10,16 +10,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.cu.identityhub.core.file.FileUtils;
+import com.cu.identityhub.core.io.FileUtils;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
 import com.cu.identityhub.host.audit.AuditRecorder;
 import com.cu.identityhub.host.authentication.AuthenticationSourceQueryService;
 import com.cu.identityhub.host.authentication.domain.AuthenticationIconBizType;
 import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanceBo;
-import com.cu.identityhub.host.file.FileStorageService;
-import com.cu.identityhub.host.file.FileStreamConsumer;
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.file.FileStorageService;
+import com.cu.identityhub.file.FileStreamConsumer;
+import com.cu.identityhub.file.StoredFileView;
 import com.cu.identityhub.host.userdirectory.LoginFailureService;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.kernel.application.service.ApplicationSessionViewFactory;

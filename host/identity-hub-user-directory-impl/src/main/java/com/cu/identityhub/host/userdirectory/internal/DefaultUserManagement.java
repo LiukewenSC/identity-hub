@@ -2,8 +2,8 @@ package com.cu.identityhub.host.userdirectory.internal;
 
 import com.cu.identityhub.host.dictionary.DictionaryTypes;
 import com.cu.identityhub.host.dictionary.DictionaryValueService;
-import com.cu.identityhub.host.file.FileStorageService;
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.file.FileStorageService;
+import com.cu.identityhub.file.StoredFileView;
 import com.cu.identityhub.host.permission.AuthzCode;
 import com.cu.identityhub.host.userdirectory.BindAvatarCommand;
 import com.cu.identityhub.host.userdirectory.UserAvatarBizType;

@@ -1,8 +1,8 @@
 package com.cu.identityhub.plugin.authentication.smscode;
 
-import com.cu.identityhub.core.cache.CacheKeyHasher;
-import com.cu.identityhub.core.cache.CacheEntry;
-import com.cu.identityhub.core.cache.MapCache;
+import com.cu.identityhub.cache.CacheKeyHasher;
+import com.cu.identityhub.cache.CacheEntry;
+import com.cu.identityhub.cache.MapCache;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;

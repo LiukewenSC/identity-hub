@@ -12,7 +12,7 @@ import com.cu.identityhub.admin.file.ImageFileResponses;
 import com.cu.identityhub.admin.file.ResolvedIconImage;
 import com.cu.identityhub.core.web.ApiResult;
 import com.cu.identityhub.host.audit.Audited;
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.file.StoredFileView;
 import com.cu.identityhub.kernel.internalclient.InternalAppSession;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;

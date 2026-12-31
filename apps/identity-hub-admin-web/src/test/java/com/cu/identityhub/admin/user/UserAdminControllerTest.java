@@ -56,7 +56,7 @@ class UserAdminControllerTest {
     @BeforeEach
     void setUp() {
         UserAdminService service = new UserAdminService(userManagement, loginSessionStore, roleService, loginFailureService,
-                mock(com.cu.identityhub.host.file.FileStorageService.class));
+                mock(com.cu.identityhub.file.FileStorageService.class));
         mvc = MockMvcBuilders.standaloneSetup(new UserAdminController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();

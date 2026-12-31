@@ -15,7 +15,7 @@ import com.cu.identityhub.plugin.application.core.model.ParsedLogoutRequest;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.authentication.AuthenticationSourceQueryService;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.kernel.application.service.ApplicationLogoutService;
 import com.cu.identityhub.kernel.application.service.ApplicationSessionViewFactory;
 import com.cu.identityhub.kernel.application.store.LogoutConfirmationStore;
@@ -84,7 +84,7 @@ class ApplicationLogoutIntegrationTest {
                 mock(com.cu.identityhub.host.application.ApplicationInstanceQueryService.class),
                 mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class),
                 command -> { },
-                mock(com.cu.identityhub.host.file.FileStorageService.class));
+                mock(com.cu.identityhub.file.FileStorageService.class));
 
         ApplicationPluginRegistry pluginRegistry = mock(ApplicationPluginRegistry.class);
         ApplicationPlugin plugin = mock(ApplicationPlugin.class);

@@ -911,7 +911,7 @@
 
 #### BUG-110（Low，已修复）密文篡改测试替换尾字符可能只改 Base64URL 填充位导致偶发失败
 
-- 位置：`host/identity-hub-crypto-impl/src/test/java/com/cu/identityhub/host/crypto/internal/symmetric/DefaultSymmetricEncryptionServiceTest.java`（`rejectsTamperedHeaderAndPayload`）
+- 位置：`platform/identity-hub-crypto-impl/src/test/java/com/cu/identityhub/crypto/internal/symmetric/DefaultSymmetricEncryptionServiceTest.java`（`rejectsTamperedHeaderAndPayload`）
 - 现象/根因：篡改载荷时替换 Base64URL 字符串最后一个字符；当载荷字节数不能被 3 整除时，最后一个字符包含未使用的填充位，替换为 `A`/`B` 可能不改变解码后的载荷字节，导致 `decryptText` 不抛认证失败，测试随随机 IV 偶发通过或失败。
 - 修复：改为替换载荷首个 Base64URL 字符，确保解码后的载荷字节必然改变；断言仍为 `CRYPTO_DECRYPT_FAILED`。
 - 验证：`mvn -q -pl :identity-hub-crypto-api,:identity-hub-crypto-impl -am test` 与全量 `mvn -q verify`（带本地测试 MySQL）通过。

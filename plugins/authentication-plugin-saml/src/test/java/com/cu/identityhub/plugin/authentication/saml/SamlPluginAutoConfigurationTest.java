@@ -1,6 +1,6 @@
 package com.cu.identityhub.plugin.authentication.saml;
 
-import com.cu.identityhub.core.cache.MapCacheFactory;
+import com.cu.identityhub.cache.MapCacheFactory;
 import com.cu.identityhub.plugin.authentication.core.host.ExternalIdentityResolver;
 import com.cu.identityhub.plugin.authentication.core.host.PluginBootstrap;
 import org.junit.jupiter.api.Test;

@@ -1,7 +1,7 @@
 package com.cu.identityhub.kernel.login.service;
 
 import com.cu.identityhub.cache.CacheKeyFactory;
-import com.cu.identityhub.cache.InMemoryCache;
+import com.cu.identityhub.cache.internal.InMemoryCache;
 import com.cu.identityhub.kernel.login.domain.LoginState;
 import com.cu.identityhub.kernel.login.store.LoginBindingStore;
 import org.junit.jupiter.api.Test;

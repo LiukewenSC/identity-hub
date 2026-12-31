@@ -11,8 +11,8 @@ import com.cu.identityhub.plugin.authentication.core.model.AuthResult;
 import com.cu.identityhub.plugin.authentication.core.model.RedirectCallbackRequest;
 import com.cu.identityhub.plugin.authentication.core.model.SendVerificationCodeRequest;
 import com.cu.identityhub.plugin.authentication.core.model.VerifyVerificationCodeRequest;
-import com.cu.identityhub.core.cache.CacheEntry;
-import com.cu.identityhub.core.cache.CacheException;
+import com.cu.identityhub.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheException;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.kernel.authentication.error.AuthTraceErrors;
 import com.cu.identityhub.kernel.authentication.domain.AuthTrace;
@@ -156,7 +156,7 @@ class AuthenticationCompletionServiceTest {
         when(traceStore.findById("trace-1")).thenReturn(Optional.of(entry(other)));
 
         assertThatThrownBy(() -> service.completeCredential(credentialPlugin, auth(),
-                "trace-1", AuthCredential.password("admin", "admin123")))
+                "trace-1", encryptedPasswordCredential()))
                 .isInstanceOf(BusinessException.class);
         verify(credentialPlugin, never()).authenticate(any(AuthCredentialRequest.class), any());
     }
@@ -170,7 +170,7 @@ class AuthenticationCompletionServiceTest {
         when(traceStore.replace(any(), anyString())).thenReturn(true);
 
         AuthenticationOutcome result = service.completeCredential(credentialPlugin, passwordAuth(),
-                "trace-1", AuthCredential.password("admin", "admin123"));
+                "trace-1", encryptedPasswordCredential());
 
         assertThat(result.loginStateId()).isEqualTo("login-1");
         verify(credentialPlugin).authenticate(any(AuthCredentialRequest.class), any());
@@ -194,7 +194,7 @@ class AuthenticationCompletionServiceTest {
         when(traceStore.replace(any(), anyString())).thenReturn(true);
 
         AuthenticationOutcome result = service.completeCredential(credentialPlugin, passwordAuth(),
-                "trace-1", AuthCredential.password("admin", "admin123"));
+                "trace-1", encryptedPasswordCredential());
 
         assertThat(result.loginStateId()).isEqualTo("login-1");
     }
@@ -225,7 +225,7 @@ class AuthenticationCompletionServiceTest {
                         AuthenticationPluginErrors.VERIFICATION_CODE_INVALID));
 
         assertThatThrownBy(() -> service.completeCredential(credentialPlugin, passwordAuth(),
-                "trace-1", AuthCredential.password("admin", "admin123")))
+                "trace-1", encryptedPasswordCredential()))
                 .isInstanceOf(AuthenticationException.class)
                 .extracting("code").isEqualTo("VERIFICATION_CODE_INVALID");
         verify(traceStore, never()).replace(any(), anyString());
@@ -296,6 +296,11 @@ class AuthenticationCompletionServiceTest {
 
     private AuthenticationPluginInstanceBo emailAuth() {
         return auth("email-code", "system_plugin_email_code", "auth_uuid_email_code");
+    }
+
+    private AuthCredential encryptedPasswordCredential() {
+        return new AuthCredential(AuthCredential.TYPE_PASSWORD,
+                Map.of("encryptedCredential", "iha1.SM2.login-credential.v1.payload"));
     }
 
     private AuthenticationPluginInstanceBo auth(String authenticationPluginInstanceId, String pluginId, String uuid) {

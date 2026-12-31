@@ -26,29 +26,32 @@ import org.junit.jupiter.api.Test;
         importOptions = ImportOption.DoNotIncludeTests.class)
 class KernelModuleBoundaryTest {
 
-    /** 内核主代码不得依赖任何宿主域 impl 的内部包。 */
+    /** 内核主代码不得依赖任何宿主域或平台能力 impl 的内部包。 */
     @ArchTest
     static final ArchRule kernelMustNotDependOnDomainInternal =
             noClasses()
                     .that().resideInAPackage("com.cu.identityhub.kernel..")
                     .should().dependOnClassesThat()
                     .resideInAnyPackage(
+                            "com.cu.identityhub.cache.internal..",
+                            "com.cu.identityhub.mq.internal..",
+                            "com.cu.identityhub.crypto.internal..",
+                            "com.cu.identityhub.file.internal..",
                             "com.cu.identityhub.host.application.internal..",
                             "com.cu.identityhub.host.authentication.internal..",
                             "com.cu.identityhub.host.notification.internal..",
                             "com.cu.identityhub.host.userdirectory.internal..",
                             "com.cu.identityhub.host.dictionary.internal..",
-                            "com.cu.identityhub.host.crypto.internal..",
                             "com.cu.identityhub.host.permission.internal..")
                     .allowEmptyShould(true);
 
-    /** 内核主代码不得依赖消息实现模块；消息能力只通过 core 的契约使用。 */
+    /** 内核主代码不得依赖消息实现模块；消息能力只通过 identity-hub-mq-api 契约使用。 */
     @ArchTest
     static final ArchRule kernelMustNotDependOnMqImplementation =
             noClasses()
                     .that().resideInAPackage("com.cu.identityhub.kernel..")
                     .should().dependOnClassesThat()
-                    .resideInAPackage("com.cu.identityhub.mq..")
+                    .resideInAPackage("com.cu.identityhub.mq.internal..")
                     .allowEmptyShould(true);
 
     /** 内核主代码不得直接依赖 Nimbus；id_token 验签经 OIDC 插件的验签 Bean，协议库只存在于该插件。 */

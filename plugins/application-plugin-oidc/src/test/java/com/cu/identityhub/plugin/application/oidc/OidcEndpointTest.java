@@ -8,7 +8,7 @@ import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ApplicationCon
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2ProtocolSupport;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2TokenEndpointService;
 import com.cu.identityhub.plugin.application.oauth2.support.OAuth2UserInfoService;
-import com.cu.identityhub.core.cache.MapCache;
+import com.cu.identityhub.cache.MapCache;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;

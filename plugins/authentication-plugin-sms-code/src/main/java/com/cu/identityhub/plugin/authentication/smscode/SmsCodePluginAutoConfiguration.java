@@ -1,6 +1,6 @@
 package com.cu.identityhub.plugin.authentication.smscode;
 
-import com.cu.identityhub.core.cache.CacheKeyHasher;
+import com.cu.identityhub.cache.CacheKeyHasher;
 import com.cu.identityhub.plugin.authentication.core.host.PluginBootstrap;
 import com.cu.identityhub.plugin.authentication.core.host.LocalAccountLookup;
 import org.springframework.beans.factory.ObjectProvider;

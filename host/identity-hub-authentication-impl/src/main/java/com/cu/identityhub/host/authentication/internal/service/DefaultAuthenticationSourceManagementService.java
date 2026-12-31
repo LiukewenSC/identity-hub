@@ -9,7 +9,7 @@ import com.cu.identityhub.host.authentication.domain.AuthenticationIconBizType;
 import com.cu.identityhub.host.authentication.domain.AuthenticationPluginInstanceBo;
 import com.cu.identityhub.host.authentication.error.AuthenticationSourceErrors;
 import com.cu.identityhub.host.authentication.internal.repository.AuthenticationPluginInstanceRepository;
-import com.cu.identityhub.host.file.FileStorageService;
+import com.cu.identityhub.file.FileStorageService;
 import com.cu.identityhub.plugin.authentication.core.exception.AuthenticationPluginErrors;
 import java.util.List;
 import java.util.Optional;

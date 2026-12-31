@@ -18,13 +18,17 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
         importOptions = ImportOption.DoNotIncludeTests.class)
 class PortalPackageBoundaryTest {
 
-    /** 用户端主代码不得依赖任何宿主域 impl 的内部包。 */
+    /** 用户端主代码不得依赖任何宿主域或平台能力 impl 的内部包。 */
     @ArchTest
     static final ArchRule portalMustNotDependOnDomainInternal =
             noClasses()
                     .that().resideInAPackage("com.cu.identityhub.portal..")
                     .should().dependOnClassesThat()
                     .resideInAnyPackage(
+                            "com.cu.identityhub.cache.internal..",
+                            "com.cu.identityhub.mq.internal..",
+                            "com.cu.identityhub.crypto.internal..",
+                            "com.cu.identityhub.file.internal..",
                             "com.cu.identityhub.host..internal..",
                             "com.cu.identityhub.host..repository..",
                             "com.cu.identityhub.host..entity..",

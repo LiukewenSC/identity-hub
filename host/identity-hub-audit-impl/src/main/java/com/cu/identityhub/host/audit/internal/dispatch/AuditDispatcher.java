@@ -1,8 +1,8 @@
 package com.cu.identityhub.host.audit.internal.dispatch;
 
-import com.cu.identityhub.core.mq.MessageContext;
-import com.cu.identityhub.core.mq.MessagePublisher;
-import com.cu.identityhub.core.mq.OutboundMessage;
+import com.cu.identityhub.mq.MessageContext;
+import com.cu.identityhub.mq.MessagePublisher;
+import com.cu.identityhub.mq.OutboundMessage;
 import com.cu.identityhub.host.audit.internal.AuditTopics;
 import com.cu.identityhub.host.audit.internal.config.AuditProperties;
 import com.cu.identityhub.host.audit.internal.model.AuditEventPayload;

@@ -1,6 +1,6 @@
 package com.cu.identityhub.admin.file;
 
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.file.StoredFileView;
 
 /**
  * 管理端图片取流的解析结果：自定义图走文件服务取流，插件默认图携带内存字节。

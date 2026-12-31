@@ -1,7 +1,7 @@
 package com.cu.identityhub.plugin.authentication.core.host;
 
-import com.cu.identityhub.core.cache.Cache;
-import com.cu.identityhub.core.cache.CacheFactory;
+import com.cu.identityhub.cache.Cache;
+import com.cu.identityhub.cache.CacheFactory;
 
 import java.util.Map;
 import javax.sql.DataSource;

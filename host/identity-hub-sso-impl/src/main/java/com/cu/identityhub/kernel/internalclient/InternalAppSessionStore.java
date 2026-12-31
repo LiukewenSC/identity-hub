@@ -1,8 +1,8 @@
 package com.cu.identityhub.kernel.internalclient;
 
-import com.cu.identityhub.core.cache.Cache;
+import com.cu.identityhub.cache.Cache;
 import com.cu.identityhub.cache.CacheKeyFactory;
-import com.cu.identityhub.core.cache.CacheKeyHasher;
+import com.cu.identityhub.cache.CacheKeyHasher;
 import com.cu.identityhub.cache.PrefixedCache;
 import com.cu.identityhub.kernel.config.AppProperties;
 import java.time.Instant;

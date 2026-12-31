@@ -22,10 +22,21 @@
             <version>${project.version}</version>
         </dependency>
 
-        <!-- 仅用于自动装配，插件不引用任何宿主类型。 -->
+        <!-- 基础契约白名单：仅依赖无状态非对称加解密 api，实现由 starter 装配。 -->
+        <dependency>
+            <groupId>com.cu</groupId>
+            <artifactId>identity-hub-crypto-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- 仅用于自动装配与信封 JSON 载荷解析。 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>tools.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
         </dependency>
 
         <dependency>

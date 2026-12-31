@@ -14,10 +14,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.cu.identityhub.host.file.FileStorageService;
-import com.cu.identityhub.host.file.StoreFileCommand;
-import com.cu.identityhub.host.file.FileStreamConsumer;
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.file.FileStorageService;
+import com.cu.identityhub.file.StoreFileCommand;
+import com.cu.identityhub.file.FileStreamConsumer;
+import com.cu.identityhub.file.StoredFileView;
 import com.cu.identityhub.host.userdirectory.BindAvatarCommand;
 import com.cu.identityhub.host.userdirectory.UserDirectory;
 import com.cu.identityhub.host.userdirectory.UserManagement;

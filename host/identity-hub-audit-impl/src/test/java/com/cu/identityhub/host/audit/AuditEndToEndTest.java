@@ -3,7 +3,7 @@ package com.cu.identityhub.host.audit;
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
 import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.host.audit.internal.sanitize.AuditIdentifierDigest;
-import com.cu.identityhub.mq.MqConfiguration;
+import com.cu.identityhub.mq.internal.MqConfiguration;
 import com.cu.identityhub.test.support.MySqlTestSchema;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;

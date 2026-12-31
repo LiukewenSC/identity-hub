@@ -511,6 +511,6 @@ CAS 语义由多层测试覆盖：
 - `docs/cache.md`：缓存 provider、key 规则、TTL、Redis 运维要求。
 - `openspec/changes/introduce-unified-cache/design.md`：单键 CAS、TTL 孤儿、fail-closed 的设计决策。
 - `openspec/changes/introduce-unified-cache/specs/cache-abstraction/spec.md`：缓存抽象契约。
-- `identity-hub-core/src/main/java/com/cu/sso/core/cache/Cache.java`：CAS 接口与使用约束。
-- `host/identity-hub-cache/src/main/java/com/cu/identityhub/cache/RedisCache.java`：Lua CAS 实现。
-- `host/identity-hub-cache/src/main/java/com/cu/identityhub/cache/InMemoryCache.java`：内存 CAS 实现。
+- `platform/identity-hub-cache-api/src/main/java/com/cu/identityhub/cache/Cache.java`：CAS 接口与使用约束。
+- `platform/identity-hub-cache-impl/src/main/java/com/cu/identityhub/cache/internal/RedisCache.java`：Lua CAS 实现。
+- `platform/identity-hub-cache-impl/src/main/java/com/cu/identityhub/cache/internal/InMemoryCache.java`：内存 CAS 实现。

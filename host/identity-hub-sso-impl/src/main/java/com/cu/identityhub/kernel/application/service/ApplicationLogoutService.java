@@ -7,7 +7,7 @@ import com.cu.identityhub.plugin.application.core.model.CrossSiteRedirectDirecti
 import com.cu.identityhub.plugin.application.core.model.LogoutAction;
 import com.cu.identityhub.plugin.application.core.model.LogoutSessionView;
 import com.cu.identityhub.plugin.application.core.model.ParsedLogoutRequest;
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.host.application.error.ApplicationInstanceErrors;
 import com.cu.identityhub.kernel.application.store.LogoutConfirmationStore;

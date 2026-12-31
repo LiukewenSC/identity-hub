@@ -1,8 +1,8 @@
 package com.cu.identityhub.plugin.authentication.emailcode;
 
-import com.cu.identityhub.core.cache.CacheKeyHasher;
-import com.cu.identityhub.core.cache.Cache;
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheKeyHasher;
+import com.cu.identityhub.cache.Cache;
+import com.cu.identityhub.cache.CacheEntry;
 
 import java.time.Instant;
 import java.util.Optional;

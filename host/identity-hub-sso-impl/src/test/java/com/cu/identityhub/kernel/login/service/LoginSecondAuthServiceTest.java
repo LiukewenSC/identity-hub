@@ -1,6 +1,6 @@
 package com.cu.identityhub.kernel.login.service;
 
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.host.application.ApplicationAccessDecisionService;
 import com.cu.identityhub.host.application.ApplicationInstanceQueryService;
@@ -101,7 +101,7 @@ class LoginSecondAuthServiceTest {
                 applicationInstanceQueryService,
                 mock(com.cu.identityhub.host.userdirectory.LoginFailureService.class),
                 auditRecorder,
-                mock(com.cu.identityhub.host.file.FileStorageService.class));
+                mock(com.cu.identityhub.file.FileStorageService.class));
     }
 
     @Test

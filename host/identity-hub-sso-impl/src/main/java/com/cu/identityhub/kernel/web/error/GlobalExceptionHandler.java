@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -126,6 +127,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiResult<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException e,
                                                                 HttpServletRequest request) {
+        log.warn("[VALIDATION] {} {} - {}", request.getMethod(), request.getRequestURI(),
+                CommonErrors.BAD_REQUEST.code());
+        return response(ErrorCategory.VALIDATION, CommonErrors.BAD_REQUEST.code(),
+                CommonErrors.BAD_REQUEST.resolveMessage(ErrorCategory.VALIDATION));
+    }
+
+    /**
+     * 请求体无法反序列化（含解密后 JSON 非法）：400，避免落入兜底 500。
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResult<Void>> handleNotReadable(HttpMessageNotReadableException e,
+                                                              HttpServletRequest request) {
         log.warn("[VALIDATION] {} {} - {}", request.getMethod(), request.getRequestURI(),
                 CommonErrors.BAD_REQUEST.code());
         return response(ErrorCategory.VALIDATION, CommonErrors.BAD_REQUEST.code(),

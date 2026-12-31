@@ -3,8 +3,8 @@ package com.cu.identityhub.starter;
 import com.cu.identityhub.admin.user.UserAdminController;
 import com.cu.identityhub.core.id.SnowflakeIdGenerator;
 import com.cu.identityhub.host.audit.AuditRecorder;
-import com.cu.identityhub.host.crypto.AsymmetricEncryptionService;
-import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
+import com.cu.identityhub.crypto.AsymmetricEncryptionService;
+import com.cu.identityhub.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.kernel.login.service.LoginService;
 import com.cu.identityhub.test.support.MySqlTestSchema;
 import org.junit.jupiter.api.AfterAll;
@@ -14,9 +14,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * starter 装配冒烟测试：断言核心与管理端 Bean 同进程加载且无重复注册。
@@ -47,6 +53,10 @@ class IdentityHubStarterContextTest {
     /** Spring 应用上下文。 */
     @Autowired
     private ApplicationContext applicationContext;
+
+    /** Web 应用上下文，用于验证公钥端点失败关闭。 */
+    @Autowired
+    private WebApplicationContext webApplicationContext;
 
     @Test
     void coreAndAdminBeansArePresentInSingleContext() {
@@ -81,5 +91,14 @@ class IdentityHubStarterContextTest {
         String ciphertext = symmetric.encryptText("dictionary", "application-yml-smoke");
         assertThat(ciphertext).startsWith("ihc1.AES_256_GCM.dictionary.dict-v1.");
         assertThat(symmetric.decryptText("dictionary", ciphertext)).isEqualTo("application-yml-smoke");
+    }
+
+    @Test
+    void passwordLoginFailsClosedWhenCredentialKeyIsNotConfigured() throws Exception {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
+        mvc.perform(get("/api/open/v2.0/public/login/credential-key"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value("CRYPTO_KEY_UNAVAILABLE"));
     }
 }

@@ -2,11 +2,11 @@ package com.cu.identityhub.portal.user;
 
 import com.cu.identityhub.core.exception.BusinessException;
 import com.cu.identityhub.core.exception.ErrorCategory;
-import com.cu.identityhub.host.file.FileErrors;
-import com.cu.identityhub.host.file.FileStorageService;
-import com.cu.identityhub.host.file.StoreFileCommand;
-import com.cu.identityhub.host.file.FileStreamConsumer;
-import com.cu.identityhub.host.file.StoredFileView;
+import com.cu.identityhub.file.FileErrors;
+import com.cu.identityhub.file.FileStorageService;
+import com.cu.identityhub.file.StoreFileCommand;
+import com.cu.identityhub.file.FileStreamConsumer;
+import com.cu.identityhub.file.StoredFileView;
 import com.cu.identityhub.host.userdirectory.BindAvatarCommand;
 import com.cu.identityhub.host.userdirectory.UserAvatarBizType;
 import com.cu.identityhub.host.userdirectory.UserDirectory;

@@ -1,7 +1,7 @@
 package com.cu.identityhub.host.userdirectory.internal;
 
 import com.cu.identityhub.cache.CacheKeyFactory;
-import com.cu.identityhub.cache.InMemoryCache;
+import com.cu.identityhub.cache.internal.InMemoryCache;
 import com.cu.identityhub.host.permission.RoleService;
 import com.cu.identityhub.host.userdirectory.PasswordCredential;
 import com.cu.identityhub.host.userdirectory.UserPolicy;

@@ -1,8 +1,8 @@
 package com.cu.identityhub.host.dictionary.internal;
 
-import com.cu.identityhub.host.crypto.CryptoErrors;
-import com.cu.identityhub.host.crypto.CryptoException;
-import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
+import com.cu.identityhub.crypto.CryptoErrors;
+import com.cu.identityhub.crypto.CryptoException;
+import com.cu.identityhub.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.host.dictionary.CreateDictionaryDefinitionCommand;
 import com.cu.identityhub.host.dictionary.DictionaryDefinitionView;
 import com.cu.identityhub.host.dictionary.DictionaryErrors;

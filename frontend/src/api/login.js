@@ -49,6 +49,10 @@ export function beginFirstAuth(loginStateId, authenticationPluginInstanceId) {
   })
 }
 
+export function fetchLoginCredentialKey() {
+  return http.get('/api/open/v2.0/public/login/credential-key')
+}
+
 export function authenticate({ traceId, credential, authenticationPluginInstanceId }) {
   return http.post(
     withCsrf(`/api/bff/v2.0/public/authenticate/${authenticationPluginInstanceId}/authenticate`),

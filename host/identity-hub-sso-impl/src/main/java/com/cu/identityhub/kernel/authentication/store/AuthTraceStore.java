@@ -1,7 +1,7 @@
 package com.cu.identityhub.kernel.authentication.store;
 
-import com.cu.identityhub.core.cache.Cache;
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.Cache;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.cache.CacheKeyFactory;
 import com.cu.identityhub.cache.PrefixedCache;
 import com.cu.identityhub.kernel.authentication.domain.AuthTrace;

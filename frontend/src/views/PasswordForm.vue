@@ -54,7 +54,8 @@
 <script setup>
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { authenticate, finishFirstAuth, fetchResult } from '../api/login.js'
+import { authenticate, fetchLoginCredentialKey, finishFirstAuth, fetchResult } from '../api/login.js'
+import { encryptLoginCredential } from '../utils/loginCrypto.js'
 import { getLoginStateId, getAuthTraceId, clearAuthTraceId, clearLoginStateId } from '../utils/storage.js'
 import { handleCsrdRedirect } from '../utils/csrd.js'
 
@@ -85,20 +86,28 @@ async function onSubmit() {
   error.value = ''
 
   try {
-    // 1. 通过统一凭据端点校验密码；失败由 axios 错误路径统一处理。
+    // 1. 获取服务端 active 公钥，将账号密码与 traceId 整体加密为 iha1 信封后提交。
+    // 公钥获取或加密失败时直接阻断，不降级提交明文。
+    const keyRes = await fetchLoginCredentialKey()
+    const keyInfo = keyRes.data?.data || keyRes.data
+    const encryptedCredential = encryptLoginCredential({
+      traceId,
+      username: username.value,
+      password: password.value
+    }, keyInfo)
+    // 2. 通过统一凭据端点校验密码；失败由 axios 错误路径统一处理。
     await authenticate({
       traceId,
       credential: {
         type: 'password',
         values: {
-          username: username.value,
-          password: password.value
+          encryptedCredential
         }
       },
       authenticationPluginInstanceId
     })
 
-    // 2. 完成第一步认证
+    // 3. 完成第一步认证
     const loginStateId = getLoginStateId()
     if (!loginStateId) {
       error.value = '登录状态已丢失，请重新登录。'
@@ -112,7 +121,7 @@ async function onSubmit() {
     // finish 已消费 trace，立即清除当前标签页的临时关联。
     clearAuthTraceId()
 
-    // 3. 处理下一阶段
+    // 4. 处理下一阶段
     if (nextStage === 'LOGIN_COMPLETE') {
       const resultRes = await fetchResult(loginStateId)
       const resultData = resultRes.data?.data || resultRes.data
@@ -128,14 +137,17 @@ async function onSubmit() {
       router.push({ path: '/login', query: { loginStateId } })
     }
   } catch (err) {
-    // 只记状态与错误码：err 对象携带请求体（含口令），禁止整体输出到控制台。
+    // 只记状态与错误码：err 对象携带加密请求体，禁止整体输出到控制台。
     console.error('[PasswordForm] submit error:', err.response?.status, err.response?.data?.code)
     const respData = err.response?.data
     // 准入拒绝是终态：隐藏表单并提示联系管理员，不自动重试。
     if (respData?.code === 'APP_ACCESS_DENIED') {
       accessDenied.value = true
-    } else {
+    } else if (err.response) {
       error.value = respData?.message || err.message || '登录失败，请检查用户名和密码后重试。'
+    } else {
+      // 公钥获取或本地加密失败直接阻断提交，不降级明文，也不展示底层技术细节。
+      error.value = '登录失败，请稍后重试。'
     }
   } finally {
     submitting.value = false

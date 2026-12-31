@@ -282,6 +282,13 @@
             <scope>test</scope>
         </dependency>
 
+        <!-- ??????????????????????? -->
+        <dependency>
+            <groupId>com.cu</groupId>
+            <artifactId>identity-hub-cache-impl</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

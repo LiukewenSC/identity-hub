@@ -1,10 +1,10 @@
 package com.cu.identityhub.host.audit.internal;
 
 import com.cu.identityhub.core.id.SnowflakeIdGenerator;
-import com.cu.identityhub.core.mq.MessagePublisher;
-import com.cu.identityhub.core.mq.MqException;
-import com.cu.identityhub.core.mq.OutboundMessage;
-import com.cu.identityhub.core.mq.PublishReceipt;
+import com.cu.identityhub.mq.MessagePublisher;
+import com.cu.identityhub.mq.MqException;
+import com.cu.identityhub.mq.OutboundMessage;
+import com.cu.identityhub.mq.PublishReceipt;
 import com.cu.identityhub.host.audit.AuditActorType;
 import com.cu.identityhub.host.audit.AuditCategory;
 import com.cu.identityhub.host.audit.AuditEventCommand;

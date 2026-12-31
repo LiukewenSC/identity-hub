@@ -1,7 +1,7 @@
 package com.cu.identityhub.plugin.authentication.saml;
 
-import com.cu.identityhub.core.cache.Cache;
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.Cache;
+import com.cu.identityhub.cache.CacheEntry;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

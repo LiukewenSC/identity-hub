@@ -6,6 +6,7 @@
   2. 把 seed_test_users.sql 种入该库（admin 之外的五个测试用户，口令均为 admin123）；
   3. 以该库连接启动 identity-hub（建议端口 9111 避免与已有实例冲突）；
   4. 在仓库根目录执行：python relation/script/verify_roles.py [用户名]（admin 已改密时用 IH_VERIFY_ADMIN_PASSWORD 传入新口令）
+  5. 密码登录使用前端同款 SM2 加密 helper（frontend/scripts/encrypt-login-credential.mjs），需已安装 Node.js 并执行过 `npm install`（frontend/node_modules 存在）
 环境变量：
   IH_VERIFY_BASE_URL   应用基址，默认 http://127.0.0.1:9111
   IH_VERIFY_USER_PASSWORD  测试用户口令，默认 admin123
@@ -16,6 +17,7 @@ import json
 import os
 import re
 import secrets
+import subprocess
 import sys
 import urllib.error
 import urllib.parse
@@ -24,6 +26,8 @@ import urllib.request
 sys.stdout.reconfigure(encoding="utf-8")
 
 BASE = os.environ.get("IH_VERIFY_BASE_URL", "http://127.0.0.1:9111")
+ENCRYPT_HELPER = os.path.abspath(os.path.join(
+    os.path.dirname(__file__), "..", "..", "frontend", "scripts", "encrypt-login-credential.mjs"))
 PASSWORD = os.environ.get("IH_VERIFY_USER_PASSWORD", "admin123")
 ADMIN_PASSWORD = os.environ.get("IH_VERIFY_ADMIN_PASSWORD", PASSWORD)
 
@@ -73,8 +77,34 @@ class Client:
             return st, {"raw": raw[:300]}
 
 
+def encrypt_login_credential(key_info, trace_id, username, password):
+    """调用与前端一致的 SM2 加密 helper，返回 iha1.SM2.login-credential 信封。"""
+    request = {
+        "payload": {"traceId": trace_id, "username": username, "password": password},
+        "keyInfo": {
+            "keyName": key_info.get("keyName"),
+            "keyId": key_info.get("keyId"),
+            "algorithm": key_info.get("algorithm"),
+            "publicKey": key_info.get("publicKey"),
+        },
+    }
+    try:
+        completed = subprocess.run(
+            ["node", ENCRYPT_HELPER],
+            input=json.dumps(request, ensure_ascii=False),
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+    except FileNotFoundError:
+        return None, "node 不可用：请安装 Node.js 并在 frontend/ 执行 npm install"
+    except subprocess.CalledProcessError as exc:
+        return None, "encrypt_login_credential failed: " + (exc.stderr or "").strip()
+    return completed.stdout.strip(), None
+
+
 def login(username, password):
-    """复刻前端登录链路：授权跳转 -> 密码认证 -> 完成第一步 -> 取码 -> 换码建管理端会话。"""
+    """复刻前端登录链路：授权跳转 -> 公钥加密密码认证 -> 完成第一步 -> 取码 -> 换码建管理端会话。"""
     c = Client()
     c.json("GET", "/api/open/v2.0/public/portal/user/index")  # 下发 CSRF Cookie
     state, nonce = secrets.token_hex(16), secrets.token_hex(16)
@@ -92,9 +122,16 @@ def login(username, password):
     trace = (begun.get("data") or {}).get("traceId")
     if not trace:
         return c, f"begin->{st} {begun}"
+    st, key_response = c.json("GET", "/api/open/v2.0/public/login/credential-key")
+    key_info = (key_response or {}).get("data") if isinstance(key_response, dict) else None
+    if st != 200 or not key_info:
+        return c, f"credential-key->{st} {key_response}"
+    envelope, encrypt_error = encrypt_login_credential(key_info, trace, username, password)
+    if encrypt_error:
+        return c, encrypt_error
     st, r = c.json("POST", "/api/bff/v2.0/public/authenticate/password/authenticate",
                    {"traceId": trace, "credential": {"type": "password",
-                    "values": {"username": username, "password": password}}})
+                    "values": {"encryptedCredential": envelope}}})
     if st != 200:
         return c, f"authenticate->{st} {r}"
     st, r = c.json("POST", "/api/open/v2.0/public/login/finish_first_auth",

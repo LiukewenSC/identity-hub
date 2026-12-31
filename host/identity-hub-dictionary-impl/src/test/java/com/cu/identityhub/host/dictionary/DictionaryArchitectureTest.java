@@ -54,7 +54,7 @@ class DictionaryArchitectureTest {
                             "com.cu.identityhub.host.authentication..",
                             "com.cu.identityhub.host.notification..",
                             "com.cu.identityhub.host.audit..",
-                            "com.cu.identityhub.host.file..",
+                            "com.cu.identityhub.file..",
                             "com.cu.identityhub.kernel..",
                             "com.cu.identityhub.admin..",
                             "com.cu.identityhub.portal..")

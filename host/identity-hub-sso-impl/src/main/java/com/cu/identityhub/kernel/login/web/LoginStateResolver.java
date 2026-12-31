@@ -1,6 +1,6 @@
 package com.cu.identityhub.kernel.login.web;
 
-import com.cu.identityhub.core.cache.CacheEntry;
+import com.cu.identityhub.cache.CacheEntry;
 import com.cu.identityhub.kernel.login.error.LoginStateException;
 import com.cu.identityhub.kernel.web.filter.CachedBodyRequestWrapper;
 import com.cu.identityhub.kernel.login.domain.LoginStage;

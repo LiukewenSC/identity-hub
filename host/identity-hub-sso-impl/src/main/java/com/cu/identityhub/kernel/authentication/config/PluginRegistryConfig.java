@@ -5,7 +5,7 @@ import com.cu.identityhub.kernel.config.AppProperties;
 import com.cu.identityhub.plugin.authentication.core.AuthenticationPlugin;
 import com.cu.identityhub.plugin.authentication.core.DefaultPluginRegistry;
 import com.cu.identityhub.plugin.authentication.core.PluginRegistry;
-import com.cu.identityhub.core.cache.CacheFactory;
+import com.cu.identityhub.cache.CacheFactory;
 import com.cu.identityhub.plugin.authentication.core.host.PluginBootstrap;
 import java.util.List;
 import java.util.Map;
