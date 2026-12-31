@@ -26,8 +26,7 @@
 
 - `asymmetric-encryption`: 增加逻辑密钥 active 公钥只读导出契约与导出边界（仅公钥与元数据，保持既有 `iha1` 加密/解密与版本轮转语义不变）。
 - `password-authentication-plugin`: 密码凭据改为仅接受加密信封，插件通过 `identity-hub-crypto-api` 直接解密并校验 `traceId` 绑定，再执行既有校验。
-- `authentication-plugin-spi`: 更新插件构建依赖边界（允许白名单基础契约 api `identity-hub-crypto-api`，禁止宿主业务域与实现）及统一凭据端点中密码凭据提交形态；宿主仍不得按凭据类型分支。
-- `module-structure`: 增加插件可依赖白名单无状态基础契约 api 的边界与守卫要求，明确业务域能力仍走插件契约回调。
+- `authentication-plugin-spi`: 更新统一凭据端点中密码凭据提交形态；宿主仍不得按凭据类型分支（插件依赖白名单边界已随平台基础能力拆分纳入 `module-structure` 主规格）。
 
 ## Impact
 

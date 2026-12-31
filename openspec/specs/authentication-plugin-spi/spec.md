@@ -294,9 +294,9 @@
 
 #### Scenario: 密码凭据提交
 
-- **WHEN** 请求携带 `credential.type=password` 及用户名、密码，且实例插件实现 `CredentialAuthenticationPlugin`
+- **WHEN** 请求携带 `credential.type=password` 及加密凭据字段 `encryptedCredential`，且实例插件实现 `CredentialAuthenticationPlugin`
 - **THEN** 宿主 MUST 把渠道无关凭据交给插件统一认证方法
-- **AND** 插件 MUST 将凭据转换为密码校验输入并返回认证结果
+- **AND** 插件 MUST 将加密凭据解密并转换为密码校验输入，返回认证结果
 - **AND** 成功后宿主 MUST 回填认证轨迹
 
 #### Scenario: 验证码凭据提交
