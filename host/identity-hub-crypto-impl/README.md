@@ -11,6 +11,7 @@ host/
 │       ├── SymmetricEncryptionService.java     对称 encryptText / decryptText
 │       ├── AsymmetricEncryptionService.java    非对称 encryptText / decryptText
 │       ├── HybridEncryptionService.java        混合 encryptText / decryptText
+│       ├── SignatureService.java               签名 signText / 验签 verifyText
 │       ├── CryptoException.java                归一化异常（继承 IdentityHubException）
 │       └── CryptoErrors.java                   稳定错误码定义
 │
@@ -48,6 +49,19 @@ host/
     │   │       │   └── RsaOaepSha256Algorithm.java  RSA-OAEP-SHA256（JDK JCA）
     │   │       └── sm2/
     │   │           └── Sm2EncryptionAlgorithm.java  SM2 C1C3C2（BouncyCastle 轻量 API）
+    │   ├── signature/
+    │   │   ├── SignatureKeyProperties.java    @ConfigurationProperties 绑定
+    │   │   ├── SignatureKeyRing.java          签名密钥环：配置校验 / active 签名 / 版本验签 / 缓存
+    │   │   ├── SignatureEnvelopeCodec.java    ihs1 信封编解码与签名输入帧构造
+    │   │   ├── DefaultSignatureService.java   签名验签服务编排
+    │   │   └── algorithm/
+    │   │       ├── SignatureAlgorithmProvider.java 签名验签 SPI
+    │   │       ├── SignatureAlgorithmRegistry.java 签名算法标识注册与分发
+    │   │       ├── SignatureKeyMaterial.java       已解析公钥/可选私钥载体接口
+    │   │       ├── rsa/
+    │   │       │   └── RsaPssSha256SignatureAlgorithm.java RSA-PSS-SHA256（JDK JCA）
+    │   │       └── sm2/
+    │   │           └── Sm2Sm3SignatureAlgorithm.java       SM2-SM3 DER（BouncyCastle 轻量 API）
     │   └── hybrid/
     │       ├── HybridKeyProperties.java        @ConfigurationProperties 绑定（仅内容算法）
     │       ├── HybridEnvelopeCodec.java        ihh1 信封与长度前缀载荷编解码
@@ -77,15 +91,22 @@ host/
             │   └── algorithm/
             │       ├── rsa/RsaOaepSha256AlgorithmTest.java
             │       └── sm2/Sm2EncryptionAlgorithmTest.java
+            ├── signature/
+            │   ├── SignatureEnvelopeCodecTest.java
+            │   ├── SignatureKeyRingTest.java
+            │   ├── DefaultSignatureServiceTest.java
+            │   └── algorithm/
+            │       ├── rsa/RsaPssSha256SignatureAlgorithmTest.java
+            │       └── sm2/Sm2Sm3SignatureAlgorithmTest.java
             └── hybrid/
                 ├── HybridEnvelopeCodecTest.java
                 ├── HybridKeyPropertiesTest.java
                 └── DefaultHybridEncryptionServiceTest.java
 ```
 
-当前对称服务层（配置、密钥环、信封、服务）放在 `internal.symmetric`，对称算法按算法族放在 `internal.symmetric.algorithm.{aes,sm4,chacha}` 子包；非对称服务层放在 `internal.asymmetric`，非对称算法放在 `internal.asymmetric.algorithm.{rsa,sm2}` 子包；混合编排层放在 `internal.hybrid`；`internal` 根包仅保留共享 `CryptoAutoConfiguration`，`internal.common` 只放跨各类实现复用的纯格式工具。`symmetric` 与 `asymmetric` 互不依赖，只共享 api 与 `common`；`hybrid` 是唯一允许单向依赖 `symmetric`、`asymmetric` 与 `common` 的编排层，反向依赖被 ArchUnit 禁止。
+当前对称服务层（配置、密钥环、信封、服务）放在 `internal.symmetric`，对称算法按算法族放在 `internal.symmetric.algorithm.{aes,sm4,chacha}` 子包；非对称服务层放在 `internal.asymmetric`，非对称算法放在 `internal.asymmetric.algorithm.{rsa,sm2}` 子包；签名服务层放在 `internal.signature`，签名算法放在 `internal.signature.algorithm.{rsa,sm2}` 子包；混合编排层放在 `internal.hybrid`；`internal` 根包仅保留共享 `CryptoAutoConfiguration`，`internal.common` 只放跨各类实现复用的纯格式工具。`symmetric`、`asymmetric`、`signature` 三者互不依赖，只共享 api 与 `common`；`hybrid` 是唯一允许单向依赖 `symmetric`、`asymmetric` 与 `common` 的编排层，反向依赖被 ArchUnit 禁止。
 
-后续新增签名/验签、KEM/密钥协商等能力时：接口契约放在 `crypto-api`（独立服务接口），实现放在新的平行包与独立提供者接口，不要复用 `SymmetricEncryptionService`、`AsymmetricEncryptionService`、`HybridEncryptionService` 的加密语义或两侧密钥环。混合加密不新增密钥类型或对称密钥环，只复用既有非对称密钥对与对称 AEAD provider。
+后续新增 KEM/密钥协商等能力时：接口契约放在 `crypto-api`（独立服务接口），实现放在新的平行包与独立提供者接口，不要复用 `SymmetricEncryptionService`、`AsymmetricEncryptionService`、`HybridEncryptionService`、`SignatureService` 的语义或既有密钥环。混合加密不新增密钥类型或对称密钥环，只复用既有非对称密钥对与对称 AEAD provider；签名能力使用独立密钥配置，不复用加解密密钥。
 
 模块依赖方向：
 
@@ -120,8 +141,9 @@ flowchart LR
 | `SymmetricEncryptionService` | public 接口 | 对称文本加解密契约：`encryptText(keyName, plaintext)`、`decryptText(keyName, ciphertext)` |
 | `AsymmetricEncryptionService` | public 接口 | 非对称文本加解密契约：`encryptText(keyName, plaintext)`、`decryptText(keyName, ciphertext)`，只做纯公钥块加解密 |
 | `HybridEncryptionService` | public 接口 | 混合文本加解密契约：`encryptText(keyName, plaintext)`、`decryptText(keyName, ciphertext)`，复用非对称密钥对封装一次性 DEK 并加密任意长度正文 |
-| `CryptoException` | public 异常 | 携带归一化错误定义与固定安全 detail，不含密钥/明文/密文 |
-| `CryptoErrors` | public 常量 | 定义 `CRYPTO_KEY_UNAVAILABLE`、`CRYPTO_KEY_INVALID`、`CRYPTO_ALGORITHM_UNSUPPORTED`、`CRYPTO_ENVELOPE_INVALID`、`CRYPTO_CONFIG_INVALID`、`CRYPTO_ENCRYPT_FAILED`、`CRYPTO_DECRYPT_FAILED` |
+| `SignatureService` | public 接口 | 非对称文本签名验签契约：`signText(keyName, plaintext)`、`verifyText(keyName, plaintext, signature)`，输出 `ihs1` 信封，失败抛归一化异常 |
+| `CryptoException` | public 异常 | 携带归一化错误定义与固定安全 detail，不含密钥/明文/密文/原文/签名 |
+| `CryptoErrors` | public 常量 | 定义 `CRYPTO_KEY_UNAVAILABLE`、`CRYPTO_KEY_INVALID`、`CRYPTO_ALGORITHM_UNSUPPORTED`、`CRYPTO_ENVELOPE_INVALID`、`CRYPTO_CONFIG_INVALID`、`CRYPTO_ENCRYPT_FAILED`、`CRYPTO_DECRYPT_FAILED`、`CRYPTO_SIGN_FAILED`、`CRYPTO_SIGNATURE_INVALID` |
 | `SymmetricKeyProperties` | public 配置类 | 绑定 `identity-hub.crypto.symmetric.keys.<keyName>`，含 `KeyDefinition` 四个属性 |
 | `SymmetricKeyRing` | public 实现 | 构造时校验配置结构与 `required=true` 密钥；按 `keyName`/`keyId` 解析材料并缓存；加密取 active，解密按信封 keyId，不回退 |
 | `SymmetricAlgorithmProvider` | public 内部 SPI | 算法提供者接口：`algorithmId()`、`keyLengthBytes()`、`encrypt(...)`、`decrypt(...)` |
@@ -142,10 +164,19 @@ flowchart LR
 | `Sm2EncryptionAlgorithm` | public 实现 | BouncyCastle 轻量 API `SM2Engine`，`sm2p256v1` 曲线，C1C3C2 布局，不注册全局 JCA provider |
 | `AsymmetricEnvelopeCodec` | 包级工具 | `iha1.<algorithm>.<keyName>.<keyId>.<payload>` 的编解码与基础格式校验 |
 | `DefaultAsymmetricEncryptionService` | public 实现 | 编排非对称密钥环、信封编解码、算法注册表与 provider 加解密 |
+| `SignatureKeyProperties` | public 配置类 | 绑定 `identity-hub.crypto.signature.keys.<keyName>`，含 `KeyDefinition` 与 `KeyMaterial(private-key 可选/public-key 必填)` |
+| `SignatureKeyRing` | public 实现 | 构造时校验配置与 `required=true` 全部版本材料/active 私钥；签名取 active 私钥，验签按信封 keyId 取保留公钥并缓存，纯验签配置可不设 active/私钥 |
+| `SignatureEnvelopeCodec` | 包级工具 | `ihs1.<algorithm>.<keyName>.<keyId>.<base64url(signature)>` 编解码与签名输入帧 `header || 0x00 || plaintext` 构造 |
+| `SignatureAlgorithmProvider` | public 内部 SPI | 签名算法提供者接口：`algorithmId()`、`parseKeyMaterial(privateDerOrNull, publicDer)`、`sign(...)`、`verify(...)` |
+| `SignatureAlgorithmRegistry` | public 实现 | 收集容器内全部签名 provider，校验标识合法且不重复，按标识分发 |
+| `SignatureKeyMaterial` | public 接口 | 各算法 provider 解析后的公钥/可选私钥载体，仅暴露 `hasPrivateKey()` |
+| `RsaPssSha256SignatureAlgorithm` | public 实现 | JDK `RSASSA-PSS`，SHA-256/MGF1-SHA-256、固定 32 字节 salt，RSA ≥ 2048 位，支持纯公钥解析 |
+| `Sm2Sm3SignatureAlgorithm` | public 实现 | BouncyCastle 轻量 API `SM2Signer`，`sm2p256v1`、SM3、DER `(r, s)`、默认用户 ID，支持纯公钥解析 |
+| `DefaultSignatureService` | public 实现 | 编排签名密钥环、签名信封编解码、算法注册表与 provider 签名验签 |
 | `HybridKeyProperties` | public 配置类 | 绑定 `identity-hub.crypto.hybrid.keys.<keyName>.content-algorithm`，仅保存内容算法选择（缺省 `AES_256_GCM`），不含密钥材料 |
 | `HybridEnvelopeCodec` | 包级工具 | `ihh1.<wrapAlgorithm>.<contentAlgorithm>.<keyName>.<keyId>.<payload>` 编解码与 `uint16 大端 wrappedLen` 切分校验 |
 | `DefaultHybridEncryptionService` | public 实现 | 编排共享非对称密钥环/注册表与对称算法注册表：生成一次性 DEK、wrap/unwrap、内容 AEAD、AAD 绑定与 DEK 长度校验 |
-| `CryptoAutoConfiguration` | public 自动配置 | 注册默认对称/非对称算法提供者、共享算法注册表与非对称密钥环，以及 `SymmetricEncryptionService`、`AsymmetricEncryptionService`、`HybridEncryptionService`；启用三类配置属性绑定 |
+| `CryptoAutoConfiguration` | public 自动配置 | 注册默认对称/非对称/签名算法提供者、共享算法注册表、非对称密钥环与签名密钥环，以及 `SymmetricEncryptionService`、`AsymmetricEncryptionService`、`SignatureService`、`HybridEncryptionService`；启用四类配置属性绑定 |
 
 ## 3. 启动装配流程
 
@@ -156,7 +187,7 @@ flowchart LR
 ```java
 @AutoConfiguration
 @EnableConfigurationProperties({SymmetricKeyProperties.class, AsymmetricKeyProperties.class,
-        HybridKeyProperties.class})
+        SignatureKeyProperties.class, HybridKeyProperties.class})
 public class CryptoAutoConfiguration {
 
     @Bean
@@ -593,13 +624,18 @@ sequenceDiagram
 | `ChaCha20Poly1305AlgorithmTest` | 32 字节密钥通过/16 字节拒绝、随机 nonce、AAD 绑定、篡改标签/AAD、短载荷 |
 | `SymmetricKeyRingTest` | optional 懒校验、required 启动失败（缺材料/坏 Base64/长度不符/未知算法）、按算法密钥长度校验、版本轮转与历史版本、无 active 回退、非法配置结构 |
 | `DefaultSymmetricEncryptionServiceTest` | 信封字段、新算法 `ihc1.<algorithm>` 信封往返、历史版本解密、删除旧版本失败、头/载荷篡改、同材料版本切换仍因 AAD 失败、跨逻辑密钥隔离、空明文、错误消息不泄露密钥/明文/密文 |
-| `CryptoAutoConfigurationTest` | 默认四对称 provider 与两非对称 provider 注册、对称/非对称可选/required 密钥校验与缺失行为、旧配置前缀不被绑定且使用时失败、自定义对称/非对称服务覆盖、额外 provider 注册分发、对称与非对称服务共存 |
-| `CryptoArchitectureTest` | api 无框架/算法库依赖、api 不引用 internal、common 不依赖 symmetric/asymmetric、symmetric 与 asymmetric 互不依赖、impl 不依赖业务域/插件 |
+| `CryptoAutoConfigurationTest` | 默认对称/非对称/签名 provider 注册、三类服务可选/required 密钥校验与缺失行为、纯验签公钥配置、旧配置前缀不被绑定且使用时失败、自定义对称/非对称/签名服务覆盖、额外 provider 注册分发、四类服务共存 |
+| `CryptoArchitectureTest` | api 无框架/算法库依赖、api 不引用 internal、common 不依赖 symmetric/asymmetric/signature、symmetric/asymmetric/signature 相互隔离、impl 不依赖业务域/插件 |
 | `AsymmetricEnvelopeCodecTest` | `iha1` 信封编解码、信封头/AAD 还原、段数/版本/令牌/Base64URL/空载荷与非法输入拒绝 |
 | `AsymmetricKeyRingTest` | optional 懒校验、required 启动失败（缺材料/坏 Base64/公私钥不匹配/不完整/未知算法）、多版本轮转与不回退、非法配置结构、算法注册表校验 |
 | `RsaOaepSha256AlgorithmTest` | 往返与随机密文、OAEP label 头绑定、明文上限 190 字节与超限拒绝、公私钥不匹配、弱密钥/非法 DER、错误密钥与篡改失败 |
 | `Sm2EncryptionAlgorithmTest` | 往返与 C1C3C2 布局/C1 前缀、命名曲线密钥解析、C1/C3/C2 篡改失败、错误密钥/不匹配/非 SM2 曲线/非法 DER 拒绝 |
 | `DefaultAsymmetricEncryptionServiceTest` | `iha1` 信封字段、两种算法往返、版本轮转/删除失败、头与载荷篡改、RSA 同材料 keyId 头绑定、跨密钥隔离、空明文、未知算法、错误材料与错误消息脱敏 |
+| `SignatureEnvelopeCodecTest` | `ihs1` 信封编解码、信封头还原、签名输入帧 `header || 0x00 || plaintext`、段数/版本/令牌/Base64URL/空签名拒绝 |
+| `SignatureKeyRingTest` | 纯验签公钥、active 签名/历史版本验签、required 全版本启动校验、optional 懒校验、Base64/DER 非法、公私钥不匹配、算法不匹配、配置结构校验与签名算法注册表校验 |
+| `RsaPssSha256SignatureAlgorithmTest` | 仅公钥解析、签名验签往返与随机化、签名长度、原文/信封头/签名篡改、公私钥不匹配、弱密钥/非 RSA/非法 DER 拒绝 |
+| `Sm2Sm3SignatureAlgorithmTest` | 仅公钥解析、SM2 签名验签往返与随机化、ASN.1 DER `(r,s)` 编码、原文/信封头/签名/截断 DER 篡改、公私钥不匹配、非 `sm2p256v1`/非 SM2/非法 DER 拒绝 |
+| `DefaultSignatureServiceTest` | `ihs1` 信封字段、两种算法签名验签往返、版本轮转与纯验签配置、删除旧版本失败、头/签名/原文/算法/keyName 篡改、同材料 keyId 绑定、空原文、未知算法、错误材料与错误消息脱敏 |
 | `DictionaryAutoConfigurationTest` / `DefaultDictionaryValueServiceTest` | 字典默认 `CryptoTextCipher`、`ihc1.` 落库、缺少 dictionary 密钥时仅加密定义失败、自定义 `TextCipher` 覆盖 |
 | `SpCodeCipherTest` | `ihc1.AES_256_GCM.sp-code` 信封、JSON 往返、篡改/非法密文固定异常文案 |
 
@@ -727,3 +763,62 @@ decryptText(keyName, ciphertext)
 - `CryptoAutoConfiguration` 启用 `HybridKeyProperties` 绑定，注册 `HybridEncryptionService`（`@ConditionalOnMissingBean(HybridEncryptionService.class)`），注入共享的 `AsymmetricKeyRing`、`AsymmetricAlgorithmRegistry` 与 `SymmetricAlgorithmRegistry`，因此无需额外 provider Bean，也无配置时启动无副作用。
 - 扩展封装算法：实现 `AsymmetricAlgorithmProvider` 并注册 Bean，在 `identity-hub.crypto.asymmetric.keys.<keyName>` 中使用新算法标识；混合层自动复用。
 - 扩展内容算法：实现 `SymmetricAlgorithmProvider` 并注册 Bean，在 `identity-hub.crypto.hybrid.keys.<keyName>.content-algorithm` 选用；解密按信封算法标识分发，未知标识失败关闭。
+
+## 13. 签名与验签实现
+
+### 13.1 契约与包边界
+
+- 契约 `SignatureService` 与另外三个服务同处 `com.cu.identityhub.host.crypto`，方法为 `signText(keyName, plaintext)`（返回 `ihs1` 签名信封）与 `verifyText(keyName, plaintext, signature)`（验签失败抛归一化 `CryptoException`，不返回 boolean）；新增 `CryptoErrors.SIGN_FAILED` 与 `CryptoErrors.SIGNATURE_INVALID`。
+- 服务层 `internal.signature`：`SignatureKeyProperties`、`SignatureKeyRing`、`SignatureEnvelopeCodec`、`DefaultSignatureService`。
+- 算法层 `internal.signature.algorithm`：`SignatureAlgorithmProvider`、`SignatureAlgorithmRegistry`、`SignatureKeyMaterial` 与子包 `rsa` / `sm2`。
+- 依赖规则：`internal.signature..` 与 `internal.symmetric..`、`internal.asymmetric..`、`internal.hybrid..` 双向互不依赖；`internal.common` 不依赖签名实现；签名密钥配置与加解密密钥配置独立，不复用 `AsymmetricKeyRing` 或 `SymmetricKeyRing`，也不复用 OIDC/SAML 插件签名密钥管理。
+
+### 13.2 `ihs1` 信封与签名输入帧
+
+- 格式 `ihs1.<algorithm>.<keyName>.<keyId>.<base64url(signature)>` 五段，复用 `CryptoTokenFormat` 的 token 字符集与无填充 Base64URL；载荷最小 1 字节，只做格式/版本/令牌/编码校验，不持有密钥、不签名验签。
+- 签名输入帧固定为 `headerBytes || 0x00 || UTF-8(plaintext)`，其中 `headerBytes = UTF-8("ihs1.<algorithm>.<keyName>.<keyId>")`；信封头 token 不含 NUL，分隔无歧义。`SignatureEnvelopeCodec` 同时提供头重建与输入帧构造，`ParsedEnvelope.signingInput(plaintext)` 用于验签侧重建相同字节。
+- 验签流程：`SignatureEnvelopeCodec.decode` → 校验调用方 `keyName` 与信封一致（不一致 `ENVELOPE_INVALID`）→ `SignatureKeyRing.verifyKey(keyName, keyId, algorithm)` 校验算法一致与版本存在 → 注册表取 provider → `provider.verify(publicKey, signedBytes, signature)`；任一步失败失败关闭，不回退 active 或其它版本/算法。
+- 签名流程：校验原文非空（否则 `SIGN_FAILED`）→ `SignatureKeyRing.signingKey(keyName)` 要求 active 存在且带私钥 → 按配置算法注册表取 provider → 拼装头与 `signedBytes` → `provider.sign(privateKey, signedBytes)` → `SignatureEnvelopeCodec.encode(...)`。
+
+### 13.3 密钥环与配置校验
+
+- `SignatureKeyProperties` 绑定 `identity-hub.crypto.signature.keys.<keyName>`，每个版本 `public-key` 必填、`private-key` 可选；`active-key-id` 可省略以支持纯验签公钥配置。
+- `SignatureKeyRing` 构造时校验 keyName/algorithm/keyId 为合法 token（否则 `CONFIG_INVALID`）；`active-key-id` 若配置必须为合法 token。材料文本先做标准 Base64 解码（公钥必填、私钥非空时可解码），再交给 `provider.parseKeyMaterial(privateDerOrNull, publicDer)` 校验算法、强度与配对关系。
+- `required=true` 时在构造期校验全部已声明版本材料；材料为空报 `KEY_UNAVAILABLE`，版本公钥为空/Base64 或 DER 非法/公私钥不匹配/强度不足报 `KEY_INVALID`；若配置 `active-key-id` 还要求该版本具备合法私钥（缺私钥报 `KEY_UNAVAILABLE`）。`required=false` 延迟到首次使用并按需解析缓存。
+- 解析结果按 `(keyName, keyId)` 缓存在 `SignatureKeyRing` 内部（`ConcurrentHashMap` + `putIfAbsent`），仅暴露 `hasPrivateKey()`；不对外暴露私钥材料或输出日志。`signingKey` 只取 active 版本并要求 `hasPrivateKey()`，`verifyKey` 按信封 keyId 严格取保留版本，不回退 active。
+
+### 13.4 签名与验签执行流程
+
+```text
+signText(keyName, plaintext)
+  -> 校验 plaintext 非空（SIGN_FAILED）
+  -> SignatureKeyRing.signingKey(keyName) 取 active 版本 ResolvedKey（必须带私钥）
+  -> SignatureAlgorithmRegistry.require(algorithm)
+  -> header = SignatureEnvelopeCodec.header(algorithm, keyName, keyId)
+  -> signedBytes = header UTF-8 || 0x00 || plaintext UTF-8
+  -> provider.sign(material, signedBytes)
+  -> SignatureEnvelopeCodec.encode(...) 返回 ihs1 信封
+
+verifyText(keyName, plaintext, signature)
+  -> 校验 plaintext 非空（SIGNATURE_INVALID）
+  -> SignatureEnvelopeCodec.decode(signature)（ENVELOPE_INVALID）
+  -> 校验入参 keyName 与信封 keyName 一致（ENVELOPE_INVALID）
+  -> SignatureKeyRing.verifyKey(keyName, keyId, algorithm)（算法不匹配 ALGORITHM_UNSUPPORTED、版本缺失 KEY_UNAVAILABLE）
+  -> SignatureAlgorithmRegistry.require(algorithm)
+  -> signedBytes = 重建信封头 UTF-8 || 0x00 || plaintext UTF-8
+  -> provider.verify(material, signedBytes, envelope.signature())（失败 SIGNATURE_INVALID）
+```
+
+- `SignatureAlgorithmProvider` 不感知信封字符串、逻辑密钥名与配置，只负责密钥解析、纯签名字节操作；provider 失败统一抛固定安全 detail 的 `CryptoException`（密钥非法 `KEY_INVALID`、密钥不可用 `KEY_UNAVAILABLE`、签名失败 `SIGN_FAILED`、验签失败 `SIGNATURE_INVALID`），不泄露私钥、原文或签名值。
+- 签名头通过输入帧绑定，而不是算法原生 AAD；两种算法都不做外部协议适配或防重放，微服务接入层需自行规范化签名原文并校验时间戳/nonce。
+
+### 13.5 算法实现要点
+
+- `RsaPssSha256SignatureAlgorithm`（`algorithmId = RSA_PSS_SHA256`）：JCA `KeyFactory("RSA")` 解析可选 PKCS#8 私钥与必填 X.509 SPKI 公钥；RSA 模长 ≥ 2048 位；同时提供公私钥时校验模数与公钥指数匹配；`Signature.getInstance("RSASSA-PSS")` 显式 `PSSParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA256, 32, 1)`，签名使用 `SecureRandom`，验签前校验签名长度等于模数字节数，非法/截断/异常统一 `SIGNATURE_INVALID`。
+- `Sm2Sm3SignatureAlgorithm`（`algorithmId = SM2_SM3`）：BouncyCastle `PrivateKeyFactory` / `PublicKeyFactory` 解析 PKCS#8 / SPKI；校验 `sm2p256v1` 曲线域、私钥标量范围，有私钥时以 `Q = [d]G` 校验配对；`SM2Signer(StandardDSAEncoding.INSTANCE)` 输出 ASN.1 DER `(r, s)`；签名使用 `new ParametersWithID(new ParametersWithRandom(privateKey, secureRandom), DEFAULT_USER_ID)`（外层必须为 `ParametersWithID`），验签使用 `ParametersWithID(publicKey, DEFAULT_USER_ID)`；固定用户 ID `1234567812345678`，不注册全局 JCA provider。
+
+### 13.6 自动装配与扩展点
+
+- `CryptoAutoConfiguration` 启用 `SignatureKeyProperties`，注册 `RsaPssSha256SignatureAlgorithm`、`Sm2Sm3SignatureAlgorithm`（`@ConditionalOnMissingBean` 具体类型）、共享 `SignatureAlgorithmRegistry` / `SignatureKeyRing` 与 `SignatureService`（`@ConditionalOnMissingBean(SignatureService.class)`）；无任何签名密钥配置时启动无副作用，不影响既有对称/非对称/混合服务。
+- 扩展签名算法：实现 `SignatureAlgorithmProvider` 并注册 Bean，在 `identity-hub.crypto.signature.keys.<keyName>.algorithm` 使用新算法标识；注册表构造期拒绝空列表、非法标识与重复标识（`CRYPTO_CONFIG_INVALID`），未知标识报 `ALGORITHM_UNSUPPORTED`。
+- 外部协议适配（JWS、HTTP Signature、自定义 SM2 用户 ID、PKCS1v1.5 等）不在 provider 内硬编码；需要时在独立接入层转换或新增算法提供者与 OpenSpec 变更，不改变既有 `RSA_PSS_SHA256` / `SM2_SM3` 语义。

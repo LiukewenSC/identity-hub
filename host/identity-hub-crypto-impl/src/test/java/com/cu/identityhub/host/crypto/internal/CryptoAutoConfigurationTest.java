@@ -4,11 +4,20 @@ import com.cu.identityhub.host.crypto.AsymmetricEncryptionService;
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
 import com.cu.identityhub.host.crypto.HybridEncryptionService;
+import com.cu.identityhub.host.crypto.SignatureService;
 import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.AsymmetricAlgorithmProvider;
 import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.AsymmetricKeyPair;
 import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.rsa.RsaOaepSha256Algorithm;
 import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.sm2.Sm2EncryptionAlgorithm;
+import com.cu.identityhub.host.crypto.internal.signature.DefaultSignatureService;
+import com.cu.identityhub.host.crypto.internal.signature.SignatureKeyProperties;
+import com.cu.identityhub.host.crypto.internal.signature.SignatureKeyRing;
+import com.cu.identityhub.host.crypto.internal.signature.algorithm.SignatureAlgorithmProvider;
+import com.cu.identityhub.host.crypto.internal.signature.algorithm.SignatureAlgorithmRegistry;
+import com.cu.identityhub.host.crypto.internal.signature.algorithm.SignatureKeyMaterial;
+import com.cu.identityhub.host.crypto.internal.signature.algorithm.rsa.RsaPssSha256SignatureAlgorithm;
+import com.cu.identityhub.host.crypto.internal.signature.algorithm.sm2.Sm2Sm3SignatureAlgorithm;
 import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.SymmetricAlgorithmProvider;
 import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.SymmetricAlgorithmRegistry;
 import com.cu.identityhub.host.crypto.internal.symmetric.algorithm.aes.Aes128GcmAlgorithm;
@@ -52,6 +61,7 @@ class CryptoAutoConfigurationTest {
     private static final GeneratedKey RSA_V1 = rsaKey();
     private static final GeneratedKey RSA_V2 = rsaKey();
     private static final GeneratedKey SM2_V1 = sm2Key();
+    private static final GeneratedKey SM2_V2 = sm2Key();
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(CryptoAutoConfiguration.class));
@@ -460,13 +470,15 @@ class CryptoAutoConfigurationTest {
     }
 
     @Test
-    void keepsSymmetricAsymmetricAndHybridServicesTogether() {
-        runner.withPropertyValues(concat(validProperties(), validAsymmetricProperties()))
+    void keepsSymmetricAsymmetricHybridAndSignatureServicesTogether() {
+        runner.withPropertyValues(concat(
+                        concat(validProperties(), validAsymmetricProperties()), validSignatureProperties()))
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
                     assertThat(context).hasSingleBean(SymmetricEncryptionService.class);
                     assertThat(context).hasSingleBean(AsymmetricEncryptionService.class);
                     assertThat(context).hasSingleBean(HybridEncryptionService.class);
+                    assertThat(context).hasSingleBean(SignatureService.class);
 
                     SymmetricEncryptionService symmetric = context.getBean(SymmetricEncryptionService.class);
                     String symmetricEnvelope = symmetric.encryptText("dictionary", "value");
@@ -483,6 +495,11 @@ class CryptoAutoConfigurationTest {
                     assertThat(hybridEnvelope).startsWith(
                             "ihh1.RSA_OAEP_SHA256.AES_256_GCM.rsa-key.rsa-v1.");
                     assertThat(hybrid.decryptText("rsa-key", hybridEnvelope)).isEqualTo("value");
+
+                    SignatureService signature = context.getBean(SignatureService.class);
+                    String signed = signature.signText("rsa-sign-key", "value");
+                    assertThat(signed).startsWith("ihs1.RSA_PSS_SHA256.rsa-sign-key.rsa-sign-v1.");
+                    signature.verifyText("rsa-sign-key", "value", signed);
                 });
     }
 
@@ -528,6 +545,191 @@ class CryptoAutoConfigurationTest {
                     assertThat(envelope).startsWith("iha1.RSA_ALT.alt-key.alt-v1.");
                     assertThat(service.decryptText("alt-key", envelope)).isEqualTo("hello");
                 });
+    }
+
+    @Test
+    void registersDefaultSignatureServiceWithProviders() {
+        runner.withPropertyValues(validSignatureProperties())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context).hasSingleBean(SignatureService.class);
+                    assertThat(context).hasSingleBean(RsaPssSha256SignatureAlgorithm.class);
+                    assertThat(context).hasSingleBean(Sm2Sm3SignatureAlgorithm.class);
+                    Map<String, SignatureAlgorithmProvider> providers =
+                            context.getBeansOfType(SignatureAlgorithmProvider.class);
+                    assertThat(providers.values())
+                            .extracting(SignatureAlgorithmProvider::algorithmId)
+                            .containsExactlyInAnyOrder("RSA_PSS_SHA256", "SM2_SM3");
+
+                    SignatureService service = context.getBean(SignatureService.class);
+                    String rsaSigned = service.signText("rsa-sign-key", "value");
+                    assertThat(rsaSigned).startsWith("ihs1.RSA_PSS_SHA256.rsa-sign-key.rsa-sign-v1.");
+                    service.verifyText("rsa-sign-key", "value", rsaSigned);
+                    String sm2Signed = service.signText("sm2-sign-key", "value");
+                    assertThat(sm2Signed).startsWith("ihs1.SM2_SM3.sm2-sign-key.sm2-sign-v1.");
+                    service.verifyText("sm2-sign-key", "value", sm2Signed);
+                });
+    }
+
+    @Test
+    void requiredSignatureKeyInvalidOrMissingRejectsStartup() {
+        assertStartupFailure(new String[] {
+                        "identity-hub.crypto.signature.keys.rsa-sign-key.algorithm=RSA_PSS_SHA256",
+                        "identity-hub.crypto.signature.keys.rsa-sign-key.active-key-id=rsa-sign-v1",
+                        "identity-hub.crypto.signature.keys.rsa-sign-key.required=true",
+                        "identity-hub.crypto.signature.keys.rsa-sign-key.materials.rsa-sign-v1.private-key="
+                                + RSA_V1.privateKey(),
+                        "identity-hub.crypto.signature.keys.rsa-sign-key.materials.rsa-sign-v1.public-key="
+                                + RSA_V2.publicKey()
+                }, CryptoErrors.KEY_INVALID.code());
+        assertStartupFailure(new String[] {
+                        "identity-hub.crypto.signature.keys.sm2-sign-key.algorithm=SM2_SM3",
+                        "identity-hub.crypto.signature.keys.sm2-sign-key.active-key-id=sm2-sign-v1",
+                        "identity-hub.crypto.signature.keys.sm2-sign-key.required=true"
+                }, CryptoErrors.KEY_UNAVAILABLE.code());
+        assertStartupFailure(new String[] {
+                        "identity-hub.crypto.signature.keys.rsa-sign-key.algorithm=RSA_PSS_SHA256",
+                        "identity-hub.crypto.signature.keys.rsa-sign-key.active-key-id=rsa-sign-v1",
+                        "identity-hub.crypto.signature.keys.rsa-sign-key.required=true",
+                        "identity-hub.crypto.signature.keys.rsa-sign-key.materials.rsa-sign-v1.public-key="
+                                + RSA_V2.publicKey()
+                }, CryptoErrors.KEY_UNAVAILABLE.code());
+    }
+
+    @Test
+    void optionalAndPublicOnlySignatureKeysStartAndFailOnUse() {
+        runner.withPropertyValues(
+                        "identity-hub.crypto.signature.keys.optional.algorithm=RSA_PSS_SHA256",
+                        "identity-hub.crypto.signature.keys.optional.active-key-id=rsa-v1",
+                        "identity-hub.crypto.signature.keys.optional.required=false",
+                        "identity-hub.crypto.signature.keys.verify-only.algorithm=RSA_PSS_SHA256",
+                        "identity-hub.crypto.signature.keys.verify-only.required=true",
+                        "identity-hub.crypto.signature.keys.verify-only.materials.rsa-v1.public-key="
+                                + RSA_V2.publicKey())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    SignatureService service = context.getBean(SignatureService.class);
+                    assertThatThrownBy(() -> service.signText("optional", "value"))
+                            .isInstanceOf(CryptoException.class)
+                            .extracting(e -> ((CryptoException) e).getCode())
+                            .isEqualTo(CryptoErrors.KEY_UNAVAILABLE.code());
+                    assertThatThrownBy(() -> service.signText("verify-only", "value"))
+                            .isInstanceOf(CryptoException.class)
+                            .extracting(e -> ((CryptoException) e).getCode())
+                            .isEqualTo(CryptoErrors.KEY_UNAVAILABLE.code());
+
+                    SignatureService localSigner = localRsaSigner("verify-only", "rsa-v1",
+                            RSA_V2.privateKey(), RSA_V2.publicKey());
+                    String signed = localSigner.signText("verify-only", "value");
+                    service.verifyText("verify-only", "value", signed);
+                    assertThatThrownBy(() -> service.verifyText("verify-only", "tampered", signed))
+                            .isInstanceOf(CryptoException.class)
+                            .extracting(e -> ((CryptoException) e).getCode())
+                            .isEqualTo(CryptoErrors.SIGNATURE_INVALID.code());
+                });
+    }
+
+    @Test
+    void backsOffForCustomSignatureServiceBean() {
+        SignatureService custom = new SignatureService() {
+            @Override
+            public String signText(String keyName, String plaintext) {
+                return "custom-sign:" + keyName + ":" + plaintext;
+            }
+
+            @Override
+            public void verifyText(String keyName, String plaintext, String signature) {
+            }
+        };
+
+        runner.withBean(SignatureService.class, () -> custom)
+                .withPropertyValues(validSignatureProperties())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context.getBean(SignatureService.class)).isSameAs(custom);
+                    assertThat(context.getBean(SignatureService.class).signText("rsa-sign-key", "x"))
+                            .isEqualTo("custom-sign:rsa-sign-key:x");
+                });
+    }
+
+    @Test
+    void dispatchesRegisteredAdditionalSignatureAlgorithm() {
+        RsaPssSha256SignatureAlgorithm delegate = new RsaPssSha256SignatureAlgorithm();
+        SignatureAlgorithmProvider alternate = new SignatureAlgorithmProvider() {
+            @Override
+            public String algorithmId() {
+                return "RSA_SIG_ALT";
+            }
+
+            @Override
+            public SignatureKeyMaterial parseKeyMaterial(byte[] privateKeyDer, byte[] publicKeyDer) {
+                return delegate.parseKeyMaterial(privateKeyDer, publicKeyDer);
+            }
+
+            @Override
+            public byte[] sign(SignatureKeyMaterial keyMaterial, byte[] signedBytes) {
+                return delegate.sign(keyMaterial, signedBytes);
+            }
+
+            @Override
+            public void verify(SignatureKeyMaterial keyMaterial, byte[] signedBytes, byte[] signature) {
+                delegate.verify(keyMaterial, signedBytes, signature);
+            }
+        };
+
+        runner.withBean(SignatureAlgorithmProvider.class, () -> alternate)
+                .withPropertyValues(
+                        "identity-hub.crypto.signature.keys.alt-sign-key.algorithm=RSA_SIG_ALT",
+                        "identity-hub.crypto.signature.keys.alt-sign-key.active-key-id=alt-v1",
+                        "identity-hub.crypto.signature.keys.alt-sign-key.required=true",
+                        "identity-hub.crypto.signature.keys.alt-sign-key.materials.alt-v1.private-key="
+                                + RSA_V2.privateKey(),
+                        "identity-hub.crypto.signature.keys.alt-sign-key.materials.alt-v1.public-key="
+                                + RSA_V2.publicKey())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context.getBeansOfType(SignatureAlgorithmProvider.class)).hasSize(3);
+                    SignatureService service = context.getBean(SignatureService.class);
+                    String envelope = service.signText("alt-sign-key", "hello");
+                    assertThat(envelope).startsWith("ihs1.RSA_SIG_ALT.alt-sign-key.alt-v1.");
+                    service.verifyText("alt-sign-key", "hello", envelope);
+                });
+    }
+
+    private SignatureService localRsaSigner(String keyName, String keyId,
+                                           String privateKey, String publicKey) {
+        SignatureKeyProperties.KeyMaterial keyMaterial = new SignatureKeyProperties.KeyMaterial();
+        keyMaterial.setPrivateKey(privateKey);
+        keyMaterial.setPublicKey(publicKey);
+        SignatureKeyProperties.KeyDefinition definition = new SignatureKeyProperties.KeyDefinition();
+        definition.setAlgorithm("RSA_PSS_SHA256");
+        definition.setActiveKeyId(keyId);
+        definition.setRequired(true);
+        definition.setMaterials(Map.of(keyId, keyMaterial));
+        SignatureKeyProperties properties = new SignatureKeyProperties();
+        properties.setKeys(Map.of(keyName, definition));
+        SignatureAlgorithmRegistry registry = new SignatureAlgorithmRegistry(
+                List.of(new RsaPssSha256SignatureAlgorithm()));
+        return new DefaultSignatureService(new SignatureKeyRing(properties, registry), registry);
+    }
+
+    private String[] validSignatureProperties() {
+        return new String[] {
+                "identity-hub.crypto.signature.keys.rsa-sign-key.algorithm=RSA_PSS_SHA256",
+                "identity-hub.crypto.signature.keys.rsa-sign-key.active-key-id=rsa-sign-v1",
+                "identity-hub.crypto.signature.keys.rsa-sign-key.required=true",
+                "identity-hub.crypto.signature.keys.rsa-sign-key.materials.rsa-sign-v1.private-key="
+                        + RSA_V2.privateKey(),
+                "identity-hub.crypto.signature.keys.rsa-sign-key.materials.rsa-sign-v1.public-key="
+                        + RSA_V2.publicKey(),
+                "identity-hub.crypto.signature.keys.sm2-sign-key.algorithm=SM2_SM3",
+                "identity-hub.crypto.signature.keys.sm2-sign-key.active-key-id=sm2-sign-v1",
+                "identity-hub.crypto.signature.keys.sm2-sign-key.required=true",
+                "identity-hub.crypto.signature.keys.sm2-sign-key.materials.sm2-sign-v1.private-key="
+                        + SM2_V2.privateKey(),
+                "identity-hub.crypto.signature.keys.sm2-sign-key.materials.sm2-sign-v1.public-key="
+                        + SM2_V2.publicKey()
+        };
     }
 
     private String[] validAsymmetricProperties() {

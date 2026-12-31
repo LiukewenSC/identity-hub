@@ -223,7 +223,9 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 统一加密服务还提供独立的非对称文本加解密契约 `AsymmetricEncryptionService`（`iha1` 信封），内置 `RSA_OAEP_SHA256`（JDK 原生 JCA，RSA ≥ 2048 位，明文上限 190 字节@2048）与 `SM2`（国密，BouncyCastle 轻量 API，曲线 `sm2p256v1`，C1C3C2）两种纯公钥块加解密算法，配置前缀为 `identity-hub.crypto.asymmetric.keys.<keyName>`，每个版本配置相互匹配的 PKCS#8 DER Base64 私钥与 X.509 SPKI DER Base64 公钥。
 
-统一加密服务同时提供独立的混合文本加解密契约 `HybridEncryptionService`（`ihh1` 信封）：复用上述非对称密钥对封装一次性数据密钥 DEK，再使用对称 AEAD 加密任意长度正文，不新增密钥类型；加密正文算法可通过可选前缀 `identity-hub.crypto.hybrid.keys.<keyName>.content-algorithm` 选择（缺省 `AES_256_GCM`，可选已注册的 `AES_128_GCM`、`SM4_GCM`、`CHACHA20_POLY1305`），解密按信封自描述的 `contentAlgorithm` 选择 provider；混合配置不含任何密钥材料。当前仓库不预置任何非对称或混合逻辑密钥与默认私钥；签名/验签、KEM/PQC 与外部标准工具互通格式不在能力内，详见 `docs/统一加密服务.md`。
+统一加密服务同时提供独立的混合文本加解密契约 `HybridEncryptionService`（`ihh1` 信封）：复用上述非对称密钥对封装一次性数据密钥 DEK，再使用对称 AEAD 加密任意长度正文，不新增密钥类型；加密正文算法可通过可选前缀 `identity-hub.crypto.hybrid.keys.<keyName>.content-algorithm` 选择（缺省 `AES_256_GCM`，可选已注册的 `AES_128_GCM`、`SM4_GCM`、`CHACHA20_POLY1305`），解密按信封自描述的 `contentAlgorithm` 选择 provider；混合配置不含任何密钥材料。
+
+统一加密服务还提供独立的非对称文本签名/验签契约 `SignatureService`（`ihs1` 签名信封，`signText` 返回签名信封、`verifyText` 失败抛归一化异常），内置 `RSA_PSS_SHA256`（JDK 原生 JCA，RSASSA-PSS，SHA-256/MGF1-SHA-256，固定 32 字节 salt，RSA ≥ 2048 位）与 `SM2_SM3`（BouncyCastle 轻量 API，`sm2p256v1`，SM3，ASN.1 DER `(r,s)`，默认用户 ID `1234567812345678`）；配置前缀 `identity-hub.crypto.signature.keys.<keyName>`，每版本 `public-key` 必填、`private-key` 仅签名需要，支持纯验签公钥配置、多版本轮转与 `required` 启动校验。签名密钥与加解密密钥、OIDC/SAML 插件签名密钥均独立，不得复用。当前仓库不预置任何非对称、混合或签名逻辑密钥与默认私钥；KEM/PQC 与外部标准工具互通格式不在能力内，详见 `docs/统一加密服务.md`。
 
 细节（缓存/消息/文件语义、业务类型策略、密钥注入约定）见 `docs/开发与运维参考.md`、`docs/消息队列.md`、`application-prod.yml`。
 
@@ -232,7 +234,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 ```text
 identity-hub （聚合父工程）
 ├── host/        平台契约(core，零框架依赖) + 缓存/消息实现 + 九个宿主域(api/impl)
-│                （含统一加密域 crypto：对称/非对称/混合信封与密钥环、AES-GCM/SM4-GCM/ChaCha20-Poly1305、RSA-OAEP-SHA256/SM2 与混合 DEK 封装）
+│                （含统一加密域 crypto：对称/非对称/签名/混合信封与密钥环、AES-GCM/SM4-GCM/ChaCha20-Poly1305、RSA-OAEP-SHA256/SM2、RSA-PSS-SHA256/SM2-SM3 与混合 DEK 封装）
 │                + SSO 内核(api/impl)：登录编排、统一授权入口、会话与轨迹
 ├── apps/        admin-web（管理端）· portal-web（用户门户）· starter（唯一装配入口）
 └── plugins/     authentication-* · application-* · notification-*（三族插件 + 各自 core）
@@ -249,11 +251,11 @@ identity-hub （聚合父工程）
 
 - 密钥字段（SMTP 密码、client_secret、ServerChan SendKey 等）一律只写不回显；`secret: true` 字段禁止声明默认值。
 - 数据字典拆分存储加密与展示加密：`storageEncrypted` 只保护默认值与字典值的数据库存储列；`displayEncrypted` 仅允许 `USER` 的 `TEXT`/`NUMBER` 定义开启并配置 `maskConfig`（`PHONE`/`EMAIL`/`NAME`/`ID_CARD`/`CUSTOM`），普通读取在解密与默认值兜底后返回脱敏值（管理员与本人一致），修改时提交当前脱敏值按未修改保留原值、新增不启用回写保护；脱敏配置或规则不可用时失败关闭；管理端定义列表的默认值仍明文展示，动态字段 placeholder 不显示展示加密定义的明文默认值。
-- 统一加密服务使用对称 `ihc1.<algorithm>.<keyName>.<keyId>.<payload>` 与非对称 `iha1.<algorithm>.<keyName>.<keyId>.<payload>` 自描述信封（对称内置 AES-256-GCM 默认、AES-128-GCM、SM4-GCM、ChaCha20-Poly1305；非对称内置 RSA-OAEP-SHA256 与 SM2），密钥按用途隔离并支持多版本轮转；密钥材料只经配置或环境变量注入，开发占位密钥不得用于生产，不提交非对称默认私钥，错误与日志不输出密钥、明文或密文。
+- 统一加密服务使用对称 `ihc1.<algorithm>.<keyName>.<keyId>.<payload>`、非对称 `iha1.<algorithm>.<keyName>.<keyId>.<payload>`、混合 `ihh1.<wrapAlgorithm>.<contentAlgorithm>.<keyName>.<keyId>.<payload>` 与签名 `ihs1.<algorithm>.<keyName>.<keyId>.<base64url(signature)>` 自描述信封（对称内置 AES-256-GCM 默认、AES-128-GCM、SM4-GCM、ChaCha20-Poly1305；非对称内置 RSA-OAEP-SHA256 与 SM2；签名内置 RSA-PSS-SHA256 与 SM2-SM3），密钥按用途隔离并支持多版本轮转；密钥材料只经配置或环境变量注入，开发占位密钥不得用于生产，不提交默认私钥，错误与日志不输出密钥、明文、密文、待签原文或完整签名值；签名能力只做自有系统原始文本签验，不含浏览器持私钥签名、HTTP/MQ 防重放或外部协议互通适配。
 - 授权码、令牌、`state`、`nonce`、验证码等 bearer 凭据作缓存键前统一 SHA-256；含个人信息的数据用 HMAC。
 - 应用准入与第二步认证均失败关闭：无准入行、无可用第二步方式、Redis 不可用（生产）——宁可拒绝登录，不放行。
 - 审计事件不落任何口令/令牌/验证码原文；审计队列满时丢弃并告警，原始 IP、结果码、稳定错误码齐备可回溯。
-- 签名密钥轮转在管理端受权限保护完成；管理响应只出公钥与证书指纹，私钥任何接口都不返回。
+- OIDC/SAML 插件签名密钥轮转在管理端受权限保护完成；管理响应只出公钥与证书指纹，私钥任何接口都不返回。统一加密服务的 `SignatureService` 签名密钥独立配置（`identity-hub.crypto.signature.keys.<keyName>`），支持纯验签公钥与配置加重启轮转，不复用上述插件签名密钥，也不向量接口暴露私钥。
 
 ## 项目状态与已知局限
 

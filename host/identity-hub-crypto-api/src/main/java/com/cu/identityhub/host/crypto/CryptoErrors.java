@@ -31,6 +31,12 @@ public final class CryptoErrors {
     /** 解密认证失败或密文不可解密。 */
     public static final ErrorDefinition DECRYPT_FAILED =
             new ErrorDefinition("CRYPTO_DECRYPT_FAILED", "Ciphertext decryption failed");
+    /** 签名操作失败。 */
+    public static final ErrorDefinition SIGN_FAILED =
+            new ErrorDefinition("CRYPTO_SIGN_FAILED", "Signature operation failed");
+    /** 验签失败：签名无效、格式非法或验签运算失败。 */
+    public static final ErrorDefinition SIGNATURE_INVALID =
+            new ErrorDefinition("CRYPTO_SIGNATURE_INVALID", "Signature is invalid");
 
     private CryptoErrors() {
     }

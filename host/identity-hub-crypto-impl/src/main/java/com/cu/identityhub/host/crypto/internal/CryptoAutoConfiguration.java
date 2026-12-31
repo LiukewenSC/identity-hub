@@ -2,6 +2,7 @@ package com.cu.identityhub.host.crypto.internal;
 
 import com.cu.identityhub.host.crypto.AsymmetricEncryptionService;
 import com.cu.identityhub.host.crypto.HybridEncryptionService;
+import com.cu.identityhub.host.crypto.SignatureService;
 import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.host.crypto.internal.asymmetric.AsymmetricKeyProperties;
 import com.cu.identityhub.host.crypto.internal.asymmetric.AsymmetricKeyRing;
@@ -12,6 +13,13 @@ import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.rsa.RsaOaepS
 import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.sm2.Sm2EncryptionAlgorithm;
 import com.cu.identityhub.host.crypto.internal.hybrid.DefaultHybridEncryptionService;
 import com.cu.identityhub.host.crypto.internal.hybrid.HybridKeyProperties;
+import com.cu.identityhub.host.crypto.internal.signature.DefaultSignatureService;
+import com.cu.identityhub.host.crypto.internal.signature.SignatureKeyProperties;
+import com.cu.identityhub.host.crypto.internal.signature.SignatureKeyRing;
+import com.cu.identityhub.host.crypto.internal.signature.algorithm.SignatureAlgorithmProvider;
+import com.cu.identityhub.host.crypto.internal.signature.algorithm.SignatureAlgorithmRegistry;
+import com.cu.identityhub.host.crypto.internal.signature.algorithm.rsa.RsaPssSha256SignatureAlgorithm;
+import com.cu.identityhub.host.crypto.internal.signature.algorithm.sm2.Sm2Sm3SignatureAlgorithm;
 import com.cu.identityhub.host.crypto.internal.symmetric.DefaultSymmetricEncryptionService;
 import com.cu.identityhub.host.crypto.internal.symmetric.SymmetricKeyProperties;
 import com.cu.identityhub.host.crypto.internal.symmetric.SymmetricKeyRing;
@@ -29,12 +37,13 @@ import org.springframework.context.annotation.Bean;
 import java.util.List;
 
 /**
- * 统一加密域自动装配：注册默认对称/非对称/混合算法提供者与对应文本加解密服务。
+ * 统一加密域自动装配：注册默认对称/非对称/签名/混合算法提供者与对应文本加解密、签名验签服务。
  *
  * <p>仅通过自动配置导入装配，不扫描包；宿主可声明自定义 {@link SymmetricEncryptionService}、
- * {@link AsymmetricEncryptionService} 或 {@link HybridEncryptionService} 完全替换默认服务，
- * 也可额外注册 {@link SymmetricAlgorithmProvider} 或 {@link AsymmetricAlgorithmProvider}
- * 扩展新算法标识。对称与非对称服务、密钥环、信封相互隔离，仅共享 api 契约与纯格式工具；
+ * {@link AsymmetricEncryptionService}、{@link SignatureService} 或 {@link HybridEncryptionService}
+ * 完全替换默认服务，也可额外注册 {@link SymmetricAlgorithmProvider}、
+ * {@link AsymmetricAlgorithmProvider} 或 {@link SignatureAlgorithmProvider} 扩展新算法标识。
+ * 对称、非对称、签名服务及各自密钥环、信封相互隔离，仅共享 api 契约与纯格式工具；
  * 混合服务作为独立编排层复用非对称密钥环/注册表与对称算法注册表。</p>
  *
  * @author kewen
@@ -42,7 +51,7 @@ import java.util.List;
  */
 @AutoConfiguration
 @EnableConfigurationProperties({SymmetricKeyProperties.class, AsymmetricKeyProperties.class,
-        HybridKeyProperties.class})
+        SignatureKeyProperties.class, HybridKeyProperties.class})
 public class CryptoAutoConfiguration {
 
     /**
@@ -179,6 +188,68 @@ public class CryptoAutoConfiguration {
             AsymmetricKeyRing keyRing,
             AsymmetricAlgorithmRegistry registry) {
         return new DefaultAsymmetricEncryptionService(keyRing, registry);
+    }
+
+    /**
+     * 注册 RSA-PSS-SHA256 签名算法提供者。
+     *
+     * @return RSA-PSS-SHA256 算法提供者
+     */
+    @Bean
+    @ConditionalOnMissingBean(RsaPssSha256SignatureAlgorithm.class)
+    public RsaPssSha256SignatureAlgorithm rsaPssSha256SignatureAlgorithm() {
+        return new RsaPssSha256SignatureAlgorithm();
+    }
+
+    /**
+     * 注册国密 SM2-SM3 签名算法提供者。
+     *
+     * @return SM2-SM3 算法提供者
+     */
+    @Bean
+    @ConditionalOnMissingBean(Sm2Sm3SignatureAlgorithm.class)
+    public Sm2Sm3SignatureAlgorithm sm2Sm3SignatureAlgorithm() {
+        return new Sm2Sm3SignatureAlgorithm();
+    }
+
+    /**
+     * 注册签名算法注册表：按算法标识分发全部签名算法提供者。
+     *
+     * @param providers 容器内全部签名算法提供者
+     * @return 签名算法注册表
+     */
+    @Bean
+    @ConditionalOnMissingBean(SignatureAlgorithmRegistry.class)
+    public SignatureAlgorithmRegistry signatureAlgorithmRegistry(List<SignatureAlgorithmProvider> providers) {
+        return new SignatureAlgorithmRegistry(providers);
+    }
+
+    /**
+     * 注册签名密钥环：校验配置结构、required 启动材料与支持纯验签公钥。
+     *
+     * @param properties 签名密钥配置属性
+     * @param registry   签名算法注册表
+     * @return 签名密钥环
+     */
+    @Bean
+    @ConditionalOnMissingBean(SignatureKeyRing.class)
+    public SignatureKeyRing signatureKeyRing(SignatureKeyProperties properties,
+                                             SignatureAlgorithmRegistry registry) {
+        return new SignatureKeyRing(properties, registry);
+    }
+
+    /**
+     * 注册默认非对称文本签名服务：复用独立签名密钥环与签名算法注册表。
+     *
+     * @param keyRing  签名密钥环
+     * @param registry 签名算法注册表
+     * @return 非对称文本签名服务
+     */
+    @Bean
+    @ConditionalOnMissingBean(SignatureService.class)
+    public SignatureService signatureService(SignatureKeyRing keyRing,
+                                            SignatureAlgorithmRegistry registry) {
+        return new DefaultSignatureService(keyRing, registry);
     }
 
     /**

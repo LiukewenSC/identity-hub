@@ -43,7 +43,7 @@ class CryptoArchitectureTest {
                     .allowEmptyShould(true);
 
     /**
-     * 公共纯格式工具不得反向依赖对称/非对称/混合实现包，保证可被各类算法安全复用。
+     * 公共纯格式工具不得反向依赖对称/非对称/混合/签名实现包，保证可被各类算法安全复用。
      */
     @ArchTest
     static final ArchRule commonFormatMustStayIndependent =
@@ -53,7 +53,8 @@ class CryptoArchitectureTest {
                     .resideInAnyPackage(
                             "com.cu.identityhub.host.crypto.internal.symmetric..",
                             "com.cu.identityhub.host.crypto.internal.asymmetric..",
-                            "com.cu.identityhub.host.crypto.internal.hybrid..")
+                            "com.cu.identityhub.host.crypto.internal.hybrid..",
+                            "com.cu.identityhub.host.crypto.internal.signature..")
                     .allowEmptyShould(true);
 
     /** 对称实现包不得依赖非对称实现包，反之亦然；两者只能共享 api 与 common。 */
@@ -83,6 +84,30 @@ class CryptoArchitectureTest {
                             "com.cu.identityhub.host.crypto.internal.asymmetric..")
                     .should().dependOnClassesThat()
                     .resideInAPackage("com.cu.identityhub.host.crypto.internal.hybrid..")
+                    .allowEmptyShould(true);
+
+    /** 加解密各实现包不得依赖签名实现包，签名能力必须与加解密能力保持独立。 */
+    @ArchTest
+    static final ArchRule encryptionFamiliesMustNotDependOnSignature =
+            noClasses()
+                    .that().resideInAnyPackage(
+                            "com.cu.identityhub.host.crypto.internal.symmetric..",
+                            "com.cu.identityhub.host.crypto.internal.asymmetric..",
+                            "com.cu.identityhub.host.crypto.internal.hybrid..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.cu.identityhub.host.crypto.internal.signature..")
+                    .allowEmptyShould(true);
+
+    /** 签名实现包不得依赖对称/非对称/混合实现包，签名能力只能共享 api 与 common。 */
+    @ArchTest
+    static final ArchRule signatureMustNotDependOnEncryptionFamilies =
+            noClasses()
+                    .that().resideInAPackage("com.cu.identityhub.host.crypto.internal.signature..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage(
+                            "com.cu.identityhub.host.crypto.internal.symmetric..",
+                            "com.cu.identityhub.host.crypto.internal.asymmetric..",
+                            "com.cu.identityhub.host.crypto.internal.hybrid..")
                     .allowEmptyShould(true);
 
     /** 统一加密实现是被依赖的底座，不得反向依赖业务域、内核、应用端或插件。 */
