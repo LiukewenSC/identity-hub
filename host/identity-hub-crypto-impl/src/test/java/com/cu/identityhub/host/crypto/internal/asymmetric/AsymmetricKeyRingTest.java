@@ -41,6 +41,16 @@ class AsymmetricKeyRingTest {
     }
 
     @Test
+    void reportsConfiguredLogicalKeysIncludingOptionalMissingMaterial() {
+        AsymmetricKeyRing keyRing = new AsymmetricKeyRing(properties(Map.of(
+                "audit-detail", definition("TEST_ASYM", "v1", false, Map.of()))), registry);
+
+        assertThat(keyRing.hasKey("audit-detail")).isTrue();
+        assertThat(keyRing.hasKey("missing")).isFalse();
+        assertThat(keyRing.hasKey(null)).isFalse();
+    }
+
+    @Test
     void requiredKeyIsValidatedAtStartup() {
         assertStartupFailure(properties(Map.of(
                 "audit-detail", definition("TEST_ASYM", "v1", true,

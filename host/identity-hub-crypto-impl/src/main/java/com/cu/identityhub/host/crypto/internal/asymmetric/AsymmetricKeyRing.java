@@ -98,13 +98,23 @@ public final class AsymmetricKeyRing {
     }
 
     /**
+     * 判断指定逻辑密钥名是否在非对称密钥配置中声明。
+     *
+     * @param keyName 逻辑密钥名
+     * @return 已声明该逻辑密钥时返回 true；null 或未声明返回 false
+     */
+    public boolean hasKey(String keyName) {
+        return keyName != null && settingsByName.containsKey(keyName);
+    }
+
+    /**
      * 获取指定逻辑密钥的 active 版本密钥对，用于加密。
      *
      * @param keyName 逻辑密钥名
      * @return 解析后的密钥版本
      * @throws CryptoException 逻辑密钥或 active 版本不可用、材料非法时抛出
      */
-    ResolvedKey activeKey(String keyName) {
+    public ResolvedKey activeKey(String keyName) {
         if (keyName == null) {
             throw keyUnavailable("logical key is not configured");
         }
@@ -124,7 +134,7 @@ public final class AsymmetricKeyRing {
      * @return 解析后的密钥版本
      * @throws CryptoException 逻辑密钥不存在、算法不匹配或版本不可用时抛出
      */
-    ResolvedKey decryptKey(String keyName, String keyId, String algorithm) {
+    public ResolvedKey decryptKey(String keyName, String keyId, String algorithm) {
         if (keyName == null || keyId == null || algorithm == null) {
             throw keyUnavailable("logical key is not configured");
         }
@@ -233,6 +243,6 @@ public final class AsymmetricKeyRing {
      * @author kewen
      * @since 2026-12-31
      */
-    record ResolvedKey(String keyName, String keyId, String algorithm, AsymmetricKeyPair keyPair) {
+    public record ResolvedKey(String keyName, String keyId, String algorithm, AsymmetricKeyPair keyPair) {
     }
 }

@@ -3,6 +3,7 @@ package com.cu.identityhub.host.crypto.internal;
 import com.cu.identityhub.host.crypto.AsymmetricEncryptionService;
 import com.cu.identityhub.host.crypto.CryptoErrors;
 import com.cu.identityhub.host.crypto.CryptoException;
+import com.cu.identityhub.host.crypto.HybridEncryptionService;
 import com.cu.identityhub.host.crypto.SymmetricEncryptionService;
 import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.AsymmetricAlgorithmProvider;
 import com.cu.identityhub.host.crypto.internal.asymmetric.algorithm.AsymmetricKeyPair;
@@ -346,6 +347,91 @@ class CryptoAutoConfigurationTest {
                             .isInstanceOf(CryptoException.class)
                             .extracting(e -> ((CryptoException) e).getCode())
                             .isEqualTo(CryptoErrors.KEY_UNAVAILABLE.code());
+                    HybridEncryptionService hybrid = context.getBean(HybridEncryptionService.class);
+                    assertThatThrownBy(() -> hybrid.encryptText("rsa-key", "value"))
+                            .isInstanceOf(CryptoException.class)
+                            .extracting(e -> ((CryptoException) e).getCode())
+                            .isEqualTo(CryptoErrors.KEY_UNAVAILABLE.code());
+                    assertThatThrownBy(() -> hybrid.encryptText("missing", "value"))
+                            .isInstanceOf(CryptoException.class)
+                            .extracting(e -> ((CryptoException) e).getCode())
+                            .isEqualTo(CryptoErrors.KEY_UNAVAILABLE.code());
+                });
+    }
+
+    @Test
+    void registersDefaultHybridEncryptionServiceWithDefaultContentAlgorithm() {
+        runner.withPropertyValues(validAsymmetricProperties())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context).hasSingleBean(HybridEncryptionService.class);
+                    HybridEncryptionService service = context.getBean(HybridEncryptionService.class);
+
+                    String rsaEncrypted = service.encryptText("rsa-key", "hybrid-value");
+                    assertThat(rsaEncrypted)
+                            .startsWith("ihh1.RSA_OAEP_SHA256.AES_256_GCM.rsa-key.rsa-v1.");
+                    assertThat(service.decryptText("rsa-key", rsaEncrypted)).isEqualTo("hybrid-value");
+
+                    String sm2Encrypted = service.encryptText("sm2-key", "hybrid-value");
+                    assertThat(sm2Encrypted)
+                            .startsWith("ihh1.SM2.AES_256_GCM.sm2-key.sm2-v1.");
+                    assertThat(service.decryptText("sm2-key", sm2Encrypted)).isEqualTo("hybrid-value");
+                });
+    }
+
+    @Test
+    void bindsConfiguredHybridContentAlgorithm() {
+        runner.withPropertyValues(concat(validAsymmetricProperties(), new String[] {
+                        "identity-hub.crypto.hybrid.keys.rsa-key.content-algorithm=SM4_GCM"
+                }))
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    HybridEncryptionService service = context.getBean(HybridEncryptionService.class);
+                    String encrypted = service.encryptText("rsa-key", "hybrid-value");
+                    assertThat(encrypted)
+                            .startsWith("ihh1.RSA_OAEP_SHA256.SM4_GCM.rsa-key.rsa-v1.");
+                    assertThat(service.decryptText("rsa-key", encrypted)).isEqualTo("hybrid-value");
+                    String sm2Encrypted = service.encryptText("sm2-key", "hybrid-value");
+                    assertThat(sm2Encrypted)
+                            .startsWith("ihh1.SM2.AES_256_GCM.sm2-key.sm2-v1.");
+                    assertThat(service.decryptText("sm2-key", sm2Encrypted)).isEqualTo("hybrid-value");
+                });
+    }
+
+    @Test
+    void invalidHybridConfigurationRejectsStartup() {
+        assertStartupFailure(concat(validAsymmetricProperties(), new String[] {
+                        "identity-hub.crypto.hybrid.keys.rsa-key.content-algorithm=UNKNOWN_ALG"
+                }), CryptoErrors.CONFIG_INVALID.code());
+        assertStartupFailure(concat(validAsymmetricProperties(), new String[] {
+                        "identity-hub.crypto.hybrid.keys.rsa-key.content-algorithm=bad alg"
+                }), CryptoErrors.CONFIG_INVALID.code());
+        assertStartupFailure(concat(validAsymmetricProperties(), new String[] {
+                        "identity-hub.crypto.hybrid.keys.missing.content-algorithm=AES_256_GCM"
+                }), CryptoErrors.CONFIG_INVALID.code());
+    }
+
+    @Test
+    void backsOffForCustomHybridEncryptionServiceBean() {
+        HybridEncryptionService custom = new HybridEncryptionService() {
+            @Override
+            public String encryptText(String keyName, String plaintext) {
+                return "custom-hybrid:" + keyName + ":" + plaintext;
+            }
+
+            @Override
+            public String decryptText(String keyName, String ciphertext) {
+                return ciphertext.substring(("custom-hybrid:" + keyName + ":").length());
+            }
+        };
+
+        runner.withBean(HybridEncryptionService.class, () -> custom)
+                .withPropertyValues(validAsymmetricProperties())
+                .run(context -> {
+                    assertThat(context.getStartupFailure()).isNull();
+                    assertThat(context.getBean(HybridEncryptionService.class)).isSameAs(custom);
+                    assertThat(context.getBean(HybridEncryptionService.class).encryptText("rsa-key", "x"))
+                            .isEqualTo("custom-hybrid:rsa-key:x");
                 });
     }
 
@@ -374,12 +460,13 @@ class CryptoAutoConfigurationTest {
     }
 
     @Test
-    void keepsSymmetricAndAsymmetricServicesTogether() {
+    void keepsSymmetricAsymmetricAndHybridServicesTogether() {
         runner.withPropertyValues(concat(validProperties(), validAsymmetricProperties()))
                 .run(context -> {
                     assertThat(context.getStartupFailure()).isNull();
                     assertThat(context).hasSingleBean(SymmetricEncryptionService.class);
                     assertThat(context).hasSingleBean(AsymmetricEncryptionService.class);
+                    assertThat(context).hasSingleBean(HybridEncryptionService.class);
 
                     SymmetricEncryptionService symmetric = context.getBean(SymmetricEncryptionService.class);
                     String symmetricEnvelope = symmetric.encryptText("dictionary", "value");
@@ -390,6 +477,12 @@ class CryptoAutoConfigurationTest {
                     String asymmetricEnvelope = asymmetric.encryptText("rsa-key", "value");
                     assertThat(asymmetricEnvelope).startsWith("iha1.RSA_OAEP_SHA256.rsa-key.rsa-v1.");
                     assertThat(asymmetric.decryptText("rsa-key", asymmetricEnvelope)).isEqualTo("value");
+
+                    HybridEncryptionService hybrid = context.getBean(HybridEncryptionService.class);
+                    String hybridEnvelope = hybrid.encryptText("rsa-key", "value");
+                    assertThat(hybridEnvelope).startsWith(
+                            "ihh1.RSA_OAEP_SHA256.AES_256_GCM.rsa-key.rsa-v1.");
+                    assertThat(hybrid.decryptText("rsa-key", hybridEnvelope)).isEqualTo("value");
                 });
     }
 

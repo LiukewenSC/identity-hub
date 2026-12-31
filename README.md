@@ -221,7 +221,9 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 
 统一加密服务同时内置可选算法 `AES_128_GCM`（JDK 原生，16 字节密钥）、`SM4_GCM`（国密，BouncyCastle 轻量 API，16 字节密钥）与 `CHACHA20_POLY1305`（JDK 原生，32 字节密钥），仅通过新逻辑密钥的 `algorithm` 选用；现有 `dictionary` / `sp-code` 仍保持 `AES_256_GCM` 与 32 字节密钥材料。密钥生成按算法长度选择 `openssl rand -base64 32` 或 `openssl rand -base64 16`，详见 `docs/统一加密服务.md`。
 
-统一加密服务还提供独立的非对称文本加解密契约 `AsymmetricEncryptionService`（`iha1` 信封），内置 `RSA_OAEP_SHA256`（JDK 原生 JCA，RSA ≥ 2048 位，明文上限 190 字节@2048）与 `SM2`（国密，BouncyCastle 轻量 API，曲线 `sm2p256v1`，C1C3C2）两种纯公钥块加解密算法，配置前缀为 `identity-hub.crypto.asymmetric.keys.<keyName>`，每个版本配置相互匹配的 PKCS#8 DER Base64 私钥与 X.509 SPKI DER Base64 公钥。当前仓库不预置任何非对称逻辑密钥与默认私钥，待实际使用场景出现时再配置；混合加密、签名/验签与 KEM 不在本期，详见 `docs/统一加密服务.md`。
+统一加密服务还提供独立的非对称文本加解密契约 `AsymmetricEncryptionService`（`iha1` 信封），内置 `RSA_OAEP_SHA256`（JDK 原生 JCA，RSA ≥ 2048 位，明文上限 190 字节@2048）与 `SM2`（国密，BouncyCastle 轻量 API，曲线 `sm2p256v1`，C1C3C2）两种纯公钥块加解密算法，配置前缀为 `identity-hub.crypto.asymmetric.keys.<keyName>`，每个版本配置相互匹配的 PKCS#8 DER Base64 私钥与 X.509 SPKI DER Base64 公钥。
+
+统一加密服务同时提供独立的混合文本加解密契约 `HybridEncryptionService`（`ihh1` 信封）：复用上述非对称密钥对封装一次性数据密钥 DEK，再使用对称 AEAD 加密任意长度正文，不新增密钥类型；加密正文算法可通过可选前缀 `identity-hub.crypto.hybrid.keys.<keyName>.content-algorithm` 选择（缺省 `AES_256_GCM`，可选已注册的 `AES_128_GCM`、`SM4_GCM`、`CHACHA20_POLY1305`），解密按信封自描述的 `contentAlgorithm` 选择 provider；混合配置不含任何密钥材料。当前仓库不预置任何非对称或混合逻辑密钥与默认私钥；签名/验签、KEM/PQC 与外部标准工具互通格式不在能力内，详见 `docs/统一加密服务.md`。
 
 细节（缓存/消息/文件语义、业务类型策略、密钥注入约定）见 `docs/开发与运维参考.md`、`docs/消息队列.md`、`application-prod.yml`。
 
@@ -230,7 +232,7 @@ java -jar apps/identity-hub-starter/target/identity-hub-starter-0.0.1-SNAPSHOT.j
 ```text
 identity-hub （聚合父工程）
 ├── host/        平台契约(core，零框架依赖) + 缓存/消息实现 + 九个宿主域(api/impl)
-│                （含统一加密域 crypto：对称/非对称信封与密钥环、AES-GCM/SM4-GCM/ChaCha20-Poly1305 与 RSA-OAEP-SHA256/SM2）
+│                （含统一加密域 crypto：对称/非对称/混合信封与密钥环、AES-GCM/SM4-GCM/ChaCha20-Poly1305、RSA-OAEP-SHA256/SM2 与混合 DEK 封装）
 │                + SSO 内核(api/impl)：登录编排、统一授权入口、会话与轨迹
 ├── apps/        admin-web（管理端）· portal-web（用户门户）· starter（唯一装配入口）
 └── plugins/     authentication-* · application-* · notification-*（三族插件 + 各自 core）

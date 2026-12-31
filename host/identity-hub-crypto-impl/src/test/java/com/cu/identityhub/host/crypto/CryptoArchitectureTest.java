@@ -43,7 +43,7 @@ class CryptoArchitectureTest {
                     .allowEmptyShould(true);
 
     /**
-     * 公共纯格式工具不得反向依赖对称/非对称实现包，保证可被两类算法安全复用。
+     * 公共纯格式工具不得反向依赖对称/非对称/混合实现包，保证可被各类算法安全复用。
      */
     @ArchTest
     static final ArchRule commonFormatMustStayIndependent =
@@ -52,7 +52,8 @@ class CryptoArchitectureTest {
                     .should().dependOnClassesThat()
                     .resideInAnyPackage(
                             "com.cu.identityhub.host.crypto.internal.symmetric..",
-                            "com.cu.identityhub.host.crypto.internal.asymmetric..")
+                            "com.cu.identityhub.host.crypto.internal.asymmetric..",
+                            "com.cu.identityhub.host.crypto.internal.hybrid..")
                     .allowEmptyShould(true);
 
     /** 对称实现包不得依赖非对称实现包，反之亦然；两者只能共享 api 与 common。 */
@@ -71,6 +72,17 @@ class CryptoArchitectureTest {
                     .that().resideInAPackage("com.cu.identityhub.host.crypto.internal.asymmetric..")
                     .should().dependOnClassesThat()
                     .resideInAPackage("com.cu.identityhub.host.crypto.internal.symmetric..")
+                    .allowEmptyShould(true);
+
+    /** 对称与非对称实现包不得反向依赖混合编排包，混合层是唯一允许同时依赖两侧的单向编排层。 */
+    @ArchTest
+    static final ArchRule symmetricAndAsymmetricMustNotDependOnHybrid =
+            noClasses()
+                    .that().resideInAnyPackage(
+                            "com.cu.identityhub.host.crypto.internal.symmetric..",
+                            "com.cu.identityhub.host.crypto.internal.asymmetric..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.cu.identityhub.host.crypto.internal.hybrid..")
                     .allowEmptyShould(true);
 
     /** 统一加密实现是被依赖的底座，不得反向依赖业务域、内核、应用端或插件。 */
