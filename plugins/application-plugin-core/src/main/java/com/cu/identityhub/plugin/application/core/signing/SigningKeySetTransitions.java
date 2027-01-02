@@ -176,6 +176,7 @@ public final class SigningKeySetTransitions {
             throw new SigningKeyException(SigningKeyError.OPERATION_NOT_ALLOWED,
                     "emergency rotation candidate must be in NEXT state");
         }
+        // 紧急候选同样必须带私钥：只有公钥的候选激活后无法签名，等于把系统换到一把哑钥上。
         if (!candidate.hasPrivateMaterial()) {
             throw new SigningKeyException(SigningKeyError.INVALID_STATE,
                     "emergency rotation candidate must contain private material");

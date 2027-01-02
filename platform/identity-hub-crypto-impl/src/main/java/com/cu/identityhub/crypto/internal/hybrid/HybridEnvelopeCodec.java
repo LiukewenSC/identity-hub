@@ -82,6 +82,8 @@ public final class HybridEnvelopeCodec {
             throw invalid("symmetric payload is empty");
         }
         byte[] payload = new byte[LENGTH_PREFIX_BYTES + wrappedDek.length + symmetricPayload.length];
+        // wrappedDEK 长度随封装算法变化（RSA 256 字节、SM2 另一长度），故用固定 2 字节大端前缀切分，
+        // 解密侧无需预知算法即可先切出 DEK 再交内容算法解密。
         payload[0] = (byte) ((wrappedDek.length >>> 8) & 0xFF);
         payload[1] = (byte) (wrappedDek.length & 0xFF);
         System.arraycopy(wrappedDek, 0, payload, LENGTH_PREFIX_BYTES, wrappedDek.length);
@@ -101,6 +103,7 @@ public final class HybridEnvelopeCodec {
         if (envelope == null || envelope.isEmpty()) {
             throw invalid("envelope is empty");
         }
+        // split 带 -1 保留末尾空段：六段混合格式尾随分隔被截坏时仍按段数不对失败，不静默放行。
         String[] parts = envelope.split("\\.", -1);
         if (parts.length != 6) {
             throw invalid("envelope must contain six segments");
@@ -126,6 +129,7 @@ public final class HybridEnvelopeCodec {
         if (payload.length < LENGTH_PREFIX_BYTES + 1 + MIN_SYMMETRIC_PAYLOAD_LENGTH_BYTES) {
             throw invalid("payload is too short");
         }
+        // 长度前缀是不可信输入：先判非零再判不越界后才切分，防止伪造大长度把正文切空或越界读。
         int wrappedLength = ((payload[0] & 0xFF) << 8) | (payload[1] & 0xFF);
         if (wrappedLength == 0) {
             throw invalid("wrapped data key length is invalid");

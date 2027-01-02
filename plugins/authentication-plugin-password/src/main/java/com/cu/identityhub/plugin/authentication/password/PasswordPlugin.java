@@ -103,6 +103,8 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
         if (decrypted == null) {
             throw invalidCredential();
         }
+        // 轨迹绑定必须在验口令之前核：密文内 traceId 与当前轨迹不一致就是跨次重放的冻结信封，
+        // 先验口令会让攻击者拿旧信封在任意新轨迹上反复试口令，先核绑定可保证一次信封只在一个轨迹内有效。
         if (trace == null || trace.traceId() == null || !trace.traceId().equals(decrypted.traceId())) {
             throw invalidCredential();
         }
@@ -119,6 +121,8 @@ public class PasswordPlugin implements InlineAuthenticationPlugin {
     /** 查用户、判状态、校验凭据；成功返回数字 ID 和工号。 */
     @Override
     public AuthResult authenticate(AuthRequest request, AuthTraceView trace) {
+        // 账号状态门（锁定/停用/归档）放在口令校验之前：
+        // 已锁定账号的尝试不进入口令比较，既不消耗失败锁定计数，也不向请求方泄露口令对错。
         LocalAccountView user = accountLookup.findByUsername(request.username()).orElse(null);
         if (user == null) {
             throw AuthenticationException.failed(AuthenticationPluginErrors.USER_NOT_FOUND);

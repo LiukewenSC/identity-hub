@@ -54,6 +54,7 @@ public class SigningKeyAdminService {
         this.pluginRegistry = pluginRegistry;
         Map<String, ApplicationPluginSigningKeyManager> indexed = new LinkedHashMap<>();
         for (ApplicationPluginSigningKeyManager manager : keyManagers) {
+            // 同插件两个管理器属装配错误：静默取一会让管理面轮转的密钥与实际签名密钥不一致，故启动期即失败。
             ApplicationPluginSigningKeyManager previous = indexed.putIfAbsent(manager.pluginId(), manager);
             if (previous != null) {
                 throw new IllegalStateException("Duplicate signing key manager for plugin: " + manager.pluginId());

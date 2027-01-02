@@ -40,6 +40,7 @@ public final class DefaultSignatureService implements SignatureService {
 
     @Override
     public String signText(String keyName, String plaintext) {
+        // 空原文拒绝签名，避免产出一帧只含信封头的退化签名在验签侧与真实空载荷混淆。
         if (plaintext == null || plaintext.isEmpty()) {
             throw new CryptoException(CryptoErrors.SIGN_FAILED, "plaintext must not be empty");
         }
@@ -54,6 +55,8 @@ public final class DefaultSignatureService implements SignatureService {
 
     @Override
     public void verifyText(String keyName, String plaintext, String signature) {
+        // 验签侧空原文统一归 SIGNATURE_INVALID 而非 SIGN_FAILED：
+        // 调用方只需处理「验签未通过」一种结果，不据此区分空输入与签名不符等可探测细节。
         if (plaintext == null || plaintext.isEmpty()) {
             throw new CryptoException(CryptoErrors.SIGNATURE_INVALID, "signature verification failed");
         }
@@ -64,6 +67,8 @@ public final class DefaultSignatureService implements SignatureService {
         SignatureKeyRing.ResolvedKey key = keyRing.verifyKey(
                 keyName, envelope.keyId(), envelope.algorithm());
         SignatureAlgorithmProvider provider = algorithmRegistry.require(key.algorithm());
+        // 验签帧必须用信封自身重建的头，而非当前配置头：密钥轮转后旧版本签名仍按签发帧验签，
+        // 若误用 active 头，历史签名会在轮转后集体失效。
         byte[] signedBytes = envelope.signingInput(plaintext);
         provider.verify(key.material(), signedBytes, envelope.signature());
     }

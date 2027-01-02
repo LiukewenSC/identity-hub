@@ -38,6 +38,7 @@ public final class CryptoTextCipher implements TextCipher {
         try {
             return encryptionService.encryptText(KEY_NAME, plaintext);
         } catch (CryptoException e) {
+            // 只映射字典域稳定错误码、不透传加密域异常：底层错误细节（含 keyId/算法）不应进入字典接口契约。
             throw new DictionaryException(DictionaryErrors.CIPHER_FAILED, null, "dictionary encryption failed");
         }
     }
@@ -47,6 +48,7 @@ public final class CryptoTextCipher implements TextCipher {
         try {
             return encryptionService.decryptText(KEY_NAME, ciphertext);
         } catch (CryptoException e) {
+            // 解密失败同样只归一字典错误码：篡改与密钥缺失对字典调用方是同一件事，都按失败关闭处理、不回退明文。
             throw new DictionaryException(DictionaryErrors.CIPHER_FAILED, null, "dictionary decryption failed");
         }
     }

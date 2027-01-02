@@ -64,6 +64,8 @@ public class PluginConfigAttributesCodec {
             boolean present = configValues.containsKey(field.key());
             Object value = configValues.get(field.key());
             if (field.secret()) {
+                // 创建无已存密钥可保留：缺失/null/空白三者都只剩「必填拒绝或不落库」，
+                // 与更新时的三态语义不同，勿把这里的空白读取成「保留」。
                 if (!present || value == null || isBlankString(value)) {
                     if (field.required()) {
                         throw fieldError(errorDefinition, field.key(), "REQUIRED");
@@ -108,6 +110,8 @@ public class PluginConfigAttributesCodec {
         rejectUnknownKeys(schema, configValues, errorDefinition);
         ObjectNode attributes = parseAttributes(existingAttributes);
         Map<String, Object> effectiveValues = initialEffectiveValues(schema, configValues, attributes);
+        // 声明顺序即求值顺序：每写完一个字段就 syncEffectiveAfterWrite 同步有效值，
+        // 后续字段的 visibleWhen 读到的始终是「本轮已落定」的值而非提交原样。
         for (PluginConfigField field : schema.fields()) {
             if (!isVisible(field, effectiveValues)) {
                 // 从可见变为不可见时，字段值和密钥都从存储中移除。
@@ -118,13 +122,19 @@ public class PluginConfigAttributesCodec {
             boolean present = configValues.containsKey(field.key());
             Object value = configValues.get(field.key());
             if (field.secret()) {
+                // 三态第一态「保留」：缺失或空白字符串不动已存密钥（表单从不回显密钥，
+                // 空白只能表示未改）。注意 null 不走此支——isBlankString(null)=false，
+                // 它落到下方显式清除支，两支顺序不可调换。
                 if (!present || isBlankString(value)) {
+                    // 保留路径的必填校验核已存 attributes 而非有效值：有效值里可能混着 schema 默认值，
+                    // 以它判定「已配置」会把从未真正存过密钥的必填字段放行。
                     if (field.required() && !isConfiguredSecret(attributes.get(field.key()))) {
                         throw fieldError(errorDefinition, field.key(), "REQUIRED");
                     }
                     syncEffectiveAfterWrite(field, attributes, effectiveValues);
                     continue;
                 }
+                // 三态第二态「清除」：只有显式 null 触发，删除已存密钥；必填字段拒绝清除以免实例静默失去凭据。
                 if (value == null) {
                     if (field.required()) {
                         throw fieldError(errorDefinition, field.key(), "REQUIRED");
@@ -143,6 +153,8 @@ public class PluginConfigAttributesCodec {
                 if (field.required()) {
                     throw fieldError(errorDefinition, field.key(), "REQUIRED");
                 }
+                // 非密钥缺失即删除、与密钥的缺失保留不对称：非密钥表单整体回填，缺失只能表示管理员删了该值；
+                // 若同样保留，删不掉的陈旧可选配置会一直生效。
                 attributes.remove(field.key());
                 syncEffectiveAfterWrite(field, attributes, effectiveValues);
                 continue;
@@ -164,6 +176,8 @@ public class PluginConfigAttributesCodec {
                 continue;
             }
             JsonNode value = attributes.get(field.key());
+            // 展示结果里密钥字段整体缺席（详情另走 secretStates 只回是否已配置）：
+            // 即使该密钥当前可见，也绝不把明文放进这个供页面回填的映射。
             if (!field.secret() && value != null && !value.isNull()) {
                 values.put(field.key(), value);
             }
@@ -205,6 +219,8 @@ public class PluginConfigAttributesCodec {
             if (configValues.containsKey(field.key())) {
                 Object submitted = configValues.get(field.key());
                 if (field.secret()) {
+                    // 有效值只服务于可见性判断：密钥留空（保留语义）不得冲掉底稿里的控制值，
+                    // 否则以该字段为条件的 visibleWhen 会被误判，后续字段校验范围跟着错位。
                     if (submitted != null && !isBlankString(submitted)) {
                         effective = submitted;
                     }
@@ -229,6 +245,8 @@ public class PluginConfigAttributesCodec {
     }
 
     private boolean valuesEqual(Object actual, Object expected) {
+        // 数值统一按 double 比较：存量值经 toJavaValue 变 Double、条件期望值可能来自 JSON 的整型，
+        // 直接 Objects.equals 会让 1 与 1.0 不等、同一条件在创建/更新两条路径判定漂移。
         if (actual instanceof Number actualNumber && expected instanceof Number expectedNumber) {
             return Double.compare(actualNumber.doubleValue(), expectedNumber.doubleValue()) == 0;
         }

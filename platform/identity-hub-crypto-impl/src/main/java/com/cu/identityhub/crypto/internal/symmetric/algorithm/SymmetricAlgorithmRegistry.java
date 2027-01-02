@@ -39,6 +39,8 @@ public final class SymmetricAlgorithmRegistry {
             if (provider == null || !CryptoTokenFormat.isValidToken(provider.algorithmId())) {
                 throw new CryptoException(CryptoErrors.CONFIG_INVALID, "invalid crypto algorithm provider");
             }
+            // 重复标识在启动期直接失败而非后注册者覆盖：双 Bean 误配应尽早暴露，
+            // 静默覆盖会让同一算法标识在不同环境指向不同实现、密文互不可解难排查。
             if (registered.putIfAbsent(provider.algorithmId(), provider) != null) {
                 throw new CryptoException(CryptoErrors.CONFIG_INVALID, "duplicate crypto algorithm provider");
             }
@@ -54,6 +56,8 @@ public final class SymmetricAlgorithmRegistry {
      * @throws CryptoException 标识为空或未注册时抛出
      */
     public SymmetricAlgorithmProvider require(String algorithmId) {
+        // 未注册即失败关闭且不回退默认算法：信封声明的算法解不了就是解不了，
+        // 回退会让跨算法密文被错误尝试、错误定位完全偏离真实原因。
         SymmetricAlgorithmProvider provider = algorithmId == null ? null : providers.get(algorithmId);
         if (provider == null) {
             throw new CryptoException(CryptoErrors.ALGORITHM_UNSUPPORTED, "algorithm is not registered");

@@ -54,11 +54,13 @@ public final class Sm4GcmAlgorithm implements SymmetricAlgorithmProvider {
         byte[] iv = new byte[SymmetricEnvelopeCodec.IV_LENGTH_BYTES];
         secureRandom.nextBytes(iv);
         try {
+            // 每次调用新建轻量 cipher 对象：BC 对象非线程安全且不注册全局 JCA provider，避免污染宿主加密栈。
             GCMBlockCipher cipher = new GCMBlockCipher(new SM4Engine());
             cipher.init(true, new AEADParameters(new KeyParameter(keyMaterial), TAG_LENGTH_BITS, iv, aadOrEmpty(aad)));
             byte[] encrypted = new byte[cipher.getOutputSize(plaintext.length)];
             int length = cipher.processBytes(plaintext, 0, plaintext.length, encrypted, 0);
             length += cipher.doFinal(encrypted, length);
+            // doFinal 尾部即 128 位标签，与 IV 一并前置自描述，解密侧无需另行保存 nonce。
             byte[] payload = new byte[iv.length + length];
             System.arraycopy(iv, 0, payload, 0, iv.length);
             System.arraycopy(encrypted, 0, payload, iv.length, length);
@@ -84,6 +86,7 @@ public final class Sm4GcmAlgorithm implements SymmetricAlgorithmProvider {
             int length = cipher.processBytes(payload, SymmetricEnvelopeCodec.IV_LENGTH_BYTES,
                     ciphertextLength, plaintext, 0);
             length += cipher.doFinal(plaintext, length);
+            // getOutputSize 是上界预分配，实际明文可能更短，须按 doFinal 返回的真实长度裁剪再返回。
             return length == plaintext.length ? plaintext : Arrays.copyOf(plaintext, length);
         } catch (InvalidCipherTextException | RuntimeException e) {
             throw new CryptoException(CryptoErrors.DECRYPT_FAILED, "ciphertext authentication failed");
@@ -91,6 +94,7 @@ public final class Sm4GcmAlgorithm implements SymmetricAlgorithmProvider {
     }
 
     private byte[] aadOrEmpty(byte[] aad) {
+        // BC 的 AEADParameters 不接受 null AAD；空数组与「无附加认证数据」语义等价，故在此归一。
         return aad == null ? new byte[0] : aad;
     }
 

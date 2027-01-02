@@ -52,6 +52,8 @@ public class SpCodeCipher {
             String json = objectMapper.writeValueAsString(payload);
             return encryptionService.encryptText(KEY_NAME, json);
         } catch (JacksonException e) {
+            // 加密侧是服务端内部故障，保留 cause 便于定位序列化/密钥配置问题；
+            // 这与解密侧吞掉 cause 相反——解密输入来自不可信请求，细节不能外泄（见 decrypt）。
             throw new RuntimeException("Failed to serialize SpCodePayload to JSON", e);
         } catch (CryptoException e) {
             throw new RuntimeException("Failed to encrypt spCode", e);
@@ -70,6 +72,8 @@ public class SpCodeCipher {
             String json = encryptionService.decryptText(KEY_NAME, spCode);
             return objectMapper.readValue(json, SpCodePayload.class);
         } catch (Exception e) {
+            // 一律固定文案且不附 cause：解密失败、篡改、JSON 非法对外不可区分，
+            // 附带底层异常会把失败细节（乃至密文片段）带进响应/日志，成为篡改尝试的探测预言机。
             throw new IllegalArgumentException("Invalid or tampered spCode");
         }
     }

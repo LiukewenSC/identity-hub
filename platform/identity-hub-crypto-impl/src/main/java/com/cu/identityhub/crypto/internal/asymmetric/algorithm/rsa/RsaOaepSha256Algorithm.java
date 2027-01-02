@@ -110,6 +110,8 @@ public final class RsaOaepSha256Algorithm implements AsymmetricAlgorithmProvider
     public byte[] decrypt(AsymmetricKeyPair keyPair, byte[] ciphertext, byte[] headerBytes) {
         RsaKeyPair rsaKeyPair = requireKeyPair(keyPair);
         int modulusBytes = (rsaKeyPair.privateKey().getModulus().bitLength() + 7) / 8;
+        // RSA 密文恒为模长字节：长度不对必是截断/拼接错的块，先在此统一失败，
+        // 不把长度问题留给各 JCA 实现给出不一致的解密异常。
         if (ciphertext == null || ciphertext.length != modulusBytes) {
             throw new CryptoException(CryptoErrors.DECRYPT_FAILED, "ciphertext decryption failed");
         }
@@ -130,12 +132,14 @@ public final class RsaOaepSha256Algorithm implements AsymmetricAlgorithmProvider
     }
 
     private OAEPParameterSpec oaepSpec(byte[] headerBytes) {
+        // 服务层恒传信封头作 label；null 仅出现在 provider 直调场景，归一为空 label 与传输层「无绑定」等价。
         byte[] label = headerBytes == null ? new byte[0] : headerBytes;
         return new OAEPParameterSpec(OAEP_DIGEST, "MGF1",
                 new MGF1ParameterSpec(MGF1_DIGEST), new PSource.PSpecified(label));
     }
 
     private int maxPlaintextBytes(RSAPublicKey publicKey) {
+        // OAEP 单块容量公式 k - 2*hLen - 2：减去两份 SHA-256 摘要掩码与填充长度字节，2048 位密钥即 190 字节。
         int modulusBytes = (publicKey.getModulus().bitLength() + 7) / 8;
         return modulusBytes - 2 * HASH_LENGTH_BYTES - 2;
     }

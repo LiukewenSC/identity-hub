@@ -135,6 +135,7 @@ public class OidcSigningKeyManager implements ApplicationPluginSigningKeyManager
 
     @Override
     public SigningKeyDescriptor emergencyRotate(String reason) {
+        // 插件契约层复验原因：不能只依赖管理端先行校验，任何调用方都必须为不可逆的紧急停用留痕。
         if (reason == null || reason.isBlank()) {
             throw new SigningKeyException(SigningKeyError.OPERATION_NOT_ALLOWED,
                     "emergency rotation reason is required");

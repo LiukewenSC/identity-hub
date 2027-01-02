@@ -54,6 +54,8 @@ public final class SymmetricKeyRing {
             for (Map.Entry<String, SymmetricKeyProperties.KeyDefinition> entry : source.entrySet()) {
                 String keyName = entry.getKey();
                 SymmetricKeyProperties.KeyDefinition definition = entry.getValue();
+                // 逻辑密钥名/算法/keyId 后续要进信封分段，配置时先按令牌字符集校验，
+                // 避免配置能启动却拼不出合法信封、到首次加密才失败。
                 if (!CryptoTokenFormat.isValidToken(keyName)) {
                     throw configInvalid("logical key name is invalid");
                 }
@@ -76,6 +78,8 @@ public final class SymmetricKeyRing {
                             throw configInvalid("key version id is invalid");
                         }
                         String material = materialEntry.getValue();
+                        // null 材料先归一成空串存下，统一延迟到 resolve 时按版本不可用失败关闭，
+                        // 避免在配置装配阶段因空值半途中断而掩盖缺失位置。
                         materials.put(materialEntry.getKey(), material == null ? "" : material);
                     }
                 }
@@ -127,6 +131,8 @@ public final class SymmetricKeyRing {
         if (settings == null) {
             throw keyUnavailable("logical key is not configured");
         }
+        // 信封算法与逻辑密钥配置不一致多半是跨配置或篡改，按不支持失败，
+        // 绝不改用配置算法继续解密，以免掩盖错配并解出非预期明文。
         if (!settings.algorithm().equals(algorithm)) {
             throw new CryptoException(CryptoErrors.ALGORITHM_UNSUPPORTED,
                     "envelope algorithm does not match key configuration");
@@ -148,6 +154,8 @@ public final class SymmetricKeyRing {
         byte[] material = resolvedMaterials.get(versionKey);
         if (material == null) {
             byte[] decoded = decodeMaterial(materialText, provider.keyLengthBytes());
+            // 两线程可能同时解析同一版本：putIfAbsent 的胜者生效，败者丢弃自己解析的副本，
+            // 保证同一版本全局只有一个材料实例，避免后续比较语义漂移。
             byte[] existing = resolvedMaterials.putIfAbsent(versionKey, decoded);
             material = existing == null ? decoded : existing;
         }

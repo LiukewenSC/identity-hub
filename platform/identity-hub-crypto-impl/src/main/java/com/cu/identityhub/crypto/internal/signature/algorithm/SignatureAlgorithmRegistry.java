@@ -39,6 +39,7 @@ public final class SignatureAlgorithmRegistry {
                 throw new CryptoException(CryptoErrors.CONFIG_INVALID,
                         "invalid signature algorithm provider");
             }
+            // 重复标识启动期即失败而非覆盖：签名实现被静默替换会让验签口径跨环境漂移，攻击面难审计。
             if (registered.putIfAbsent(provider.algorithmId(), provider) != null) {
                 throw new CryptoException(CryptoErrors.CONFIG_INVALID,
                         "duplicate signature algorithm provider");
@@ -55,6 +56,7 @@ public final class SignatureAlgorithmRegistry {
      * @throws CryptoException 标识为空或未注册时抛出
      */
     public SignatureAlgorithmProvider require(String algorithmId) {
+        // 未注册即失败关闭且不回退默认算法：用错算法去验签只会得到无意义的验签失败，掩盖信封算法不被支持的真实原因。
         SignatureAlgorithmProvider provider = algorithmId == null ? null : providers.get(algorithmId);
         if (provider == null) {
             throw new CryptoException(CryptoErrors.ALGORITHM_UNSUPPORTED, "algorithm is not registered");

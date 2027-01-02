@@ -40,9 +40,11 @@ public final class DefaultAsymmetricEncryptionService implements AsymmetricEncry
 
     @Override
     public String encryptText(String keyName, String plaintext) {
+        // 空明文先行拒绝，避免进入纯块算法才以算法相关的难懂错误失败、且部分算法对空输入行为不一致。
         if (plaintext == null || plaintext.isEmpty()) {
             throw new CryptoException(CryptoErrors.ENCRYPT_FAILED, "plaintext must not be empty");
         }
+        // 加密只用 active 版本公钥；公钥导出服务同样只出 active 版本，两边口径一致轮转才不漂移。
         AsymmetricKeyRing.ResolvedKey key = keyRing.activeKey(keyName);
         AsymmetricAlgorithmProvider provider = algorithmRegistry.require(key.algorithm());
         String header = AsymmetricEnvelopeCodec.header(key.algorithm(), key.keyName(), key.keyId());
@@ -54,6 +56,7 @@ public final class DefaultAsymmetricEncryptionService implements AsymmetricEncry
     @Override
     public String decryptText(String keyName, String ciphertext) {
         AsymmetricEnvelopeCodec.ParsedEnvelope envelope = AsymmetricEnvelopeCodec.decode(ciphertext);
+        // 调用方 keyName 必须与信封自述一致才查密钥，防止业务代码用错逻辑密钥常量借自描述信封解开他途密文。
         if (keyName == null || !keyName.equals(envelope.keyName())) {
             throw new CryptoException(CryptoErrors.ENVELOPE_INVALID, "envelope key name does not match");
         }

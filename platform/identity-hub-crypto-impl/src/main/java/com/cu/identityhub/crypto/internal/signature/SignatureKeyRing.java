@@ -64,6 +64,8 @@ public final class SignatureKeyRing {
                     throw configInvalid("key algorithm is invalid");
                 }
                 String activeKeyId = definition.getActiveKeyId();
+                // 纯验签逻辑密钥可不配 activeKeyId，所以这里只在已配置时校验令牌合法，
+                // 未配置不算结构错误，是否报错留到真正签名时由 signingKey() 判定。
                 if (activeKeyId != null && !CryptoTokenFormat.isValidToken(activeKeyId)) {
                     throw configInvalid("active key id is invalid");
                 }
@@ -76,6 +78,8 @@ public final class SignatureKeyRing {
                             throw configInvalid("key version id is invalid");
                         }
                         SignatureKeyProperties.KeyMaterial material = materialEntry.getValue();
+                        // 缺失材料先归一成空串对，统一延迟到 resolve 以「公钥缺失」失败关闭，
+                        // 与真正配齐私钥的纯验签材料区分开报错位置。
                         if (material == null) {
                             materials.put(materialEntry.getKey(), new KeyMaterial("", ""));
                         } else {
@@ -121,6 +125,7 @@ public final class SignatureKeyRing {
         if (settings == null) {
             throw keyUnavailable("logical key is not configured");
         }
+        // 纯验签配置没有 active 私钥版本，在此明确拒绝而不是在签名运算时才以难懂的错误失败。
         if (settings.activeKeyId() == null) {
             throw keyUnavailable("active signing key is not configured");
         }
@@ -148,6 +153,7 @@ public final class SignatureKeyRing {
         if (settings == null) {
             throw keyUnavailable("logical key is not configured");
         }
+        // 信封算法与配置不一致按不支持失败：绝不换算法验签，否则错配或篡改的信封可能被误判为合法签名。
         if (!settings.algorithm().equals(algorithm)) {
             throw new CryptoException(CryptoErrors.ALGORITHM_UNSUPPORTED,
                     "envelope algorithm does not match key configuration");
@@ -188,9 +194,12 @@ public final class SignatureKeyRing {
                     ? null : decodeBase64(material.privateKey());
             byte[] publicKeyDer = decodeBase64(material.publicKey());
             SignatureKeyMaterial parsed = provider.parseKeyMaterial(privateKeyDer, publicKeyDer);
+            // 配置与解析结果的私钥有无必须一致：配了私钥却解析不出来、或没配却冒出私钥，
+            // 都说明材料被截断/错配，按非法材料失败，绝不静悄悄降级成纯验签或反之。
             if (parsed == null || parsed.hasPrivateKey() != (privateKeyDer != null)) {
                 throw new CryptoException(CryptoErrors.KEY_INVALID, "key material is invalid");
             }
+            // 并发解析同一版本以先入缓存者为准，保证全进程同一版本只有一个材料实例。
             SignatureKeyMaterial existing = resolvedMaterials.putIfAbsent(versionKey, parsed);
             keyMaterial = existing == null ? parsed : existing;
         }

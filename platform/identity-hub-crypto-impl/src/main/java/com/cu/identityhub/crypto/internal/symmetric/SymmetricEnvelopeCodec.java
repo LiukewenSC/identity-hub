@@ -83,6 +83,7 @@ public final class SymmetricEnvelopeCodec {
         if (envelope == null || envelope.isEmpty()) {
             throw invalid("envelope is empty");
         }
+        // split 带 -1 保留末尾空段：信封尾随分隔已被截坏时段数仍不对，避免被当成合法五段悄悄放行。
         String[] parts = envelope.split("\\.", -1);
         if (parts.length != 5) {
             throw invalid("envelope must contain five segments");
@@ -104,6 +105,7 @@ public final class SymmetricEnvelopeCodec {
         } catch (IllegalArgumentException e) {
             throw invalid("payload is not valid base64url");
         }
+        // 最短载荷门槛保证 IV 与标签之外至少还有一字节密文，纯头无正文的载荷在此即失败关闭。
         if (payload.length < MIN_PAYLOAD_LENGTH_BYTES) {
             throw invalid("payload is too short");
         }
@@ -132,6 +134,8 @@ public final class SymmetricEnvelopeCodec {
          * @return 信封头 UTF-8 字节
          */
         byte[] aad() {
+            // AAD 不截取原信封串、而由已校验分段重建，确保与加密侧 header() 字节级一致，
+            // 原串的任何格式漂移（如多余空格）都不会被当成另一份可用的认证数据。
             return header(algorithm, keyName, keyId).getBytes(StandardCharsets.UTF_8);
         }
     }

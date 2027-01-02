@@ -62,6 +62,7 @@ public final class RsaPssSha256SignatureAlgorithm implements SignatureAlgorithmP
         if (publicKeyDer == null || publicKeyDer.length == 0) {
             throw keyInvalid("public key is incomplete");
         }
+        // null 表示纯验签（允许），空数组表示配了却为空（非法）：两者语义不同，不能都当「没有私钥」放行。
         if (privateKeyDer != null && privateKeyDer.length == 0) {
             throw keyInvalid("private key is invalid");
         }
@@ -103,6 +104,8 @@ public final class RsaPssSha256SignatureAlgorithm implements SignatureAlgorithmP
     @Override
     public byte[] sign(SignatureKeyMaterial keyMaterial, byte[] signedBytes) {
         RsaSignatureKeyMaterial rsaKey = requireKeyMaterial(keyMaterial);
+        // 纯验签材料被误用于签名归 KEY_UNAVAILABLE（配置不具备私钥能力）而非签名运算失败，
+        // 让调用方能把「配错成纯验签」与「运算故障」分开处置。
         if (rsaKey.privateKey() == null) {
             throw new CryptoException(CryptoErrors.KEY_UNAVAILABLE, "signing private key is unavailable");
         }
@@ -126,6 +129,8 @@ public final class RsaPssSha256SignatureAlgorithm implements SignatureAlgorithmP
         if (signedBytes == null || signedBytes.length == 0) {
             throw signatureInvalid();
         }
+        // PSS 签名恒为一个 RSA 块（模长字节）：长度不对不可能验过，先统一判无效，
+        // 不把长度问题留给 JCA 给出实现相关的异常形态。
         int modulusBytes = (rsaKey.publicKey().getModulus().bitLength() + 7) / 8;
         if (signatureBytes == null || signatureBytes.length != modulusBytes) {
             throw signatureInvalid();
@@ -153,6 +158,8 @@ public final class RsaPssSha256SignatureAlgorithm implements SignatureAlgorithmP
     }
 
     private PSSParameterSpec pssSpec() {
+        // 签名与验签共用同一固定参数（SHA-256/MGF1-SHA-256/32 字节 salt/尾字节 1）：
+        // 任一侧改参数都会让历史签名集体验签失败，故参数变更等同协议变更，须连信封版本一起演进。
         return new PSSParameterSpec(HASH_ALGORITHM, "MGF1",
                 MGF1ParameterSpec.SHA256, SALT_LENGTH_BYTES, 1);
     }

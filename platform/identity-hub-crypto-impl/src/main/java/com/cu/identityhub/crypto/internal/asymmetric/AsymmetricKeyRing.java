@@ -54,6 +54,8 @@ public final class AsymmetricKeyRing {
             for (Map.Entry<String, AsymmetricKeyProperties.KeyDefinition> entry : source.entrySet()) {
                 String keyName = entry.getKey();
                 AsymmetricKeyProperties.KeyDefinition definition = entry.getValue();
+                // 逻辑密钥名/算法/keyId 都要进 iha1 信封分段，配置期先按令牌字符集校验，
+                // 避免配置能启动却拼不出合法信封、拖到首次加解密才暴露。
                 if (!CryptoTokenFormat.isValidToken(keyName)) {
                     throw configInvalid("logical key name is invalid");
                 }
@@ -77,6 +79,8 @@ public final class AsymmetricKeyRing {
                             throw configInvalid("key version id is invalid");
                         }
                         AsymmetricKeyProperties.KeyMaterial material = materialEntry.getValue();
+                        // 缺失材料归一成空串对占位，统一在 resolve 时按版本不可用/材料不完整失败关闭，
+                        // 配置装配阶段不因空值半途中断，报错位置也更贴近真实缺失的版本。
                         if (material == null) {
                             materials.put(materialEntry.getKey(), new KeyMaterial("", ""));
                         } else {
@@ -165,6 +169,8 @@ public final class AsymmetricKeyRing {
         if (settings == null) {
             throw keyUnavailable("logical key is not configured");
         }
+        // 信封算法与配置不一致按不支持失败关闭：多半是跨逻辑密钥或篡改，
+        // 不能改用配置算法尝试解开，否则会掩盖错配并可能解出非预期明文。
         if (!settings.algorithm().equals(algorithm)) {
             throw new CryptoException(CryptoErrors.ALGORITHM_UNSUPPORTED,
                     "envelope algorithm does not match key configuration");
@@ -179,6 +185,8 @@ public final class AsymmetricKeyRing {
         }
         AsymmetricAlgorithmProvider provider = algorithmRegistry.require(settings.algorithm());
         KeyMaterial material = settings.materials().get(keyId);
+        // 两者皆空视为该版本根本未配置（KEY_UNAVAILABLE），只缺一半才是材料不完整（KEY_INVALID），
+        // 便于运维区分「版本已下线」与「配错了半对密钥」。
         if (material == null || (material.privateKey().isBlank() && material.publicKey().isBlank())) {
             throw keyUnavailable("key version is unavailable");
         }
@@ -194,6 +202,7 @@ public final class AsymmetricKeyRing {
             if (parsed == null) {
                 throw new CryptoException(CryptoErrors.KEY_INVALID, "key material is invalid");
             }
+            // 并发解析同一版本时以先入缓存者为准，败者直接用胜者结果，保证同一版本全进程同一密钥对实例。
             AsymmetricKeyPair existing = resolvedKeyPairs.putIfAbsent(versionKey, parsed);
             keyPair = existing == null ? parsed : existing;
         }

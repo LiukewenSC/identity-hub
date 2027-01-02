@@ -21,6 +21,7 @@ public record SigningKeySet(int version, List<SigningKeyEntry> keys) {
     public static final int MAX_KEYS = 10;
 
     public SigningKeySet {
+        // 拷贝成不可变列表：外部持有原列表引用时不能绕过状态机直接增删条目、破坏唯一 ACTIVE 不变量。
         keys = keys == null ? List.of() : List.copyOf(keys);
     }
 

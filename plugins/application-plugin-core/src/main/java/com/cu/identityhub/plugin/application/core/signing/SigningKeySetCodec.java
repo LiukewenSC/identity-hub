@@ -105,6 +105,7 @@ public final class SigningKeySetCodec {
         if (keySet.version() != SigningKeySet.CURRENT_VERSION) {
             throw invalid("unsupported signing key set version");
         }
+        // 条目上限防 plugin_state 膨胀：key set 整存一个 TEXT，历史 retired 无上限囤积会拖慢每次读写与发布。
         if (keySet.keys().size() > SigningKeySet.MAX_KEYS) {
             throw invalid("signing key set exceeds maximum key count");
         }
@@ -120,6 +121,7 @@ public final class SigningKeySetCodec {
             throw invalid("signing key set must contain at most one NEXT key");
         }
         for (SigningKeyEntry key : keySet.keys()) {
+            // DESTROYED 还留私钥等于销毁没发生：泄露面与可恢复性都与 DISABLED 无异，必须视为损坏拒绝加载。
             if (key.status() == SigningKeyStatus.DESTROYED && key.hasPrivateMaterial()) {
                 throw invalid("destroyed signing key must not contain private material");
             }

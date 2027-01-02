@@ -106,9 +106,12 @@ public final class DefaultHybridEncryptionService implements HybridEncryptionSer
                 key.algorithm(), contentAlgorithm, key.keyName(), key.keyId());
         byte[] headerBytes = header.getBytes(StandardCharsets.UTF_8);
 
+        // DEK 每条密文全新随机且长度按内容算法要求：绝不复用配置里的对称密钥，
+        // 否则一条混合密文泄露即波及全部，且轮转不到内容密钥的隔离粒度。
         byte[] dek = new byte[contentProvider.keyLengthBytes()];
         secureRandom.nextBytes(dek);
         try {
+            // 信封头同时作 OAEP label：wrappedDEK 与头绑定，DEK 被搬到另一信封头下即解不开。
             byte[] wrappedDek = wrapProvider.encrypt(key.keyPair(), dek, headerBytes);
             if (wrappedDek == null || wrappedDek.length == 0
                     || wrappedDek.length > HybridEnvelopeCodec.MAX_WRAPPED_DEK_LENGTH_BYTES) {
@@ -173,6 +176,8 @@ public final class DefaultHybridEncryptionService implements HybridEncryptionSer
     }
 
     private byte[] contentAad(byte[] headerBytes, byte[] wrappedDek) {
+        // AAD = 信封头 || wrappedDEK：正文不只绑头，还绑这一次封装的 DEK，
+        // 攻击者把另一条密文的 wrappedDEK 拼进本载荷会因认证失败而非解出混合正文。
         byte[] aad = new byte[headerBytes.length + wrappedDek.length];
         System.arraycopy(headerBytes, 0, aad, 0, headerBytes.length);
         System.arraycopy(wrappedDek, 0, aad, headerBytes.length, wrappedDek.length);

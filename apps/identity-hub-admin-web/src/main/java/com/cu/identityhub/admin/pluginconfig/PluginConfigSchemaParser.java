@@ -77,6 +77,8 @@ public final class PluginConfigSchemaParser {
         Set<String> keys = new HashSet<>();
         Map<String, PluginConfigField> earlierFields = new LinkedHashMap<>();
         for (JsonNode fieldNode : fieldsNode) {
+            // earlierFields 只收已解析字段：visibleWhen 只能向后引用已声明的控制字段，
+            // 前向引用会让编解码按声明顺序求值时读到尚未确定的值，并可能绕圈成环。
             PluginConfigField field = parseField(fieldNode, earlierFields);
             if (!keys.add(field.key())) {
                 throw invalid("duplicate field key: " + field.key());
@@ -108,6 +110,7 @@ public final class PluginConfigSchemaParser {
         boolean required = optionalBoolean(node, "required");
         boolean secret = optionalBoolean(node, "secret");
         JsonNode defaultNode = node.get("default");
+        // 先解析 options 再解析 default：select 默认值必须落在选项内，依赖顺序反过来无法校验。
         List<PluginConfigOption> options = parseOptions(node.get("options"), key, type);
         Object defaultValue = parseDefault(defaultNode, key, type, secret, options);
 
@@ -170,6 +173,8 @@ public final class PluginConfigSchemaParser {
         if (controller == null) {
             throw invalid("visibleWhen.key must reference an earlier field for field: " + fieldKey);
         }
+        // 控制字段不能是密钥：可见性需要读控制字段当前值，而密钥只写不回显（留空保留），
+        // 拿它作条件会让表单被一个页面上不存在的值驱动，且比较结果本身会泄露密钥信息。
         if (controller.secret()) {
             throw invalid("visibleWhen.key must not be a secret field: " + controllerKey);
         }
@@ -259,6 +264,7 @@ public final class PluginConfigSchemaParser {
         if (node == null || node.isNull()) {
             return null;
         }
+        // schema 随插件 JAR 分发并入库，密钥默认会把凭据写进制品与仓库，此为硬拒绝而非仅警告。
         if (secret) {
             throw invalid("secret field must not declare a default: " + fieldKey);
         }
@@ -309,6 +315,8 @@ public final class PluginConfigSchemaParser {
     }
 
     private static void rejectUnknown(JsonNode node, Set<String> allowed, String scope) {
+        // 未知属性一律拒绝而非忽略：拼写错误的约束名（多一个字母）若被静默吞掉，
+        // 字段会以比作者以为更宽松的约束运行，这种「假生效」比直接报错危险得多。
         for (String property : node.propertyNames()) {
             if (!allowed.contains(property)) {
                 throw invalid("unknown " + scope + " property: " + property);

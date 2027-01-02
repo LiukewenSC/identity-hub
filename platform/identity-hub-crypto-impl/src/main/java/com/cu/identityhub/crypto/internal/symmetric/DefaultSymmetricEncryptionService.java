@@ -39,9 +39,11 @@ public final class DefaultSymmetricEncryptionService implements SymmetricEncrypt
 
     @Override
     public String encryptText(String keyName, String plaintext) {
+        // 空明文在此先行拒绝：否则只会产出 IV+标签的退化载荷且被信封最短长度以误导性错误拦下。
         if (plaintext == null || plaintext.isEmpty()) {
             throw new CryptoException(CryptoErrors.ENCRYPT_FAILED, "plaintext must not be empty");
         }
+        // 加密只取 active 版本，版本轮转靠切换 activeKeyId 完成；历史密文解密不走这里。
         SymmetricKeyRing.KeyMaterial key = keyRing.activeKey(keyName);
         SymmetricAlgorithmProvider provider = algorithmRegistry.require(key.algorithm());
         String header = SymmetricEnvelopeCodec.header(key.algorithm(), key.keyName(), key.keyId());
@@ -53,6 +55,8 @@ public final class DefaultSymmetricEncryptionService implements SymmetricEncrypt
     @Override
     public String decryptText(String keyName, String ciphertext) {
         SymmetricEnvelopeCodec.ParsedEnvelope envelope = SymmetricEnvelopeCodec.decode(ciphertext);
+        // 先核调用方意图与信封自述 keyName 一致再查密钥：防止调用方拿错逻辑密钥常量时
+        // 借信封自述把另一用途的密文当成自己的数据解开（跨用途混用）。
         if (keyName == null || !keyName.equals(envelope.keyName())) {
             throw new CryptoException(CryptoErrors.ENVELOPE_INVALID, "envelope key name does not match");
         }

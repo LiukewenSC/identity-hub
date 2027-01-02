@@ -51,6 +51,7 @@ public final class ChaCha20Poly1305Algorithm implements SymmetricAlgorithmProvid
     @Override
     public byte[] encrypt(byte[] keyMaterial, byte[] plaintext, byte[] aad) {
         validateKey(keyMaterial);
+        // nonce 每调用独立随机：同一 32 字节密钥下 nonce 重用会同时破坏机密性与认证性，故绝不固定/递增复用。
         byte[] nonce = new byte[SymmetricEnvelopeCodec.IV_LENGTH_BYTES];
         secureRandom.nextBytes(nonce);
         try {
@@ -61,6 +62,7 @@ public final class ChaCha20Poly1305Algorithm implements SymmetricAlgorithmProvid
                 cipher.updateAAD(aad);
             }
             byte[] encrypted = cipher.doFinal(plaintext);
+            // JDK 输出把 Poly1305 标签附在密文尾部，前置 nonce 后即与 AES-GCM 一致的自描述布局。
             byte[] payload = new byte[nonce.length + encrypted.length];
             System.arraycopy(nonce, 0, payload, 0, nonce.length);
             System.arraycopy(encrypted, 0, payload, nonce.length, encrypted.length);

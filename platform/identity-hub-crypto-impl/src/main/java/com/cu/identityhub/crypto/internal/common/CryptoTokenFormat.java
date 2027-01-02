@@ -14,7 +14,8 @@ import java.util.regex.Pattern;
  */
 public final class CryptoTokenFormat {
 
-    /** 算法、逻辑密钥名与密钥版本的合法字符集。 */
+    /** 算法、逻辑密钥名与密钥版本的合法字符集：故意排除信封分隔符 '.' 与其它 URL 保留字符，
+     *  且限长 64，防止超长令牌撑大信封头或混入分隔语义；签名帧的 NUL 分隔无歧义也依赖此字符集。 */
     private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9_-]{1,64}");
 
     /** Base64URL 无填充载荷的合法字符集。 */
@@ -54,6 +55,7 @@ public final class CryptoTokenFormat {
         if (bytes == null) {
             throw new IllegalArgumentException("bytes must not be null");
         }
+        // 必须去填充：'=' 在 URL 查询串中需转义，去填充使信封可原样进链接与回调参数。
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 

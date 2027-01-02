@@ -146,6 +146,7 @@ public class SamlSigningKeyManager implements ApplicationPluginSigningKeyManager
 
     @Override
     public SigningKeyDescriptor emergencyRotate(String reason) {
+        // 插件契约层复验原因：紧急停用不可逆，原因须在任何调用路径上都留痕，不能只信管理端先行校验。
         if (reason == null || reason.isBlank()) {
             throw new SigningKeyException(SigningKeyError.OPERATION_NOT_ALLOWED,
                     "emergency rotation reason is required");
@@ -262,6 +263,7 @@ public class SamlSigningKeyManager implements ApplicationPluginSigningKeyManager
             KeyPair keyPair = generator.generateKeyPair();
 
             X500Name subject = new X500Name("CN=identity-hub-saml,O=Identity Hub,C=CN");
+            // 生效时间回拨一分钟：容忍验签方与签发方的小幅时钟漂移，避免证书刚生成即因「尚未生效」被拒。
             Date notBefore = Date.from(Instant.now().minus(1, ChronoUnit.MINUTES));
             Date notAfter = Date.from(Instant.now().plus(3650, ChronoUnit.DAYS));
             X509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(

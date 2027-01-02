@@ -78,6 +78,7 @@ public final class Sm2EncryptionAlgorithm implements AsymmetricAlgorithmProvider
         if (!isSm2Domain(ecPrivate.getParameters()) || !isSm2Domain(ecPublic.getParameters())) {
             throw keyInvalid("SM2 curve is required");
         }
+        // 私钥标量须落在 [1, n)：越界材料推不出合法公钥点，先在此以材料非法拒绝。
         BigInteger privateScalar = ecPrivate.getD();
         if (privateScalar == null || privateScalar.signum() <= 0
                 || privateScalar.compareTo(SM2_DOMAIN.getN()) >= 0) {
@@ -100,6 +101,7 @@ public final class Sm2EncryptionAlgorithm implements AsymmetricAlgorithmProvider
             throw new CryptoException(CryptoErrors.ENCRYPT_FAILED, "plaintext must not be empty");
         }
         try {
+            // 布局固定 C1C3C2：须与前端 sm-crypto 及外部 SM2 工具的输出约定一致，换布局即换协议。
             SM2Engine engine = new SM2Engine(SM2Engine.Mode.C1C3C2);
             engine.init(true, new ParametersWithRandom(sm2KeyPair.publicKey(), secureRandom));
             // SM2 标准无 AAD/label 参数，headerBytes 在此不参与算法运算，信封头绑定由服务层校验承担。

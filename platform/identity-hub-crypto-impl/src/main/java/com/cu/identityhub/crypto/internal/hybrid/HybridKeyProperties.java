@@ -49,6 +49,8 @@ public class HybridKeyProperties {
      * @return 去空白后的显式内容算法或默认内容算法
      */
     public String contentAlgorithm(String keyName) {
+        // 默认回退只决定新加密的正文算法：解密按信封自述的 contentAlgorithm 选提供者，
+        // 故日后改默认不会让历史 ihh1 密文解不开，这也是此回退只放在加密侧解析的原因。
         if (keyName == null || keys == null) {
             return DEFAULT_CONTENT_ALGORITHM;
         }

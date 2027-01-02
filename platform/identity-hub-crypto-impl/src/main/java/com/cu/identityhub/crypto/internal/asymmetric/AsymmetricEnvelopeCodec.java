@@ -77,6 +77,7 @@ public final class AsymmetricEnvelopeCodec {
         if (envelope == null || envelope.isEmpty()) {
             throw invalid("envelope is empty");
         }
+        // split 带 -1 保留末尾空段：截坏的尾随分隔不会把段数缩减成貌似合法的五段。
         String[] parts = envelope.split("\\.", -1);
         if (parts.length != 5) {
             throw invalid("envelope must contain five segments");
@@ -126,6 +127,8 @@ public final class AsymmetricEnvelopeCodec {
          * @return 信封头 UTF-8 字节
          */
         byte[] aad() {
+            // 绑定上下文不截取原串而由已校验分段重建，保证与加密侧 header() 完全相同，
+            // 信封头任一段被改都会连带让 OAEP label / SM2 上下文校验失败。
             return header(algorithm, keyName, keyId).getBytes(StandardCharsets.UTF_8);
         }
     }

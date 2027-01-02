@@ -56,6 +56,8 @@ import java.util.List;
         SignatureKeyProperties.class, HybridKeyProperties.class})
 public class CryptoAutoConfiguration {
 
+    // 【对称子域】装配顺序为 提供者 → 注册表 → 密钥环+服务：后者需前者先就位，
+    // 且对称密钥环在构造时即校验 required 密钥，装配失败应表现为启动失败而非首次加密才报错。
     /**
      * 注册默认 AES-256-GCM 算法提供者。
      *
@@ -128,6 +130,7 @@ public class CryptoAutoConfiguration {
         return new DefaultSymmetricEncryptionService(keyRing, registry);
     }
 
+    // 【非对称子域】密钥环与注册表单独成 Bean 供混合服务复用，避免混合层再解析一遍密钥材料或另建一套缓存。
     /**
      * 注册 RSA-OAEP-SHA256 非对称算法提供者。
      *
@@ -204,6 +207,7 @@ public class CryptoAutoConfiguration {
         return new DefaultAsymmetricPublicKeyService(keyRing);
     }
 
+    // 【签名子域】独立密钥环与独立注册表：与加解密密钥互不混用，同一密钥对不得既签名又加解密（见统一加密服务文档约束）。
     /**
      * 注册 RSA-PSS-SHA256 签名算法提供者。
      *
@@ -266,6 +270,8 @@ public class CryptoAutoConfiguration {
         return new DefaultSignatureService(keyRing, registry);
     }
 
+    // 【混合子域】只做编排层：不新建密钥环/密钥类型，DEK 封装复用上方共享非对称密钥环，
+    // 内容加密复用共享对称注册表，混合配置只保存 keyName→内容算法且不含任何密钥材料。
     /**
      * 注册默认混合文本加解密服务：复用共享非对称密钥环/注册表与对称算法注册表，并校验混合配置。
      *

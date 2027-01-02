@@ -57,6 +57,7 @@ final class AesGcmCipher {
      */
     byte[] encrypt(byte[] keyMaterial, byte[] plaintext, byte[] aad) {
         validateKey(keyMaterial);
+        // IV 每条加密全新随机：同密钥下 GCM 的 IV 重用可恢复认证子密钥并伪造密文，故不可计数复用或固定。
         byte[] iv = new byte[SymmetricEnvelopeCodec.IV_LENGTH_BYTES];
         secureRandom.nextBytes(iv);
         try {
@@ -67,6 +68,7 @@ final class AesGcmCipher {
                 cipher.updateAAD(aad);
             }
             byte[] encrypted = cipher.doFinal(plaintext);
+            // JCA 的 doFinal 输出尾部自带认证标签，前置 IV 后形成统一的 IV||密文||tag 载荷。
             byte[] payload = new byte[iv.length + encrypted.length];
             System.arraycopy(iv, 0, payload, 0, iv.length);
             System.arraycopy(encrypted, 0, payload, iv.length, encrypted.length);
@@ -97,6 +99,7 @@ final class AesGcmCipher {
             if (aad != null && aad.length > 0) {
                 cipher.updateAAD(aad);
             }
+            // 解密从 IV 之后开始喂密文+标签，标签在 doFinal 内验证；头字节在参数构造时已被当作 IV 消费掉。
             return cipher.doFinal(payload, SymmetricEnvelopeCodec.IV_LENGTH_BYTES,
                     payload.length - SymmetricEnvelopeCodec.IV_LENGTH_BYTES);
         } catch (GeneralSecurityException e) {

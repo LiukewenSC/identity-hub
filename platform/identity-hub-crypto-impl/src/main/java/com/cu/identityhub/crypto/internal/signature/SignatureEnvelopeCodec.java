@@ -81,6 +81,7 @@ public final class SignatureEnvelopeCodec {
         if (envelope == null || envelope.isEmpty()) {
             throw invalid("envelope is empty");
         }
+        // split 带 -1 保留末尾空段：尾随分隔被截坏时段数仍不对，不会以缺签名段的形状误放行。
         String[] parts = envelope.split("\\.", -1);
         if (parts.length != 5) {
             throw invalid("envelope must contain five segments");
@@ -142,6 +143,7 @@ public final class SignatureEnvelopeCodec {
     }
 
     private static byte[] frame(byte[] headerBytes, byte[] plaintextBytes) {
+        // 头令牌字符集不含 NUL，故 NUL 分隔无歧义：原文无论以何字节开头都不会与信封头粘连成另一帧。
         byte[] input = new byte[headerBytes.length + 1 + plaintextBytes.length];
         System.arraycopy(headerBytes, 0, input, 0, headerBytes.length);
         input[headerBytes.length] = HEADER_SEPARATOR;

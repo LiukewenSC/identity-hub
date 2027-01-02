@@ -64,14 +64,19 @@ public class DecryptRequestBodyAdvice extends RequestBodyAdviceAdapter implement
             return inputMessage;
         }
         String keyName = annotation.keyName();
+        // 注解漏配 keyName 是开发者配置错误而非客户端信封错误，故用 CONFIG_INVALID 与 ENVELOPE_INVALID 区分，
+        // 排障时能直接定位到标注端点而不是去怀疑请求方。
         if (keyName == null || keyName.isBlank()) {
             throw new CryptoException(CryptoErrors.CONFIG_INVALID, "decrypt key name is missing");
         }
+        // 先限长读流再解密：上限检查在读取中途触发，超限请求体不会被完整缓冲或送入解密运算。
         byte[] bodyBytes = readLimited(inputMessage.getBody());
         String envelope = new String(bodyBytes, StandardCharsets.UTF_8).trim();
         if (envelope.isEmpty()) {
             throw new CryptoException(CryptoErrors.ENVELOPE_INVALID, "request body is empty");
         }
+        // 解密失败直接上抛、绝不回退把原字节当明文 JSON 继续绑定：回退等于给未加密请求开后门，
+        // 让「标了加密注解」只是摆设。失败路径不进入目标控制器方法（见类 Javadoc）。
         String plaintext = encryptionService.decryptText(keyName, envelope);
         if (plaintext == null || plaintext.isEmpty()) {
             throw new CryptoException(CryptoErrors.ENVELOPE_INVALID, "decrypted payload is empty");
@@ -125,6 +130,8 @@ public class DecryptRequestBodyAdvice extends RequestBodyAdviceAdapter implement
 
         @Override
         public InputStream getBody() {
+            // InputStream 只能消费一次且转换器可能多次调用 getBody()：每次给新流，
+            // 第二次读取拿到的仍是完整明文而不是已读空的流。
             return new ByteArrayInputStream(body);
         }
 

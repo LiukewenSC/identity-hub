@@ -89,6 +89,7 @@ public final class Sm2Sm3SignatureAlgorithm implements SignatureAlgorithmProvide
             throw keyInvalid("SM2 curve is required");
         }
         ECPoint publicPoint = ecPublic.getQ();
+        // 无穷远点/null 不是合法公钥点：此类材料若放行会在验签时以难懂的运算异常失败，故解析期先拒。
         if (publicPoint == null || publicPoint.isInfinity()) {
             throw keyInvalid("key material is invalid");
         }
@@ -99,6 +100,7 @@ public final class Sm2Sm3SignatureAlgorithm implements SignatureAlgorithmProvide
             if (!isSm2Domain(ecPrivate.getParameters())) {
                 throw keyInvalid("SM2 curve is required");
             }
+            // 私钥标量必须落在 [1, n)：0 或越界阶的材料不是合法私钥，[d]G 推导也无意义，先在此拒绝。
             BigInteger privateScalar = ecPrivate.getD();
             if (privateScalar == null || privateScalar.signum() <= 0
                     || privateScalar.compareTo(SM2_DOMAIN.getN()) >= 0) {
@@ -129,6 +131,8 @@ public final class Sm2Sm3SignatureAlgorithm implements SignatureAlgorithmProvide
             signer.init(true, new ParametersWithID(
                     new ParametersWithRandom(sm2Key.privateKey(), secureRandom), DEFAULT_USER_ID));
             signer.update(signedBytes, 0, signedBytes.length);
+            // 签名走标准默认用户 ID 且输出 ASN.1 DER (r,s)：两端 ID 不一致验签必然失败，
+            // 故把 ID 固定为常量与标准工具默认实现对齐，而不是读配置造成互通漂移。
             return signer.generateSignature();
         } catch (org.bouncycastle.crypto.CryptoException | RuntimeException e) {
             throw new CryptoException(CryptoErrors.SIGN_FAILED, "signature operation failed");
@@ -149,6 +153,8 @@ public final class Sm2Sm3SignatureAlgorithm implements SignatureAlgorithmProvide
             signer.update(signedBytes, 0, signedBytes.length);
             verified = signer.verifySignature(signatureBytes);
         } catch (RuntimeException e) {
+            // 畸形 DER 签名会由 BC 抛运行时异常，验签侧统一归「签名无效」，
+            // 不让解析失败与验签不符成为可区分的探测信号。
             throw signatureInvalid();
         }
         if (!verified) {
